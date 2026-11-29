@@ -1715,9 +1715,12 @@ async function suite() {
       ok("الشهري: تقرير نوفمبر يبقى حتى 3 ديسمبر ثم يصير ديسمبر", key("monthly", d(2026, 11, 29)) === "2026-11" && due("monthly", d(2026, 11, 29)) === "2026-12-3" && key("monthly", d(2026, 12, 2)) === "2026-11" && key("monthly", d(2026, 12, 4)) === "2026-12", [key("monthly", d(2026, 12, 2)), key("monthly", d(2026, 12, 4))].join());
       ok("الربعي: الربع الرابع يُسلَّم 7 يناير، وبعده الربع الأول", key("quarterly", d(2026, 11, 29)) === "2026-Q4" && due("quarterly", d(2026, 11, 29)) === "2027-1-7" && key("quarterly", d(2027, 1, 5)) === "2026-Q4" && key("quarterly", d(2027, 1, 8)) === "2027-Q1", [due("quarterly", d(2026, 11, 29)), key("quarterly", d(2027, 1, 8))].join());
       const sw = RG._state("weekly", d(2026, 11, 29));
-      ok("الأسبوعي قبل التسليم بـ4 أيام: «جمع البيانات» الآن والباقيتان لاحقاً، و8 بنود", sw.left === 4 && sw.stages.map((s) => s.st).join() === "now,soon,soon" && sw.total === 8, JSON.stringify({ left: sw.left, st: sw.stages.map((s) => s.st) }));
-      ok("تقرير الإنجازات شهري افتراضياً (بمواعيد الشهري)، ويصير أسبوعياً حين تختار", key("achieve", d(2026, 11, 29)) === "2026-11" && due("achieve", d(2026, 11, 29)) === "2026-12-3" && (App.store.get().reportGuide.due.achType = "weekly", key("achieve", d(2026, 11, 29))) === "2026-12-03" && RG._state("achieve", d(2026, 11, 29)).total === 12, key("achieve", d(2026, 11, 29)));
-      App.store.get().reportGuide.due.achType = "monthly";
+      ok("الأسبوعي قبل التسليم بـ4 أيام: «جمع البيانات» الآن والباقيتان لاحقاً، و10 بنود (أقسامه الثمانية)", sw.left === 4 && sw.stages.map((s) => s.st).join() === "now,soon,soon" && sw.total === 10, JSON.stringify({ left: sw.left, st: sw.stages.map((s) => s.st) }));
+      const RGD = App.store.get().reportGuide.due;
+      ok("تقرير الإنجاز لكل مرحلة افتراضياً: بلا تاريخ «حدّد المرحلة»، وبتاريخ نهايتها يُسلَّم بعدها بـ7 أيام", RG._period("achieve").due === null && (RGD.achFrom = "2026-06-15", RGD.achDate = "2026-08-27", due("achieve", d(2026, 8, 20))) === "2026-9-3" && key("achieve", d(2026, 8, 20)) === "phase-2026-08-27" && RG._state("achieve", d(2026, 8, 20)).total === 14, due("achieve", d(2026, 8, 20)));
+      ok("ويصير شهرياً حين تختار (بمواعيد الشهري)", (RGD.achType = "monthly", key("achieve", d(2026, 11, 29))) === "2026-11" && due("achieve", d(2026, 11, 29)) === "2026-12-3", key("achieve", d(2026, 11, 29)));
+      ok("التقرير اليومي: فترته اليوم ويُسلَّم اليوم", key("daily", d(2026, 11, 29)) === "2026-11-29" && due("daily", d(2026, 11, 29)) === "2026-11-29", key("daily", d(2026, 11, 29)));
+      RGD.achType = "phase"; RGD.achFrom = ""; RGD.achDate = "";
       ok("الشامل بلا موعد: «حدّد الموعد» ولا مراحل جارية", RG._period("final").due === null && RG._state("final").stages.every((s) => s.st === "idle"), "final");
       ok("صفحة «مراحل التقارير» في القائمة ومتاحة لكل مستخدم", !!document.querySelector('#primary-nav [data-view="reportsguide"]') && App.profile.canView("reportsguide"), "nav");
       {   // يجمعه النظام: زر «اجمع» يشغّل البنود الآلية بفترة التقرير ويؤشّر ما نجح؛ والموعد لا يعمل إلا مفعّلاً، مرة لكل فترة
@@ -1728,12 +1731,12 @@ async function suite() {
         App.centerCmd.autoGather = async (m, p) => { calls.push(m + ":" + (p.from ? "dated" : "")); if (m === "missing") throw new Error("تجربة"); return true; };
         location.hash = "#reportsguide"; await wait(300);
         const wk = document.querySelector('.rg-card[data-rg-k="weekly"]');
-        ok("بنود جمع البيانات «🤖 يجمعه النظام» افتراضياً، والمراجعة «✋ يدوي»، وزر «اجمع» بأداتين", !!wk && /يجمعه النظام/.test((wk.querySelector('[data-rg-auto="w1"]') || {}).textContent) && /يدوي/.test((wk.querySelector('[data-rg-auto="w4"]') || {}).textContent) && /\(2 أدوات\)/.test((wk.querySelector("[data-rg-gather]") || {}).textContent), wk && (wk.querySelector("[data-rg-gather]") || {}).textContent);
+        ok("بنود جمع البيانات «🤖 يجمعه النظام» افتراضياً، وأداة قراءة في بند كتابة «✋ يدوي»، وزر «اجمع» بأداتين", !!wk && /يجمعه النظام/.test((wk.querySelector('[data-rg-auto="w1"]') || {}).textContent) && /يدوي/.test((document.querySelector('[data-rg-auto="m10"]') || {}).textContent) && /\(2 أدوات\)/.test((wk.querySelector("[data-rg-gather]") || {}).textContent), wk && (wk.querySelector("[data-rg-gather]") || {}).textContent);
         wk.querySelector("[data-rg-gather]").click(); for (let i = 0; i < 30 && calls.length < 2; i++) await wait(100); await wait(200);
         const G = App.store.get().reportGuide, pk = App.reportGuide._period("weekly").key;
         ok("«اجمع»: الحضور والاستبيانات بفترة الأسبوع؛ الناجح مؤشَّر والمتعذّر مسجَّل بسببه", calls.join() === "attend:dated,missing:dated" && !!G.checks["weekly|" + pk + "|w1"] && !G.checks["weekly|" + pk + "|w2"] && G.autoLog["weekly|" + pk + "|w2"].err === "تجربة", JSON.stringify({ calls, log: G.autoLog }));
-        document.querySelector('.rg-card[data-rg-k="weekly"] [data-rg-auto="w4"]').click(); await wait(100);
-        ok("تبديل بند إلى «يجمعه النظام» يحفظ اختيارك", G.auto.w4 === true && /يجمعه النظام/.test(document.querySelector('[data-rg-auto="w4"]').textContent), JSON.stringify(G.auto));
+        document.querySelector('[data-rg-auto="m10"]').click(); await wait(100);
+        ok("تبديل بند إلى «يجمعه النظام» يحفظ اختيارك", G.auto.m10 === true && /يجمعه النظام/.test(document.querySelector('[data-rg-auto="m10"]').textContent), JSON.stringify(G.auto));
         let refused = ""; try { await App.centerAgent.scheduled(() => 1); } catch (e) { refused = e.message; }
         calls.length = 0; G.autoRuns = {}; G.autoSchedule = { on: false, hour: 0 }; App.reportGuide._tick(); await wait(200);
         ok("الجمع في موعد معطَّل افتراضياً: الحارس يرفض ولا يُقرأ شيء", /غير مفعّل/.test(refused) && calls.length === 0, refused + " " + calls.length);
