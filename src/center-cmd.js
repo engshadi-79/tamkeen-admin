@@ -2311,7 +2311,7 @@
       let f = null, how = "", score = 0, state1, rev = false;
       if (man && man !== "none") { f = found.find((x) => x.id === man) || null; how = f ? "مراجعتك" : ""; score = 1; }
       else if (man === "none") { how = "رفضتَ المطابقة"; }
-      else { const p = byReg.get(i); if (p) { f = found[p.found]; score = p.score; rev = !p.sure; how = p.by === "learned" ? "من تصحيح سابق لك" : p.by === "lookupname" ? "عُثر عليه بالاسم في النظام" : p.by === "retrack" ? "عُرف بالمقارنة مع طلاب مساره في النظام" : p.by === "lookup" ? "عُثر عليه بالهوية/الجوال في النظام" : p.by === "id" ? "طابقت الهوية" : p.by === "phone" ? "طابق الجوال" : p.by === "swap" ? "الجوال مكتوب في خانة الهوية (أو العكس)" : p.by === "id~" ? "هوية بفرق خانة واحدة (خطأ قراءة) ويؤكّدها الاسم" : p.by === "phone~" ? "جوال بفرق خانة واحدة (خطأ قراءة) ويؤكّده الاسم" : p.mismatch ? "الاسم يتفق لكن رقم الهوية/الجوال يختلف" : p.sure ? "" : "تحتاج مراجعة"; } }
+      else { const p = byReg.get(i); if (p) { f = found[p.found]; score = p.score; rev = !p.sure; how = p.by === "learned" ? "من تصحيح سابق لك" : p.by === "lookupname" ? "عُثر عليه بالاسم في النظام" : p.by === "retrack" ? "عُرف بالمقارنة مع طلاب مساره في النظام" : p.by === "lookup" ? "عُثر عليه بالهوية/الجوال في النظام" : p.by === "id" ? "طابقت الهوية" : p.by === "phone" ? "طابق الجوال" : p.by === "swap" ? "الجوال مكتوب في خانة الهوية (أو العكس)" : p.by === "id~phone~" ? "الهوية والجوال كلاهما بفرق خانة (خطأ قراءة في الرقمين)" : p.by === "id~" ? "هوية بفرق خانة واحدة (خطأ قراءة) ويؤكّدها الاسم" : p.by === "phone~" ? "جوال بفرق خانة واحدة (خطأ قراءة) ويؤكّده الاسم" : p.mismatch ? "الاسم يتفق لكن رقم الهوية/الجوال يختلف" : p.sure ? "" : "تحتاج مراجعة"; } }
       if (f) usedFound.add(f.id);
       if (!f) state1 = "absent";
       else if (rev) state1 = "review";
@@ -2327,7 +2327,22 @@
     });
     /* مقروء لا يطابق أحداً وبلا توقيع: لا يُعرض للربط (لا قيمة لتوقيعه) لكنه يُذكر في قائمة «غير المعروفة» ولا يضيع */
     const lost = found.filter((f) => !usedFound.has(f.id) && f.signed === false && !((c.lookups || {})[f.id] && ((c.lookups || {})[f.id].list || []).length === 1));
-    return { items, orphans, resolved, found, lost };
+    /* قراءة مكررة لطالب عُرف في هذا النموذج (الورقة نفسها رُفعت مرتين، أو اسمه في ورقتين): ليست «غير معروفة»
+       الدليل: رقم مطابق، أو الرقمان قريبان، أو رقم قريب مع اسم متشابه، أو اسم شبه مطابق */
+    const U = App.ccUtil, matched = items.filter((x) => x.found);
+    const dupOf = (f) => {
+      const fid = digits(f.nid), fph = phoneNorm(f.phone).slice(-9); let best = null;
+      matched.forEach((x) => {
+        if (x.found.id === f.id) return;
+        const rid = digits(x.reg.id), rph = phoneNorm(x.reg.phone).slice(-9), ns = U.nameScore(x.reg.name, f.name);
+        const idEq = fid.length >= 8 && fid === rid, phEq = fph.length >= 9 && fph === rph;
+        const idN = fid.length >= 8 && rid.length >= 8 && U.digitDist(fid, rid) <= 1, phN = fph.length >= 9 && rph.length >= 9 && U.digitDist(fph, rph) <= 1;
+        if ((idEq || phEq || (idN && phN) || ((idN || phN) && ns >= 0.6) || ns >= 0.85) && (!best || ns > best.ns)) best = { x, ns };
+      });
+      return best ? best.x : null;
+    };
+    const dups = [], keepNotDup = (f) => { const d = dupOf(f); if (d) { dups.push({ f, reg: d.reg }); return false; } return true; };
+    return { items, orphans: orphans.filter(keepNotDup), resolved, found, lost: lost.filter(keepNotDup), dups };
   }
   const SIG_ST = { signed: "وقّع", blank: "اسمه في الورقة بلا توقيع", absent: "لا يظهر اسمه في الأوراق", review: "يحتاج مراجعة" };
   function sigUnsignedRows(form) { const o = sigCompute(form); return o ? o.items.filter((x) => x.st === "absent" || x.st === "blank") : []; }
@@ -2422,7 +2437,8 @@
     const id = digits(f.nid), ph = phoneNorm(f.phone), sid = digits(s.id), sph = phoneNorm(s.phone);
     const sphs = (s.phones && s.phones.length ? s.phones : [sph]).filter((x) => x && x.length >= 9);
     const idNear = id.length >= 8 && sid.length >= 8 && U.digitDist(id, sid) <= 1, phNear = ph.length >= 9 && sphs.some((x) => U.digitDist(ph.slice(-9), x.slice(-9)) <= 1);
-    if ((idNear || phNear) && (nameless || sc >= 0.45)) sc = Math.max(sc, 0.93);
+    if (idNear && phNear) sc = Math.max(sc, 0.95);   // رقمان قريبان معاً: دليلان مستقلان ولو أخطأت قراءة الاسم
+    else if ((idNear || phNear) && (nameless || sc >= 0.45)) sc = Math.max(sc, 0.93);
     const st = U.sameTrack(sigTrackOf(f), s.track);
     if (st === true) sc = Math.min(1, sc + 0.05); else if (st === false) sc *= 0.8;
     return sc;
@@ -2637,6 +2653,7 @@
       ${box3("s3-miss", "٢. المتبقون الذين لم يوقّعوا", 0, true, ["الاسم", "رقم الهوية", "الجوال", "المجموعة", "السبب"], t2, "✓ كل المسجلين وقّعوا.")}
       ${box3("s3-unk", "٣. أسماء من الأوراق لم تُعرف", 0, true, ["الاسم المقروء", "رقم الهوية", "الجوال", "المسار", "المجموعة", "كيف عُرف مكانه", "التوقيع", "الورقة", "نتيجة البحث في النظام"], t3, "✓ كل الأسماء المقروءة عُرفت.", sigRetrackBar(unk))}
       ${review.length ? `<p class="cc-note">منهم <b>${ui.fmt(review.length)}</b> «يحتاج مراجعة» في الجدول الأول: أكّدهم أو ارفضهم من «التفاصيل والأدوات» أدناه.</p>` : ""}
+      ${sigDupBox(o.dups || [])}
       <div class="cc-stats"><button type="button" class="btn secondary small" data-cc="export-sig">تنزيل Excel</button></div></div>`;
     return `<section class="cc-results"><h3 class="cc-results-title"><span class="cv-step-tag">٣</span> ${multi ? "النموذج: " + FM + " <small>(" + ui.fmt(o.found.length) + " اسماً مقروءاً)</small>" : "نتيجة المطابقة"}</h3>
       ${simple}
@@ -3140,6 +3157,13 @@
     finally { state.busy = false; render(); refreshStatus(); }
   }
   /* عدة نماذج: جدول واحد لكل الطلاب بعمود لكل نموذج (وقّع أم لا)، وجدول واحد يجمع الأسماء غير المعروفة من كل النماذج */
+  /* القراءات المكررة لطلاب عُرفوا: مطويّة تحت غير المعروفين، ليُرى أن الاسم لم يضع بل قُرئ مرتين */
+  function sigDupBox(list) {
+    const seen = new Set(), rows = [];
+    list.forEach((d) => { const k = d.f.id; if (seen.has(k)) return; seen.add(k); rows.push([d.f.name, d.f.nid || "", d.f.phone || "", d.reg.name, d.reg.id || "", sigShort(d.f.file)]); });
+    if (!rows.length) return "";
+    return `<details class="cc-help cc-sigdups"><summary><b>قراءات مكررة لطلاب عُرفوا (${ui.fmt(rows.length)})</b> — الورقة نفسها مرفوعة مرتين أو الاسم في ورقتين؛ لا تُحسب «غير معروفة»</summary>${dataTable("sig-dups", ["الاسم المقروء", "الهوية المقروءة", "الجوال المقروء", "هو نفسه", "هويته في النظام", "الورقة"], rows)}</details>`;
+  }
   function sigMultiSimple(forms) {
     const m = sigMatrix(); if (!m) return "";
     const heads = ["الاسم", "رقم الهوية", "الجوال", "المجموعة", ...forms, "الحالة"];
@@ -3166,6 +3190,7 @@
       <div class="cc-sig-simple">
       ${box("sm-all", "١. كل الطلاب في النماذج", false, heads, rows, "لا مسجلين.", `<div class="cc-stats"><span class="cc-stat ok"><b>${ui.fmt(full)}</b> وقّع ${forms.length === 2 ? "النموذجين" : "كل النماذج"}</span><span class="cc-stat bad"><b>${ui.fmt(lack)}</b> ينقصه نموذج أو أكثر</span>${m.rows.length - full - lack ? `<span class="cc-stat"><b>${ui.fmt(m.rows.length - full - lack)}</b> يحتاج مراجعة</span>` : ""}</div>`)}
       ${box("sm-unk", "٢. أسماء من الأوراق لم تُعرف (كل النماذج)", true, ["الاسم المقروء", "رقم الهوية", "الجوال", "المسار", "المجموعة", "كيف عُرف مكانه", "النماذج", "التوقيع", "الورقة", "نتيجة البحث في النظام"], uRows, "✓ كل الأسماء المقروءة عُرفت.", sigRetrackBar(uVals.map((e) => e.f)))}
+      ${sigDupBox(forms.flatMap((fm) => ((sigCompute(fm) || {}).dups || [])))}
       <div class="cc-stats"><button type="button" class="btn secondary small" data-cc="export-sig">تنزيل Excel</button></div></div></section>`;
   }
   function sigResult() {
@@ -4095,7 +4120,7 @@
   const stuFrom = (it, x) => {
     const g = (h) => { const i = it.heads.indexOf(h); return i < 0 ? "" : clean(x.cells[i]); };
     const phones = (g("الجوال").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).match(/0?5\d{8}/g) || []).map(phoneNorm);
-    return { name: g("الاسم") || g("المتقدم") || g("اسم الطالب"), id: digits(g("رقم الهوية")), stu: g("رقم الطالب"), app: g("رقم الطلب"), phone: phones[0] || phoneNorm(g("الجوال")), phones, track: g("المسار").replace(/^مسار\s*/, ""), stage: g("المرحلة"), group: g("المجموعة"), trainer: g("المدرب"), source: it.source || "students" };
+    return { name: (g("الاسم") || g("المتقدم") || g("اسم الطالب")).replace(/[0-9٠-٩]{5,}/g, "").replace(/\s+/g, " ").trim(), id: digits(g("رقم الهوية")), stu: g("رقم الطالب"), app: g("رقم الطلب"), phone: phones[0] || phoneNorm(g("الجوال")), phones, track: g("المسار").replace(/^مسار\s*/, ""), stage: g("المرحلة"), group: g("المجموعة"), trainer: g("المدرب"), source: it.source || "students" };
   };
   const lookupPeople = (it) => (it && it.parts && it.parts.length ? it.parts.flatMap((pt) => pt.rows.map((x) => stuFrom({ heads: pt.heads, source: pt.source }, x))) : ((it && it.rows) || []).map((x) => stuFrom(it, x)));
   const SRC_L = { students: "طالب", applicants: "متقدم", applications: "طلب تسجيل" };

@@ -1256,6 +1256,18 @@ async function suite() {
     ok("مرشح النظام: صف بلا اسم وهويته بفرق خانة ← مقبول", cs({ name: "(بلا اسم — هوية 403734728)", nid: "403734728", phone: "" }, { name: "أحمد علي", id: "403734726", phone: "" }) >= 0.9);
     ok("مرشح النظام: الاسم نفسه من مسار مختلف ← تقييم أقل من مساره", cs({ name: "سارة محمود خليل", nid: "", phone: "", trackAuto: "التجميل" }, { name: "سارة محمود خليل", id: "1", phone: "", track: "الخياطة" }) < cs({ name: "سارة محمود خليل", nid: "", phone: "", trackAuto: "التجميل" }, { name: "سارة محمود خليل", id: "1", phone: "", track: "التجميل النسائي" }));
     ok("أجزاء الأرقام للبحث: أول 6 وآخر 6 من الهوية وآخر 7 من الجوال", App.centerCmd._sig.digitQueries({ nid: "403734728", phone: "0592130478" }).join() === "403734,734728,2130478");
+    {   // رقمان قريبان معاً (هوية بتبادل خانتين + جوال بفرق خانة) يكفيان ولو أخطأت قراءة الاسم؛ والقراءة المكررة لا تُعدّ «غير معروفة»
+      const mn = App.ccUtil.matchNames([{ name: "أحمد علي محمد سالم", id: "403734726", phone: "0592075178" }, { name: "خالد سعيد عمر", id: "404137440", phone: "0592130478" }], [{ name: "مراد خافض ابو ديده", id: "403734762", phone: "0592075179" }]);
+      ok("الهوية بتبادل خانتين والجوال بفرق خانة: مطابقة مؤكَّدة رغم اختلاف الاسم", mn.pairs.length === 1 && mn.pairs[0].reg === 0 && mn.pairs[0].sure && mn.pairs[0].by === "id~phone~", JSON.stringify(mn.pairs));
+      const mn2 = App.ccUtil.matchNames([{ name: "أحمد علي محمد سالم", id: "403734726", phone: "0592075178" }], [{ name: "مراد خافض ابو ديده", id: "403734762", phone: "0599999999" }]);
+      ok("رقم واحد قريب واسم مختلف تماماً: لا تخمين", mn2.pairs.length === 0, JSON.stringify(mn2.pairs));
+      const keepRows = S.rows;
+      S.rows = [row("d:0", "احمد علي محمد سالم", "403734726", ""), Object.assign(row("d:1", "احمد على محمد سالم", "403734726", ""), { file: "a - Copy.jpg" }), Object.assign(row("d:2", "مراد خافض", "404137404", "0592130487"), { file: "a - Copy.jpg" })];
+      S.manual = {}; S.lookups = {}; S.nameHits = {};
+      const od = App.centerCmd._sig.compute();
+      ok("الورقة نفسها مرفوعة مرتين: القراءة الثانية «مكررة» لا «غير معروفة»، والرقمان القريبان يُطابقان خالد", od.orphans.length === 0 && od.dups.length === 1 && od.dups[0].reg.key === "R1" && od.items.find((x) => x.reg.key === "R2").found && od.items.find((x) => x.reg.key === "R2").found.id === "d:2", JSON.stringify({ orphans: od.orphans.map((f) => f.id), dups: od.dups.map((d) => d.f.id + ">" + d.reg.key) }));
+      S.rows = keepRows;
+    }
     {   // العرض المبسّط: ثلاثة جداول فقط ظاهرة، والباقي مطويّ
       S.rows.push(row("a:3", "اسم غير معروف تماماً", "", ""));
       const keepMode = c.state.mode; c.state.mode = "sign"; c.render();
