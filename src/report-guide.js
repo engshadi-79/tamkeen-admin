@@ -54,6 +54,23 @@
       { t: "المراجعة والتسليم", at: 0, items: [
         { id: "q10", t: "مراجعة الأرقام مع التقارير الشهرية واعتماد المدير" },
         { id: "q11", t: "أرسله للجهة المانحة وسجّله في الصادر", tool: "registry" }] }] },
+    { k: "achieve", t: "تقرير الإنجازات", ico: "military_tech", sub: "ما أُنجز في الفترة مقابل الخطة: الأنشطة والتدريب، والمستفيدون، والنتائج، وقصص النجاح، والتحديات والخطوات القادمة", stages: [
+      { t: "رصد الإنجازات", at: 7, items: [
+        { id: "a1", t: "الأنشطة التدريبية المنفّذة: عدد الجلسات والحضور في الفترة", tool: "center:attend" },
+        { id: "a2", t: "المستفيدون الذين أتمّوا متطلباتهم (جاهزية التخرج)", tool: "center:grad" },
+        { id: "a3", t: "نتائج قياس الأثر للفترة (قبلي / بعدي)", tool: "center:impact" },
+        { id: "a4", t: "المجموعات والمدربون العاملون في الفترة", tool: "center:groups" }] },
+      { t: "التوثيق", at: 4, items: [
+        { id: "a5", t: "اجمع صور الأنشطة وقصص النجاح (بموافقات التصوير)" },
+        { id: "a6", t: "الفعاليات والزيارات والاجتماعات المهمة في الفترة" },
+        { id: "a7", t: "المراسلات والقرارات المهمة (الوارد والصادر)", tool: "registry" }] },
+      { t: "الصياغة", at: 2, items: [
+        { id: "a8", t: "الإنجازات مقابل الخطة: المخطط، والمنفّذ، ونسبة الإنجاز" },
+        { id: "a9", t: "التحديات وكيف عولجت، والخطوات القادمة" },
+        { id: "a10", t: "اكتب التقرير على الترويسة مع الصور", tool: "letters" }] },
+      { t: "الاعتماد والتسليم", at: 0, items: [
+        { id: "a11", t: "مراجعة الأرقام مع التقارير الأخرى للفترة واعتماد المدير" },
+        { id: "a12", t: "أرسله للجهة المعنية وسجّله في الصادر", tool: "registry" }] }] },
     { k: "final", t: "التقرير الشامل (الختامي)", ico: "summarize", sub: "حصيلة المشروع كاملاً بعد نهاية التدريب: الأرقام التراكمية والأثر والتخرج وقصص النجاح والدروس", stages: [
       { t: "اكتمال البيانات", at: 21, items: [
         { id: "f1", t: "أكمل البيانات الناقصة لكل الطلاب في كل المراحل", tool: "center:gaps" },
@@ -75,7 +92,7 @@
 
   /* ما يستطيع النظام جمعه بنفسه: أدوات قراءة من نظام المركز تُشغَّل بفترة التقرير. «تنفيذ في النظام» كتابة فلا تُجمع أبداً */
   const AUTO_TOOLS = { "center:attend": "attend", "center:missing": "missing", "center:gaps": "gaps", "center:impact": "impact", "center:grad": "grad", "center:groups": "groups", "center:monthly": "monthly" };
-  const DEFAULT_AUTO = new Set(["w1", "w2", "m1", "m2", "m8", "q2", "q3", "q6", "f1", "f2", "f4", "f5"]);   // بنود جمع البيانات؛ والمراجعة والتواصل يدوية
+  const DEFAULT_AUTO = new Set(["w1", "w2", "m1", "m2", "m8", "q2", "q3", "q6", "a1", "a2", "a3", "f1", "f2", "f4", "f5"]);   // بنود جمع البيانات؛ والمراجعة والتواصل يدوية
   const guide = () => {
     const s = store.get();
     s.reportGuide = s.reportGuide || {};
@@ -83,7 +100,7 @@
     g.checks = g.checks || {}; g.extra = g.extra || {}; g.hidden = g.hidden || [];
     g.auto = g.auto || {}; g.autoLog = g.autoLog || {}; g.autoRuns = g.autoRuns || {};
     g.autoSchedule = Object.assign({ on: false, hour: 8 }, g.autoSchedule || {});
-    g.due = Object.assign({ weekDay: 4, monthPlus: 3, quarterPlus: 7, finalDate: "" }, g.due || {});
+    g.due = Object.assign({ weekDay: 4, monthPlus: 3, quarterPlus: 7, finalDate: "", achType: "monthly" }, g.due || {});
     return g;
   };
   const save = () => { if (store.save) store.save(); };
@@ -101,6 +118,10 @@
   /* الفترة الحالية لكل تقرير وموعد تسليمه: التقرير «الحالي» هو أقرب تقرير لم يمضِ موعده */
   function period(k, today) {
     const g = guide(), t = atNoon(today || new Date());
+    if (k === "achieve") {   // تقرير الإنجازات: بدورية تختارها (أسبوعي/شهري/ربعي) وبمواعيد ذلك التقرير
+      const base = period(["weekly", "monthly", "quarterly"].includes(g.due.achType) ? g.due.achType : "monthly", today);
+      return Object.assign({}, base, { label: "إنجازات " + base.label.replace(/^شهر /, "شهر ") });
+    }
     if (k === "weekly") {
       const wd = Number(g.due.weekDay), due = addDays(t, (wd - t.getDay() + 7) % 7);
       return { key: iso(due), due, start: addDays(due, -5), end: due, label: "الأسبوع " + fmtD(addDays(due, -5)) + " – " + fmtD(due) };
@@ -241,6 +262,7 @@
           <label class="cc-field"><span>التقرير الأسبوعي يُسلَّم يوم</span><select data-rg-due="weekDay">${WD.map((n, i) => `<option value="${i}" ${Number(g.due.weekDay) === i ? "selected" : ""}>${n}</option>`).join("")}</select></label>
           <label class="cc-field"><span>الشهري: بعد نهاية الشهر بـ (أيام)</span><input type="number" min="0" max="30" data-rg-due="monthPlus" value="${esc(g.due.monthPlus)}"></label>
           <label class="cc-field"><span>الربعي: بعد نهاية الربع بـ (أيام)</span><input type="number" min="0" max="60" data-rg-due="quarterPlus" value="${esc(g.due.quarterPlus)}"></label>
+          <label class="cc-field"><span>تقرير الإنجازات يُعدّ كل</span><select data-rg-due="achType">${[["weekly", "أسبوع (مع الأسبوعي)"], ["monthly", "شهر (مع الشهري)"], ["quarterly", "ربع سنة (مع الربعي)"]].map(([v, n]) => `<option value="${v}" ${g.due.achType === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
           <label class="cc-field"><span>موعد تسليم التقرير الشامل</span><input type="date" data-rg-due="finalDate" value="${esc(g.due.finalDate)}"></label>
         </div>
         <fieldset class="cc-fs rg-sched"><legend>🤖 الجمع التلقائي في موعد</legend>
