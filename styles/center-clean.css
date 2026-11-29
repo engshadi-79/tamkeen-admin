@@ -210,3 +210,18 @@ html:root:root:root .cc-modes button.cc-tool.on small { color: rgba(255, 255, 25
   html:root:root:root .cc-curbar .btn { width: 100%; justify-content: center; }
   .cc-curbar-t span { white-space: normal; }
 }
+
+/* ===== اقتراحات بالأرقام (مطابقة التوقيعات) ===== */
+.cc-sigdig .cc-dig-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--card); }
+.cc-dig-read { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.cc-dig-read b { font-size: 1rem; }
+.cc-dig-read small { color: var(--muted); }
+.cc-dig-c { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(150px, 1fr) minmax(170px, 1fr) auto; gap: 6px 14px; align-items: center; padding: 6px 4px; border-radius: 8px; }
+.cc-dig-c:hover { background: rgba(15, 118, 110, .05); }
+.cc-dig-who { display: grid; gap: 1px; min-width: 0; }
+.cc-dig-who small { color: var(--muted); }
+.cc-dig-num code { font-size: .95rem; letter-spacing: .04em; color: var(--muted); }
+.cc-dig-num code b { color: var(--ink); background: rgba(15, 118, 110, .14); border-radius: 3px; padding: 0 1px; }
+.cc-dig-n { display: inline-block; margin-inline-start: 4px; font-size: .72rem; font-weight: 700; color: #0f766e; }
+.cc-dig-act { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 760px) { .cc-dig-c { grid-template-columns: 1fr; } }

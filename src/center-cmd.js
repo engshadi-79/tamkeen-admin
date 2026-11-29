@@ -2653,6 +2653,7 @@
       ${box3("s3-miss", "٢. المتبقون الذين لم يوقّعوا", 0, true, ["الاسم", "رقم الهوية", "الجوال", "المجموعة", "السبب"], t2, "✓ كل المسجلين وقّعوا.")}
       ${box3("s3-unk", "٣. أسماء من الأوراق لم تُعرف", 0, true, ["الاسم المقروء", "رقم الهوية", "الجوال", "المسار", "المجموعة", "كيف عُرف مكانه", "التوقيع", "الورقة", "نتيجة البحث في النظام"], t3, "✓ كل الأسماء المقروءة عُرفت.", sigRetrackBar(unk))}
       ${review.length ? `<p class="cc-note">منهم <b>${ui.fmt(review.length)}</b> «يحتاج مراجعة» في الجدول الأول: أكّدهم أو ارفضهم من «التفاصيل والأدوات» أدناه.</p>` : ""}
+      ${sigDigitBox(unk)}
       ${sigDupBox(o.dups || [])}
       <div class="cc-stats"><button type="button" class="btn secondary small" data-cc="export-sig">تنزيل Excel</button></div></div>`;
     return `<section class="cc-results"><h3 class="cc-results-title"><span class="cv-step-tag">٣</span> ${multi ? "النموذج: " + FM + " <small>(" + ui.fmt(o.found.length) + " اسماً مقروءاً)</small>" : "نتيجة المطابقة"}</h3>
@@ -3157,6 +3158,57 @@
     finally { state.busy = false; render(); refreshStatus(); }
   }
   /* عدة نماذج: جدول واحد لكل الطلاب بعمود لكل نموذج (وقّع أم لا)، وجدول واحد يجمع الأسماء غير المعروفة من كل النماذج */
+  /* ===== اقتراحات بالأرقام: اسم لم يُعرف يوافق مسجّلاً في ٥ أرقام صحيحة فأكثر من الهوية أو الجوال — والقرار لك =====
+     الهوية: أكثر الطرق توافقاً (محاذاة من اليمين أو من اليسار لرقم ناقص، أو أطول جزء متصل). الجوال: آخر ٧ أرقام فقط
+     (البادئة 059/056 مشتركة بين الجميع فتصنع توافقاً كاذباً). «هو نفسه» يربطه بالمسجّل في كل النماذج، و«ليس هو» يُخفي الاقتراح. */
+  const SIG_DIG_MIN = 5;
+  function digitAgree(a, b) {
+    a = String(a || ""); b = String(b || "");
+    if (a.length < SIG_DIG_MIN || b.length < SIG_DIG_MIN) return { n: 0, mark: esc(b) };
+    const pos = (fromRight) => { const m = new Set(); for (let i = 0; i < b.length; i++) { const j = fromRight ? a.length - (b.length - i) : i; if (j >= 0 && j < a.length && a[j] === b[i]) m.add(i); } return m; };
+    let best = 0, at = -1;
+    for (let i = 0; i < b.length; i++) for (let j = 0; j < a.length; j++) { let k = 0; while (i + k < b.length && j + k < a.length && b[i + k] === a[j + k]) k++; if (k > best) { best = k; at = i; } }
+    const run = new Set(); for (let k = 0; k < best; k++) run.add(at + k);
+    const m = [pos(true), pos(false), run].sort((x, y) => y.size - x.size)[0];
+    return { n: m.size, mark: [...b].map((ch, i) => (m.has(i) ? "<b>" + ch + "</b>" : ch)).join("") };
+  }
+  const phTail = (p) => phoneNorm(p).slice(-7);
+  function sigDigitCands(f) {
+    const c = state.sig, blocks = sigBlockGet(), U = App.ccUtil, fid = digits(f.nid), fph = phTail(f.phone);
+    if (fid.length < SIG_DIG_MIN && fph.length < SIG_DIG_MIN) return [];
+    return (c.reg || []).map((r) => {
+      if (blocks[sigAk(f.name) + "|" + r.key]) return null;
+      const ia = digitAgree(fid, digits(r.id)), pa = digitAgree(fph, phTail(r.phone));
+      if (ia.n < SIG_DIG_MIN && pa.n < SIG_DIG_MIN) return null;
+      const rp = phoneNorm(r.phone);
+      return { r, ia, pa, phMark: esc(rp.slice(0, Math.max(0, rp.length - 7))) + pa.mark, sc: ia.n + pa.n + 3 * U.nameScore(r.name, f.name) };
+    }).filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 4);
+  }
+  function sigDigitBox(list) {
+    const seen = new Set(), items = [];
+    (list || []).forEach((f) => { const k = sigAk(f.name) + "|" + digits(f.nid); if (seen.has(k)) return; seen.add(k); const cands = sigDigitCands(f); if (cands.length) items.push({ f, cands }); });
+    if (!items.length) return "";
+    const n = (x) => `<small class="cc-dig-n">${ui.fmt(x)} أرقام</small>`;
+    return `<article class="cc-res cc-sigdig"><header class="cc-res-h"><div class="cc-res-t"><h4>🔢 اقتراحات بالأرقام — ٥ أرقام صحيحة فأكثر</h4><span class="cc-badge">${ui.fmt(items.length)}</span></div></header>
+      <p class="cc-note">اسمٌ لم يُعرف يوافق مسجّلاً في ٥ أرقام فأكثر من الهوية أو من آخر ٧ أرقام في الجوال. الأرقام المتطابقة <b>بالخط العريض</b>. قرّر أنت: «هو نفسه» يربطه به (وبنسخه في النماذج الأخرى)، و«ليس هو» يُخفي الاقتراح.</p>
+      ${items.map(({ f, cands }) => `<div class="cc-dig-item"><div class="cc-dig-read"><b>${esc(f.name || "(بلا اسم)")}</b><span>الهوية المقروءة: <code dir="ltr">${esc(f.nid || "—")}</code></span><span>الجوال المقروء: <code dir="ltr">${esc(f.phone || "—")}</code></span><small>${esc(sigShort(f.file))}</small></div>
+        ${cands.map((x) => `<div class="cc-dig-c"><div class="cc-dig-who"><b>${esc(x.r.name)}</b><small>${esc([grpCode(x.r.group) || x.r.group, pledgeTrackOf(x.r.course)].filter(Boolean).join(" · "))}</small></div>
+          <span class="cc-dig-num">الهوية <code dir="ltr">${x.ia.mark || "—"}</code> ${x.ia.n >= SIG_DIG_MIN ? n(x.ia.n) : ""}</span><span class="cc-dig-num">الجوال <code dir="ltr">${x.phMark || "—"}</code> ${x.pa.n >= SIG_DIG_MIN ? n(x.pa.n) : ""}</span>
+          <span class="cc-dig-act"><button type="button" class="btn navy small" data-cc="sig-dig-ok" data-f="${esc(f.id)}" data-k="${esc(x.r.key)}">✓ هو نفسه</button><button type="button" class="btn secondary small" data-cc="sig-dig-no" data-f="${esc(f.id)}" data-k="${esc(x.r.key)}">✕ ليس هو</button></span></div>`).join("")}</div>`).join("")}</article>`;
+  }
+  function sigDigitDecide(fid, regKey, yes) {
+    const c = state.sig, f = (c.rows || []).find((r) => r.id === fid), rg = (c.reg || []).find((r) => r.key === regKey);
+    if (!f || !rg) return;
+    const k = sigAk(f.name) + "|" + digits(f.nid), same = (c.rows || []).filter((r) => r.keep !== false && sigAk(r.name) + "|" + digits(r.nid) === k);
+    if (yes) {
+      c.manual = c.manual || {};
+      const single = sigForms().length <= 1;
+      same.forEach((r) => { c.manual[sigFormOf(r) + "|" + regKey] = r.id; if (single) c.manual["|" + regKey] = r.id; });
+      sigLearnAdd(f.name, rg);
+      ui.toast("رُبط «" + f.name + "» بـ«" + rg.name + "»");
+    } else { sigLearnBlock(f.name, rg); ui.toast("لن يُقترح هذا المسجّل لهذا الاسم مرة أخرى"); }
+    sigSaveSoon(); render();
+  }
   /* القراءات المكررة لطلاب عُرفوا: مطويّة تحت غير المعروفين، ليُرى أن الاسم لم يضع بل قُرئ مرتين */
   function sigDupBox(list) {
     const seen = new Set(), rows = [];
@@ -3190,6 +3242,7 @@
       <div class="cc-sig-simple">
       ${box("sm-all", "١. كل الطلاب في النماذج", false, heads, rows, "لا مسجلين.", `<div class="cc-stats"><span class="cc-stat ok"><b>${ui.fmt(full)}</b> وقّع ${forms.length === 2 ? "النموذجين" : "كل النماذج"}</span><span class="cc-stat bad"><b>${ui.fmt(lack)}</b> ينقصه نموذج أو أكثر</span>${m.rows.length - full - lack ? `<span class="cc-stat"><b>${ui.fmt(m.rows.length - full - lack)}</b> يحتاج مراجعة</span>` : ""}</div>`)}
       ${box("sm-unk", "٢. أسماء من الأوراق لم تُعرف (كل النماذج)", true, ["الاسم المقروء", "رقم الهوية", "الجوال", "المسار", "المجموعة", "كيف عُرف مكانه", "النماذج", "التوقيع", "الورقة", "نتيجة البحث في النظام"], uRows, "✓ كل الأسماء المقروءة عُرفت.", sigRetrackBar(uVals.map((e) => e.f)))}
+      ${sigDigitBox(uVals.map((e) => e.f))}
       ${sigDupBox(forms.flatMap((fm) => ((sigCompute(fm) || {}).dups || [])))}
       <div class="cc-stats"><button type="button" class="btn secondary small" data-cc="export-sig">تنزيل Excel</button></div></div></section>`;
   }
@@ -5152,6 +5205,7 @@
         } else if (act === "sig-namesearch") { return runSigNameSearch();
         } else if (act === "sig-lookup") { return runSigLookup();
         } else if (act === "sig-findall") { return runSigFindAll();
+        } else if (act === "sig-dig-ok" || act === "sig-dig-no") { return sigDigitDecide(b.dataset.f, b.dataset.k, act === "sig-dig-ok");
         } else if (act === "sig-xl-add") { return sigXlAdd();
         } else if (act === "sig-xl-clear") { state.sig.xl = null; state.sig.xlErr = ""; return render();
         } else if (act === "sig-rm") { state.sig.files.splice(Number(b.dataset.i), 1); return render();
@@ -5598,7 +5652,7 @@
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
     _att: { sel: () => selOf("att-0"), blocks: () => cancelBlocks(), log: () => state.cancelLog, hist: () => state.attHist, extLoad, kvPut, histKeys: [LOG_K, HIST_K] },
     _snap: { get: () => snapData, load: snapLoad, clear: snapClear, flush: () => { snapRefs = []; snapMaybeSave(); } },
-    _sig: { pendingLookups: () => sigPendingLookups(), lookupText: (f) => sigLookupText(f), where: (f) => sigWhere(f, sigSheetCtx()), compute: (f) => sigCompute(f), unknownAll: sigUnknownAll, retrackPlan: sigRetrackPlan, trackOf: sigTrackOf, candScore: sigCandScore, digitQueries: sigDigitQueries, learn: { get: sigLearnGet, add: sigLearnAdd, block: sigLearnBlock, clear: sigLearnClear }, save: sigSaveNow, load: sigLoad, clear: sigClear, key: sigFileKey, forms: sigForms, sheets: sigSheets }, pledgeBlocks: (m) => pledgeBlocks(m), missingReport: missingReportFor, tableRows: (k) => (tblData[k] ? { heads: tblData[k].heads, rows: tblRows(k) } : null), init, render, state, buildRegister, toOption, execute: executeCommand, localIntent, expand: expandResult, fmtSheet };
+    _sig: { digitCands: (f) => sigDigitCands(f), digitAgree, pendingLookups: () => sigPendingLookups(), lookupText: (f) => sigLookupText(f), where: (f) => sigWhere(f, sigSheetCtx()), compute: (f) => sigCompute(f), unknownAll: sigUnknownAll, retrackPlan: sigRetrackPlan, trackOf: sigTrackOf, candScore: sigCandScore, digitQueries: sigDigitQueries, learn: { get: sigLearnGet, add: sigLearnAdd, block: sigLearnBlock, clear: sigLearnClear }, save: sigSaveNow, load: sigLoad, clear: sigClear, key: sigFileKey, forms: sigForms, sheets: sigSheets }, pledgeBlocks: (m) => pledgeBlocks(m), missingReport: missingReportFor, tableRows: (k) => (tblData[k] ? { heads: tblData[k].heads, rows: tblRows(k) } : null), init, render, state, buildRegister, toOption, execute: executeCommand, localIntent, expand: expandResult, fmtSheet };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })(window.App = window.App || {});

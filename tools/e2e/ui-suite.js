@@ -1268,6 +1268,29 @@ async function suite() {
       ok("الورقة نفسها مرفوعة مرتين: القراءة الثانية «مكررة» لا «غير معروفة»، والرقمان القريبان يُطابقان خالد", od.orphans.length === 0 && od.dups.length === 1 && od.dups[0].reg.key === "R1" && od.items.find((x) => x.reg.key === "R2").found && od.items.find((x) => x.reg.key === "R2").found.id === "d:2", JSON.stringify({ orphans: od.orphans.map((f) => f.id), dups: od.dups.map((d) => d.f.id + ">" + d.reg.key) }));
       S.rows = keepRows;
     }
+    {   // اقتراحات بالأرقام: ٥ أرقام صحيحة فأكثر في الهوية أو الجوال، والقرار للمستخدم
+      const keepRows = S.rows, keepMode = c.state.mode;
+      S.rows = [row("g:0", "اسم مختلف كلياً", "403700026", ""), row("g:1", "اسم آخر بعيد", "", "0590000478")];
+      S.manual = {}; S.lookups = {}; S.nameHits = {};
+      const SG = App.centerCmd._sig;
+      const da = SG.digitAgree("403700026", "403734726");
+      ok("توافق الأرقام: 6 أرقام في مواضعها، والمتطابقة بالخط العريض", da.n === 6 && da.mark === "<b>4</b><b>0</b><b>3</b><b>7</b>347<b>2</b><b>6</b>", JSON.stringify(da));
+      const cg = SG.digitCands(S.rows[0]);
+      ok("اسم لم يُعرف وهويته توافق مسجّلاً في 6 أرقام: يُقترح (أحمد) وحده", cg.length === 1 && cg[0].r.key === "R1" && cg[0].ia.n === 6, JSON.stringify(cg.map((x) => x.r.key + ":" + x.ia.n + "/" + x.pa.n)));
+      ok("الجوال يُقارن بآخر 7 أرقام فقط (البادئة لا تصنع توافقاً)", SG.digitCands(S.rows[1]).every((x) => x.pa.n >= 5) && SG.digitCands({ name: "س", nid: "", phone: "0599999999" }).length === 0, JSON.stringify(SG.digitCands(S.rows[1]).map((x) => x.r.key + ":" + x.pa.n)));
+      c.state.mode = "sign"; c.render();
+      const box = b.querySelector(".cc-sigdig");
+      ok("بطاقة «اقتراحات بالأرقام» تحت غير المعروفين بزرَّي «هو نفسه» و«ليس هو»", !!box && !!box.querySelector('[data-cc="sig-dig-ok"][data-k="R1"]') && !!box.querySelector('[data-cc="sig-dig-no"]') && /<b>4<\/b>/.test(box.innerHTML), box && box.textContent.slice(0, 120));
+      box.querySelector('[data-cc="sig-dig-ok"][data-k="R1"]').click(); await wait(120);
+      const og = SG.compute();
+      ok("«هو نفسه»: رُبط بالمسجّل وخرج من غير المعروفين", (og.items.find((x) => x.reg.key === "R1").found || {}).id === "g:0" && !og.orphans.some((f) => f.id === "g:0"), JSON.stringify({ r1: (og.items.find((x) => x.reg.key === "R1").found || {}).id, orphans: og.orphans.map((f) => f.id) }));
+      const keyNo = (SG.digitCands(S.rows[1])[0] || {}).r;
+      if (keyNo) { c.render(); b.querySelector('.cc-sigdig [data-cc="sig-dig-no"][data-f="g:1"]').click(); await wait(120); }
+      ok("«ليس هو»: يختفي الاقتراح ولا يعود", !keyNo || !SG.digitCands(S.rows[1]).some((x) => x.r.key === keyNo.key), keyNo ? keyNo.key : "none");
+      App.centerCmd._sig.learn && App.centerCmd._sig.learn.clear && App.centerCmd._sig.learn.clear();
+      try { localStorage.removeItem("tamkeen:sig-block"); localStorage.removeItem("tamkeen:sig-learn"); } catch (e) { /* */ }
+      S.rows = keepRows; S.manual = {}; c.state.mode = keepMode; c.render();
+    }
     {   // العرض المبسّط: ثلاثة جداول فقط ظاهرة، والباقي مطويّ
       S.rows.push(row("a:3", "اسم غير معروف تماماً", "", ""));
       const keepMode = c.state.mode; c.state.mode = "sign"; c.render();
