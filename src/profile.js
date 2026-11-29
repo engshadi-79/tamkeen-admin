@@ -15,6 +15,7 @@
     const u = user();
     if (!u) return true;
     if (view === "admin") return !!u.admin;
+    if (view === "reportsguide") return true;   // دليل عمل للجميع
     if (u.admin) return true;
     const list = u.views || [];
     // «أوامر نظام المركز» كانت تبويباً في صفحة التحويل؛ فصلاحيتها صلاحية صفحة التحويل نفسها (حسابات قائمة لا تفقدها)
