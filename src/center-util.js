@@ -282,6 +282,13 @@
       const i = registered.findIndex((r, k) => !ri.has(k) && ((fid.length >= 9 && phOf(r) && fid.slice(-9) === phOf(r)) || (fph.length >= 8 && idOf(r) && digits(fph) === idOf(r))));
       if (i >= 0) take(i, j, 1, true, "swap", false);
     });
+    // 3.5) الرقمان كلاهما قريبان (هوية وجوال، كلٌّ بفرق خانة أو بتبادل خانتين متجاورتين) — دليلان مستقلان يكفيان ولو أخطأت قراءة الاسم
+    found.forEach((f, j) => {
+      if (fj.has(j)) return;
+      const fi = idOf(f), fp = phOf(f); if (!fi || !fp) return;
+      const cand = registered.map((r, i) => i).filter((i) => !ri.has(i) && idOf(registered[i]) && phOf(registered[i]) && digitDist(fi, idOf(registered[i])) <= 1 && digitDist(fp, phOf(registered[i])) <= 1);
+      if (cand.length === 1) take(cand[0], j, 0.95, true, "id~phone~", false);
+    });
     // 4) فرق خانة واحدة (خطأ قراءة) — مرشح وحيد فقط، والاسم يؤكّد (أو لا اسم مقروء)
     [["id~", idOf], ["phone~", phOf]].forEach(([by, key]) => {
       found.forEach((f, j) => {
