@@ -5689,6 +5689,25 @@
   /* صيغة التقرير الرسمي للنافذة العامة: النتيجة الظاهرة في «استبيانات وتعهدات» فقط */
   const missingReportFor = (contact, opts) => { const o = state.mis.out; return o ? waMissingReport(o, contact || null, opts) : ""; };
   sigLoad();   // جلسة التوقيعات المحفوظة تُستعاد عند فتح الأداة
+  /* ===== جمع بيانات التقارير (من «مراحل التقارير»): تشغيل أداة بفترة التقرير وانتظار انتهائها =====
+     يمرّ بالممرّ نفسه (وكيل الإضافة وحارس الضغطة)، والنتيجة تُحفظ على الجهاز كأي تشغيل بيدك فتجدها حين تفتح الأداة. */
+  const AUTO_RUN = {
+    attend: (p) => { if (p.from) { state.att.from = p.from; state.att.to = p.to; } return runAttend(); },
+    missing: () => { state.mis.kind = "all"; state.mis.picks = []; return runMissing(); },
+    gaps: () => runGaps(),
+    impact: (p) => { if (p.from) { state.imp.from = p.from; state.imp.to = p.to; } return runImpact(); },
+    grad: (p) => { if (p.from) { state.grad.from = p.from; state.grad.to = p.to; } return runGrad(); },
+    groups: () => runGroups(),
+    monthly: (p) => { if (p.month) state.monthly.month = p.month; return runMonthly(); },
+  };
+  async function autoGather(mode, p) {
+    const f = AUTO_RUN[mode]; if (!f) throw new Error("لا جمع تلقائي لهذه الأداة");
+    if (state.busy) throw new Error("أداة أخرى تعمل الآن؛ أعد المحاولة بعد انتهائها");
+    state.resultError = "";
+    await f(p || {});
+    if (state.resultError) { const m = state.resultError; throw new Error(m); }
+    return true;
+  }
   /* للوحة الرئيسية: أرقام آخر قراءة حضور (المعروضة أو المحفوظة على الجهاز) بلا أسماء */
   function attBrief() {
     const o = state.att.out || (snapData && snapData.data && snapData.data.att);
@@ -5696,7 +5715,7 @@
     const thr = Number(state.att.thr || 3), c = (e) => e.absent + (state.att.excused ? e.excused : 0);
     return { flagged: o.students.filter((e) => c(e) > thr).length, near: o.students.filter((e) => c(e) === thr).length, students: o.students.length, from: o.from, to: o.to, ago: agoText(o.at) };
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },

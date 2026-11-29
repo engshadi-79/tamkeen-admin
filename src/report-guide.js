@@ -73,11 +73,16 @@
         { id: "f12", t: "أرسله للجهة المانحة وسجّله في الصادر", tool: "registry" }] }] },
   ];
 
+  /* ما يستطيع النظام جمعه بنفسه: أدوات قراءة من نظام المركز تُشغَّل بفترة التقرير. «تنفيذ في النظام» كتابة فلا تُجمع أبداً */
+  const AUTO_TOOLS = { "center:attend": "attend", "center:missing": "missing", "center:gaps": "gaps", "center:impact": "impact", "center:grad": "grad", "center:groups": "groups", "center:monthly": "monthly" };
+  const DEFAULT_AUTO = new Set(["w1", "w2", "m1", "m2", "m8", "q2", "q3", "q6", "f1", "f2", "f4", "f5"]);   // بنود جمع البيانات؛ والمراجعة والتواصل يدوية
   const guide = () => {
     const s = store.get();
     s.reportGuide = s.reportGuide || {};
     const g = s.reportGuide;
     g.checks = g.checks || {}; g.extra = g.extra || {}; g.hidden = g.hidden || [];
+    g.auto = g.auto || {}; g.autoLog = g.autoLog || {}; g.autoRuns = g.autoRuns || {};
+    g.autoSchedule = Object.assign({ on: false, hour: 8 }, g.autoSchedule || {});
     g.due = Object.assign({ weekDay: 4, monthPlus: 3, quarterPlus: 7, finalDate: "" }, g.due || {});
     return g;
   };
@@ -98,21 +103,21 @@
     const g = guide(), t = atNoon(today || new Date());
     if (k === "weekly") {
       const wd = Number(g.due.weekDay), due = addDays(t, (wd - t.getDay() + 7) % 7);
-      return { key: iso(due), due, start: addDays(due, -5), label: "الأسبوع " + fmtD(addDays(due, -5)) + " – " + fmtD(due) };
+      return { key: iso(due), due, start: addDays(due, -5), end: due, label: "الأسبوع " + fmtD(addDays(due, -5)) + " – " + fmtD(due) };
     }
     if (k === "monthly") {
       const plus = Number(g.due.monthPlus);
       const endOf = (y, m) => new Date(y, m + 1, 0, 12);
       let y = t.getFullYear(), m = t.getMonth() - 1; if (m < 0) { m = 11; y--; }
       if (t > addDays(endOf(y, m), plus)) { y = t.getFullYear(); m = t.getMonth(); }
-      return { key: y + "-" + String(m + 1).padStart(2, "0"), due: addDays(endOf(y, m), plus), start: new Date(y, m, 1, 12), label: "شهر " + MONTHS[m] + " " + y };
+      return { key: y + "-" + String(m + 1).padStart(2, "0"), due: addDays(endOf(y, m), plus), start: new Date(y, m, 1, 12), end: endOf(y, m), label: "شهر " + MONTHS[m] + " " + y };
     }
     if (k === "quarterly") {
       const plus = Number(g.due.quarterPlus);
       const qEnd = (y, q) => new Date(y, q * 3 + 3, 0, 12);
       let y = t.getFullYear(), q = Math.floor(t.getMonth() / 3) - 1; if (q < 0) { q = 3; y--; }
       if (t > addDays(qEnd(y, q), plus)) { y = t.getFullYear(); q = Math.floor(t.getMonth() / 3); }
-      return { key: y + "-Q" + (q + 1), due: addDays(qEnd(y, q), plus), start: new Date(y, q * 3, 1, 12), label: "الربع " + ["الأول", "الثاني", "الثالث", "الرابع"][q] + " " + y + " (" + MONTHS[q * 3] + " – " + MONTHS[q * 3 + 2] + ")" };
+      return { key: y + "-Q" + (q + 1), due: addDays(qEnd(y, q), plus), start: new Date(y, q * 3, 1, 12), end: qEnd(y, q), label: "الربع " + ["الأول", "الثاني", "الثالث", "الرابع"][q] + " " + y + " (" + MONTHS[q * 3] + " – " + MONTHS[q * 3 + 2] + ")" };
     }
     const due = fromIso(g.due.finalDate);
     return { key: "final", due, start: null, label: due ? "نهاية المشروع — التسليم " + fmtD(due) + " " + due.getFullYear() : "حدّد موعد تسليم التقرير الشامل" };
@@ -124,6 +129,64 @@
     return r.stages.map((s, i) => ({ t: s.t, at: s.at, items: s.items.filter((x) => !g.hidden.includes(x.id)).concat(((g.extra[r.k] || {})[i] || [])) }));
   }
   const ck = (r, p, id) => r.k + "|" + p.key + "|" + id;
+
+  /* ===== يجمعه النظام أم يدوي؟ لكل بند قادر (أداة قراءة) اختيارك، وافتراضياً بنود جمع البيانات ===== */
+  const canAuto = (x) => !!AUTO_TOOLS[x.tool];
+  const isAuto = (x) => canAuto(x) && (guide().auto[x.id] !== undefined ? !!guide().auto[x.id] : DEFAULT_AUTO.has(x.id));
+  const autoItems = (r) => stagesOf(r).flatMap((s) => s.items).filter(isAuto);
+  let running = "", runMsg = "";
+  /* بارامترات الفترة للأدوات: من بداية الفترة إلى نهايتها (أو اليوم إن لم تنتهِ)، والشهر للتقرير الشهري */
+  function paramsOf(r, p) {
+    if (!p.start) return {};
+    const t = atNoon(new Date()), to = p.end && p.end < t ? p.end : t;
+    return { from: iso(p.start), to: iso(to), month: r.k === "monthly" ? p.key : iso(to).slice(0, 7) };
+  }
+  /* يشغّل أدوات البنود «يجمعه النظام» واحدة بعد أخرى (الأداة المكررة مرة واحدة)، ويؤشّر ما نجح ويسجّل ما تعذّر */
+  async function gather(k, viaSchedule) {
+    const r = DEF.find((x) => x.k === k), cc = App.centerCmd;
+    if (!r || running) return;
+    if (!cc || !cc.autoGather) return ui.toast("أوامر نظام المركز غير محمّلة");
+    if (!(App.centerAgent && App.centerAgent.isReady())) { if (!viaSchedule) ui.toast("إضافة «وكيل تمكين» غير متصلة: افتح نظام المركز وسجّل دخولك ثم أعد المحاولة"); return; }
+    const g = guide(), p = period(k), items = autoItems(r), modes = [...new Set(items.map((x) => AUTO_TOOLS[x.tool]))];
+    if (!modes.length) return ui.toast("لا بنود «يجمعه النظام» في هذا التقرير");
+    running = k; let ok = 0;
+    const TL = { attend: "الحضور والغياب", missing: "الاستبيانات والتعهد", gaps: "البيانات الناقصة", impact: "قياس الأثر", grad: "جاهزية التخرج", groups: "المجموعات والمدربون", monthly: "تقرير الشهر" };
+    try {
+      for (let i = 0; i < modes.length; i++) {
+        const m = modes[i]; runMsg = "جارٍ جمع " + TL[m] + " (" + (i + 1) + " من " + modes.length + ")…"; render();
+        let err = "";
+        try {
+          const step = () => cc.autoGather(m, paramsOf(r, p));
+          await (viaSchedule ? App.centerAgent.scheduled(step) : step());
+          ok++;
+        } catch (e) { err = (e && e.message) || String(e); }
+        const at = new Date().toISOString();
+        items.filter((x) => AUTO_TOOLS[x.tool] === m).forEach((x) => { const key = ck(r, p, x.id); g.autoLog[key] = { at, ok: !err, err: err.slice(0, 160), by: viaSchedule ? "schedule" : "click" }; if (!err) g.checks[key] = g.checks[key] || at; });
+        save();
+        if (/الإضافة|الجلسة|وكيل|سجّل دخولك/.test(err)) break;   // لا جدوى من بقية الخطوات بلا اتصال
+      }
+    } finally { running = ""; runMsg = ""; }
+    g.autoRuns[k + "|" + p.key] = { at: new Date().toISOString(), by: viaSchedule ? "schedule" : "click", ok, of: modes.length };
+    save(); render();
+    ui.toast((viaSchedule ? "جمع تلقائي — " : "") + r.t + ": جُمع " + ok + " من " + modes.length + (ok < modes.length ? " (راجع ما تعذّر)" : " ✓"));
+  }
+  /* الجمع في موعد: كل 5 دقائق يفحص — مفعَّل؟ بعد الساعة المحددة؟ الإضافة متصلة ولا أداة تعمل؟ — ثم أول تقرير بدأت مرحلة
+     «جمع البيانات» لفترته ولم يُجمع لها بعد، تقرير واحد في كل فحص. تُسجَّل الفترة قبل البدء حتى لا يكررها جهاز آخر. */
+  function tick() {
+    const g = guide(), now = new Date();
+    if (!g.autoSchedule.on || running || now.getHours() < Number(g.autoSchedule.hour)) return;
+    if (!(App.centerAgent && App.centerAgent.isReady()) || !App.centerCmd || (App.centerCmd.busy && App.centerCmd.busy())) return;
+    for (const r of DEF) {
+      const s = state(r), first = s.stages[0];
+      if (!s.p.due || !first || !first.startAt || now < first.startAt || atNoon(now) > s.p.due) continue;
+      if (g.autoRuns[r.k + "|" + s.p.key] || !autoItems(r).length) continue;
+      g.autoRuns[r.k + "|" + s.p.key] = { at: now.toISOString(), by: "schedule", ok: 0, of: 0, started: true }; save();
+      gather(r.k, true);
+      return;
+    }
+  }
+  let booted = false;
+  function boot() { if (booted) return; booted = true; setTimeout(tick, 30000); setInterval(tick, 5 * 60000); }
   function state(r, today) {
     const p = period(r.k, today), g = guide(), t = atNoon(today || new Date());
     const stages = stagesOf(r).map((s) => {
@@ -138,6 +201,7 @@
 
   const TOOL_L = { "center:attend": "الحضور والغياب", "center:missing": "استبيانات وتعهدات", "center:sign": "مطابقة التوقيعات", "center:gaps": "بيانات ناقصة", "center:write": "تنفيذ في النظام", "center:monthly": "تقرير الشهر", "center:impact": "قياس الأثر", "center:grad": "جاهزية التخرج", "center:groups": "المجموعات والمدربون", registry: "الوارد والصادر", letters: "المراسلات", inventory: "جرد المسارات", converter: "المحوّل" };
   const leftText = (n) => (n == null ? "بلا موعد" : n < 0 ? "متأخر " + ui.fmt(-n) + " يوماً" : n === 0 ? "يُسلَّم اليوم" : n === 1 ? "يُسلَّم غداً" : "باقٍ " + ui.fmt(n) + " أيام");
+  const whenText = (at) => { const d = new Date(at); return isNaN(d) ? "" : d.toLocaleString("ar", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
   const tone = (n, pct) => (pct === 100 ? "ok" : n == null ? "idle" : n < 0 ? "bad" : n <= 2 ? "warn" : "info");
   const ST_L = { done: "✓ أُنجزت", now: "الآن", late: "متأخرة", soon: "لاحقاً", idle: "—" };
 
@@ -159,9 +223,13 @@
           <span class="rg-h"><b>${esc(r.t)}</b><small>${esc(r.sub)}</small></span>
           <span class="rg-meta"><span class="rg-pill rg-${tone(s.left, pct)}">${esc(pct === 100 ? "مكتمل ✓" : leftText(s.left))}</span><small>${esc(s.p.label)}${s.p.due ? " · التسليم " + esc(fmtD(s.p.due)) : ""}</small><span class="rg-bar"><i style="width:${pct}%"></i></span><small>${ui.fmt(s.done)} من ${ui.fmt(s.total)}</small></span></summary>
         ${r.k === "final" && !s.p.due ? `<p class="cc-alert warn">حدّد موعد تسليم التقرير الشامل من «مواعيد التسليم» أعلاه لتظهر مواعيد مراحله.</p>` : ""}
+        ${((n, last) => (n ? `<div class="rg-gather"><button type="button" class="btn navy small" data-rg-gather="${r.k}" ${running ? "disabled" : ""}><span class="material-symbols-outlined btn-ico" aria-hidden="true">bolt</span>اجمع بيانات هذا التقرير الآن (${ui.fmt(n)} ${n === 1 ? "أداة" : "أدوات"})</button>
+          <span class="cc-note">${running === r.k ? "⏳ " + esc(runMsg) : last ? "آخر جمع لهذه الفترة: " + esc(whenText(last.at)) + (last.by === "schedule" ? " (تلقائي)" : "") + (last.of ? " — " + ui.fmt(last.ok) + " من " + ui.fmt(last.of) : "") : "يشغّل بنود «🤖 يجمعه النظام» بفترة هذا التقرير، ويؤشّر ما نجح. قراءة فقط من نظام المركز."}</span></div>` : ""))(new Set(autoItems(r).map((x) => AUTO_TOOLS[x.tool])).size, g.autoRuns[r.k + "|" + s.p.key])}
         <ol class="rg-stages">${s.stages.map((st, i) => `<li class="rg-stage rg-st-${st.st}"><div class="rg-stage-h"><b>${ui.fmt(i + 1)}. ${esc(st.t)}</b><span class="rg-st">${ST_L[st.st]}</span><small>${st.startAt ? (st.at ? "تبدأ " + esc(fmtD(st.startAt)) + " (قبل التسليم بـ" + ui.fmt(st.at) + " أيام)" : "يوم التسليم " + esc(fmtD(st.startAt))) : ""}</small><small>${ui.fmt(st.done)}/${ui.fmt(st.items.length)}</small></div>
           <ul>${st.items.map((x) => { const on = !!g.checks[ck(r, s.p, x.id)]; return `<li class="${on ? "on" : ""}"><label><input type="checkbox" data-rg-check="${esc(ck(r, s.p, x.id))}" ${on ? "checked" : ""}> <span>${esc(x.t)}</span></label>
+            ${canAuto(x) ? `<button type="button" class="rg-auto${isAuto(x) ? " on" : ""}" data-rg-auto="${esc(x.id)}" title="${isAuto(x) ? "يجمعه النظام بزر «اجمع» أو في الموعد — اضغط ليصير يدوياً" : "تجمعه أنت — اضغط ليجمعه النظام"}">${isAuto(x) ? "🤖 يجمعه النظام" : "✋ يدوي"}</button>` : ""}
             ${x.tool ? `<button type="button" class="cc-link rg-tool" data-rg-tool="${esc(x.tool)}">${esc(TOOL_L[x.tool] || "افتح")} ←</button>` : ""}
+            ${((lg) => (lg ? `<small class="rg-log ${lg.ok ? "ok" : "bad"}">${lg.ok ? "✓ جُمع " + esc(whenText(lg.at)) + (lg.by === "schedule" ? " تلقائياً" : "") : "✗ تعذّر الجمع: " + esc(lg.err)}</small>` : ""))(g.autoLog[ck(r, s.p, x.id)])}
             ${editing ? `<button type="button" class="cc-link rg-del" data-rg-del="${esc(r.k)}|${i}|${esc(x.id)}" title="أزل هذا البند">✕</button>` : ""}</li>`; }).join("")}</ul>
           ${editing ? `<div class="rg-add"><input type="text" data-rg-new="${r.k}|${i}" placeholder="بند جديد في «${esc(st.t)}»…"><button type="button" class="btn secondary small" data-rg-add="${r.k}|${i}">+ أضف</button></div>` : ""}</li>`).join("")}</ol>
         <div class="rg-foot"><button type="button" class="cc-link" data-rg-reset="${r.k}">إلغاء علامات هذه الفترة</button></div></details>`;
@@ -175,6 +243,12 @@
           <label class="cc-field"><span>الربعي: بعد نهاية الربع بـ (أيام)</span><input type="number" min="0" max="60" data-rg-due="quarterPlus" value="${esc(g.due.quarterPlus)}"></label>
           <label class="cc-field"><span>موعد تسليم التقرير الشامل</span><input type="date" data-rg-due="finalDate" value="${esc(g.due.finalDate)}"></label>
         </div>
+        <fieldset class="cc-fs rg-sched"><legend>🤖 الجمع التلقائي في موعد</legend>
+          <label class="cc-chk"><input type="checkbox" data-rg-sched="1" ${g.autoSchedule.on ? "checked" : ""}> <span><b>اجمع بيانات كل تقرير بنفسك عند بدء مرحلة «جمع البيانات»</b> — دون ضغطة مني، مرة لكل فترة</span></label>
+          <label class="cc-field" style="max-width:260px"><span>ابتداءً من الساعة</span><select data-rg-hour="1">${[6, 7, 8, 9, 10, 11, 12, 13, 14].map((h) => `<option value="${h}" ${Number(g.autoSchedule.hour) === h ? "selected" : ""}>${h}:00</option>`).join("")}</select></label>
+          <p class="cc-note">يعمل حين تكون صفحة تمكين مفتوحة (ولو في تبويب خلفي) وإضافة «وكيل تمكين» متصلة ونظام المركز مسجَّل الدخول. يقرأ فقط، ولا يكتب شيئاً. ${g.autoSchedule.on ? "<b>مفعَّل:</b> القراءات الآلية تظهر في سجلات نظام المركز باسم حسابك." : "معطَّل: لا يُقرأ شيء إلا بضغطتك."}</p>
+          ${Object.keys(g.autoRuns).length ? `<details class="cc-adv"><summary><span>سجل الجمع (${ui.fmt(Object.keys(g.autoRuns).length)})</span></summary><ul class="rg-runs">${Object.entries(g.autoRuns).sort((a, b) => String(b[1].at).localeCompare(String(a[1].at))).slice(0, 20).map(([k2, v]) => `<li>${esc(whenText(v.at))} — ${esc((DEF.find((x) => x.k === k2.split("|")[0]) || {}).t || k2)} (${esc(k2.split("|")[1])}) — ${v.by === "schedule" ? "تلقائي" : "بضغطتك"}${v.of ? " · " + ui.fmt(v.ok) + " من " + ui.fmt(v.of) : v.started ? " · بدأ" : ""}</li>`).join("")}</ul></details>` : ""}
+        </fieldset>
         <div class="cc-row"><button type="button" class="btn ${editing ? "navy" : "secondary"} small" data-rg-edit="1">${editing ? "✓ انتهيت من التعديل" : "✎ عدّل بنود التقارير"}</button>${(g.hidden.length || Object.keys(g.extra).length) ? `<button type="button" class="cc-link" data-rg-defaults="1">أعد القوائم المقترحة كما كانت</button>` : ""}</div>
         <p class="cc-note">القوائم مسودة مقترحة مبنية على نموذج تقريرك الإحصائي الشهري وأدوات الموقع؛ عدّلها لتطابق متطلبات الجهة المانحة. ما تعدّله وما تُنجزه يُحفظ على الخادم فيراه الفريق.</p>
       </details>
@@ -201,12 +275,23 @@
       const t = e.target, g = guide();
       if (t.dataset.rgCheck) { if (t.checked) g.checks[t.dataset.rgCheck] = new Date().toISOString(); else delete g.checks[t.dataset.rgCheck]; save(); return render(); }
       if (t.dataset.rgDue) { g.due[t.dataset.rgDue] = t.type === "number" ? Math.max(0, Number(t.value) || 0) : t.value; save(); return render(); }
+      if (t.dataset.rgSched) {
+        if (t.checked && !window.confirm("تفعيل الجمع التلقائي في موعد:\n\nسيقرأ النظام بيانات التقارير من نظام المركز بنفسه (دون ضغطة منك) عند بدء مرحلة «جمع البيانات» لكل تقرير، مرة لكل فترة، حين تكون صفحة تمكين مفتوحة والإضافة متصلة.\n\nهذه القراءات الآلية تظهر في سجلات نظام المركز باسم حسابك. لا يُكتب شيء.\n\nهل تريد التفعيل؟")) { t.checked = false; return; }
+        g.autoSchedule.on = !!t.checked; save(); if (g.autoSchedule.on) { boot(); setTimeout(tick, 1500); } return render();
+      }
+      if (t.dataset.rgHour) { g.autoSchedule.hour = Number(t.value) || 8; save(); return render(); }
     });
     el.addEventListener("toggle", (e) => { const d = e.target; if (d.classList && d.classList.contains("rg-card") && d.open) openK = d.dataset.rgK; }, true);
     el.addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
       const g = guide();
       if (b.dataset.rgTool) return openTool(b.dataset.rgTool);
+      if (b.dataset.rgGather) return gather(b.dataset.rgGather, false);
+      if (b.dataset.rgAuto) {
+        const x = DEF.flatMap((r) => r.stages.flatMap((s) => s.items)).find((y) => y.id === b.dataset.rgAuto);
+        if (x) { g.auto[x.id] = !isAuto(x); openK = (DEF.find((r) => r.stages.some((s) => s.items.includes(x))) || {}).k || openK; save(); render(); }
+        return;
+      }
       if (b.dataset.rgOpen) { openK = b.dataset.rgOpen; render(); const c = el.querySelector(`[data-rg-k="${openK}"]`); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (b.dataset.rgEdit) { editing = !editing; return render(); }
       if (b.dataset.rgAdd) {
@@ -230,5 +315,5 @@
     });
   }
 
-  App.reportGuide = { init, render: () => { init(); render(); }, nextDue, _period: period, _state: (k, d) => state(DEF.find((r) => r.k === k), d), DEF };
+  App.reportGuide = { init, boot, gather, _tick: tick, render: () => { init(); render(); }, nextDue, _period: period, _state: (k, d) => state(DEF.find((r) => r.k === k), d), DEF };
 })(window.App = window.App || {});
