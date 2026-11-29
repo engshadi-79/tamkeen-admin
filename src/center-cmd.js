@@ -2135,18 +2135,18 @@
   function sigLoad() {
     try {
       const d = JSON.parse(localStorage.getItem(SIG_SES) || "null"); if (!d || d.v !== 1) return;
-      const c = state.sig; ["rows", "reg", "regScope", "regAt", "manual", "lookups", "nameHits", "fileKeys", "done", "titles", "savedAt"].forEach((k) => { if (d[k] !== undefined && d[k] !== null) c[k] = d[k]; });
+      const c = state.sig; ["rows", "reg", "regScope", "regAt", "manual", "dupOf", "lookups", "nameHits", "fileKeys", "done", "titles", "savedAt"].forEach((k) => { if (d[k] !== undefined && d[k] !== null) c[k] = d[k]; });
     } catch (e) { /* لا جلسة */ }
   }
   function sigSaveNow() {
     const c = state.sig; if (!c.rows && !c.reg) return;
-    try { c.savedAt = new Date().toISOString(); localStorage.setItem(SIG_SES, JSON.stringify({ v: 1, savedAt: c.savedAt, rows: c.rows, reg: c.reg, regScope: c.regScope, regAt: c.regAt, manual: c.manual, lookups: c.lookups, nameHits: c.nameHits, fileKeys: c.fileKeys, done: c.done, titles: c.titles })); } catch (e) { /* التخزين ممتلئ أو غير متاح */ }
+    try { c.savedAt = new Date().toISOString(); localStorage.setItem(SIG_SES, JSON.stringify({ v: 1, savedAt: c.savedAt, rows: c.rows, reg: c.reg, regScope: c.regScope, regAt: c.regAt, manual: c.manual, dupOf: c.dupOf, lookups: c.lookups, nameHits: c.nameHits, fileKeys: c.fileKeys, done: c.done, titles: c.titles })); } catch (e) { /* التخزين ممتلئ أو غير متاح */ }
   }
   let sigTimer = 0;
   const sigSaveSoon = () => { clearTimeout(sigTimer); sigTimer = setTimeout(sigSaveNow, 400); };
   function sigClear() {
     try { localStorage.removeItem(SIG_SES); } catch (e) { /* */ }
-    Object.assign(state.sig, { rows: null, reg: null, regScope: null, regAt: "", manual: {}, lookups: {}, nameHits: {}, fileKeys: [], done: [], titles: [], files: [], failed: [], savedAt: "" });
+    Object.assign(state.sig, { rows: null, reg: null, regScope: null, regAt: "", manual: {}, dupOf: {}, lookups: {}, nameHits: {}, fileKeys: [], done: [], titles: [], files: [], failed: [], savedAt: "" });
   }
   const sigFileKey = (f) => { const d = f.data || ""; let h = 0; const st = Math.max(1, Math.floor(d.length / 4000)); for (let i = 0; i < d.length; i += st) h = (h * 31 + d.charCodeAt(i)) | 0; return d.length + ":" + (h >>> 0).toString(36); };
   const sigScopeNow = () => { const sc = scopeNow(); return JSON.stringify({ t: sc.tracks.slice().sort(), s: sc.stages.slice().sort(), g: (state.groups || []).slice().sort(), st: state.sig.status || "" }); };
@@ -2275,7 +2275,15 @@
     Object.keys(c.manual || {}).forEach((k) => { if (k.startsWith(from + "|")) { c.manual[to + "|" + k.slice(from.length + 1)] = c.manual[k]; delete c.manual[k]; } });
   }
   /* يقابل المسجلين بالأسماء المقروءة (لنموذج واحد)، ويطبّق قرارات المراجعة اليدوية */
+  /* أثناء رسم واحد تُحسب المطابقة مرة لكل نموذج (كانت تُعاد عشرات المرات فيبطؤ كل نقر) */
+  let sigMemo = null;
   function sigCompute(form) {
+    if (!sigMemo) return sigComputeRaw(form);
+    const k = form === undefined ? "\u0000" : String(form);
+    if (!sigMemo.has(k)) sigMemo.set(k, sigComputeRaw(form));
+    return sigMemo.get(k);
+  }
+  function sigComputeRaw(form) {
     const c = state.sig; if (!c.reg || !c.rows) return null;
     const found = c.rows.filter((r) => r.keep !== false && (form === undefined || sigFormOf(r) === form));
     const m = App.ccUtil.matchNames(c.reg.map((x) => ({ name: x.name, id: x.id, phone: x.phone, track: pledgeTrackOf(x.course) })), found.map((f) => ({ name: f.name, id: f.nid, phone: f.phone, track: sigTrackOf(f) })));
@@ -2341,7 +2349,11 @@
       });
       return best ? best.x : null;
     };
-    const dups = [], keepNotDup = (f) => { const d = dupOf(f); if (d) { dups.push({ f, reg: d.reg }); return false; } return true; };
+    const dupMarks = c.dupOf || {};
+    const dups = [], keepNotDup = (f) => {
+      const mk = dupMarks[f.id] && matched.find((x) => x.reg.key === dupMarks[f.id]);   // حدّدتَه أنت «هو نفسه» وهو مطابَق من ورقة أخرى
+      const d = mk || dupOf(f); if (d) { dups.push({ f, reg: d.reg }); return false; } return true;
+    };
     return { items, orphans: orphans.filter(keepNotDup), resolved, found, lost: lost.filter(keepNotDup), dups };
   }
   const SIG_ST = { signed: "وقّع", blank: "اسمه في الورقة بلا توقيع", absent: "لا يظهر اسمه في الأوراق", review: "يحتاج مراجعة" };
@@ -3189,10 +3201,12 @@
     (list || []).forEach((f) => { const k = sigAk(f.name) + "|" + digits(f.nid); if (seen.has(k)) return; seen.add(k); const cands = sigDigitCands(f); if (cands.length) items.push({ f, cands }); });
     if (!items.length) return "";
     const n = (x) => `<small class="cc-dig-n">${ui.fmt(x)} أرقام متتالية</small>`;
+    const fms = sigForms(), taken = new Set();
+    (fms.length ? fms : [undefined]).forEach((fm) => { const o = sigCompute(fm); if (o) o.items.forEach((x) => { if (x.found) taken.add(x.reg.key); }); });
     return `<article class="cc-res cc-sigdig"><header class="cc-res-h"><div class="cc-res-t"><h4>🔢 اقتراحات بالأرقام — ٥ أرقام متتالية صحيحة فأكثر</h4><span class="cc-badge">${ui.fmt(items.length)}</span></div></header>
       <p class="cc-note">اسمٌ لم يُعرف يوافق مسجّلاً في ٥ أرقام <b>متتالية</b> فأكثر من الهوية أو من آخر ٧ أرقام في الجوال. الأرقام المتطابقة <b>بالخط العريض</b>. قرّر أنت: «هو نفسه» يربطه به (وبنسخه في النماذج الأخرى)، و«ليس هو» يُخفي الاقتراح.</p>
       ${items.map(({ f, cands }) => `<div class="cc-dig-item"><div class="cc-dig-read"><b>${esc(f.name || "(بلا اسم)")}</b><span>الهوية المقروءة: <code dir="ltr">${esc(f.nid || "—")}</code></span><span>الجوال المقروء: <code dir="ltr">${esc(f.phone || "—")}</code></span><small>${esc(sigShort(f.file))}</small></div>
-        ${cands.map((x) => `<div class="cc-dig-c"><div class="cc-dig-who"><b>${esc(x.r.name)}</b><small>${esc([grpCode(x.r.group) || x.r.group, pledgeTrackOf(x.r.course)].filter(Boolean).join(" · "))}</small></div>
+        ${cands.map((x) => `<div class="cc-dig-c"><div class="cc-dig-who"><b>${esc(x.r.name)}</b><small>${esc([grpCode(x.r.group) || x.r.group, pledgeTrackOf(x.r.course)].filter(Boolean).join(" · "))}</small>${taken.has(x.r.key) ? `<small class="cc-dig-taken">مطابَق من ورقة أخرى — إن كان هو فهذه قراءة مكررة له</small>` : ""}</div>
           <span class="cc-dig-num">الهوية <code dir="ltr">${x.ia.mark || "—"}</code> ${x.ia.n >= SIG_DIG_MIN ? n(x.ia.n) : ""}</span><span class="cc-dig-num">الجوال <code dir="ltr">${x.phMark || "—"}</code> ${x.pa.n >= SIG_DIG_MIN ? n(x.pa.n) : ""}</span>
           <span class="cc-dig-act"><button type="button" class="btn navy small" data-cc="sig-dig-ok" data-f="${esc(f.id)}" data-k="${esc(x.r.key)}">✓ هو نفسه</button><button type="button" class="btn secondary small" data-cc="sig-dig-no" data-f="${esc(f.id)}" data-k="${esc(x.r.key)}">✕ ليس هو</button></span></div>`).join("")}</div>`).join("")}</article>`;
   }
@@ -3201,11 +3215,16 @@
     if (!f || !rg) return;
     const k = sigAk(f.name) + "|" + digits(f.nid), same = (c.rows || []).filter((r) => r.keep !== false && sigAk(r.name) + "|" + digits(r.nid) === k);
     if (yes) {
-      c.manual = c.manual || {};
-      const single = sigForms().length <= 1;
-      same.forEach((r) => { c.manual[sigFormOf(r) + "|" + regKey] = r.id; if (single) c.manual["|" + regKey] = r.id; });
+      c.manual = c.manual || {}; c.dupOf = c.dupOf || {};
+      const single = sigForms().length <= 1; let linked = 0, dup = 0;
+      same.forEach((r) => {
+        // المسجّل مطابَق في هذا النموذج من ورقة أخرى: هذه قراءة مكررة له، فلا تُنزع مطابقته الأولى (كان النقر يبدّل صفاً بصف فيبدو أنه لم يفعل شيئاً)
+        const o = sigComputeRaw(single ? undefined : sigFormOf(r)), it = o && o.items.find((x) => x.reg.key === regKey);
+        if (it && it.found && it.found.id !== r.id && it.found.signed !== false) { c.dupOf[r.id] = regKey; dup++; }
+        else { c.manual[sigFormOf(r) + "|" + regKey] = r.id; if (single) c.manual["|" + regKey] = r.id; linked++; }
+      });
       sigLearnAdd(f.name, rg);
-      ui.toast("رُبط «" + f.name + "» بـ«" + rg.name + "»");
+      ui.toast(linked ? "رُبط «" + f.name + "» بـ«" + rg.name + "»" + (dup ? " (وفي " + dup + " نموذج كان مطابَقاً من ورقة أخرى: سُجّلت قراءة مكررة)" : "") : "«" + rg.name + "» مطابَق من ورقة أخرى: سُجّلت هذه قراءة مكررة له");
     } else { sigLearnBlock(f.name, rg); ui.toast("لن يُقترح هذا المسجّل لهذا الاسم مرة أخرى"); }
     sigSaveSoon(); render();
   }
@@ -4524,6 +4543,10 @@
   }
 
   function render() {
+    sigMemo = new Map();
+    try { renderNow(); } finally { sigMemo = null; }
+  }
+  function renderNow() {
     const box = $("cc-body");
     if (!box) return;
     if (!SCHEMA()) { box.innerHTML = '<p class="cc-alert warn">مخطط نظام المركز غير محمَّل.</p>'; return; }

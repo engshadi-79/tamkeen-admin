@@ -225,3 +225,4 @@ html:root:root:root .cc-modes button.cc-tool.on small { color: rgba(255, 255, 25
 .cc-dig-n { display: inline-block; margin-inline-start: 4px; font-size: .72rem; font-weight: 700; color: #0f766e; }
 .cc-dig-act { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 760px) { .cc-dig-c { grid-template-columns: 1fr; } }
+.cc-dig-taken { color: #b54708; font-weight: 600; }

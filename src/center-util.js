@@ -217,7 +217,15 @@
     return r >= 0.75 ? r : 0;
   }
   /* تشابه اسمين 0..1: أفضل تقابل رمز برمز (بلا تكرار)، ويُشترط أن يتطابق رمزان على الأقل متى كان في الاسم ثلاثة فأكثر */
+  /* نتائج مقارنة الأسماء تُحفظ: المطابقة تقارن كل مسجّل بكل اسم مقروء في كل نموذج وفي كل إعادة رسم، والأزواج نفسها تتكرر */
+  const NS_CACHE = new Map();
   function nameScore(x, y) {
+    const key = String(x || "") + "\u0001" + String(y || "");
+    const hit = NS_CACHE.get(key); if (hit !== undefined) return hit;
+    if (NS_CACHE.size > 300000) NS_CACHE.clear();
+    const v = nameScoreRaw(x, y); NS_CACHE.set(key, v); return v;
+  }
+  function nameScoreRaw(x, y) {
     const A = nameTokens(x), B = nameTokens(y);
     if (!A.length || !B.length) return 0;
     const used = new Set(); let sum = 0, strong = 0;
