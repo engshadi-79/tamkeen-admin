@@ -1270,13 +1270,14 @@ async function suite() {
     }
     {   // اقتراحات بالأرقام: ٥ أرقام صحيحة فأكثر في الهوية أو الجوال، والقرار للمستخدم
       const keepRows = S.rows, keepMode = c.state.mode;
-      S.rows = [row("g:0", "اسم مختلف كلياً", "403700026", ""), row("g:1", "اسم آخر بعيد", "", "0590000478")];
+      S.rows = [row("g:0", "اسم مختلف كلياً", "403734799", ""), row("g:1", "اسم آخر بعيد", "", "0590000478")];
       S.manual = {}; S.lookups = {}; S.nameHits = {};
       const SG = App.centerCmd._sig;
-      const da = SG.digitAgree("403700026", "403734726");
-      ok("توافق الأرقام: 6 أرقام في مواضعها، والمتطابقة بالخط العريض", da.n === 6 && da.mark === "<b>4</b><b>0</b><b>3</b><b>7</b>347<b>2</b><b>6</b>", JSON.stringify(da));
+      const da = SG.digitAgree("403734799", "403734726"), ds = SG.digitAgree("403700026", "403734726");
+      ok("توافق الأرقام: 7 أرقام متتالية (4037347) بالخط العريض", da.n === 7 && da.mark === "<b>4</b><b>0</b><b>3</b><b>7</b><b>3</b><b>4</b><b>7</b>26", JSON.stringify(da));
+      ok("أرقام متفرقة في مواضعها لا تُحسب: 403700026 مقابل 403734726 أطول جزء متتالٍ 4 فقط", ds.n === 4, JSON.stringify(ds));
       const cg = SG.digitCands(S.rows[0]);
-      ok("اسم لم يُعرف وهويته توافق مسجّلاً في 6 أرقام: يُقترح (أحمد) وحده", cg.length === 1 && cg[0].r.key === "R1" && cg[0].ia.n === 6, JSON.stringify(cg.map((x) => x.r.key + ":" + x.ia.n + "/" + x.pa.n)));
+      ok("اسم لم يُعرف وهويته توافق مسجّلاً في 7 أرقام متتالية: يُقترح (أحمد) وحده", cg.length === 1 && cg[0].r.key === "R1" && cg[0].ia.n === 7, JSON.stringify(cg.map((x) => x.r.key + ":" + x.ia.n + "/" + x.pa.n)));
       ok("الجوال يُقارن بآخر 7 أرقام فقط (البادئة لا تصنع توافقاً)", SG.digitCands(S.rows[1]).every((x) => x.pa.n >= 5) && SG.digitCands({ name: "س", nid: "", phone: "0599999999" }).length === 0, JSON.stringify(SG.digitCands(S.rows[1]).map((x) => x.r.key + ":" + x.pa.n)));
       c.state.mode = "sign"; c.render();
       const box = b.querySelector(".cc-sigdig");
