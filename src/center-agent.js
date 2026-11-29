@@ -87,7 +87,15 @@
   /* إيقاف التنفيذ الجاري: يحفظ الوكيل ما اكتمل ويعيده كنتائج (إضافة 1.4.0 فأحدث) */
   const stop = () => post({ type: "stop" });
 
-  const api = { ready, run, stop, isReady: () => !!version, version: () => version, allowSynthetic: false };
+  /* الاستثناء الوحيد: «الجمع التلقائي في موعد» من صفحة «مراحل التقارير» — لا يعمل إلا إن فعّله المستخدم بنفسه
+     (reportGuide.autoSchedule.on، بعد تأكيد صريح)، ويفتح نافذة 90 ثانية لخطوة واحدة، تمتد بانتهاء كل خطوة كالحزم العادية. */
+  function scheduled(fn) {
+    const g = App.store && App.store.get && App.store.get().reportGuide;
+    if (!(g && g.autoSchedule && g.autoSchedule.on)) return Promise.reject(new Error("الجمع التلقائي في موعد غير مفعّل"));
+    chainUntil = Date.now() + GRACE;
+    return fn();
+  }
+  const api = { ready, run, stop, scheduled, isReady: () => !!version, version: () => version, allowSynthetic: false };
   App.centerAgent = api;
   ready(1500);                                               // يتعرّف على الإضافة عند فتح الصفحة
 })(window.App = window.App || {});

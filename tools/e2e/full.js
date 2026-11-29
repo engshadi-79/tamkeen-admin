@@ -238,6 +238,17 @@ http.createServer((req, res) => {
     step("رفض الموافقة: لا كتابة إطلاقاً (الطلب «مقبول» والعضوية باقية)", S6 && S6.appStatus === "accepted" && !!S6.member && c4.out && c4.out.results[0].rows[0].app === "skipped", JSON.stringify({ s: S6 && { a: S6.appStatus, m: S6.member }, r: c4.out && c4.out.results[0].rows }));
 
     // أوامر كتابة 1.6.0: قائمة الطلبات، حالة الطلب، حالة الطالب، النقل بين المجموعات، تعديل البيانات — كلها بمعاينة وموافقة
+    // حارس «لا قراءة بلا ضغطة» الحقيقي: الجمع في موعد مرفوض ما لم يفعّله المستخدم، ومفعَّلاً يقرأ بلا ضغطة
+    await stub.c.eval(`window.__sg = null; (async () => { const A = App.centerAgent, keep = A.allowSynthetic; A.allowSynthetic = false; const o = {};
+      try { await A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }]); o.plain = "ran"; } catch (e) { o.plain = e.message; }
+      try { await A.scheduled(() => A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }])); o.off = "ran"; } catch (e) { o.off = e.message; }
+      App.store = { get: () => ({ reportGuide: { autoSchedule: { on: true } } }) };
+      try { const d = await A.scheduled(() => A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }])); o.on = d && d.results ? "ran" : "?"; } catch (e) { o.on = e.message; }
+      delete App.store; A.allowSynthetic = keep; window.__sg = o; })(); 1`);
+    await waitFor(() => stub.c.eval("!!window.__sg"), 60000, "الحارس");
+    const SG = JSON.parse(await stub.c.eval("JSON.stringify(window.__sg)"));
+    step("الجمع في موعد مرفوض ما دام غير مفعّل (الرفض بلا ضغطة يختبره «القراءة بلا ضغطة حقيقية تُرفض»)", /غير مفعّل/.test(SG.off), JSON.stringify(SG));
+    step("الجمع في موعد مفعَّلاً: يقرأ بلا ضغطة (قراءة فقط)", SG.on === "ran", JSON.stringify(SG));
     const runW = async (cmd, approve) => {
       await stub.c.eval(`window.__out = null; window.__err = null; window.__plan = null;
         App.centerAgent.run([${JSON.stringify(cmd)}], { onPlan: (p) => { window.__plan = p; return ${approve === false ? "false" : "true"}; } }).then((d) => { window.__out = d; }).catch((e) => { window.__err = e.message; }); 1`);

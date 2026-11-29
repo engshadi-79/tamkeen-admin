@@ -1718,6 +1718,30 @@ async function suite() {
       ok("الأسبوعي قبل التسليم بـ4 أيام: «جمع البيانات» الآن والباقيتان لاحقاً، و8 بنود", sw.left === 4 && sw.stages.map((s) => s.st).join() === "now,soon,soon" && sw.total === 8, JSON.stringify({ left: sw.left, st: sw.stages.map((s) => s.st) }));
       ok("الشامل بلا موعد: «حدّد الموعد» ولا مراحل جارية", RG._period("final").due === null && RG._state("final").stages.every((s) => s.st === "idle"), "final");
       ok("صفحة «مراحل التقارير» في القائمة ومتاحة لكل مستخدم", !!document.querySelector('#primary-nav [data-view="reportsguide"]') && App.profile.canView("reportsguide"), "nav");
+      {   // يجمعه النظام: زر «اجمع» يشغّل البنود الآلية بفترة التقرير ويؤشّر ما نجح؛ والموعد لا يعمل إلا مفعّلاً، مرة لكل فترة
+        const ka = App.centerAgent.isReady, kg = App.centerCmd.autoGather, calls = [];
+        App.store.get().reportGuide = { due: { weekDay: 4, monthPlus: 3, quarterPlus: 7, finalDate: "" } };
+        App.centerAgent.isReady = () => true; const ksch = App.centerAgent.scheduled;
+        App.centerAgent.scheduled = (fn) => { const gg = App.store.get().reportGuide; return gg && gg.autoSchedule && gg.autoSchedule.on ? fn() : Promise.reject(new Error("الجمع التلقائي في موعد غير مفعّل")); };   // الوكيل هنا وهمي؛ الحارس الحقيقي في full.js
+        App.centerCmd.autoGather = async (m, p) => { calls.push(m + ":" + (p.from ? "dated" : "")); if (m === "missing") throw new Error("تجربة"); return true; };
+        location.hash = "#reportsguide"; await wait(300);
+        const wk = document.querySelector('.rg-card[data-rg-k="weekly"]');
+        ok("بنود جمع البيانات «🤖 يجمعه النظام» افتراضياً، والمراجعة «✋ يدوي»، وزر «اجمع» بأداتين", !!wk && /يجمعه النظام/.test((wk.querySelector('[data-rg-auto="w1"]') || {}).textContent) && /يدوي/.test((wk.querySelector('[data-rg-auto="w4"]') || {}).textContent) && /\(2 أدوات\)/.test((wk.querySelector("[data-rg-gather]") || {}).textContent), wk && (wk.querySelector("[data-rg-gather]") || {}).textContent);
+        wk.querySelector("[data-rg-gather]").click(); for (let i = 0; i < 30 && calls.length < 2; i++) await wait(100); await wait(200);
+        const G = App.store.get().reportGuide, pk = App.reportGuide._period("weekly").key;
+        ok("«اجمع»: الحضور والاستبيانات بفترة الأسبوع؛ الناجح مؤشَّر والمتعذّر مسجَّل بسببه", calls.join() === "attend:dated,missing:dated" && !!G.checks["weekly|" + pk + "|w1"] && !G.checks["weekly|" + pk + "|w2"] && G.autoLog["weekly|" + pk + "|w2"].err === "تجربة", JSON.stringify({ calls, log: G.autoLog }));
+        document.querySelector('.rg-card[data-rg-k="weekly"] [data-rg-auto="w4"]').click(); await wait(100);
+        ok("تبديل بند إلى «يجمعه النظام» يحفظ اختيارك", G.auto.w4 === true && /يجمعه النظام/.test(document.querySelector('[data-rg-auto="w4"]').textContent), JSON.stringify(G.auto));
+        let refused = ""; try { await App.centerAgent.scheduled(() => 1); } catch (e) { refused = e.message; }
+        calls.length = 0; G.autoRuns = {}; G.autoSchedule = { on: false, hour: 0 }; App.reportGuide._tick(); await wait(200);
+        ok("الجمع في موعد معطَّل افتراضياً: الحارس يرفض ولا يُقرأ شيء", /غير مفعّل/.test(refused) && calls.length === 0, refused + " " + calls.length);
+        G.autoSchedule = { on: true, hour: 0 }; G.auto = {};
+        App.reportGuide._tick(); for (let i = 0; i < 20 && calls.length < 2; i++) await wait(100); await wait(200);
+        const first = calls.slice(); App.reportGuide._tick(); await wait(400); App.reportGuide._tick(); await wait(400);
+        const wkRuns = Object.keys(G.autoRuns).filter((k) => /^weekly\|/.test(k)).length;
+        ok("مفعَّلاً: يجمع تقريراً بعد بدء «جمع البيانات» لفترته، مرة واحدة لكل فترة", first.length >= 1 && wkRuns === 1 && Object.values(G.autoRuns).every((v) => v.by === "schedule"), JSON.stringify({ first, runs: G.autoRuns }));
+        App.centerAgent.isReady = ka; App.centerCmd.autoGather = kg; App.centerAgent.scheduled = ksch; location.hash = "#center"; await wait(200);
+      }
       App.store.get().reportGuide = JSON.parse(g0) || undefined;
     }
     c.state.mode = "report"; c.render();

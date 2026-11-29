@@ -261,6 +261,7 @@
     { const fx = document.createElement("script"); fx.src = "src/forms-extra.js?v=3"; fx.async = true; document.body.appendChild(fx); }
     initGroups();
     moreMenus();
+    if (App.reportGuide && App.reportGuide.boot) App.reportGuide.boot();   // الجمع التلقائي في موعد: لا يعمل إلا إن فعّلته في «مراحل التقارير»
     const menu = document.getElementById("mobile-menu-toggle");
     const nav = document.getElementById("primary-nav");
     const mobile = window.matchMedia("(max-width: 760px)");
