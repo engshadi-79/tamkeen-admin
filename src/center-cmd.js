@@ -30,7 +30,7 @@
     hiddenCols: new Set(), // أعمدة أخفاها المستخدم من العرض والتنزيل (بأسمائها)
     cmp: { tracks: [], status: "", multiOnly: true, goal: "multi", out: null }, // مقارنة المراحل
     sib: { tracks: [], status: "", phone: true, name: true, loose: false, both: false, stageMode: false, stages: [], baseStage: "المرحلة الثالثة", cmpStages: [], out: null }, // مقارنة الإخوة
-    mis: { kind: "pre", tracks: [], stages: [], status: "active", verify: true, msg: "", out: null }, // استبيانات وتعهدات
+    mis: { kind: "pre", picks: ["pre"], tracks: [], stages: [], status: "active", verify: true, msg: "", out: null }, // استبيانات وتعهدات
     dq: { tracks: [], stages: [], status: "active", checks: { dupId: true, badId: true, noPhone: true, noGroup: true, shortName: true, dupName: true, dupPhone: false, twoGroups: true }, out: null, rows: null, diff: null },
     mask: false, idleMin: 20, lastAct: Date.now(), extLatest: "", errors: [],
     grp: { tracks: [], stages: [], status: "active", out: null, comp: null },
@@ -945,7 +945,13 @@
   const KIND_ITEM = { pre: "الاستبيان القبلي", post: "الاستبيان البعدي", impact: "استبيان قياس الأثر", pledge: "التعهد" };
   const KIND_SHORT = { pre: "قبلي", post: "بعدي", impact: "قياس أثر", pledge: "التعهد" };
   const DEFAULT_MSG = "عزيزي المتدرب {الاسم}، نذكّرك بإكمال {النقص} في نظام مركز مسارات التمكين. شكراً لتعاونك.";
-  const misHeads = () => (state.mis.out && state.mis.out.kind === "risk")
+  /* اختيار عدة استبيانات معاً: ما اخترته من القبلي والبعدي وقياس الأثر والتعهد، بترتيبها */
+  const PICK_ORDER = ["pre", "post", "impact", "pledge"];
+  const misPicks = (c) => PICK_ORDER.filter((k) => (c.picks || []).includes(k));
+  const PICK_HEAD = { pre: "استبيان قبلي", post: "استبيان بعدي", impact: "قياس أثر", pledge: "التعهد" };
+  const misHeads = () => (state.mis.out && state.mis.out.kind === "pick")
+    ? ["الاسم", "رقم الهوية", "رقم الطالب", "الجوال", "المسار", "المرحلة", "المجموعة"].concat(state.mis.out.picks.map((k) => PICK_HEAD[k]), ["عدد الناقص"])
+    : (state.mis.out && state.mis.out.kind === "risk")
     ? ["الاسم", "رقم الهوية", "رقم الطالب", "الجوال", "المسار", "المرحلة", "المجموعة", "استبيان قبلي", "استبيان بعدي", "قياس أثر", "التعهد", "بلا مجموعة", "جوال غير صالح", "درجة الأولوية"]
     : (state.mis.out && state.mis.out.kind === "all")
     ? ["الاسم", "رقم الهوية", "رقم الطالب", "الجوال", "المسار", "المرحلة", "المجموعة", "استبيان قبلي", "استبيان بعدي", "قياس أثر", "التعهد", "عدد النواقص"]
@@ -1092,11 +1098,12 @@
 
   /* التقرير الشامل: الاستبيانات الثلاثة من تقرير النظام + التعهد بالحساب، مدموجة في صف لكل طالب ينقصه شيء.
      تُرجع أيضاً students (كل طلاب النطاق) لمن يحتاج المقام، كترتيب الالتزام. */
-  async function fetchAllMissing(c, trackIds, statusOk) {
+  async function fetchAllMissing(c, trackIds, statusOk, kinds) {
     let rows = [], note = "", extra = {};
-        // الاستبيانات الثلاثة من تقرير النظام + التعهد بالحساب، مدموجة في صف لكل طالب
+        // الاستبيانات المطلوبة من تقرير النظام + التعهد بالحساب، مدموجة في صف لكل طالب (kinds: ما اخترته؛ الافتراضي الكل)
+        const want = kinds && kinds.length ? kinds : SURVEY_KINDS.concat("pledge");
         const byKind = {};
-        for (const k of SURVEY_KINDS) byKind[k] = await fetchSurveyMissing(k, c, statusOk);
+        for (const k of SURVEY_KINDS) byKind[k] = want.includes(k) ? await fetchSurveyMissing(k, c, statusOk) : [];
         const vx = {};
         if (c.verify && SURVEY_KINDS.some((k) => byKind[k].length)) {
           const names = new Set(); SURVEY_KINDS.forEach((k) => byKind[k].forEach((x) => names.add(norm(x.track))));
@@ -1105,7 +1112,7 @@
           SURVEY_KINDS.forEach((k) => { const v = applyVerify(k, byKind[k], idx); byKind[k] = v.rows; vx[k] = v.extra; });
           note += verifyNotes("all", idx);
         }
-        const pl = await fetchPledgeMissing(c, trackIds);
+        const pl = want.includes("pledge") || c.kind === "risk" ? await fetchPledgeMissing(c, trackIds) : { rows: [], students: [], extra: {} };
         const m = new Map();
         const add = (x, flag) => {
           const key = missKey(x);
@@ -1144,8 +1151,8 @@
       let rows = [], note = "", extra = {};
       if (c.kind === "pledge") {
         const r = await fetchPledgeMissing(c, trackIds); rows = r.rows; extra = r.extra;
-      } else if (c.kind === "all" || c.kind === "risk") {
-        const r = await fetchAllMissing(c, trackIds, statusOk); rows = r.rows; note += r.note; extra = r.extra;
+      } else if (c.kind === "all" || c.kind === "risk" || c.kind === "pick") {
+        const r = await fetchAllMissing(c, trackIds, statusOk, c.kind === "pick" ? misPicks(c) : null); rows = r.rows; note += r.note; extra = Object.assign(r.extra, { picks: c.kind === "pick" ? misPicks(c) : null });
       } else {
         rows = await fetchSurveyMissing(c.kind, c, statusOk);
         if (c.verify && rows.length) {
@@ -1158,7 +1165,7 @@
       }
       const per = {}; rows.forEach((x) => { const k = (x.track || "—") + (x.stage ? " · " + x.stage : ""); per[k] = (per[k] || 0) + 1; });
       rows.sort((a, b) => (b.count || 0) - (a.count || 0) || (a.track + a.stage + a.group).localeCompare(b.track + b.stage + b.group, "ar") || a.name.localeCompare(b.name, "ar"));
-      c.out = { kind: c.kind, rows, per, note, extra, at: new Date() };
+      c.out = { kind: c.kind, picks: c.kind === "pick" ? misPicks(c) : null, rows, per, note, extra, at: new Date() };
       c.out.diff = misDiffAndSave(c, rows);
     } catch (err) { state.resultError = err.message || String(err); }
     finally { state.busy = false; render(); refreshStatus(); }
@@ -1166,7 +1173,7 @@
 
   /* ----- مقارنة مع تشغيل سابق: لقطات محلية بالمتصفح للناقصين (الاسم والمفتاح فقط) لكل نوع ونطاق ----- */
   const MISNAP_KEY = "tamkeen-admin:cc-missnap", MISNAP_KEEP = 12, DAY = 86400000;
-  const misScopeKey = (c) => [c.kind, c.tracks.slice().sort().join(","), c.stages.slice().sort().join(","), c.status].join("|");
+  const misScopeKey = (c) => [c.kind === "pick" ? "pick:" + misPicks(c).join("+") : c.kind, c.tracks.slice().sort().join(","), c.stages.slice().sort().join(","), c.status].join("|");
   function misDiffAndSave(c, rows) {
     const all = lsGet(MISNAP_KEY, {}), key = misScopeKey(c), list = Array.isArray(all[key]) ? all[key] : [];
     const now = Date.now();
@@ -1188,7 +1195,7 @@
   }
 
   /* ----- ملف التذكير: اسم، جوال، رسالة جاهزة. لا شيء يُرسَل من هنا ----- */
-  const itemsOf = (x, kind) => (kind === "all" || kind === "risk" ? Object.keys(x.flags || {}).filter((k) => KIND_ITEM[k]).sort((a, b) => ["pre", "post", "impact", "pledge"].indexOf(a) - ["pre", "post", "impact", "pledge"].indexOf(b)).map((k) => KIND_ITEM[k]) : [KIND_ITEM[kind]]).join(" و");
+  const itemsOf = (x, kind) => (kind === "all" || kind === "risk" || kind === "pick" ? Object.keys(x.flags || {}).filter((k) => KIND_ITEM[k]).sort((a, b) => ["pre", "post", "impact", "pledge"].indexOf(a) - ["pre", "post", "impact", "pledge"].indexOf(b)).map((k) => KIND_ITEM[k]) : [KIND_ITEM[kind]]).join(" و");
   const msgTemplate = () => state.mis.msg || DEFAULT_MSG;
   function remindRows() {
     const o = state.mis.out; if (!o) return { rows: [], noPhone: 0 };
@@ -1204,7 +1211,17 @@
   }
   const remindHeads = () => ["الاسم", "رقم الهوية", "الجوال", "المسار", "المجموعة", "نص الرسالة"];
 
-  const misTable = () => ((state.mis.out && state.mis.out.rows) || []).map((x) => (state.mis.out.kind === "risk"
+  /* Excel للاختيار المتعدد: ورقة «الكل» (عمود لكل استبيان)، ثم ورقة لكل استبيان مختار بمن ينقصه هو */
+  async function misPickXlsx(o, file) {
+    const wb = new ExcelJS.Workbook(), base = ["الاسم", "رقم الهوية", "رقم الطالب", "الجوال", "المسار", "المرحلة", "المجموعة"];
+    const cells = (x) => [x.name, x.id, x.stu, x.phone, x.track, x.stage, x.group];
+    fmtSheet(wb.addWorksheet("الكل"), misHeads(), misTable());
+    o.picks.forEach((k) => { const rs = o.rows.filter((x) => x.flags[k]); fmtSheet(wb.addWorksheet(("ناقصهم " + PICK_HEAD[k]).slice(0, 31)), base, rs.map(cells)); });
+    return ui.download(file, new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  }
+  const misTable = () => ((state.mis.out && state.mis.out.rows) || []).map((x) => (state.mis.out.kind === "pick"
+    ? [x.name, x.id, x.stu, x.phone, x.track, x.stage, x.group].concat(state.mis.out.picks.map((k) => (x.flags[k] ? "ناقص" : "")), [String(x.count)])
+    : state.mis.out.kind === "risk"
     ? [x.name, x.id, x.stu, x.phone, x.track, x.stage, x.group, x.flags.pre ? "ناقص" : "", x.flags.post ? "ناقص" : "", x.flags.impact ? "ناقص" : "", x.flags.pledge ? "ناقص" : "", x.flags.noGroup ? "نعم" : "", x.flags.noPhone ? "نعم" : "", String(x.count)]
     : state.mis.out.kind === "all"
     ? [x.name, x.id, x.stu, x.phone, x.track, x.stage, x.group, x.flags.pre ? "ناقص" : "", x.flags.post ? "ناقص" : "", x.flags.impact ? "ناقص" : "", x.flags.pledge ? "ناقص" : "", String(x.count)]
@@ -1213,13 +1230,13 @@
   function missingView() {
     const c = state.mis;
     const chk = (k, v, text, on) => `<label class="cc-chk"><input type="checkbox" data-mis="${k}" value="${esc(v)}" ${on ? "checked" : ""}> <span>${esc(text)}</span></label>`;
-    const kindT = (MIS_KINDS.find((x) => x.k === c.kind) || {}).t;
-    const n = c.kind === "all" || c.kind === "risk" ? 0 : c.kind === "pledge" ? trackOpts().filter((o) => !c.tracks.length || c.tracks.includes(String(o.v))).length + 1 : (c.stages.length ? courseOpts().filter((x) => c.stages.includes(x.stage) && (!c.tracks.length || c.tracks.includes(x.track))).length : Math.max(1, c.tracks.length));
+    const kindT = c.kind === "pick" ? misPicks(c).map((k) => PICK_HEAD[k]).join(" + ") : (MIS_KINDS.find((x) => x.k === c.kind) || {}).t;
+    const n = c.kind === "all" || c.kind === "risk" || c.kind === "pick" ? 0 : c.kind === "pledge" ? trackOpts().filter((o) => !c.tracks.length || c.tracks.includes(String(o.v))).length + 1 : (c.stages.length ? courseOpts().filter((x) => c.stages.includes(x.stage) && (!c.tracks.length || c.tracks.includes(x.track))).length : Math.max(1, c.tracks.length));
     return `<section class="cc-card" id="cc-mis">
       <header class="cc-card-h"><h3>استبيانات وتعهدات — من لم يُكمل؟</h3><p>يستخرج الطلاب الذين لم يعبّئوا الاستبيان أو لم يوقّعوا التعهد، باسمهم وهويتهم ومسارهم ومجموعتهم. للقراءة فقط.</p></header>
       <div class="cc-card-b">
         <div class="cc-grid">
-          <fieldset class="cc-fs cc-wide"><legend>ما المطلوب؟</legend><div class="cc-chips">${MIS_KINDS.map((x) => `<label class="cc-chk"><input type="radio" name="mis-kind" data-mis="kind" value="${x.k}" ${c.kind === x.k ? "checked" : ""}> <span>${esc(x.t)}</span></label>`).join("")}</div></fieldset>
+          <fieldset class="cc-fs cc-wide"><legend>ما المطلوب؟ <small>(اختر استبياناً أو أكثر)</small></legend><div class="cc-chips">${MIS_KINDS.filter((x) => PICK_ORDER.includes(x.k)).map((x) => `<label class="cc-chk"><input type="checkbox" data-mis="pick" value="${x.k}" ${(c.kind === "pick" ? misPicks(c).includes(x.k) : c.kind === x.k) ? "checked" : ""}> <span>${esc(x.t)}</span></label>`).join("")}<span class="cc-sep" aria-hidden="true"></span>${MIS_KINDS.filter((x) => !PICK_ORDER.includes(x.k)).map((x) => `<label class="cc-chk"><input type="radio" name="mis-kind" data-mis="kind" value="${x.k}" ${c.kind === x.k ? "checked" : ""}> <span>${esc(x.t)}</span></label>`).join("")}</div>${c.kind === "pick" ? `<p class="cc-note">✔ ${ui.fmt(misPicks(c).length)} مختارة: ${esc(misPicks(c).map((k) => PICK_HEAD[k]).join("، "))} — النتيجة صفّ لكل طالب بعمود لكل منها، وملف Excel فيه ورقة للكل وورقة لكل واحدة.</p>` : ""}</fieldset>
           <fieldset class="cc-fs"><legend>المسارات${c.tracks.length ? ` <em>${ui.fmt(c.tracks.length)}</em>` : ""}</legend><div class="cc-chips">${trackOpts().map((o) => chk("tracks", o.v, o.t.replace(/^مسار\s*/, ""), c.tracks.includes(String(o.v)))).join("")}</div></fieldset>
           <fieldset class="cc-fs"><legend>المراحل${c.stages.length ? ` <em>${ui.fmt(c.stages.length)}</em>` : ""}</legend><div class="cc-chips">${STAGES.map((g) => chk("stages", g.k, g.t, c.stages.includes(g.k))).join("")}</div>
             <label class="cc-field" style="margin-top:10px"><span>حالة الطالب</span><select data-mis="status">${filterField("status").options.map((o) => `<option value="${esc(o.v)}" ${String(o.v) === c.status ? "selected" : ""}>${esc(o.t)}</option>`).join("")}</select></label></fieldset>
@@ -1247,11 +1264,11 @@
     const o = state.mis.out;
     if (!o) return "";
     const rows = misTable();
-    const title = (MIS_KINDS.find((x) => x.k === o.kind) || {}).t || "";
+    const title = o.kind === "pick" ? o.picks.map((k) => PICK_HEAD[k]).join(" + ") : (MIS_KINDS.find((x) => x.k === o.kind) || {}).t || "";
     return `<section class="cc-results"><h3 class="cc-results-title"><span class="cv-step-tag">٢</span> لم يُكمل: ${esc(title)}</h3>
       <div class="cc-stats"><span class="cc-stat bad"><b>${ui.fmt(rows.length)}</b> طالباً لم يُكمل</span>
         ${diffStats(o)}
-        ${o.kind === "all" || o.kind === "risk" ? SURVEY_KINDS.concat("pledge").map((k) => `<span class="cc-stat"><b>${ui.fmt(o.extra.counts[k])}</b> ناقصهم ${esc(KIND_SHORT[k])}</span>`).join("") : ""}
+        ${o.kind === "all" || o.kind === "risk" || o.kind === "pick" ? (o.kind === "pick" ? o.picks : SURVEY_KINDS.concat("pledge")).map((k) => `<span class="cc-stat"><b>${ui.fmt(o.extra.counts[k])}</b> ناقصهم ${esc(KIND_SHORT[k])}</span>`).join("") : ""}
         ${o.kind === "risk" ? `<span class="cc-stat"><b>${ui.fmt(o.extra.counts.noGroup)}</b> بلا مجموعة</span><span class="cc-stat"><b>${ui.fmt(o.extra.counts.noPhone)}</b> جوال غير صالح</span>` : ""}
         ${rows.length ? '<button type="button" class="btn secondary small" data-cc="print-summary" title="يُطبع على ترويسة المركز الرسمية">طباعة / PDF موجز المدير</button><button type="button" class="btn secondary small" data-cc="word-summary" title="ملف Word على ترويسة المركز الرسمية">Word على الترويسة</button>' : ""}
         ${o.kind !== "pledge" && o.kind !== "all" && o.kind !== "risk" && o.extra.reported != null ? `<span class="cc-stat"><b>${ui.fmt(o.extra.reported)}</b> عدّهم تقرير النظام</span><span class="cc-stat ok"><b>${ui.fmt(o.extra.excluded)}</b> استُبعدوا (لهم إرسال فعلي)</span><span class="cc-stat"><b>${ui.fmt(o.extra.allSubs || 0)}</b> إرسالاً قُرئ (${ui.fmt(o.extra.submissions || 0)} من هذا النوع)</span>${o.extra.withOther ? `<span class="cc-stat"><b>${ui.fmt(o.extra.withOther)}</b> منهم لهم إرسال من نوع آخر</span>` : ""}` : ""}
@@ -1421,6 +1438,7 @@
         const survey = c.stages.length ? courseOpts().filter((x) => c.stages.includes(x.stage) && (!c.tracks.length || c.tracks.includes(x.track))).length : Math.max(1, c.tracks.length);
         const pledge = (hasCache ? 0 : t) + 1, verify = c.verify ? t : 0;
         if (c.kind === "all" || c.kind === "risk") return 3 * survey + pledge + verify;
+        if (c.kind === "pick") { const p = misPicks(c), s = p.filter((k) => k !== "pledge").length; return s * survey + (p.includes("pledge") ? pledge : 0) + (s ? verify : 0); }
         if (c.kind === "pledge") return pledge;
         return survey + verify;
       }
@@ -4391,7 +4409,7 @@
   function waMissingReport(o, contact, opts) {
     const w = state.wa, cur = contact !== undefined ? contact : state.contacts.find((c) => c.id === w.contact), L = [];
     const showNames = opts && opts.names !== undefined ? opts.names : w.names;
-    const multi = o.kind === "all" || o.kind === "risk";
+    const multi = o.kind === "all" || o.kind === "risk" || o.kind === "pick";
     const tracks = [...new Set(o.rows.map((x) => x.track).filter(Boolean))];
     const trackNames = tracks.length ? tracks : (state.mis.tracks.length ? state.mis.tracks.map(trackShort) : []);
     const stages = [...new Set(o.rows.map((x) => x.stage).filter(Boolean))];
@@ -5338,7 +5356,8 @@
           return exportBook("ملف تذكير.xlsx", remindHeads(), r.rows);
         } else if (act === "reset-msg") { state.mis.msg = ""; try { localStorage.removeItem("tamkeen-admin:cc-msg"); } catch (e) { /* خاص */ }
         } else if (act === "export-mis") {
-          const o = state.mis.out; const t = (MIS_KINDS.find((x) => x.k === o.kind) || {}).t || "";
+          const o = state.mis.out; const t = o.kind === "pick" ? o.picks.map((k) => PICK_HEAD[k]).join(" و") : (MIS_KINDS.find((x) => x.k === o.kind) || {}).t || "";
+          if (o.kind === "pick") return misPickXlsx(o, "لم يُكمل - " + t + " " + ui.todayISO() + ".xlsx");
           return exportBook("لم يُكمل - " + t + ".xlsx", misHeads(), misTable());
         } else if (act === "run-sib") { state.sib.stageMode = false; return runSiblings();
         } else if (act === "export-sib") {
@@ -5570,7 +5589,15 @@
       if (t.dataset.mis) {
         const k = t.dataset.mis, c = state.mis;
         if (k === "msg") { c.msg = t.value; try { localStorage.setItem("tamkeen-admin:cc-msg", t.value); } catch (e) { /* خاص */ } return; }
-        if (k === "kind") c.kind = t.value;
+        if (k === "kind") { c.kind = t.value; c.picks = []; }
+        else if (k === "pick") {   // مربعات الاختيار: واحد = تقريره كما كان، وأكثر = تقرير مدموج بما اخترته فقط
+          const v = String(t.value);
+          if (!PICK_ORDER.includes(c.kind) && c.kind !== "pick") c.picks = [];
+          else if (PICK_ORDER.includes(c.kind) && !(c.picks || []).includes(c.kind)) c.picks = [c.kind];
+          c.picks = (c.picks || []).filter((x) => x !== v); if (t.checked) c.picks.push(v);
+          if (!misPicks(c).length) { c.picks = [v]; t.checked = true; ui.toast("اختر استبياناً واحداً على الأقل"); }   // لا يُترك بلا اختيار
+          const p = misPicks(c); c.kind = p.length === 1 ? p[0] : "pick";
+        }
         else if (k === "verify") c.verify = t.checked;
         else if (k === "status") c.status = t.value;
         else { const a = c[k], v = String(t.value), at = a.indexOf(v); if (t.checked && at < 0) a.push(v); else if (!t.checked && at >= 0) a.splice(at, 1); }

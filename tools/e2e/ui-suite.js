@@ -102,6 +102,25 @@ async function suite() {
   const rows = []; wb.worksheets[0].eachRow((r) => rows.push(r.values.slice(1).map(String)));
   ok("ملف التذكير: جوال بلا صفر يُصحَّح، ورسالة بالنواقص", rows.some((r) => r[2] === "0597222222" && /البعدي/.test(r[5])), rows.length - 1 + " رسالة");
 
+  // ===== 5ب) اختيار أكثر من استبيان: القبلي والتعهد معاً ← صف لكل طالب بعمودين، وExcel بورقة للكل وورقة لكل واحد =====
+  {
+    c.state.mode = "missing"; c.state.mis = Object.assign(c.state.mis, { kind: "pre", picks: ["pre"], out: null }); c.render();
+    const pk = (v) => b.querySelector('[data-mis="pick"][value="' + v + '"]');
+    ok("الاستبيانات والتعهد مربعات اختيار (يُختار أكثر من واحد)، والشامل والأولوية خياران منفصلان", !!pk("pre") && pk("pre").type === "checkbox" && pk("pre").checked && !!pk("pledge") && !!b.querySelector('[data-mis="kind"][value="all"]'), "ui");
+    pk("pledge").checked = true; pk("pledge").dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+    ok("اختيار القبلي والتعهد: نوع «pick» بهما، والملاحظة تذكرهما", c.state.mis.kind === "pick" && c.state.mis.picks.slice().sort().join() === "pledge,pre" && /استبيان قبلي، التعهد/.test(b.querySelector("#cc-mis").textContent), JSON.stringify(c.state.mis.picks));
+    await run("missing", "run-mis", 1100);
+    const po = c.state.mis.out;
+    ok("النتيجة: أعمدة القبلي والتعهد فقط (لا بعدي ولا قياس أثر)", !!po && po.kind === "pick" && po.picks.join() === "pre,pledge" && po.rows.every((x) => !x.flags.post && !x.flags.impact) && po.rows.some((x) => x.flags.pre) && /استبيان قبلي/.test(b.querySelector('[data-tblbox="mis"] thead').textContent) && !/استبيان بعدي/.test(b.querySelector('[data-tblbox="mis"] thead').textContent), JSON.stringify(po && po.rows.map((x) => x.name.split(" ")[0] + ":" + Object.keys(x.flags).join("+"))));
+    let xc = null; const odl = App.ui.download; App.ui.download = (n, blob) => { xc = { n, blob }; };
+    b.querySelector('[data-cc="export-mis"]').click(); for (let i = 0; i < 30 && !xc; i++) await wait(100); App.ui.download = odl;
+    const xw = new ExcelJS.Workbook(); if (xc) await xw.xlsx.load(await xc.blob.arrayBuffer());
+    ok("Excel: ورقة «الكل» وورقة لكل استبيان مختار", !!xc && /قبلي و/.test(xc.n) && xw.worksheets.map((w) => w.name).join("|") === "الكل|ناقصهم استبيان قبلي|ناقصهم التعهد", xc ? xc.n + " · " + xw.worksheets.map((w) => w.name).join("|") : "none");
+    pk("pledge").checked = false; pk("pledge").dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+    ok("إلغاء أحدهما: يعود تقريراً واحداً (القبلي)", c.state.mis.kind === "pre", c.state.mis.kind);
+    c.state.mis = Object.assign(c.state.mis, { kind: "all", picks: [], out: all }); c.render();
+  }
+
   // ===== 6) أولوية المتابعة + موجز الطباعة =====
   c.state.mis.kind = "risk"; await run("missing", "run-mis", 1100);
   const risk = c.state.mis.out;
