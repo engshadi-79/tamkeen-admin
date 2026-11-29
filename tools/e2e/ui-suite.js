@@ -1292,6 +1292,26 @@ async function suite() {
       try { localStorage.removeItem("tamkeen:sig-block"); localStorage.removeItem("tamkeen:sig-learn"); } catch (e) { /* */ }
       S.rows = keepRows; S.manual = {}; c.state.mode = keepMode; c.render();
     }
+    {   // «هو نفسه» لمسجّل مطابَق من ورقة أخرى: تُسجَّل قراءة مكررة ولا تُنزع مطابقته الأولى
+      const keepRows = S.rows, keepMode = c.state.mode, SG = App.centerCmd._sig;
+      S.rows = [row("h:0", "احمد علي محمد سالم", "403734726", ""), Object.assign(row("h:1", "اسم مقروء خطأ", "403734799", ""), { file: "b.jpg" })];
+      S.manual = {}; S.lookups = {}; S.nameHits = {}; S.dupOf = {};
+      c.state.mode = "sign"; c.render();
+      const tk = b.querySelector('.cc-sigdig [data-cc="sig-dig-ok"][data-f="h:1"][data-k="R1"]');
+      ok("الاقتراح يُنبّه أن المسجّل مطابَق من ورقة أخرى", !!tk && /مطابَق من ورقة أخرى/.test(tk.closest(".cc-dig-c").textContent), tk && tk.closest(".cc-dig-c").textContent);
+      tk.click(); await wait(120);
+      const oh = SG.compute();
+      ok("بعد «هو نفسه»: أحمد باقٍ مطابَقاً بورقته الأولى، والقراءة الثانية «مكررة» لا «غير معروفة»", (oh.items.find((x) => x.reg.key === "R1").found || {}).id === "h:0" && oh.dups.some((d) => d.f.id === "h:1" && d.reg.key === "R1") && !oh.orphans.some((f) => f.id === "h:1"), JSON.stringify({ r1: (oh.items.find((x) => x.reg.key === "R1").found || {}).id, dups: oh.dups.map((d) => d.f.id), orphans: oh.orphans.map((f) => f.id) }));
+      try { localStorage.removeItem("tamkeen:sig-block"); localStorage.removeItem("tamkeen:sig-learn"); } catch (e) { /* */ }
+      // السرعة: 260 مسجّلاً و230 اسماً مقروءاً في 4 نماذج — رسم النتيجة لا يتجاوز ثانيتين
+      const keepReg = S.reg;
+      const fakeReg = Array.from({ length: 260 }, (_, i) => ({ key: "P" + i, name: ["محمد", "أحمد", "سارة", "ليلى", "خالد"][i % 5] + " " + ["علي", "حسن", "يوسف", "عمر"][i % 4] + " " + ["الشامي", "النجار", "العطار", "الحلبي", "المصري", "القدسي"][i % 6] + " " + i, stu: "P" + i, id: String(400000000 + i * 7919), phone: "059" + String(1000000 + i * 3571).slice(-7), group: "S3G" + (1 + (i % 2)), course: "مسار الحلاقة الرجالية - المرحلة الثالثة" }));
+      S.reg = fakeReg; S.manual = {}; S.dupOf = {};
+      S.rows = Array.from({ length: 230 }, (_, i) => Object.assign(row("pf:" + i, fakeReg[i].name.replace(/ \d+$/, ""), i % 3 ? fakeReg[i].id : "", ""), { form: ["إخلاء", "تصوير", "حقيبة", "تعهد"][i % 4], file: "s" + (i % 20) + ".jpg" }));
+      const t0 = performance.now(); c.render(); const t1 = performance.now(); c.render(); const t2 = performance.now();
+      ok("السرعة: رسم نتيجة 260 مسجّلاً و230 اسماً في 4 نماذج أقل من ثانيتين (والرسم الثاني أسرع بالذاكرة)", t1 - t0 < 2000 && t2 - t1 < 2000, Math.round(t1 - t0) + "ms ثم " + Math.round(t2 - t1) + "ms");
+      S.reg = keepReg; S.rows = keepRows; S.manual = {}; S.dupOf = {}; c.state.mode = keepMode; c.render();
+    }
     {   // العرض المبسّط: ثلاثة جداول فقط ظاهرة، والباقي مطويّ
       S.rows.push(row("a:3", "اسم غير معروف تماماً", "", ""));
       const keepMode = c.state.mode; c.state.mode = "sign"; c.render();
