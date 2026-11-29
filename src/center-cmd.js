@@ -3159,17 +3159,17 @@
   }
   /* عدة نماذج: جدول واحد لكل الطلاب بعمود لكل نموذج (وقّع أم لا)، وجدول واحد يجمع الأسماء غير المعروفة من كل النماذج */
   /* ===== اقتراحات بالأرقام: اسم لم يُعرف يوافق مسجّلاً في ٥ أرقام صحيحة فأكثر من الهوية أو الجوال — والقرار لك =====
-     الهوية: أكثر الطرق توافقاً (محاذاة من اليمين أو من اليسار لرقم ناقص، أو أطول جزء متصل). الجوال: آخر ٧ أرقام فقط
+     الهوية: أطول جزء متصل مشترك (٥ أرقام متتالية فأكثر، في أي موضع). الجوال: آخر ٧ أرقام فقط
      (البادئة 059/056 مشتركة بين الجميع فتصنع توافقاً كاذباً). «هو نفسه» يربطه بالمسجّل في كل النماذج، و«ليس هو» يُخفي الاقتراح. */
   const SIG_DIG_MIN = 5;
   function digitAgree(a, b) {
     a = String(a || ""); b = String(b || "");
     if (a.length < SIG_DIG_MIN || b.length < SIG_DIG_MIN) return { n: 0, mark: esc(b) };
-    const pos = (fromRight) => { const m = new Set(); for (let i = 0; i < b.length; i++) { const j = fromRight ? a.length - (b.length - i) : i; if (j >= 0 && j < a.length && a[j] === b[i]) m.add(i); } return m; };
+
     let best = 0, at = -1;
     for (let i = 0; i < b.length; i++) for (let j = 0; j < a.length; j++) { let k = 0; while (i + k < b.length && j + k < a.length && b[i + k] === a[j + k]) k++; if (k > best) { best = k; at = i; } }
     const run = new Set(); for (let k = 0; k < best; k++) run.add(at + k);
-    const m = [pos(true), pos(false), run].sort((x, y) => y.size - x.size)[0];
+    const m = run;   // أرقام متتالية فقط (جزء متصل)، لا متفرقة في مواضعها
     return { n: m.size, mark: [...b].map((ch, i) => (m.has(i) ? "<b>" + ch + "</b>" : ch)).join("") };
   }
   const phTail = (p) => phoneNorm(p).slice(-7);
@@ -3188,9 +3188,9 @@
     const seen = new Set(), items = [];
     (list || []).forEach((f) => { const k = sigAk(f.name) + "|" + digits(f.nid); if (seen.has(k)) return; seen.add(k); const cands = sigDigitCands(f); if (cands.length) items.push({ f, cands }); });
     if (!items.length) return "";
-    const n = (x) => `<small class="cc-dig-n">${ui.fmt(x)} أرقام</small>`;
-    return `<article class="cc-res cc-sigdig"><header class="cc-res-h"><div class="cc-res-t"><h4>🔢 اقتراحات بالأرقام — ٥ أرقام صحيحة فأكثر</h4><span class="cc-badge">${ui.fmt(items.length)}</span></div></header>
-      <p class="cc-note">اسمٌ لم يُعرف يوافق مسجّلاً في ٥ أرقام فأكثر من الهوية أو من آخر ٧ أرقام في الجوال. الأرقام المتطابقة <b>بالخط العريض</b>. قرّر أنت: «هو نفسه» يربطه به (وبنسخه في النماذج الأخرى)، و«ليس هو» يُخفي الاقتراح.</p>
+    const n = (x) => `<small class="cc-dig-n">${ui.fmt(x)} أرقام متتالية</small>`;
+    return `<article class="cc-res cc-sigdig"><header class="cc-res-h"><div class="cc-res-t"><h4>🔢 اقتراحات بالأرقام — ٥ أرقام متتالية صحيحة فأكثر</h4><span class="cc-badge">${ui.fmt(items.length)}</span></div></header>
+      <p class="cc-note">اسمٌ لم يُعرف يوافق مسجّلاً في ٥ أرقام <b>متتالية</b> فأكثر من الهوية أو من آخر ٧ أرقام في الجوال. الأرقام المتطابقة <b>بالخط العريض</b>. قرّر أنت: «هو نفسه» يربطه به (وبنسخه في النماذج الأخرى)، و«ليس هو» يُخفي الاقتراح.</p>
       ${items.map(({ f, cands }) => `<div class="cc-dig-item"><div class="cc-dig-read"><b>${esc(f.name || "(بلا اسم)")}</b><span>الهوية المقروءة: <code dir="ltr">${esc(f.nid || "—")}</code></span><span>الجوال المقروء: <code dir="ltr">${esc(f.phone || "—")}</code></span><small>${esc(sigShort(f.file))}</small></div>
         ${cands.map((x) => `<div class="cc-dig-c"><div class="cc-dig-who"><b>${esc(x.r.name)}</b><small>${esc([grpCode(x.r.group) || x.r.group, pledgeTrackOf(x.r.course)].filter(Boolean).join(" · "))}</small></div>
           <span class="cc-dig-num">الهوية <code dir="ltr">${x.ia.mark || "—"}</code> ${x.ia.n >= SIG_DIG_MIN ? n(x.ia.n) : ""}</span><span class="cc-dig-num">الجوال <code dir="ltr">${x.phMark || "—"}</code> ${x.pa.n >= SIG_DIG_MIN ? n(x.pa.n) : ""}</span>
