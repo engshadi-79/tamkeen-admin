@@ -1708,6 +1708,18 @@ async function suite() {
       ok("الوارد: «قيد جديد» و«رفع ملفات» ظاهران، و«المحذوفات» و«سجل النشاط» داخل «المزيد»", !mm("registry").contains(document.getElementById("reg-add")) && !mm("registry").contains(document.getElementById("reg-bulk")) && mm("registry").contains(document.getElementById("reg-trash")) && mm("registry").contains(document.getElementById("reg-activity")), "registry");
       ok("المستفيدون: «حذف القائمة» داخل «المزيد» لا في الواجهة", mm("roster").contains(document.getElementById("ros-clear")) && !mm("roster").contains(document.getElementById("ros-add")), "roster");
     }
+    {   // مراحل التقارير: الفترة الحالية وموعد التسليم لكل تقرير، والمرحلة الجارية، وصفحة للجميع
+      const RG = App.reportGuide, d = (y, m, dd) => new Date(y, m - 1, dd, 12), key = (k, dt) => RG._period(k, dt).key, due = (k, dt) => { const p = RG._period(k, dt); return p.due ? p.due.getFullYear() + "-" + (p.due.getMonth() + 1) + "-" + p.due.getDate() : ""; };
+      const g0 = JSON.stringify(App.store.get().reportGuide || null); App.store.get().reportGuide = { due: { weekDay: 4, monthPlus: 3, quarterPlus: 7, finalDate: "" } };
+      ok("الأسبوعي: الأحد 29 نوفمبر ← يُسلَّم الخميس 3 ديسمبر، والخميس نفسه يومه", key("weekly", d(2026, 11, 29)) === "2026-12-03" && key("weekly", d(2026, 12, 3)) === "2026-12-03" && key("weekly", d(2026, 12, 4)) === "2026-12-10", [key("weekly", d(2026, 11, 29)), key("weekly", d(2026, 12, 4))].join());
+      ok("الشهري: تقرير نوفمبر يبقى حتى 3 ديسمبر ثم يصير ديسمبر", key("monthly", d(2026, 11, 29)) === "2026-11" && due("monthly", d(2026, 11, 29)) === "2026-12-3" && key("monthly", d(2026, 12, 2)) === "2026-11" && key("monthly", d(2026, 12, 4)) === "2026-12", [key("monthly", d(2026, 12, 2)), key("monthly", d(2026, 12, 4))].join());
+      ok("الربعي: الربع الرابع يُسلَّم 7 يناير، وبعده الربع الأول", key("quarterly", d(2026, 11, 29)) === "2026-Q4" && due("quarterly", d(2026, 11, 29)) === "2027-1-7" && key("quarterly", d(2027, 1, 5)) === "2026-Q4" && key("quarterly", d(2027, 1, 8)) === "2027-Q1", [due("quarterly", d(2026, 11, 29)), key("quarterly", d(2027, 1, 8))].join());
+      const sw = RG._state("weekly", d(2026, 11, 29));
+      ok("الأسبوعي قبل التسليم بـ4 أيام: «جمع البيانات» الآن والباقيتان لاحقاً، و8 بنود", sw.left === 4 && sw.stages.map((s) => s.st).join() === "now,soon,soon" && sw.total === 8, JSON.stringify({ left: sw.left, st: sw.stages.map((s) => s.st) }));
+      ok("الشامل بلا موعد: «حدّد الموعد» ولا مراحل جارية", RG._period("final").due === null && RG._state("final").stages.every((s) => s.st === "idle"), "final");
+      ok("صفحة «مراحل التقارير» في القائمة ومتاحة لكل مستخدم", !!document.querySelector('#primary-nav [data-view="reportsguide"]') && App.profile.canView("reportsguide"), "nav");
+      App.store.get().reportGuide = JSON.parse(g0) || undefined;
+    }
     c.state.mode = "report"; c.render();
     let groupsEl = [...b.querySelectorAll(".cc-modes .cc-mgroup")];
     ok("خمس مجموعات بعناوينها", groupsEl.length === 5 && groupsEl.map((g) => g.querySelector(".cc-mg-t").textContent).join("|") === "التقارير|الحضور والمتابعة|التوقيعات والكشوف|فحص البيانات|الطالب والتنفيذ", groupsEl.map((g) => g.querySelector(".cc-mg-t").textContent));

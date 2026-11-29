@@ -389,6 +389,9 @@
         : days >= 7 ? tile("warn", days, "أيام منذ آخر تقرير للمركز", "حان موعد التقرير: شغّله", "", "data-dash-weekly")
         : tile("ok", days, "أيام منذ آخر تقرير للمركز", "في موعده", "", "data-dash-weekly"));
     }
+    // أقرب تقرير يُسلَّم (من «مراحل التقارير»)
+    const nd = App.reportGuide && App.reportGuide.nextDue ? App.reportGuide.nextDue() : null;
+    if (nd) tiles.push(tile(nd.left < 0 ? "bad" : nd.left <= 2 ? "warn" : "ok", nd.left < 0 ? "!" : nd.left, nd.left < 0 ? nd.title + " متأخر" : nd.left === 0 ? nd.title + " اليوم" : "أيام لتسليم " + nd.title, nd.text + " · أُنجز " + nd.done + " من " + nd.total, "#reportsguide"));
     el.innerHTML = `<div class="dash-section-head"><div><span class="dash-section-kicker">اليوم</span><h3>ما يحتاج منك إجراء اليوم</h3></div></div><div class="dash-today-grid">${tiles.join("")}</div>`;
   }
   /* التفاصيل المطوية: تتذكر حالتها */
