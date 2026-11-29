@@ -1716,6 +1716,8 @@ async function suite() {
       ok("الربعي: الربع الرابع يُسلَّم 7 يناير، وبعده الربع الأول", key("quarterly", d(2026, 11, 29)) === "2026-Q4" && due("quarterly", d(2026, 11, 29)) === "2027-1-7" && key("quarterly", d(2027, 1, 5)) === "2026-Q4" && key("quarterly", d(2027, 1, 8)) === "2027-Q1", [due("quarterly", d(2026, 11, 29)), key("quarterly", d(2027, 1, 8))].join());
       const sw = RG._state("weekly", d(2026, 11, 29));
       ok("الأسبوعي قبل التسليم بـ4 أيام: «جمع البيانات» الآن والباقيتان لاحقاً، و8 بنود", sw.left === 4 && sw.stages.map((s) => s.st).join() === "now,soon,soon" && sw.total === 8, JSON.stringify({ left: sw.left, st: sw.stages.map((s) => s.st) }));
+      ok("تقرير الإنجازات شهري افتراضياً (بمواعيد الشهري)، ويصير أسبوعياً حين تختار", key("achieve", d(2026, 11, 29)) === "2026-11" && due("achieve", d(2026, 11, 29)) === "2026-12-3" && (App.store.get().reportGuide.due.achType = "weekly", key("achieve", d(2026, 11, 29))) === "2026-12-03" && RG._state("achieve", d(2026, 11, 29)).total === 12, key("achieve", d(2026, 11, 29)));
+      App.store.get().reportGuide.due.achType = "monthly";
       ok("الشامل بلا موعد: «حدّد الموعد» ولا مراحل جارية", RG._period("final").due === null && RG._state("final").stages.every((s) => s.st === "idle"), "final");
       ok("صفحة «مراحل التقارير» في القائمة ومتاحة لكل مستخدم", !!document.querySelector('#primary-nav [data-view="reportsguide"]') && App.profile.canView("reportsguide"), "nav");
       {   // يجمعه النظام: زر «اجمع» يشغّل البنود الآلية بفترة التقرير ويؤشّر ما نجح؛ والموعد لا يعمل إلا مفعّلاً، مرة لكل فترة
