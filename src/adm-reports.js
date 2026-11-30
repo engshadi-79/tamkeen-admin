@@ -204,7 +204,8 @@
       lines.forEach((ln, i) => {
         const p = i === 0 ? p0 : p0.cloneNode(true); if (i) [...p.childNodes].filter((c) => !(c.namespaceURI === WNS && c.localName === "pPr")).forEach((c) => p.removeChild(c));
         const r = xml.createElementNS(WNS, "w:r"), rp = xml.createElementNS(WNS, "w:rPr");
-        [["w:color", "222222"], ["w:sz", "22"], ["w:szCs", "22"]].forEach(([tg, v]) => { const e = xml.createElementNS(WNS, tg); e.setAttributeNS(WNS, "w:val", v); rp.appendChild(e); });
+        const rf = xml.createElementNS(WNS, "w:rFonts"); ["ascii", "hAnsi", "cs", "eastAsia"].forEach((a) => rf.setAttributeNS(WNS, "w:" + a, "Sakkal Majalla")); rp.appendChild(rf);
+        [["w:color", "222222"], ["w:sz", "28"], ["w:szCs", "28"]].forEach(([tg, v]) => { const e = xml.createElementNS(WNS, tg); e.setAttributeNS(WNS, "w:val", v); rp.appendChild(e); });
         rp.appendChild(xml.createElementNS(WNS, "w:rtl")); r.appendChild(rp);
         const tt = xml.createElementNS(WNS, "w:t"); tt.setAttribute("xml:space", "preserve"); tt.textContent = ln; r.appendChild(tt); p.appendChild(r);
         if (i) tc.appendChild(p);

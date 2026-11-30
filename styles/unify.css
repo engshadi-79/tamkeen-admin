@@ -165,7 +165,7 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .arf-note { color: #51605A; font-size: 1.63cqw; margin: .3cqw 0; }
 .arf-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 1.8cqw; margin: 0 0 .3cqw; }
 .arf-t th, .arf-t td { border: 1px solid #A5BDB4; padding: .35cqw .7cqw; text-align: right; vertical-align: middle; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; }
-.arf-t td { height: 3.6cqw; background: rgba(255, 255, 255, .5); }
+.arf-t td { height: 3.6cqw; background: rgba(255, 255, 255, .5); font-family: "Sakkal Majalla", Majalla, Arial, Tahoma, sans-serif; font-size: 2.35cqw; line-height: 1.2; } /* النص المدخل: Sakkal Majalla حجم 14 (14pt = 2.35% من عرض A4) */
 .arf-head th, .arf-fields th, .arf-data tbody th { background: #E4EFEB; color: #173D35; font-weight: 700; }
 .arf-data thead th { background: #205C49; color: #fff; font-weight: 700; }
 .arf-t .arf-n { width: 5%; text-align: center; }
