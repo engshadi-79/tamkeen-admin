@@ -150,9 +150,10 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .ar-grid-wrap { overflow-x: auto; margin-bottom: 8px; }
 .ar-grid { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 520px; }
 .ar-grid th { background: var(--teal-100, rgba(15, 139, 141, .08)); font-weight: 700; padding: 6px; border: 1px solid var(--border); text-align: center; }
-.ar-grid td { border: 1px solid var(--border); padding: 2px; }
+.ar-grid td { border: 1px solid var(--border); padding: 2px; cursor: text; }
+.ar-grid td:hover { background: var(--teal-100, rgba(15, 139, 141, .06)); }
 .ar-grid td.ar-n { text-align: center; font-weight: 700; padding: 4px 6px; white-space: nowrap; }
-.ar-grid input { width: 100%; min-width: 60px; border: 0; background: transparent; padding: 6px; font: inherit; color: var(--text); }
+.ar-grid input { width: 100%; min-width: 80px; min-height: 34px; border: 0; background: transparent; padding: 6px; font: inherit; color: var(--text); }
 .ar-grid input:focus { outline: 2px solid var(--teal-600); outline-offset: -2px; background: var(--surface); }
 .ar-ai .cc-note { margin: 6px 0 0; }
 .ai-status.bad { color: var(--danger); }

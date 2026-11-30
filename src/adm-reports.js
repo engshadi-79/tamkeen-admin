@@ -381,6 +381,7 @@ ${notes}`,
       renderForm(); renderPreview();
     });
     host.addEventListener("click", (e) => {
+      const cell = e.target.closest(".ar-grid td"); if (cell && e.target.tagName === "TD") { const inp = cell.querySelector("input"); if (inp) { inp.focus(); return; } }   // النقر على أي موضع في الخلية يفتحها للكتابة
       const b = e.target.closest("button"); if (!b) return;
       const a = b.dataset.arAct || b.id;
       if (a === "ai-all") return aiAll();
