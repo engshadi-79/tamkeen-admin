@@ -1804,6 +1804,14 @@ async function suite() {
         bridgeUp = true; document.querySelector('[data-ar-act="ai-bridge"]').click(); for (let i = 0; i < 20 && !/كتب Claude/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
         const tb = AR._state().tables.t1; window.fetch = of;
         ok("«توليد بـ Claude»: يخبر إن كان الجسر غير مشغّل، وإن عمل أرسل الطلب كاملاً وطبّق الردّ على الجدول بالمعاملات", /تعذّر الوصول إلى الجسر/.test(downMsg) && /غير متصل/.test(downState) && !!askBody && /أنت كاتب تقارير/.test(askBody.prompt) && /استلام 3 مراسلات/.test(askBody.prompt) && tb.length === 2 && tb[0][1] === "استلام 3 مراسلات" && tb[0][2] === "إجراء من Claude" && tb[1][2] === "إجراء ثانٍ", downMsg + " | " + JSON.stringify(tb)); }
+      { const of = window.fetch, og = App.ai.generate, oh = App.ai.hasKey; let asked = 0;
+        App.ai.hasKey = () => true; App.ai.generate = async () => { throw new Error("خدمة Gemini مشغولة حالياً على كل النماذج المتاحة (503)."); };
+        window.fetch = async (u, o) => { if (/127\.0\.0\.1:47831\/ping/.test(u)) return new Response(JSON.stringify({ ok: true }));
+          if (/127\.0\.0\.1:47831\/ask/.test(u)) { asked++; return new Response(JSON.stringify({ ok: true, text: JSON.stringify({ fields: {}, tables: { t1: [["بديل Claude", "منجز", "م"]] } }) })); } return of(u, o); };
+        window.confirm = () => true;
+        document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 40 && !/كتب Claude/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
+        ok("عند ازدحام Gemini (503) يتحوّل «توليد التقرير» تلقائياً إلى Claude عبر الجسر إن كان شغّالاً", asked === 1 && AR._state().tables.t1[0][2] === "بديل Claude", asked + " | " + document.getElementById("ar-ai-status").textContent);
+        window.fetch = of; App.ai.generate = og; App.ai.hasKey = oh; }
       { AR._archiveNow(); const A = AR._archive(), k1 = Object.keys(A).find((k) => /^AR-F01\|\d{4}-\d{2}-\d{2}$/.test(k)), listed = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]');
         ok("الأرشيف: التقرير اليومي يُحفظ تلقائياً بتاريخه ويظهر في قائمة الأرشيف", !!k1 && A[k1].d.tables.t1[0][1] === "استلام 3 مراسلات" && listed && Array.isArray(App.store.get().admArchive ? [1] : []), k1);
         const sl = document.getElementById("ar-tpl"); sl.value = "PR-F02"; sl.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
@@ -1819,7 +1827,7 @@ async function suite() {
           sdI.value = dtSrc; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(250);
           const st1 = AR._state(), t1p = st1.tables.t1;
           ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري اليومي المؤرشف يملأ الأنشطة والمعيقات ولا يخترع الأرقام، ويبلّغ إن لم يوجد تقرير بذلك التاريخ",
-            /لا يوجد/.test(missMsg) && t1p.length === 2 && t1p[0][1] === "استلام 3 مراسلات" && t1p[0][3] === "" && t1p[0][4] === "" && /انقطاع الكهرباء/.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && t1p[1][1] === "اجتماع مع المدربين حول الجدول" && t1p[0][5] === "" && /استلام 3 مراسلات — إجراء من Claude/.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p)); }
+            /لا يوجد/.test(missMsg) && t1p.length === 2 && t1p[0][1] === "استلام 3 مراسلات" && t1p[0][3] === "" && t1p[0][4] === "" && /انقطاع الكهرباء/.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && t1p[1][1] === "اجتماع مع المدربين حول الجدول" && t1p[0][5] === "" && /استلام 3 مراسلات — بديل Claude/.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p)); }
         { const A2 = AR._archive(); const mk = (id, date, fields, tables) => { A2[id + "|" + date] = { id, date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
           mk("AR-F01", "2026-11-23", { "2:المعيقات / المستجدات": "تأخر الأقمشة", "2:أولويات اليوم التالي": "متابعة التوريد" }, { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""], ["", "استلام مواد النظافة", "تسجيل الاستلام", "قيد التنفيذ", "الجرد"]], t2: [["20", "18", "2", "1", "تأخر موظف"]] });
           mk("AR-F01", "2026-11-24", { "2:المعيقات / المستجدات": "انقطاع الكهرباء" }, { t1: [["", "استلام مواد النظافة", "تسجيل الاستلام", "منجز", ""]], t2: [["20", "16", "4", "0", ""]] });
