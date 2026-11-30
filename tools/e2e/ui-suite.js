@@ -1749,6 +1749,26 @@ async function suite() {
       }
       App.store.get().reportGuide = JSON.parse(g0) || undefined;
     }
+    {   // التقارير الإدارية: نماذج KSACH العشرة، والمعاينة على الترويسة، ونسبة الإنجاز التلقائية، والكتابة بالذكاء الاصطناعي
+      const AR = App.admReports;
+      ok("التقارير الإدارية: عشرة نماذج (4 إدارية و6 إنجاز) ولكلٍّ كتل مستند بالعنوان والاعتماد", AR.TPLS.length === 10 && AR.TPLS.filter((t) => /^AR/.test(t.id)).length === 4 && AR.TPLS.every((t) => { AR._load(t.id); const bl = AR.blocks(); return bl[0].text === t.t && bl.some((x) => x.kind === "table" && x.headers[0] === "معدّ التقرير"); }), "tpls");
+      const wk = AR.TPLS.find((x) => x.id === "PR-F02").sec[0];
+      ok("نسبة الإنجاز تُحسب حين تُترك فارغة (15 من 20 = 75%)، و«لا ينطبق» إن كان المستهدف صفراً، وما كتبتَه يبقى", AR._pct(wk, ["", "حصص", "حصة", "20", "15", "", ""])[5] === "75%" && AR._pct(wk, ["", "x", "", "0", "5", "", ""])[5] === "لا ينطبق" && AR._pct(wk, ["", "x", "", "20", "15", "80%", ""])[5] === "80%", JSON.stringify(AR._pct(wk, ["", "حصص", "حصة", "20", "15", "", ""])));
+      location.hash = "#admreports"; await wait(400);
+      const sel = document.getElementById("ar-tpl"); sel.value = "AR-F01"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
+      const kh = App.ai.hasKey, kg = App.ai.generate; let req = "";
+      App.ai.hasKey = () => true;
+      App.ai.generate = async (o) => { req = o.request; const s = JSON.stringify({ fields: { "2:المعيقات / المستجدات": "تأخر توريد الأقمشة." }, tables: { t1: [["استلام 3 مراسلات", "تسجيلها في الوارد", "منجز", ""]], t2: [["14", "12", "2", "0", ""]] } }); for (let i = 0; i < s.length; i += 30) o.onText(s.slice(i, i + 30)); return "end"; };
+      window.confirm = () => true;
+      document.getElementById("ar-notes").value = "استلمنا 3 مراسلات، 12 من 14 حاضرون، تأخر الأقمشة";
+      document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 30 && !/تم:/.test((document.getElementById("ar-ai-status") || {}).textContent); i++) await wait(100);
+      const st = AR._state(), pv = document.getElementById("ar-preview").textContent;
+      ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && st.fields["2:المعيقات / المستجدات"] === "تأخر توريد الأقمشة." && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
+      App.ai.hasKey = kh; App.ai.generate = kg;
+      ok("«التقارير الإدارية» في القائمة وبصلاحية المراسلات", !!document.querySelector('#primary-nav [data-view="admreports"]'), "nav");
+      try { Object.keys(localStorage).filter((k) => k.startsWith("tamkeen:admrep:")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ }
+      location.hash = "#center"; await wait(200);
+    }
     c.state.mode = "report"; c.render();
     let groupsEl = [...b.querySelectorAll(".cc-modes .cc-mgroup")];
     ok("خمس مجموعات بعناوينها", groupsEl.length === 5 && groupsEl.map((g) => g.querySelector(".cc-mg-t").textContent).join("|") === "التقارير|الحضور والمتابعة|التوقيعات والكشوف|فحص البيانات|الطالب والتنفيذ", groupsEl.map((g) => g.querySelector(".cc-mg-t").textContent));

@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="styles/center.css?v=414">
   <link rel="stylesheet" href="styles/clear.css?v=412">
   <link rel="stylesheet" href="styles/center-clean.css?v=449">
-  <link rel="stylesheet" href="styles/unify.css?v=7">
+  <link rel="stylesheet" href="styles/unify.css?v=8">
 </head>
 <body>
   <div class="login-screen" id="login-screen" hidden>
@@ -104,6 +104,7 @@
             <li><button data-view="converter"><span class="ico material-symbols-outlined">transform</span><span class="nav-text">تحويل ملف حسب قالب</span></button></li>
             <li><button data-view="forms"><span class="ico material-symbols-outlined">description</span><span class="nav-text">النماذج الجاهزة</span></button></li>
             <li><button data-view="letters"><span class="ico material-symbols-outlined">mark_email_read</span><span class="nav-text">المراسلات والخطابات</span></button></li>
+            <li><button data-view="admreports"><span class="ico material-symbols-outlined">assignment</span><span class="nav-text">التقارير الإدارية</span></button></li>
             <li><button data-view="rtl"><span class="ico material-symbols-outlined">flip</span><span class="nav-text">تصحيح اتجاه Word و PPT</span></button></li>
           </ul>
         </li>
@@ -265,6 +266,26 @@
       </section>
 
       <!-- ===== متابعة المسارات ===== -->
+      <!-- ===== التقارير الإدارية: نماذج KSACH تُملأ وتُكتب بالذكاء الاصطناعي (src/adm-reports.js) ===== -->
+      <section class="view" id="view-admreports">
+        <div class="page-head">
+          <div><h2>التقارير الإدارية</h2><p>نماذج المركز الرسمية (الإدارية وتقارير الإنجاز): اختر النموذج واكتب ملاحظاتك، فيكتب الذكاء الاصطناعي نصوصه، وتظهر المعاينة على الترويسة فوراً.</p></div>
+          <div class="btn-row no-print">
+            <button class="btn" id="ar-copy" data-more data-perm="export">نسخ النص</button>
+            <button class="btn navy" id="ar-word" data-perm="export">تصدير Word</button>
+            <button class="btn navy" id="ar-pdf" data-more data-perm="export">تصدير PDF</button>
+            <button class="btn navy" id="ar-print" data-perm="export"><span class="material-symbols-outlined btn-ico">print</span>طباعة</button>
+          </div>
+        </div>
+        <div class="letters-layout">
+          <div class="card" id="ar-form"></div>
+          <div class="preview-col">
+            <div class="preview-bar"><span>معاينة على الترويسة الرسمية</span><span id="ar-pages"></span></div>
+            <div class="pages" id="ar-preview" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ===== مراحل التقارير: الأسبوعي والشهري والربعي والشامل (src/report-guide.js) ===== -->
       <section class="view" id="view-reportsguide">
         <div class="page-head">
@@ -1633,7 +1654,7 @@
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=342"></script>
+  <script src="src/profile.js?v=343"></script>
   <script src="src/admin.js?v=340"></script>
   <script src="src/roster.js?v=340"></script>
   <script src="src/inventory.js?v=340"></script>
@@ -1646,6 +1667,7 @@
   <script src="src/screen.js?v=405"></script>
   <script src="src/reports.js?v=340"></script>
   <script src="src/letters.js?v=341"></script>
+  <script src="src/adm-reports.js?v=2"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exceljs.min.js"></script>
@@ -1674,6 +1696,6 @@
   <script src="src/whatsapp.js?v=403"></script>
   <script src="src/realtime.js?v=340"></script>
   <script src="src/nav-order.js?v=451"></script>
-  <script src="src/app.js?v=458"></script>
+  <script src="src/app.js?v=459"></script>
 </body>
 </html>
