@@ -171,3 +171,14 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .arf-head th, .arf-fields th, .arf-data tbody th { background: #E4EFEB; color: #173D35; font-weight: 700; }
 .arf-data thead th { background: #205C49; color: #fff; font-weight: 700; }
 .arf-t .arf-n { width: 5%; text-align: center; }
+
+/* أرشيف التقارير الإدارية والاستعانة به */
+.ar-arc-card { margin-top: 16px; }
+.ar-arc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ar-arc-head h3 { margin: 0 0 4px; }
+.ar-arc td, .ar-arc td:hover { cursor: default; background: transparent; }
+.ar-arc .ar-arc-sn { color: var(--muted); font-size: 12.5px; max-width: 360px; }
+.ar-arc .ar-arc-act { white-space: nowrap; }
+.ar-dg { margin: 6px 0 8px; }
+.ar-dg-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 4px; }
+.ar-dg-row .field { flex: 1 1 120px; min-width: 0; }

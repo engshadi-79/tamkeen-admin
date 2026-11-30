@@ -68,7 +68,7 @@
 
   /* ===== المسودة: لكل نموذج مسودة واحدة محفوظة على هذا الجهاز ===== */
   const KEY = "tamkeen:admrep:";
-  let curId = "", d = null, timer = 0, aiCtl = null;
+  let curId = "", d = null, timer = 0, aiCtl = null, archTimer = 0, dgFrom = null, dgTo = null;
   const tpl = () => TPLS.find((x) => x.id === curId) || TPLS[0];
   const fkey = (si, label) => si + ":" + label;
   const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
@@ -86,11 +86,11 @@
     return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED) };
   }
   function load(id) {
-    curId = id;
+    curId = id; dgFrom = dgTo = null;
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY + id) || "null"); } catch (e) { v = null; }
     d = v && v.head ? v : defaults(tpl());
   }
-  const saveSoon = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); }, 300); };
+  const saveSoon = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); archSoon(); }, 300); };
 
   /* نسبة الإنجاز تُحسب تلقائياً حين يُترك عمودها فارغاً: pct = [عمود النتيجة، البسط، المقام] */
   function pctOf(s, row) {
@@ -252,6 +252,7 @@
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
+        ${itemsTbl(t) ? "" : `<div class="ar-dg"><span class="cc-note">استعن بتقاريرك المؤرشفة (اليومية وغيرها) في هذا التقرير:</span><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-dg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-dg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-digest">📚 أضف ملخصها إلى الملاحظات</button></div></div>`}
         ${itemsTbl(t) ? `<p class="cc-note">اكتب كل معاملة في سطر مستقل؛ يضع كل سطر في صف «${esc(itemsTbl(t).heads[1])}» ويولّد له بقية الأعمدة (${esc(itemsTbl(t).heads.slice(2).join("، "))}).</p>` : ""}
         <textarea id="ar-notes" rows="${itemsTbl(t) ? 7 : 4}" placeholder="${itemsTbl(t) ? "اكتب كل معاملة في سطر مستقل، مثال:&#10;استلام 3 مراسلات من الجمعية&#10;اجتماع مع المدربين حول الجدول&#10;تأخر توريد الأقمشة" : "اكتب ملاحظاتك المختصرة عمّا حدث، مثال: استلمنا 3 مراسلات من الجمعية، اجتماع مع المدربين حول الجدول، تأخر توريد الأقمشة، 12 حاضراً من 14 موظفاً…"}">${esc(d.notes || "")}</textarea>
         <div class="btn-row"><button class="btn" type="button" data-ar-act="ai-all">توليد التقرير</button><button class="btn danger" type="button" data-ar-act="ai-stop" hidden>إيقاف</button></div>
@@ -350,7 +351,111 @@ ${notes}`,
     } finally { aiCtl = null; setBusy(false); }
   }
   function setBusy(on) { document.querySelectorAll('[data-ar-act="ai-all"],[data-ar-act="ai-one"]').forEach((b) => { b.disabled = on; }); const s = document.querySelector('[data-ar-act="ai-stop"]'); if (s) s.hidden = !on; }
-  const saveNow = () => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } };
+  const saveNow = () => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } archSoon(); };
+
+  /* ===== الأرشيف: كل تقرير يُحفظ تلقائياً بنموذجه وتاريخه، ويُزامَن مع الإعدادات، فيُفتح في أي وقت ويُستعان به في تقارير أخرى ===== */
+  const ARCH = () => { const st = store.get(); st.admArchive = st.admArchive || {}; return st.admArchive; };
+  const iso10 = (x) => (/^\d{4}-\d{2}-\d{2}/.test(String(x || "")) ? String(x).slice(0, 10) : "");
+  function dateOf(t, h) {
+    const ks = t.head.map((x) => x[1]);
+    if (ks.includes("day")) return iso10(h.day);
+    if (ks.includes("week")) return iso10(String(h.week || "").split("/")[0].trim());
+    if (ks.includes("month")) { const m = String(h.month || "").match(/(\d{1,2})\s*\/\s*(\d{4})/); if (m) return m[2] + "-" + m[1].padStart(2, "0") + "-01"; }
+    return iso10(h.prep);
+  }
+  const cellsFilled = (s, r) => r.some((c, ci) => String(c || "").trim() && !(s.tbl.num && ci === 0) && !(s.tbl.fixed && ci === 0));
+  const hasContent = (t, x) => !!(String(x.notes || "").trim() || Object.values(x.fields || {}).some((v) => String(v || "").trim()) || t.sec.some((s) => s.tbl && ((x.tables || {})[s.tbl.id] || []).some((r) => cellsFilled(s, r))));
+  function archSoon() { clearTimeout(archTimer); archTimer = setTimeout(archiveNow, 1200); }
+  function archiveNow() {
+    clearTimeout(archTimer);
+    try {
+      const t = tpl(); if (!d || !hasContent(t, d)) return;
+      const dt = dateOf(t, d.head); if (!dt) return;
+      const A = ARCH(), key = t.id + "|" + dt;
+      if (A[key] && key !== d._arch) { if (ui.toast) ui.toast("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". غيّر تاريخ هذا التقرير أو افتح المحفوظ من الأرشيف."); return; }
+      if (d._arch && d._arch !== key && A[d._arch]) delete A[d._arch];
+      const slim = JSON.parse(JSON.stringify(d)); delete slim._arch;
+      A[key] = { id: t.id, date: dt, savedAt: Date.now(), d: slim }; d._arch = key;
+      try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ }
+      if (store.save) store.save();
+      renderArchive();
+    } catch (e) { console.error(e); }
+  }
+  function openArchived(key) {
+    const e = ARCH()[key]; if (!e) return false;
+    archiveNow();
+    curId = e.id; dgFrom = dgTo = null;
+    const base = defaults(tpl()); d = JSON.parse(JSON.stringify(e.d));
+    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key;
+    try { localStorage.setItem(KEY + curId, JSON.stringify(d)); localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
+    renderForm(); renderPreview(); renderArchive();
+    return true;
+  }
+  /* تغيير تاريخ التقرير إلى تاريخ له تقرير محفوظ: نسأل قبل أن نخلط أو نستبدل */
+  function checkDateConflict() {
+    const t = tpl(), dt = dateOf(t, d.head), A = ARCH(); if (!dt) return;
+    const key = t.id + "|" + dt; if (!A[key] || key === d._arch) return;
+    clearTimeout(timer); clearTimeout(archTimer);
+    if (window.confirm("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". هل تفتحه بدل التقرير الحالي؟\n(إلغاء: يبقى تقريرك الحالي ولا يُحفظ في الأرشيف قبل تغيير تاريخه)")) { d._arch = null; openArchived(key); }
+    else if (d._arch && A[d._arch]) { const old = A[d._arch].d.head || {}; ["day", "week", "month", "prep"].forEach((k) => { if (old[k] !== undefined) d.head[k] = old[k]; }); renderForm(); renderPreview(); }
+  }
+  /* فترة الاستعانة بالأرشيف: أسبوع التقرير أو شهره، وإلا آخر 7 أيام */
+  function dgRange(t) {
+    if (dgFrom && dgTo) return [dgFrom, dgTo];
+    const h = d.head || {}, ks = t.head.map((x) => x[1]), today = iso(new Date());
+    if (ks.includes("week")) { const p = String(h.week || "").split("/").map((x) => iso10(x.trim())); if (p[0] && p[1]) return p; }
+    if (ks.includes("month")) { const m = String(h.month || "").match(/(\d{1,2})\s*\/\s*(\d{4})/); if (m) { const last = new Date(+m[2], +m[1], 0); return [m[2] + "-" + m[1].padStart(2, "0") + "-01", iso(last)]; } }
+    const from = new Date(); from.setDate(from.getDate() - 6); return [iso(from), today];
+  }
+  function entryDigest(e) {
+    const tt = TPLS.find((x) => x.id === e.id); if (!tt) return "";
+    const L = ["[" + e.date + " — " + tt.t + "]"];
+    tt.sec.forEach((sc, si) => {
+      (sc.f || []).forEach((lb) => { const v = String(((e.d || {}).fields || {})[fkey(si, lb)] || "").trim(); if (v) L.push("- " + lb + ": " + v.replace(/\s*\n\s*/g, "؛ ")); });
+      if (sc.tbl) {
+        const rows = (((e.d || {}).tables || {})[sc.tbl.id] || []).filter((r) => cellsFilled(sc, r));
+        if (rows.length) L.push("- " + sc.t.replace(/^\d+\.\s*/, "") + ": " + rows.map((r) => r.filter((c, ci) => !(sc.tbl.num && ci === 0) && String(c || "").trim()).join(" / ")).join(" | "));
+      }
+    });
+    return L.join("\n");
+  }
+  function addDigest() {
+    const t = tpl(), from = ($("ar-dg-from") || {}).value || dgRange(t)[0], to = ($("ar-dg-to") || {}).value || dgRange(t)[1];
+    const list = Object.values(ARCH()).filter((e) => e.id !== t.id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    if (!list.length) { ui.toast("لا توجد تقارير مؤرشفة بين " + from + " و" + to + " (من نماذج أخرى)."); return; }
+    let txt = "ملخص من التقارير المؤرشفة (" + from + " إلى " + to + "):\n" + list.map(entryDigest).filter(Boolean).join("\n\n");
+    if (txt.length > 9000) txt = txt.slice(0, 9000) + "\n… (اقتُطع الباقي)";
+    const ta = $("ar-notes"); if (!ta) return;
+    ta.value = (ta.value.trim() ? ta.value.trim() + "\n\n" : "") + txt; d.notes = ta.value; saveSoon();
+    ui.toast("أُضيف ملخص " + list.length + " تقريراً مؤرشفاً إلى الملاحظات");
+  }
+  const arcF = { id: "", from: "", to: "", q: "" };
+  function arcSnippet(e) {
+    const dd = entryDigest(e).split("\n").slice(1).join(" ").replace(/^- /, "");
+    return dd.length > 110 ? dd.slice(0, 110) + "…" : dd;
+  }
+  function fillArchiveList() {
+    const body = $("ar-arc-list"); if (!body) return;
+    const A = ARCH(), q = arcF.q.trim();
+    const all = Object.keys(A).map((k) => Object.assign({ key: k }, A[k]));
+    const rows = all.filter((e) => (!arcF.id || e.id === arcF.id) && (!arcF.from || e.date >= arcF.from) && (!arcF.to || e.date <= arcF.to) && (!q || JSON.stringify([e.d.notes, e.d.fields, e.d.tables]).includes(q)))
+      .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+    const cnt = $("ar-arc-count"); if (cnt) cnt.textContent = rows.length === all.length ? all.length + " تقرير" : rows.length + " من " + all.length;
+    body.innerHTML = rows.length ? rows.slice(0, 300).map((e) => { const tt = TPLS.find((x) => x.id === e.id);
+      return "<tr><td class=\"ar-n\">" + esc(e.date) + "</td><td>" + esc(tt ? tt.t : e.id) + "</td><td class=\"ar-arc-sn\">" + esc(arcSnippet(e)) + "</td><td class=\"ar-arc-act\"><button type=\"button\" class=\"btn secondary small\" data-ar-act=\"arc-open\" data-k=\"" + esc(e.key) + "\">فتح</button> <button type=\"button\" class=\"btn secondary small\" data-ar-act=\"arc-word\" data-k=\"" + esc(e.key) + "\">Word</button> <button type=\"button\" class=\"conv-link\" data-ar-act=\"arc-del\" data-k=\"" + esc(e.key) + "\" title=\"احذف من الأرشيف\">✕</button></td></tr>"; }).join("")
+      : "<tr><td colspan=\"4\" class=\"cc-note\">" + (all.length ? "لا نتائج بهذه التصفية." : "لا تقارير مؤرشفة بعد: يُحفظ كل تقرير تكتب فيه تلقائياً بتاريخه.") + "</td></tr>";
+  }
+  function renderArchive() {
+    const host = $("ar-archive"); if (!host) return;
+    if (!$("ar-arc-list")) {
+      host.innerHTML = "<div class=\"ar-arc-head\"><h3>🗂️ أرشيف التقارير</h3><span id=\"ar-arc-count\" class=\"cc-note\"></span></div>"
+        + "<p class=\"cc-note\">يُحفظ كل تقرير تكتب فيه تلقائياً بنموذجه وتاريخه ويظهر هنا على كل جهاز. افتحه في أي وقت لتعديله أو تصديره، أو استعن به في تقرير آخر من زر «📚 أضف ملخصها إلى الملاحظات».</p>"
+        + "<div class=\"grid-fields\"><label class=\"field\"><span>النموذج</span><select id=\"ar-arc-id\"><option value=\"\">كل النماذج</option>" + TPLS.map((x) => "<option value=\"" + x.id + "\">" + esc(x.t) + " — " + esc(x.code) + "</option>").join("") + "</select></label>"
+        + "<label class=\"field\"><span>من تاريخ</span><input type=\"date\" id=\"ar-arc-from\"></label><label class=\"field\"><span>إلى تاريخ</span><input type=\"date\" id=\"ar-arc-to\"></label><label class=\"field\"><span>بحث في النص</span><input id=\"ar-arc-q\" placeholder=\"كلمة من التقرير\"></label></div>"
+        + "<div class=\"ar-grid-wrap\"><table class=\"ar-grid ar-arc\"><thead><tr><th>التاريخ</th><th>النموذج</th><th>ملخص</th><th></th></tr></thead><tbody id=\"ar-arc-list\"></tbody></table></div>";
+    }
+    fillArchiveList();
+  }
 
   /* ===== التصدير ===== */
   const fileName = () => App.docRender.cleanFileName(tpl().t + " " + (d.head.day || d.head.week || d.head.month || d.head.prep || "").replace(/\//g, "-"));
@@ -365,8 +470,13 @@ ${notes}`,
     let last = ""; try { last = localStorage.getItem(KEY + "last") || ""; } catch (e) { /* */ }
     load(TPLS.some((x) => x.id === last) ? last : TPLS[0].id);
     const host = $("view-admreports");
+    window.addEventListener("pagehide", archiveNow);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) archiveNow(); });
     host.addEventListener("input", (e) => {
       const el = e.target;
+      if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
+      if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }
+      if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
       if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; }
       else if (el.dataset.arF) d.fields[el.dataset.arF] = el.value;
       else if (el.dataset.arC) { const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value; }
@@ -376,8 +486,9 @@ ${notes}`,
       saveSoon();
     });
     host.addEventListener("change", (e) => {
+      if (e.target.dataset && e.target.dataset.arH) { checkDateConflict(); return; }
       if (e.target.id !== "ar-tpl") return;
-      saveNow(); load(e.target.value); try { localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
+      archiveNow(); saveNow(); load(e.target.value); try { localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
       renderForm(); renderPreview();
     });
     host.addEventListener("click", (e) => {
@@ -390,13 +501,17 @@ ${notes}`,
       if (a === "ai-settings") { if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return; }
       if (a === "row-add") { const s = tpl().sec.find((x) => x.tbl && x.tbl.id === b.dataset.t); d.tables[b.dataset.t].push(s.tbl.heads.map(() => "")); saveNow(); renderForm(); return renderPreview(); }
       if (a === "row-del") { d.tables[b.dataset.t].splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
-      if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة. متابعة؟")) return; d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
+      if (a === "arc-open") { if (openArchived(b.dataset.k)) { ui.toast("فُتح التقرير من الأرشيف"); const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" }); } return; }
+      if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
+      if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
+      if (a === "arc-digest") return addDigest();
+      if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة (يبقى ما حُفظ منها في الأرشيف). متابعة؟")) return; archiveNow(); d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
       if (a === "ar-word") return exportWord();
       if (a === "ar-print") return printForm(false);
       if (a === "ar-pdf") return printForm(true);
       if (a === "ar-copy") return ui.copyText(blocks().map((x) => x.text || (x.headers ? [x.headers.join(" | ")].concat(x.rows.map((r) => r.join(" | "))).join("\n") : "")).filter(Boolean).join("\n\n")).then(() => ui.toast("نُسخ نص التقرير"));
     });
   }
-  function render() { init(); renderForm(); renderPreview(); }
-  App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf };
+  function render() { init(); renderForm(); renderPreview(); renderArchive(); }
+  App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});

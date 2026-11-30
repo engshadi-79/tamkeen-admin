@@ -1785,6 +1785,22 @@ async function suite() {
         const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
         ok("تصدير Word يملأ ملف النموذج الأصلي (docx): رقم التقرير والنصوص المولَّدة داخل جداوله", /AR-F01-\d{8}/.test(xx) && xx.includes("تأخر توريد الأقمشة") && xx.includes("استلام 3 مراسلات") && !!zz.file("word/media/image1.jpeg") || Object.keys(zz.files).some((n) => /word\/media\//.test(n)), "docx");
       } catch (e) { ok("تصدير Word على النموذج الأصلي", false, String(e)); }
+      { AR._archiveNow(); const A = AR._archive(), k1 = Object.keys(A).find((k) => /^AR-F01\|\d{4}-\d{2}-\d{2}$/.test(k)), listed = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]');
+        ok("الأرشيف: التقرير اليومي يُحفظ تلقائياً بتاريخه ويظهر في قائمة الأرشيف", !!k1 && A[k1].d.tables.t1[0][1] === "استلام 3 مراسلات" && listed && Array.isArray(App.store.get().admArchive ? [1] : []), k1);
+        const sl = document.getElementById("ar-tpl"); sl.value = "PR-F02"; sl.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
+        const dgf = document.getElementById("ar-dg-from"), dgt = document.getElementById("ar-dg-to"); dgf.value = "2000-01-01"; dgf.dispatchEvent(new Event("input", { bubbles: true })); dgt.value = "2100-01-01"; dgt.dispatchEvent(new Event("input", { bubbles: true }));
+        document.querySelector('[data-ar-act="arc-digest"]').click(); await wait(200);
+        const nv = document.getElementById("ar-notes").value;
+        ok("الاستعانة بالأرشيف: ملخص التقارير المؤرشفة (اليومي) يُضاف إلى ملاحظات تقرير آخر بتاريخه واسم نموذجه ومعاملاته", /التقرير الإداري اليومي/.test(nv) && /استلام 3 مراسلات/.test(nv) && /انقطاع الكهرباء/.test(nv), nv.slice(0, 200));
+        document.querySelector('#ar-arc-list [data-ar-act="arc-open"][data-k="' + k1 + '"]').click(); await wait(300);
+        ok("فتح تقرير من الأرشيف يعيد النموذج وبياناته إلى المحرر", document.getElementById("ar-tpl").value === "AR-F01" && AR._state().tables.t1[0][1] === "استلام 3 مراسلات" && AR._state()._arch === k1, document.getElementById("ar-tpl").value);
+        const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
+        const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
+        const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
+        ok("تصفية الأرشيف بنص التقرير", none && some, "q");
+        window.confirm = () => true; document.querySelector('#ar-arc-list [data-ar-act="arc-del"][data-k="' + k1 + '"]').click(); await wait(100);
+        ok("حذف تقرير من الأرشيف", !AR._archive()[k1], "del");
+        try { delete App.store.get().admArchive; } catch (e) { /* */ } }
       ok("«التقارير الإدارية» في القائمة وبصلاحية المراسلات", !!document.querySelector('#primary-nav [data-view="admreports"]'), "nav");
       try { Object.keys(localStorage).filter((k) => k.startsWith("tamkeen:admrep:")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ }
       location.hash = "#center"; await wait(200);
