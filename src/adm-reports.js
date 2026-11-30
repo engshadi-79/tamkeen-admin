@@ -135,8 +135,8 @@
       if (s.f) N.push(el(`<table class="arf-t arf-fields"><colgroup><col style="width:33%"><col style="width:67%"></colgroup><tbody>${s.f.map((lb) => `<tr><th>${esc(lb)}</th><td>${cell(d.fields[fkey(si, lb)] || "")}</td></tr>`).join("")}</tbody></table>`));
       if (s.tbl) {
         const rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r));
-        const minRows = s.tbl.fixed ? 0 : Math.max(rows.length, s.tbl.num ? (t.id === "AR-F01" ? 9 : Math.max(3, s.tbl.rows || 3)) : 1);
-        const all = rows.concat(Array.from({ length: Math.max(0, minRows - rows.length) }, () => s.tbl.heads.map(() => "")));
+        const used = s.tbl.fixed ? rows : rows.filter((r) => cellsFilled(s, r));   // الصفوف المُدخَلة فقط: لا صفوف فارغة زائدة
+        const all = s.tbl.fixed || used.length ? used : [s.tbl.heads.map(() => "")];
         N.push(el(`<table class="arf-t arf-data"><thead><tr>${s.tbl.heads.map((x, ci) => `<th${s.tbl.num && ci === 0 ? ' class="arf-n"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${all.map((r, ri) => `<tr>${s.tbl.heads.map((x, ci) => (s.tbl.num && ci === 0) ? `<td class="arf-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<th>${esc(r[0])}</th>` : `<td>${cell(r[ci])}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
       }
       if (s.note) N.push(el(`<div class="arf-note">${esc(s.note)}</div>`));
@@ -227,6 +227,8 @@
         const data = rows.filter((r) => r.some((c, ci) => String(c || "").trim() && !(s.tbl.num && ci === 0)));
         let body = trs.slice(1);
         while (body.length < data.length) { const cl = body[body.length - 1].cloneNode(true); tbl.appendChild(cl); body.push(cl); }
+        body.slice(Math.max(data.length, 1)).forEach((tr) => tbl.removeChild(tr));   // صفوف النموذج الأصلي الفارغة الزائدة (حتى 9 في اليومي) تُحذف
+        body = body.slice(0, Math.max(data.length, 1));
         data.forEach((r, ri) => cellsOf(body[ri]).forEach((c, ci) => { if (s.tbl.num && ci === 0) setCell(c, String(ri + 1)); else setCell(c, r[ci] || ""); }));
         return;
       }
