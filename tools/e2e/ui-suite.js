@@ -1765,6 +1765,11 @@ async function suite() {
       const st = AR._state(), pv = document.getElementById("ar-preview").textContent;
       ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && st.fields["2:المعيقات / المستجدات"] === "تأخر توريد الأقمشة." && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
       App.ai.hasKey = kh; App.ai.generate = kg;
+      ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
+      try {
+        const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
+        ok("تصدير Word يملأ ملف النموذج الأصلي (docx): رقم التقرير والنصوص المولَّدة داخل جداوله", /AR-F01-\d{8}/.test(xx) && xx.includes("تأخر توريد الأقمشة") && xx.includes("استلام 3 مراسلات") && !!zz.file("word/media/image1.jpeg") || Object.keys(zz.files).some((n) => /word\/media\//.test(n)), "docx");
+      } catch (e) { ok("تصدير Word على النموذج الأصلي", false, String(e)); }
       ok("«التقارير الإدارية» في القائمة وبصلاحية المراسلات", !!document.querySelector('#primary-nav [data-view="admreports"]'), "nav");
       try { Object.keys(localStorage).filter((k) => k.startsWith("tamkeen:admrep:")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ }
       location.hash = "#center"; await wait(200);
