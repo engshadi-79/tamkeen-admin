@@ -251,6 +251,7 @@
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات اليوم التالي من تقرير ذلك اليوم المؤرشف. ما ليس فيه (الوحدة والمستهدف والمنجز والأعداد) تكتبه بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
+      ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من التقارير اليومية المؤرشفة</b><p class="cc-note">يجمع من يوميّاتك المؤرشفة في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): البنود والإنجازات والمعيقات وأولويات القادم${t.id === "AR-F02" ? " وملخص الدوام" : " ومجاميع المستهدف والمنجز وأعداد المستفيدين"}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
         ${itemsTbl(t) ? "" : `<div class="ar-dg"><span class="cc-note">استعن بتقاريرك المؤرشفة (اليومية وغيرها) في هذا التقرير:</span><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-dg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-dg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-digest">📚 أضف ملخصها إلى الملاحظات</button></div></div>`}
@@ -531,6 +532,102 @@ ${notes}`,
     saveNow(); renderForm(); renderPreview();
     aiStatus("أُخذت بيانات «" + m.label + "» بتاريخ " + dt + ": " + out.n + " نشاطاً (" + out.nDone + " منجزاً) مع المعيقات ومستهدفات اليوم التالي. أكمل الوحدة والمستهدف والمنجز والأعداد بنفسك — لا تُنقل لأنها غير موجودة في ذلك التقرير.");
   }
+  /* «خذ البيانات من التقارير اليومية المؤرشفة»: التقريران الأسبوعيان يستمدّان من يوميّاتهما المؤرشفة في أسبوع التقرير (ما فيها فقط؛ لا اختراع) */
+  const numOf = (v) => { const x = String(v == null ? "" : v).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d.]/g, ""); return x && !isNaN(Number(x)) ? Number(x) : null; };
+  const rnd = (x) => String(Math.round(x * 10) / 10);
+  const clean1 = (x) => String(x == null ? "" : x).replace(/\s+/g, " ").trim();
+  const flat = (x) => clean1(x).replace(/\s*[\r\n]+\s*/g, "؛ ");
+  const tblOf = (e, id) => (((e.d || {}).tables || {})[id] || []);
+  const fldOf = (e, k) => clean1((((e.d || {}).fields || {})[k]) || "");
+  const isDone = (st) => /منجز|مكتمل|تم/.test(String(st || ""));
+  const dedupLines = (arr) => { const seen = new Set(); return arr.filter((x) => { const k = clean1(x); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
+  /* معاملات الإداري اليومي مجمَّعة بنصها (الأحدث يغلب في الحالة والمتابعة) */
+  function adminItems(es) {
+    const map = new Map();
+    es.forEach((e) => tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => map.set(clean1(r[1]), { work: clean1(r[1]), action: clean1(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date })));
+    return [...map.values()];
+  }
+  const FROM_RANGE = {
+    "AR-F02": {
+      srcs: ["AR-F01"], label: "التقارير الإدارية اليومية",
+      fill(es) {
+        const items = adminItems(es), tables = {}, fields = {};
+        tables.t1 = items.map((i) => ["", i.work, "", "", i.status, i.follow]);
+        const dated = (key) => es.map((e) => (fldOf(e, key) ? "- [" + e.date + "] " + flat(fldOf(e, key)) : "")).filter(Boolean);
+        const block = dated("2:المعيقات / المستجدات").concat(es.map((e) => (fldOf(e, "2:طلبات الدعم والقرارات") ? "- [" + e.date + "] طلب/قرار: " + flat(fldOf(e, "2:طلبات الدعم والقرارات")) : "")).filter(Boolean));
+        fields["2:المعيقات والقرارات المطلوبة"] = block.join("\n");
+        const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
+        fields["2:أولويات الأسبوع القادم"] = lastPri ? flat(lastPri) : dedupLines(items.map((i) => i.follow)).map((x) => "- " + x).join("\n");
+        const by = (re) => dedupLines(items.filter((i) => re.test(i.work + " " + i.action)).map((i) => "- " + i.work)).join("\n");
+        fields["0:المراسلات والاجتماعات"] = by(/اجتماع|مراسل|مخاطب|زيارة|لقاء|معرض|تنسيق|اتصال/);
+        fields["0:المشتريات واللوجستيات"] = by(/شراء|مشتري|توريد|مواد|لوجست|أقمشة|نقل|استلام/);
+        fields["0:السلامة والمرافق"] = by(/سلامة|وقاية|صيانة|مرفق|نظافة|كهرباء|مولد|حريق|السحايا|تدابير/);
+        const att = es.map((e) => ({ e, r: tblOf(e, "t2")[0] || [] })), nums = att.filter((a) => numOf(a.r[1]) != null);
+        const notes = att.map((a) => (clean1(a.r[4]) ? "[" + a.e.date + "] " + clean1(a.r[4]) : "")).filter(Boolean);
+        if (nums.length || notes.length) {
+          const avg = (i) => { const v = nums.map((a) => numOf(a.r[i])).filter((x) => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
+          const sum = (i) => nums.map((a) => numOf(a.r[i])).filter((x) => x != null).reduce((p, c) => p + c, 0);
+          const parts = [];
+          if (nums.length) parts.push("خلال " + nums.length + " يوم عمل مؤرشف: متوسط الحضور " + rnd(avg(1)) + (avg(0) != null ? " من " + rnd(avg(0)) : "") + "، مجموع الغياب " + rnd(sum(2)) + "، مجموع الإجازات " + rnd(sum(3)) + ".");
+          if (notes.length) parts.push(notes.join("؛ "));
+          fields["0:الموارد البشرية والدوام"] = parts.join("\n");
+        }
+        return { tables, fields, n: items.length, days: es.length };
+      }
+    },
+    "PR-F02": {
+      srcs: ["PR-F01", "AR-F01"], label: "تقارير الإنجاز اليومية (وإلا الإدارية اليومية)",
+      fill(es, srcId) {
+        const tables = {}, fields = {};
+        if (srcId === "PR-F01") {
+          const acts = new Map(); let people = { "أفراد": [0, 0, false], "أسر": [0, 0, false] };
+          es.forEach((e) => {
+            tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
+              const k = clean1(r[1]), a = acts.get(k) || { name: k, unit: "", tg: null, ac: null, txt: [] };
+              if (!a.unit && clean1(r[2])) a.unit = clean1(r[2]);
+              const tg = numOf(r[3]), ac = numOf(r[4]); if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac;
+              if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); acts.set(k, a);
+            });
+            tblOf(e, "t2").forEach((r) => { const p = people[clean1(r[0])]; if (!p) return; const tg = numOf(r[1]), ac = numOf(r[2]); if (tg != null) { p[0] += tg; p[2] = true; } if (ac != null) { p[1] += ac; p[2] = true; } });
+          });
+          tables.t1 = [...acts.values()].map((a) => ["", a.name, a.unit, a.tg == null ? "" : String(a.tg), a.ac == null ? "" : String(a.ac), "", ""]);
+          const res = es.map((e) => (fldOf(e, "2:أبرز الإنجازات") ? "- [" + e.date + "] " + flat(fldOf(e, "2:أبرز الإنجازات")) : "")).filter(Boolean);
+          const ppl = Object.keys(people).filter((k) => people[k][2]).map((k) => k + ": الفعلي " + people[k][1] + (people[k][0] ? " من " + people[k][0] : ""));
+          if (ppl.length) res.push("المستفيدون خلال الفترة (مجموع اليوميات) — " + ppl.join("، "));
+          fields["1:النتائج والمستفيدون والمناطق"] = res.join("\n");
+          fields["1:الانحرافات وأسباب التأخير"] = [...acts.values()].flatMap((a) => a.txt.map((x) => "- " + a.name + " " + x)).join("\n");
+          fields["1:التصحيح والدعم المطلوب"] = es.map((e) => (fldOf(e, "2:المعيقات والإجراء المتخذ") ? "- [" + e.date + "] " + flat(fldOf(e, "2:المعيقات والإجراء المتخذ")) : "")).filter(Boolean).join("\n");
+          const lastRaw = [...es].reverse().map((e) => (((e.d || {}).fields || {})["2:مستهدفات اليوم التالي"]) || "").find((x) => clean1(x));
+          if (lastRaw) tables.t2 = String(lastRaw).split(/\n+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
+          return { tables, fields, n: acts.size, days: es.length };
+        }
+        const items = adminItems(es);
+        tables.t1 = items.map((i) => ["", i.work, "", "", "", "", ""]);
+        fields["1:النتائج والمستفيدون والمناطق"] = items.filter((i) => isDone(i.status)).map((i) => "- " + i.work + (i.action ? " — " + i.action : "")).join("\n");
+        fields["1:الانحرافات وأسباب التأخير"] = items.filter((i) => i.status && !isDone(i.status)).map((i) => "- " + i.work + ": " + i.status).join("\n");
+        fields["1:التصحيح والدعم المطلوب"] = es.map((e) => [fldOf(e, "2:المعيقات / المستجدات"), fldOf(e, "2:طلبات الدعم والقرارات")].filter(Boolean).map((x) => "- [" + e.date + "] " + flat(x)).join("\n")).filter(Boolean).join("\n");
+        const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
+        if (lastPri) tables.t2 = String(lastPri).split(/[؛\n]+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
+        return { tables, fields, n: items.length, days: es.length };
+      }
+    }
+  };
+  function fillFromRange() {
+    const t = tpl(), m = FROM_RANGE[t.id]; if (!m) return;
+    const from = ($("ar-rg-from") || {}).value || dgRange(t)[0], to = ($("ar-rg-to") || {}).value || dgRange(t)[1];
+    const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+    let srcId = "", es = [];
+    for (const id of m.srcs) { const x = pick(id); if (x.length) { srcId = id; es = x; break; } }
+    if (!es.length) { aiStatus("لا توجد تقارير يومية مؤرشفة بين " + from + " و" + to + " (المصدر: " + m.label + "). اكتب اليوميات أولاً فتُحفظ تلقائياً في الأرشيف.", true); return; }
+    const out = m.fill(es, srcId);
+    if (!out.n && !Object.values(out.fields).some(Boolean)) { aiStatus("اليوميات المؤرشفة في هذه الفترة لا تحوي ما يُنقل.", true); return; }
+    const has = Object.values(d.fields).some((x) => String(x || "").trim()) || Object.keys(out.tables).some((id) => (d.tables[id] || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())));
+    if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في اليوميات المؤرشفة. متابعة؟")) return;
+    Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
+    Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
+    saveNow(); renderForm(); renderPreview();
+    aiStatus("أُخذت بيانات " + out.days + " تقرير يومي مؤرشف (" + (srcId === "PR-F01" ? "إنجاز" : "إداري") + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات والتراكمي والمسؤولين والمواعيد).");
+  }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
     const dd = entryDigest(e).split("\n").slice(1).join(" ").replace(/^- /, "");
@@ -611,6 +708,7 @@ ${notes}`,
       if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
       if (a === "arc-digest") return addDigest();
       if (a === "arc-from") return fillFromArchive();
+      if (a === "arc-range") return fillFromRange();
       if (a === "cl-copy") return copyForClaude();
       if (a === "cl-apply") return applyPasted();
       if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة (يبقى ما حُفظ منها في الأرشيف). متابعة؟")) return; archiveNow(); d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
