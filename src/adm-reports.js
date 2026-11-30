@@ -120,10 +120,124 @@
       rows: [["الاسم والتوقيع: " + (d.sign.by || ""), "الاسم والتوقيع: " + (d.sign.boss || ""), "الاسم والتوقيع: " + (d.sign.approve || "")], ["التاريخ: " + (d.head.prep || ""), "التاريخ:", "التاريخ:"]], sizePt: 10.5 });
     return out;
   }
+  /* ===== المعاينة بتصميم النموذج نفسه (ألوانه وجداوله وترتيبه) على صفحات الترويسة ===== */
+  const cell = (v) => esc(String(v == null ? "" : v)).replace(/\n/g, "<br>");
+  function formNodes() {
+    const t = tpl(), h = d.head, N = [], el = (html) => { const w = document.createElement("div"); w.innerHTML = html.trim(); return w.firstElementChild; };
+    N.push(el(`<div class="arf-title">${esc(t.t)}</div>`), el(`<div class="arf-code">${esc(t.code)}</div>`), el(`<div class="arf-per">الدورية: ${esc(t.per.split(" — ")[0])} | ${esc(t.purpose)}</div>`));
+    const hv = t.head.map(([lb, k]) => [lb, h[k] || ""]);
+    N.push(el(`<table class="arf-t arf-head"><colgroup><col style="width:21.4%"><col style="width:28.6%"><col style="width:21.4%"><col style="width:28.6%"></colgroup><tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td>${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
+    t.sec.forEach((s, si) => {
+      N.push(el(`<div class="arf-sec">${esc(s.t)}</div>`));
+      if (s.f) N.push(el(`<table class="arf-t arf-fields"><colgroup><col style="width:33%"><col style="width:67%"></colgroup><tbody>${s.f.map((lb) => `<tr><th>${esc(lb)}</th><td>${cell(d.fields[fkey(si, lb)] || "")}</td></tr>`).join("")}</tbody></table>`));
+      if (s.tbl) {
+        const rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r));
+        const minRows = s.tbl.fixed ? 0 : Math.max(rows.length, s.tbl.num ? (t.id === "AR-F01" ? 9 : Math.max(3, s.tbl.rows || 3)) : 1);
+        const all = rows.concat(Array.from({ length: Math.max(0, minRows - rows.length) }, () => s.tbl.heads.map(() => "")));
+        N.push(el(`<table class="arf-t arf-data"><thead><tr>${s.tbl.heads.map((x, ci) => `<th${s.tbl.num && ci === 0 ? ' class="arf-n"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${all.map((r, ri) => `<tr>${s.tbl.heads.map((x, ci) => (s.tbl.num && ci === 0) ? `<td class="arf-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<th>${esc(r[0])}</th>` : `<td>${cell(r[ci])}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+      }
+      if (s.note) N.push(el(`<div class="arf-note">${esc(s.note)}</div>`));
+    });
+    if (t.note) N.push(el(`<div class="arf-note">${esc(t.note)}</div>`));
+    N.push(el(`<div class="arf-sec">الإعداد والمراجعة والاعتماد</div>`));
+    const sg = t.id === "AR-F01" ? ["", "", ""] : ["الاسم والتوقيع: ", "الاسم والتوقيع: ", "الاسم والتوقيع: "], dt = t.id === "AR-F01" ? "" : "التاريخ: ";
+    N.push(el(`<table class="arf-t arf-data"><thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody><tr><td>${esc(sg[0] + (d.sign.by || ""))}</td><td>${esc(sg[1] + (d.sign.boss || ""))}</td><td>${esc(sg[2] + (d.sign.approve || ""))}</td></tr><tr><td>${esc(dt + (d.head.prep || ""))}</td><td>${esc(dt)}</td><td>${esc(dt)}</td></tr></tbody></table>`));
+    return N;
+  }
+  /* توزيع العناصر على صفحات الترويسة؛ الجدول الطويل يُقسَم بين الصفحات مع تكرار رأسه */
+  function paginateForm(container, nodes) {
+    container.innerHTML = "";
+    const newPage = () => { const p = document.createElement("div"); p.className = "lh-page arf-page"; const b = document.createElement("div"); b.className = "lh-body arf-body"; p.appendChild(b); container.appendChild(p); return b; };
+    const over = (b) => b.scrollHeight > b.clientHeight + 1;
+    let body = newPage(), pages = 1;
+    nodes.forEach((n) => {
+      body.appendChild(n);
+      if (!over(body)) return;
+      if (n.tagName === "TABLE" && n.tBodies[0] && n.tBodies[0].rows.length > 1) {
+        const rows = [...n.tBodies[0].rows]; n.tBodies[0].innerHTML = "";
+        let cur = n;
+        rows.forEach((r) => {
+          cur.tBodies[0].appendChild(r);
+          if (over(body) && cur.tBodies[0].rows.length > 1) { r.remove(); body = newPage(); pages++; cur = n.cloneNode(false); if (n.tHead) cur.appendChild(n.tHead.cloneNode(true)); n.querySelectorAll("colgroup").forEach((cg) => cur.insertBefore(cg.cloneNode(true), cur.firstChild)); cur.appendChild(document.createElement("tbody")); body.appendChild(cur); cur.tBodies[0].appendChild(r); }
+        });
+        return;
+      }
+      if (body.children.length > 1) { n.remove(); body = newPage(); pages++; body.appendChild(n); }
+    });
+    return pages;
+  }
   function renderPreview() {
-    const host = $("ar-preview"); if (!host || !App.docRender) return;
-    const n = App.docRender.paginate(host, blocks());
-    const pc = $("ar-pages"); if (pc) pc.textContent = App.docRender.pageCountLabel(n);
+    const host = $("ar-preview"); if (!host) return;
+    const n = paginateForm(host, formNodes());
+    const pc = $("ar-pages"); if (pc) pc.textContent = App.docRender ? App.docRender.pageCountLabel(n) : n + " صفحات";
+  }
+  function printForm(asPdf) {
+    const root = $("print-root"); if (!root) return;
+    document.body.classList.add("printing");
+    paginateForm(root, formNodes());
+    const title = document.title; document.title = fileName();
+    const cleanup = () => { document.body.classList.remove("printing"); root.innerHTML = ""; document.title = title; window.removeEventListener("afterprint", cleanup); };
+    window.addEventListener("afterprint", cleanup);
+    setTimeout(() => window.print(), 80);
+    ui.toast(asPdf ? "اختر «حفظ بتنسيق PDF» ومقاس الورق Letter بدون هوامش" : "اختر الطابعة، ومقاس الورق Letter بدون هوامش");
+  }
+
+  /* ===== Word: يُملأ ملف النموذج الأصلي نفسه (assets/admforms) فيبقى تنسيقه وترويسته كما هما تماماً ===== */
+  const WNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const norm = (s) => String(s || "").replace(/\s+/g, " ").replace(/[إأآ]/g, "ا").trim();
+  async function fillDocx() {
+    if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
+    const t = tpl(), res = await fetch("assets/admforms/" + t.id + ".docx?v=1");
+    if (!res.ok) throw new Error("تعذّر تحميل ملف النموذج");
+    const zip = await window.JSZip.loadAsync(await res.arrayBuffer());
+    const xml = new DOMParser().parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
+    const q = (n, tag) => [...n.getElementsByTagNameNS(WNS, tag)];
+    const kids = (n, tag) => [...n.childNodes].filter((c) => c.namespaceURI === WNS && c.localName === tag);
+    const txt = (n) => q(n, "t").map((x) => x.textContent).join("");
+    /* نص في خلية: أول فقرة فيها تحتفظ بخصائصها، وكل سطر فقرة، والخط كخط النموذج */
+    function setCell(tc, text, append) {
+      const ps = kids(tc, "p"), p0 = ps[0]; if (!p0) return;
+      const base = append ? txt(tc).trim() + " " : "";
+      const lines = String(base + (text == null ? "" : text)).split("\n");
+      ps.slice(1).forEach((p) => tc.removeChild(p));
+      [...p0.childNodes].filter((c) => !(c.namespaceURI === WNS && c.localName === "pPr")).forEach((c) => p0.removeChild(c));
+      lines.forEach((ln, i) => {
+        const p = i === 0 ? p0 : p0.cloneNode(true); if (i) [...p.childNodes].filter((c) => !(c.namespaceURI === WNS && c.localName === "pPr")).forEach((c) => p.removeChild(c));
+        const r = xml.createElementNS(WNS, "w:r"), rp = xml.createElementNS(WNS, "w:rPr");
+        [["w:color", "222222"], ["w:sz", "22"], ["w:szCs", "22"]].forEach(([tg, v]) => { const e = xml.createElementNS(WNS, tg); e.setAttributeNS(WNS, "w:val", v); rp.appendChild(e); });
+        rp.appendChild(xml.createElementNS(WNS, "w:rtl")); r.appendChild(rp);
+        const tt = xml.createElementNS(WNS, "w:t"); tt.setAttribute("xml:space", "preserve"); tt.textContent = ln; r.appendChild(tt); p.appendChild(r);
+        if (i) tc.appendChild(p);
+      });
+    }
+    const hv = new Map(t.head.map(([lb, k]) => [norm(lb), d.head[k] || ""]));
+    const fv = new Map(); t.sec.forEach((s, si) => (s.f || []).forEach((lb) => fv.set(norm(lb), d.fields[fkey(si, lb)] || "")));
+    q(xml, "tbl").forEach((tbl) => {
+      const trs = kids(tbl, "tr"); if (!trs.length) return;
+      const cellsOf = (tr) => kids(tr, "tc"), head = cellsOf(trs[0]).map((c) => norm(txt(c)));
+      // جدول بيانات: صفه الأول عناوين أحد جداول النموذج
+      const s = t.sec.find((x) => x.tbl && x.tbl.heads.length === head.length && x.tbl.heads.every((h2, i) => norm(h2) === head[i]));
+      if (s) {
+        const rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r));
+        if (s.tbl.fixed) { trs.slice(1).forEach((tr) => { const cs = cellsOf(tr), r = rows.find((x) => norm(x[0]) === norm(txt(cs[0]))); if (r) cs.forEach((c, ci) => { if (ci) setCell(c, r[ci] || ""); }); }); return; }
+        const data = rows.filter((r) => r.some((c, ci) => String(c || "").trim() && !(s.tbl.num && ci === 0)));
+        let body = trs.slice(1);
+        while (body.length < data.length) { const cl = body[body.length - 1].cloneNode(true); tbl.appendChild(cl); body.push(cl); }
+        data.forEach((r, ri) => cellsOf(body[ri]).forEach((c, ci) => { if (s.tbl.num && ci === 0) setCell(c, String(ri + 1)); else setCell(c, r[ci] || ""); }));
+        return;
+      }
+      // جدول الاعتماد
+      if (head.join("|") === ["معدّ التقرير", "المسؤول المباشر", "جهة الاعتماد"].map(norm).join("|")) {
+        const vals = [d.sign.by, d.sign.boss, d.sign.approve];
+        if (trs[1]) cellsOf(trs[1]).forEach((c, ci) => { if (vals[ci]) setCell(c, vals[ci], /الاسم/.test(txt(c))); });
+        if (trs[2] && d.head.prep) { const c0 = cellsOf(trs[2])[0]; if (c0) setCell(c0, d.head.prep, /التاريخ/.test(txt(c0))); }
+        return;
+      }
+      // جداول (عنوان | قيمة): الترويسة والحقول النصية
+      trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k)); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
+    });
+    zip.file("word/document.xml", new XMLSerializer().serializeToString(xml));
+    return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   }
 
   /* ===== النموذج ===== */
@@ -227,7 +341,10 @@ ${cur ? "ملاحظات الحقل:\n" + cur : ""}${notes ? "\nملاحظات ا
 
   /* ===== التصدير ===== */
   const fileName = () => App.docRender.cleanFileName(tpl().t + " " + (d.head.day || d.head.week || d.head.month || d.head.prep || "").replace(/\//g, "-"));
-  async function exportWord() { try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ } App.docRender.exportWord(blocks(), fileName()); }
+  async function exportWord() {
+    try { const blob = await fillDocx(); ui.download(fileName() + ".docx", blob); ui.toast("تم تصدير التقرير على نموذجه الأصلي"); }
+    catch (e) { console.error(e); ui.toast("تعذّر إنشاء ملف Word: " + (e.message || e)); }
+  }
 
   let ready = false;
   function init() {
@@ -261,11 +378,11 @@ ${cur ? "ملاحظات الحقل:\n" + cur : ""}${notes ? "\nملاحظات ا
       if (a === "row-del") { d.tables[b.dataset.t].splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
       if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة. متابعة؟")) return; d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
       if (a === "ar-word") return exportWord();
-      if (a === "ar-print") return App.docRender.print(blocks(), fileName(), false);
-      if (a === "ar-pdf") return App.docRender.print(blocks(), fileName(), true);
+      if (a === "ar-print") return printForm(false);
+      if (a === "ar-pdf") return printForm(true);
       if (a === "ar-copy") return ui.copyText(blocks().map((x) => x.text || (x.headers ? [x.headers.join(" | ")].concat(x.rows.map((r) => r.join(" | "))).join("\n") : "")).filter(Boolean).join("\n\n")).then(() => ui.toast("نُسخ نص التقرير"));
     });
   }
   function render() { init(); renderForm(); renderPreview(); }
-  App.admReports = { init, render, TPLS, blocks: () => blocks(), _state: () => d, _load: load, _pct: pctOf };
+  App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf };
 })(window.App = window.App || {});
