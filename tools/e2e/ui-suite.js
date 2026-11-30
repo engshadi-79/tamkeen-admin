@@ -1809,6 +1809,13 @@ async function suite() {
         ok("الاستعانة بالأرشيف: ملخص التقارير المؤرشفة (اليومي) يُضاف إلى ملاحظات تقرير آخر بتاريخه واسم نموذجه ومعاملاته", /التقرير الإداري اليومي/.test(nv) && /استلام 3 مراسلات/.test(nv) && /انقطاع الكهرباء/.test(nv), nv.slice(0, 200));
         document.querySelector('#ar-arc-list [data-ar-act="arc-open"][data-k="' + k1 + '"]').click(); await wait(300);
         ok("فتح تقرير من الأرشيف يعيد النموذج وبياناته إلى المحرر", document.getElementById("ar-tpl").value === "AR-F01" && AR._state().tables.t1[0][1] === "استلام 3 مراسلات" && AR._state()._arch === k1, document.getElementById("ar-tpl").value);
+        { const dtSrc = k1.split("|")[1], sp = document.getElementById("ar-tpl"); sp.value = "PR-F01"; sp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const sdI = document.getElementById("ar-src-date"); sdI.value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(150);
+          const missMsg = document.getElementById("ar-ai-status").textContent;
+          sdI.value = dtSrc; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(250);
+          const st1 = AR._state(), t1p = st1.tables.t1;
+          ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري اليومي المؤرشف يملأ الأنشطة والمعيقات ولا يخترع الأرقام، ويبلّغ إن لم يوجد تقرير بذلك التاريخ",
+            /لا يوجد/.test(missMsg) && t1p.length === 2 && t1p[0][1] === "استلام 3 مراسلات" && t1p[0][3] === "" && t1p[0][4] === "" && /انقطاع الكهرباء/.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && t1p[1][1] === "اجتماع مع المدربين حول الجدول" && t1p[0][5] === "" && /استلام 3 مراسلات — إجراء من Claude/.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p)); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
