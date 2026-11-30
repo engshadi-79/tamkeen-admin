@@ -1833,6 +1833,12 @@ async function suite() {
             pt.length === 1 && pt[0][1] === "تدريب" && pt[0][3] === "20" && pt[0][4] === "15" && /أفراد: الفعلي 52 من 60/.test(w2.fields["1:النتائج والمستفيدون والمناطق"]) && /نقص حضور/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && p2.length === 2 && p2[0][1] === "تدريب مسار التجميل", JSON.stringify(pt) + " | " + JSON.stringify(p2));
           const cellsTxt = AR.blocks().filter((b) => b.kind === "table").map((b) => JSON.stringify(b.rows)).join("");
           ok("نسبة الإنجاز الأسبوعية تُحسب تلقائياً من المجاميع المنقولة (15 ÷ 20 = 75%)", /75%/.test(cellsTxt), cellsTxt.slice(0, 120)); }
+        { const before = Object.keys(AR._archive()).filter((k) => k.indexOf("PR-F02|") === 0);
+          const nd = document.getElementById("ar-new-date"); nd.value = "2026-12-05"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
+          const nw = AR._state(), still = Object.keys(AR._archive()).filter((k) => k.indexOf("PR-F02|") === 0);
+          ok("«ابدأ تقريراً جديداً» بتاريخ آخر: يُحفظ الحالي في الأرشيف ويبدأ تقرير فارغ بأسبوع التاريخ المختار", still.length >= 1 && nw.head.week.indexOf("2026-12-05") === 0 && nw.tables.t1.every((r) => r.every((c) => !c)) && Object.values(nw.fields).every((x) => !x) && !nw._arch, nw.head.week + " | " + still.join());
+          document.getElementById("ar-new-date").value = "2026-12-05"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(100);
+          ok("إعادة الضغط بالتاريخ نفسه تبقى على تقرير جديد فارغ بالأسبوع نفسه", AR._state().head.week.indexOf("2026-12-05") === 0, "dup"); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));

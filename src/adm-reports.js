@@ -75,12 +75,12 @@
   /* بيانات الاعتماد ثابتة في كل النماذج؛ والتاريخ هو تاريخ الإعداد */
   const SIGN_FIXED = { by: "د.يوسف جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   const signRows = () => { const dt = "التاريخ:" + String((d.head && d.head.prep) || "").replace(/-/g, "/"); return [["by", "boss", "approve"].map((k) => "الاسم والتوقيع: " + SIGN_FIXED[k]), [dt, dt, dt]]; };
-  function defaults(t) {
-    const now = new Date(), sat = new Date(now); sat.setDate(now.getDate() - ((now.getDay() + 1) % 7));
+  function defaults(t, at) {
+    const now = new Date(), base = at ? new Date(at + "T12:00:00") : now, sat = new Date(base); sat.setDate(base.getDate() - ((base.getDay() + 1) % 7));
     const thu = new Date(sat); thu.setDate(sat.getDate() + 5);
     const proj = (store.PROJECT && store.PROJECT.name) || "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً وذوي الإعاقة في قطاع غزة (PP-003)";
-    const head = { project: proj, by: (App.profile && App.profile.name && App.profile.name()) || store.get().signer || "", dept: "مركز مسارات التمكين للتدريب والتطوير", day: iso(now), prep: iso(now),
-      week: iso(sat) + " / " + iso(thu), month: String(now.getMonth() + 1).padStart(2, "0") + " / " + now.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: t.code.replace("KSACH-", "") + "-" + iso(now).replace(/-/g, "") };
+    const head = { project: proj, by: (App.profile && App.profile.name && App.profile.name()) || store.get().signer || "", dept: "مركز مسارات التمكين للتدريب والتطوير", day: iso(base), prep: iso(now),
+      week: iso(sat) + " / " + iso(thu), month: String(base.getMonth() + 1).padStart(2, "0") + " / " + base.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: t.code.replace("KSACH-", "") + "-" + iso(base).replace(/-/g, "") };
     const tables = {};
     t.sec.forEach((s) => { if (s.tbl) tables[s.tbl.id] = (s.tbl.fixed || Array.from({ length: s.tbl.rows || 3 })).map((fx) => s.tbl.heads.map((h, ci) => (s.tbl.fixed && ci === 0 ? fx : ""))); });
     return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED) };
@@ -248,6 +248,7 @@
     const host = $("ar-form"); if (!host) return;
     const t = tpl(), groups = [...new Set(TPLS.map((x) => x.grp))];
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات اليوم التالي من تقرير ذلك اليوم المؤرشف. ما ليس فيه (الوحدة والمستهدف والمنجز والأعداد) تكتبه بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
@@ -461,6 +462,25 @@ ${notes}`,
     try { localStorage.setItem(KEY + curId, JSON.stringify(d)); localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
     renderForm(); renderPreview(); renderArchive();
     return true;
+  }
+  /* تقرير جديد بتاريخ آخر: يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار (يومه أو أسبوعه أو شهره بحسب النموذج) */
+  const DATE_KEYS = ["day", "week", "month"];
+  function nextDateOf(t) {
+    const ks = t.head.map((x) => x[1]), cur = dateOf(t, d.head), base = cur ? new Date(cur + "T12:00:00") : new Date();
+    if (ks.includes("week")) base.setDate(base.getDate() + 7); else if (ks.includes("month")) { base.setDate(1); base.setMonth(base.getMonth() + 1); } else if (ks.includes("day")) base.setDate(base.getDate() + 1); else return iso(new Date());
+    return iso(base);
+  }
+  function newReportAt() {
+    const t = tpl(), dt = ($("ar-new-date") || {}).value;
+    if (!dt) { ui.toast("اختر تاريخ التقرير الجديد أولاً"); return; }
+    archiveNow();
+    const probe = defaults(t, dt); if (!t.head.some((x) => DATE_KEYS.includes(x[1]))) probe.head.prep = dt;
+    const key = t.id + "|" + dateOf(t, probe.head);
+    if (key === d._arch) { ui.toast("هذا هو التقرير المفتوح الآن بهذا التاريخ."); return; }
+    if (ARCH()[key]) { if (window.confirm("يوجد في الأرشيف تقرير «" + t.t + "» بهذا التاريخ (" + key.split("|")[1] + "). هل تفتحه بدل إنشاء جديد؟")) openArchived(key); return; }
+    d = probe; dgFrom = dgTo = null;
+    saveNow(); renderForm(); renderPreview(); renderArchive();
+    ui.toast("بدأ تقرير جديد بتاريخ " + key.split("|")[1] + " (التقرير السابق محفوظ في الأرشيف)");
   }
   /* تغيير تاريخ التقرير إلى تاريخ له تقرير محفوظ: نسأل قبل أن نخلط أو نستبدل */
   function checkDateConflict() {
@@ -707,6 +727,7 @@ ${notes}`,
       if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
       if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
       if (a === "arc-digest") return addDigest();
+      if (a === "new-at") return newReportAt();
       if (a === "arc-from") return fillFromArchive();
       if (a === "arc-range") return fillFromRange();
       if (a === "cl-copy") return copyForClaude();
