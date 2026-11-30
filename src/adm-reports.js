@@ -255,11 +255,12 @@
         ${itemsTbl(t) ? "" : `<div class="ar-dg"><span class="cc-note">استعن بتقاريرك المؤرشفة (اليومية وغيرها) في هذا التقرير:</span><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-dg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-dg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-digest">📚 أضف ملخصها إلى الملاحظات</button></div></div>`}
         ${itemsTbl(t) ? `<p class="cc-note">اكتب كل معاملة في سطر مستقل؛ يضع كل سطر في صف «${esc(itemsTbl(t).heads[1])}» ويولّد له بقية الأعمدة (${esc(itemsTbl(t).heads.slice(2).join("، "))}).</p>` : ""}
         <textarea id="ar-notes" rows="${itemsTbl(t) ? 7 : 4}" placeholder="${itemsTbl(t) ? "اكتب كل معاملة في سطر مستقل، مثال:&#10;استلام 3 مراسلات من الجمعية&#10;اجتماع مع المدربين حول الجدول&#10;تأخر توريد الأقمشة" : "اكتب ملاحظاتك المختصرة عمّا حدث، مثال: استلمنا 3 مراسلات من الجمعية، اجتماع مع المدربين حول الجدول، تأخر توريد الأقمشة، 12 حاضراً من 14 موظفاً…"}">${esc(d.notes || "")}</textarea>
-        <div class="btn-row"><button class="btn" type="button" data-ar-act="ai-all">توليد التقرير</button><button class="btn danger" type="button" data-ar-act="ai-stop" hidden>إيقاف</button></div>
+        <div class="btn-row"><button class="btn" type="button" data-ar-act="ai-all">توليد التقرير</button><button class="btn" type="button" data-ar-act="ai-bridge" title="يرسل الطلب إلى Claude Code على جهازك عبر الجسر المحلي ويطبّق الردّ تلقائياً">✨ توليد بـ Claude</button><button class="btn danger" type="button" data-ar-act="ai-stop" hidden>إيقاف</button></div>
         <details class="ar-claude"><summary>بلا مفتاح: استعن بـ Claude المجاني (نسخ ولصق)</summary>
           <div class="btn-row"><button class="btn secondary small" type="button" data-ar-act="cl-copy">📋 انسخ الطلب إلى Claude</button></div>
           <textarea id="ar-paste" rows="4" placeholder="الصق هنا ردّ Claude (كتلة JSON)"></textarea>
           <div class="btn-row"><button class="btn secondary small" type="button" data-ar-act="cl-apply">⬇️ طبّق الردّ على التقرير</button></div></details>
+        <p class="ar-bridge"><span id="ar-bridge-state"></span> <button type="button" class="conv-link" data-ar-act="bridge-help">كيف أشغّل الجسر؟</button></p>
         <p class="ai-status" id="ar-ai-status" role="status"></p>
         <p class="cc-note">يملأ الحقول والجداول بلغة إدارية رسمية من ملاحظاتك فقط، ولا يخترع أرقاماً: ما لم تذكره يتركه فارغاً لتكمله. راجع النص قبل التصدير.</p>
       </div>
@@ -339,6 +340,34 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
       aiStatus("طُبّق ردّ Claude: كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
     } catch (e) { aiStatus("تعذّر فهم الردّ: " + (e.message || e) + " — اطلب من Claude إعادة الردّ بصيغة JSON فقط.", true); }
   }
+  /* جسر Claude المحلي (tools/claude-bridge.js): برنامج صغير على جهازك يمرّر الطلب إلى Claude Code باشتراكك ويعيد الردّ بلا نسخ ولصق */
+  const BRIDGE = "http://127.0.0.1:47831";
+  let bridgeOk = false;
+  function paintBridge() { const el = $("ar-bridge-state"); if (el) { el.textContent = bridgeOk ? "● جسر Claude متصل" : "○ جسر Claude غير مشغّل"; el.classList.toggle("on", bridgeOk); } }
+  async function bridgePing() {
+    try { const r = await fetch(BRIDGE + "/ping", { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(1500) : undefined }); const j = await r.json(); bridgeOk = !!(j && j.ok); }
+    catch (e) { bridgeOk = false; }
+    paintBridge(); return bridgeOk;
+  }
+  async function aiViaBridge() {
+    const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
+    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [];
+    if (Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يكتبه Claude. متابعة؟")) return;
+    if (!(await bridgePing())) { aiStatus("جسر Claude غير مشغّل على هذا الجهاز. شغّل الملف tools\\claude-bridge.cmd (مرة واحدة واتركه مفتوحاً) ثم أعد المحاولة. أو استعمل «انسخ الطلب» يدوياً.", true); return; }
+    aiCtl = new AbortController(); setBusy(true);
+    const t0 = Date.now(), tick = setInterval(() => aiStatus("Claude يكتب… " + Math.round((Date.now() - t0) / 1000) + " ث"), 1000); aiStatus("أُرسل الطلب إلى Claude…");
+    try {
+      const prompt = SYS + "\n\n" + buildRequest(t, notes, lines) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
+      const r = await fetch(BRIDGE + "/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }), signal: aiCtl.signal });
+      const j = await r.json(); if (!j.ok) throw new Error(j.error || "تعذّر الطلب");
+      const { nf, nt } = applyJson(jsonOf(j.text), t, lines);
+      saveNow(); renderForm(); renderPreview(); paintBridge();
+      aiStatus("كتب Claude: " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
+    } catch (e) {
+      aiStatus(e.name === "AbortError" ? "أُوقف التوليد." : (e.message === "Failed to fetch" ? "انقطع الاتصال بجسر Claude." : (e.message || String(e))), e.name !== "AbortError");
+    } finally { clearInterval(tick); aiCtl = null; setBusy(false); }
+  }
   async function aiAll() {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
     if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
@@ -380,7 +409,7 @@ ${notes}`,
       aiStatus(e.name === "AbortError" ? "أُوقف التوليد." : (e.message || String(e)), e.name !== "AbortError");
     } finally { aiCtl = null; setBusy(false); }
   }
-  function setBusy(on) { document.querySelectorAll('[data-ar-act="ai-all"],[data-ar-act="ai-one"]').forEach((b) => { b.disabled = on; }); const s = document.querySelector('[data-ar-act="ai-stop"]'); if (s) s.hidden = !on; }
+  function setBusy(on) { document.querySelectorAll('[data-ar-act="ai-all"],[data-ar-act="ai-one"],[data-ar-act="ai-bridge"]').forEach((b) => { b.disabled = on; }); const s = document.querySelector('[data-ar-act="ai-stop"]'); if (s) s.hidden = !on; }
   const saveNow = () => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } archSoon(); };
 
   /* ===== الأرشيف: كل تقرير يُحفظ تلقائياً بنموذجه وتاريخه، ويُزامَن مع الإعدادات، فيُفتح في أي وقت ويُستعان به في تقارير أخرى ===== */
@@ -501,6 +530,7 @@ ${notes}`,
     load(TPLS.some((x) => x.id === last) ? last : TPLS[0].id);
     const host = $("view-admreports");
     window.addEventListener("pagehide", archiveNow);
+    window.addEventListener("focus", () => { if ($("ar-bridge-state")) bridgePing(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden) archiveNow(); });
     host.addEventListener("input", (e) => {
       const el = e.target;
@@ -526,6 +556,8 @@ ${notes}`,
       const b = e.target.closest("button"); if (!b) return;
       const a = b.dataset.arAct || b.id;
       if (a === "ai-all") return aiAll();
+      if (a === "ai-bridge") return aiViaBridge();
+      if (a === "bridge-help") { aiStatus("لتوليد التقرير بـ Claude بضغطة واحدة: شغّل مرة واحدة الملف tools\\claude-bridge.cmd على جهازك واتركه مفتوحاً (يحتاج Node.js وClaude Code مسجَّل الدخول: claude auth login). يعمل باشتراكك بلا مفتاح API، ويرى Claude نص الطلب فقط."); return; }
       if (a === "ai-one") return aiOne(b.dataset.k);
       if (a === "ai-stop") { if (aiCtl) aiCtl.abort(); return; }
       if (a === "ai-settings") { if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return; }
@@ -544,6 +576,6 @@ ${notes}`,
       if (a === "ar-copy") return ui.copyText(blocks().map((x) => x.text || (x.headers ? [x.headers.join(" | ")].concat(x.rows.map((r) => r.join(" | "))).join("\n") : "")).filter(Boolean).join("\n\n")).then(() => ui.toast("نُسخ نص التقرير"));
     });
   }
-  function render() { init(); renderForm(); renderPreview(); renderArchive(); }
+  function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); }
   App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});

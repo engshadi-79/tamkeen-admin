@@ -1791,6 +1791,15 @@ async function suite() {
         document.querySelector('[data-ar-act="cl-apply"]').click(); await wait(200);
         const t1 = AR._state().tables.t1;
         ok("بلا مفتاح: «انسخ الطلب إلى Claude» ينسخ التعليمات والمعاملات، و«طبّق الردّ» يملأ الجدول من ردّ ملصوق فيه كتلة JSON", /أنت كاتب تقارير/.test(copied) && /استلام 3 مراسلات/.test(copied) && /JSON فقط/.test(copied) && t1.length === 2 && t1[0][1] === "استلام 3 مراسلات" && t1[0][2] === "تسجيلها في الوارد" && t1[1][3] === "قيد التنفيذ", JSON.stringify(t1)); }
+      { const of = window.fetch; let askBody = null, bridgeUp = false;
+        window.fetch = async (u, o) => { if (/127\.0\.0\.1:47831\/ping/.test(u)) { if (!bridgeUp) throw new TypeError("Failed to fetch"); return new Response(JSON.stringify({ ok: true })); }
+          if (/127\.0\.0\.1:47831\/ask/.test(u)) { askBody = JSON.parse(o.body); return new Response(JSON.stringify({ ok: true, text: "```json\n" + JSON.stringify({ fields: {}, tables: { t1: [["إجراء من Claude", "منجز", "متابعة"], ["إجراء ثانٍ", "", ""]] } }) + "\n```" })); }
+          return of(u, o); };
+        document.querySelector('[data-ar-act="ai-bridge"]').click(); await wait(300);
+        const downMsg = document.getElementById("ar-ai-status").textContent, downState = document.getElementById("ar-bridge-state").textContent;
+        bridgeUp = true; document.querySelector('[data-ar-act="ai-bridge"]').click(); for (let i = 0; i < 20 && !/كتب Claude/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
+        const tb = AR._state().tables.t1; window.fetch = of;
+        ok("«توليد بـ Claude»: يخبر إن كان الجسر غير مشغّل، وإن عمل أرسل الطلب كاملاً وطبّق الردّ على الجدول بالمعاملات", /غير مشغّل/.test(downMsg) && /غير مشغّل/.test(downState) && !!askBody && /أنت كاتب تقارير/.test(askBody.prompt) && /استلام 3 مراسلات/.test(askBody.prompt) && tb.length === 2 && tb[0][1] === "استلام 3 مراسلات" && tb[0][2] === "إجراء من Claude" && tb[1][2] === "إجراء ثانٍ", downMsg + " | " + JSON.stringify(tb)); }
       { AR._archiveNow(); const A = AR._archive(), k1 = Object.keys(A).find((k) => /^AR-F01\|\d{4}-\d{2}-\d{2}$/.test(k)), listed = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]');
         ok("الأرشيف: التقرير اليومي يُحفظ تلقائياً بتاريخه ويظهر في قائمة الأرشيف", !!k1 && A[k1].d.tables.t1[0][1] === "استلام 3 مراسلات" && listed && Array.isArray(App.store.get().admArchive ? [1] : []), k1);
         const sl = document.getElementById("ar-tpl"); sl.value = "PR-F02"; sl.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
