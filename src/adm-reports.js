@@ -250,6 +250,7 @@
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
+      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات اليوم التالي من تقرير ذلك اليوم المؤرشف. ما ليس فيه (الوحدة والمستهدف والمنجز والأعداد) تكتبه بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
         ${itemsTbl(t) ? "" : `<div class="ar-dg"><span class="cc-note">استعن بتقاريرك المؤرشفة (اليومية وغيرها) في هذا التقرير:</span><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-dg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-dg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-digest">📚 أضف ملخصها إلى الملاحظات</button></div></div>`}
@@ -498,6 +499,38 @@ ${notes}`,
     ta.value = (ta.value.trim() ? ta.value.trim() + "\n\n" : "") + txt; d.notes = ta.value; saveSoon();
     ui.toast("أُضيف ملخص " + list.length + " تقريراً مؤرشفاً إلى الملاحظات");
   }
+  /* «خذ بياناتي من تقرير سابق»: تقرير الإنجاز اليومي يستمدّ من التقرير الإداري اليومي المؤرشف لنفس اليوم */
+  const FROM_ARC = {
+    "PR-F01": {
+      src: "AR-F01", label: "التقرير الإداري اليومي",
+      fill(sd) {
+        const g = (k) => String(((sd || {}).fields || {})[k] || "").trim();
+        const rows = (((sd || {}).tables || {}).t1 || []).filter((r) => String(r[1] || "").trim());
+        const done = (r) => /منجز|مكتمل|تم/.test(String(r[3] || ""));
+        const t1 = rows.map((r) => ["", String(r[1]).trim(), "", "", "", done(r) ? "" : (String(r[3] || "").trim() ? "الحالة: " + String(r[3]).trim() : "")]);
+        const doneTxt = rows.filter(done).map((r) => "- " + String(r[1]).trim() + (String(r[2] || "").trim() ? " — " + String(r[2]).trim() : "")).join("\n");
+        const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
+        const next = g("2:أولويات اليوم التالي") || rows.map((r) => String(r[4] || "").trim()).filter(Boolean).map((x) => "- " + x).join("\n");
+        return { t1, fields: { "2:أبرز الإنجازات": doneTxt, "2:المعيقات والإجراء المتخذ": block, "2:مستهدفات اليوم التالي": next }, n: rows.length, nDone: rows.filter(done).length };
+      }
+    }
+  };
+  function fillFromArchive() {
+    const t = tpl(), m = FROM_ARC[t.id]; if (!m) return;
+    const dt = ($("ar-src-date") || {}).value || dateOf(t, d.head);
+    const e = ARCH()[m.src + "|" + dt];
+    if (!e) {
+      const have = Object.values(ARCH()).filter((x) => x.id === m.src).map((x) => x.date).sort().reverse().slice(0, 5);
+      aiStatus("لا يوجد «" + m.label + "» مؤرشف بتاريخ " + dt + "." + (have.length ? " المتوفر: " + have.join("، ") + "." : " اكتب ذلك التقرير أولاً فيُحفظ تلقائياً في الأرشيف."), true); return;
+    }
+    const out = m.fill(e.d);
+    if (!out.n) { aiStatus("«" + m.label + "» بتاريخ " + dt + " لا يحوي معاملات لنقلها.", true); return; }
+    const has = (d.tables.t1 || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())) || Object.values(d.fields).some((x) => String(x || "").trim());
+    if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بما في «" + m.label + "». متابعة؟")) return;
+    d.tables.t1 = out.t1; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
+    saveNow(); renderForm(); renderPreview();
+    aiStatus("أُخذت بيانات «" + m.label + "» بتاريخ " + dt + ": " + out.n + " نشاطاً (" + out.nDone + " منجزاً) مع المعيقات ومستهدفات اليوم التالي. أكمل الوحدة والمستهدف والمنجز والأعداد بنفسك — لا تُنقل لأنها غير موجودة في ذلك التقرير.");
+  }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
     const dd = entryDigest(e).split("\n").slice(1).join(" ").replace(/^- /, "");
@@ -577,6 +610,7 @@ ${notes}`,
       if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
       if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
       if (a === "arc-digest") return addDigest();
+      if (a === "arc-from") return fillFromArchive();
       if (a === "cl-copy") return copyForClaude();
       if (a === "cl-apply") return applyPasted();
       if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة (يبقى ما حُفظ منها في الأرشيف). متابعة؟")) return; archiveNow(); d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
