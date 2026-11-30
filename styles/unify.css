@@ -182,3 +182,6 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .ar-dg { margin: 6px 0 8px; }
 .ar-dg-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 4px; }
 .ar-dg-row .field { flex: 1 1 120px; min-width: 0; }
+.ar-claude { margin-top: 8px; font-size: 13px; }
+.ar-claude summary { cursor: pointer; color: var(--teal-700, #0f766e); font-weight: 700; }
+.ar-claude textarea { width: 100%; margin: 6px 0; }
