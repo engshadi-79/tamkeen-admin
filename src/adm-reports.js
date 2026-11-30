@@ -342,11 +342,21 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
   }
   /* جسر Claude المحلي (tools/claude-bridge.js): برنامج صغير على جهازك يمرّر الطلب إلى Claude Code باشتراكك ويعيد الردّ بلا نسخ ولصق */
   const BRIDGE = "http://127.0.0.1:47831";
-  let bridgeOk = false;
-  function paintBridge() { const el = $("ar-bridge-state"); if (el) { el.textContent = bridgeOk ? "● جسر Claude متصل" : "○ جسر Claude غير مشغّل"; el.classList.toggle("on", bridgeOk); } }
+  let bridgeOk = false, bridgeWhy = "";
+  function paintBridge() { const el = $("ar-bridge-state"); if (el) { el.textContent = bridgeOk ? "● جسر Claude متصل" : "○ جسر Claude غير متصل"; el.classList.toggle("on", bridgeOk); } }
+  /* لماذا لا يتصل الموقع بالجسر؟ — رسالة بحسب نوع الإخفاق */
+  function bridgeHelp() {
+    if (bridgeWhy === "refused") return "الجسر يعمل لكنه رفض هذا الموقع (" + location.origin + "). أغلقه وشغّله بالأمر:  set BRIDGE_ORIGINS=" + location.origin + "  ثم  node tools\\claude-bridge.js";
+    if (bridgeWhy === "timeout") return "الجسر لا يردّ. أغلق نافذته وشغّله من جديد.";
+    return "تعذّر الوصول إلى الجسر من هذه الصفحة. (1) تأكد أن نافذته مفتوحة وتعرض «جسر Claude يعمل». (2) افتح في المتصفح العنوان http://127.0.0.1:47831/ping — إن ظهر {\"ok\":true} فالجسر سليم والمتصفح يمنع الموقع: اضغط القفل بجوار عنوان الموقع ← إعدادات الموقع ← «الوصول إلى الشبكة المحلية / Local network access» ← السماح، ثم حدّث الصفحة. (3) إن لم يظهر شيء فالجسر لا يعمل.";
+  }
   async function bridgePing() {
-    try { const r = await fetch(BRIDGE + "/ping", { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(1500) : undefined }); const j = await r.json(); bridgeOk = !!(j && j.ok); }
-    catch (e) { bridgeOk = false; }
+    try {
+      // targetAddressSpace: تطلبه نسخ Chrome الحديثة لطلبات الموقع إلى الجهاز نفسه (تُتجاهَل في غيرها)
+      const r = await fetch(BRIDGE + "/ping", { cache: "no-store", targetAddressSpace: "loopback", signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined });
+      if (r.status === 403) { bridgeOk = false; bridgeWhy = "refused"; }
+      else { const j = await r.json(); bridgeOk = !!(j && j.ok); bridgeWhy = bridgeOk ? "" : "bad"; }
+    } catch (e) { bridgeOk = false; bridgeWhy = e && e.name === "TimeoutError" ? "timeout" : "blocked"; }
     paintBridge(); return bridgeOk;
   }
   async function aiViaBridge() {
@@ -354,12 +364,12 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
     if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
     const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [];
     if (Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يكتبه Claude. متابعة؟")) return;
-    if (!(await bridgePing())) { aiStatus("جسر Claude غير مشغّل على هذا الجهاز. شغّل الملف tools\\claude-bridge.cmd (مرة واحدة واتركه مفتوحاً) ثم أعد المحاولة. أو استعمل «انسخ الطلب» يدوياً.", true); return; }
+    if (!(await bridgePing())) { aiStatus(bridgeHelp(), true); return; }
     aiCtl = new AbortController(); setBusy(true);
     const t0 = Date.now(), tick = setInterval(() => aiStatus("Claude يكتب… " + Math.round((Date.now() - t0) / 1000) + " ث"), 1000); aiStatus("أُرسل الطلب إلى Claude…");
     try {
       const prompt = SYS + "\n\n" + buildRequest(t, notes, lines) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
-      const r = await fetch(BRIDGE + "/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }), signal: aiCtl.signal });
+      const r = await fetch(BRIDGE + "/ask", { method: "POST", headers: { "Content-Type": "application/json" }, targetAddressSpace: "loopback", body: JSON.stringify({ prompt }), signal: aiCtl.signal });
       const j = await r.json(); if (!j.ok) throw new Error(j.error || "تعذّر الطلب");
       const { nf, nt } = applyJson(jsonOf(j.text), t, lines);
       saveNow(); renderForm(); renderPreview(); paintBridge();

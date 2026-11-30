@@ -80,9 +80,11 @@ function askClaude(prompt, onAbort) {
 
 const server = http.createServer((req, res) => {
   if (!hostOk(req)) return send(req, res, 403, { ok: false, error: "host" });
-  if (req.method === "OPTIONS") { cors(req, res); res.writeHead(originOk(req) ? 204 : 403); return res.end(); }
-  if (!originOk(req)) return send(req, res, 403, { ok: false, error: "origin غير مسموح" });
   const url = (req.url || "").split("?")[0];
+  // فحص الحالة يُجاب حتى بلا Origin ليفتحه المستخدم في المتصفح مباشرة: لا يكشف شيئاً سوى أن الجسر يعمل
+  if (req.method === "GET" && url === "/ping" && !req.headers.origin) return send(req, res, 200, { ok: true, name: "tamkeen-claude-bridge", ver: VERSION, busy, note: "يعمل. الموقع المسموح له يتصل به تلقائياً." });
+  if (req.method === "OPTIONS") { cors(req, res); if (!originOk(req)) log("رُفض موقع غير مسموح:", req.headers.origin || "(بلا Origin)"); res.writeHead(originOk(req) ? 204 : 403); return res.end(); }
+  if (!originOk(req)) { log("رُفض موقع غير مسموح:", req.headers.origin || "(بلا Origin)", "— إن كان هذا موقع مساعد تمكين فشغّل الجسر مع BRIDGE_ORIGINS=" + (req.headers.origin || "<العنوان>")); return send(req, res, 403, { ok: false, error: "origin غير مسموح" }); }
   if (req.method === "GET" && url === "/ping") return send(req, res, 200, { ok: true, name: "tamkeen-claude-bridge", ver: VERSION, busy });
   if (req.method === "POST" && url === "/ask") {
     let size = 0; const chunks = [];
