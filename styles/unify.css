@@ -144,7 +144,8 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 
 /* ===== التقارير الإدارية (src/adm-reports.js) ===== */
 .ar-purpose { margin: -4px 0 12px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
-.ar-sec { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 12px; margin: 12px 0; }
+.ar-sec { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 12px; margin: 12px 0; min-width: 0; } /* بدونه يتمدّد الـfieldset بعرض الجدول فيخرج عن البطاقة ويقع تحت المعاينة */
+#ar-form { min-width: 0; }
 .ar-sec > legend { padding: 0 6px; font-weight: 800; font-size: 14.5px; color: var(--text); }
 .ar-f > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ar-grid-wrap { overflow-x: auto; margin-bottom: 8px; }
