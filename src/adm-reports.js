@@ -269,7 +269,8 @@
         <label class="field"><span>جهة الاعتماد</span><input data-ar-s="approve" value="${esc(d.sign.approve || "")}"></label></div></fieldset>
       <div class="btn-row"><button type="button" class="btn secondary small" data-ar-act="new">مسودة جديدة لهذا النموذج</button></div>`;
   }
-  const aiStatus = (txt, bad) => { const el = $("ar-ai-status"); if (el) { el.textContent = txt; el.classList.toggle("bad", !!bad); } };
+  /* الحالة تظهر في مربع الذكاء أعلى النموذج، فنُظهر الأخطاء أيضاً كإشعار حتى لا تضيع عمّن يضغط «صِغ» في أسفل الصفحة */
+  const aiStatus = (txt, bad) => { const el = $("ar-ai-status"); if (el) { el.textContent = txt; el.classList.toggle("bad", !!bad); } if (bad && ui.toast) ui.toast(txt); };
 
   /* ===== الذكاء الاصطناعي ===== */
   const SYS = "أنت كاتب تقارير إدارية في مركز تدريب ضمن مشروع تنموي في قطاع غزة. اكتب بالعربية الفصحى بلغة إدارية رسمية موجزة ودقيقة، بجمل خبرية قصيرة أو نقاط. لا تخترع أرقاماً أو أسماء أو تواريخ لم تُذكر في الملاحظات؛ ما لا تعرفه اتركه فارغاً. لا تستعمل التنسيق (لا نجوم ولا عناوين ماركداون).";
@@ -331,13 +332,15 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
     const t = tpl(), ta = document.querySelector(`[data-ar-f="${CSS.escape(k)}"]`), cur = (ta && ta.value.trim()) || "", lb = k.split(":").slice(1).join(":");
     const notes = ($("ar-notes") || {}).value.trim();
     if (!cur && !notes) { aiStatus("اكتب في الحقل ملاحظات مختصرة (أو في مربع الملاحظات أعلاه) ثم اضغط «صِغ».", true); return; }
-    aiCtl = new AbortController(); setBusy(true); aiStatus("جارٍ صياغة «" + lb + "»…"); let text = "";
+    aiCtl = new AbortController(); setBusy(true); aiStatus("جارٍ صياغة «" + lb + "»…"); if (ui.toast) ui.toast("جارٍ صياغة «" + lb + "»…"); let text = "";
     try {
-      await App.ai.generate({ systemPrompt: SYS, signal: aiCtl.signal,
+      const why = await App.ai.generate({ systemPrompt: SYS, signal: aiCtl.signal,
         request: `صِغ محتوى حقل «${lb}» في «${t.t}» بلغة إدارية رسمية موجزة (جملة إلى أربع جمل أو نقاط مفصولة بأسطر). أعد النص وحده بلا مقدمة.
 ${cur ? "ملاحظات الحقل:\n" + cur : ""}${notes ? "\nملاحظات التقرير العامة (استعمل منها ما يخص هذا الحقل فقط):\n" + notes : ""}`,
         onText: (c) => { text += c; if (ta) ta.value = text.replace(/^\s+/, ""); } });
-      d.fields[k] = text.trim(); if (ta) ta.value = d.fields[k]; saveNow(); renderPreview(); aiStatus("تمت صياغة «" + lb + "». راجعها.");
+      text = text.trim();
+      if (!text) { if (ta) ta.value = cur; d.fields[k] = cur; aiStatus(why === "refusal" ? "اعتذر النموذج عن الصياغة. غيّر الملاحظات وأعد المحاولة." : "لم يُرجع النموذج نصاً لحقل «" + lb + "». أضف ملاحظات أوضح في الحقل أو في مربع الملاحظات وأعد المحاولة.", true); return; }
+      d.fields[k] = text; if (ta) ta.value = text; saveNow(); renderPreview(); aiStatus("تمت صياغة «" + lb + "». راجعها."); if (ui.toast) ui.toast("تمت صياغة «" + lb + "»");
     } catch (e) {
       if (ta) ta.value = cur; d.fields[k] = cur;
       aiStatus(e.name === "AbortError" ? "أُوقف التوليد." : (e.message || String(e)), e.name !== "AbortError");
