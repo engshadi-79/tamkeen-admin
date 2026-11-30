@@ -1816,6 +1816,23 @@ async function suite() {
           const st1 = AR._state(), t1p = st1.tables.t1;
           ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري اليومي المؤرشف يملأ الأنشطة والمعيقات ولا يخترع الأرقام، ويبلّغ إن لم يوجد تقرير بذلك التاريخ",
             /لا يوجد/.test(missMsg) && t1p.length === 2 && t1p[0][1] === "استلام 3 مراسلات" && t1p[0][3] === "" && t1p[0][4] === "" && /انقطاع الكهرباء/.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && t1p[1][1] === "اجتماع مع المدربين حول الجدول" && t1p[0][5] === "" && /استلام 3 مراسلات — إجراء من Claude/.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p)); }
+        { const A2 = AR._archive(); const mk = (id, date, fields, tables) => { A2[id + "|" + date] = { id, date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
+          mk("AR-F01", "2026-11-23", { "2:المعيقات / المستجدات": "تأخر الأقمشة", "2:أولويات اليوم التالي": "متابعة التوريد" }, { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""], ["", "استلام مواد النظافة", "تسجيل الاستلام", "قيد التنفيذ", "الجرد"]], t2: [["20", "18", "2", "1", "تأخر موظف"]] });
+          mk("AR-F01", "2026-11-24", { "2:المعيقات / المستجدات": "انقطاع الكهرباء" }, { t1: [["", "استلام مواد النظافة", "تسجيل الاستلام", "منجز", ""]], t2: [["20", "16", "4", "0", ""]] });
+          mk("PR-F01", "2026-11-23", { "2:أبرز الإنجازات": "- تدريب مسار الخياطة", "2:مستهدفات اليوم التالي": "- تدريب مسار التجميل\n- زيارة ميدانية" }, { t1: [["", "تدريب", "ساعة", "10", "8", "نقص حضور"]], t2: [["أفراد", "30", "25", ""], ["أسر", "", "", ""]] });
+          mk("PR-F01", "2026-11-24", { "2:أبرز الإنجازات": "- تدريب مسار التجميل" }, { t1: [["", "تدريب", "ساعة", "10", "7", ""]], t2: [["أفراد", "30", "27", ""], ["أسر", "", "", ""]] });
+          const sw = document.getElementById("ar-tpl"); sw.value = "AR-F02"; sw.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const rf = document.getElementById("ar-rg-from"), rt = document.getElementById("ar-rg-to"); rf.value = "2026-11-22"; rt.value = "2026-11-28"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
+          const w1 = AR._state(), wt = w1.tables.t1;
+          ok("التقرير الإداري الأسبوعي: «خذ البيانات» من اليوميات المؤرشفة في الأسبوع — بنود بلا تكرار بحالتها الأحدث، والمعيقات بتواريخها، وملخص دوام محسوب",
+            wt.length === 2 && wt.some((r) => r[1] === "استلام مواد النظافة" && r[4] === "منجز") && /\[2026-11-23\] تأخر الأقمشة/.test(w1.fields["2:المعيقات والقرارات المطلوبة"]) && /\[2026-11-24\] انقطاع الكهرباء/.test(w1.fields["2:المعيقات والقرارات المطلوبة"]) && /اجتماع مع المدربين/.test(w1.fields["0:المراسلات والاجتماعات"]) && /متوسط الحضور 17 من 20/.test(w1.fields["0:الموارد البشرية والدوام"]) && w1.fields["2:أولويات الأسبوع القادم"] === "متابعة التوريد", JSON.stringify(wt) + " | " + w1.fields["0:الموارد البشرية والدوام"]);
+          const sw2 = document.getElementById("ar-tpl"); sw2.value = "PR-F02"; sw2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          document.getElementById("ar-rg-from").value = "2026-11-22"; document.getElementById("ar-rg-to").value = "2026-11-28"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
+          const w2 = AR._state(), pt = w2.tables.t1, p2 = w2.tables.t2;
+          ok("تقرير الإنجاز الأسبوعي: «خذ البيانات» يجمع المستهدف والمنجز من يوميات الإنجاز (20 و15 فتظهر النسبة 75%) والمستفيدين، ويأخذ مستهدفات الغد صفوفاً",
+            pt.length === 1 && pt[0][1] === "تدريب" && pt[0][3] === "20" && pt[0][4] === "15" && /أفراد: الفعلي 52 من 60/.test(w2.fields["1:النتائج والمستفيدون والمناطق"]) && /نقص حضور/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && p2.length === 2 && p2[0][1] === "تدريب مسار التجميل", JSON.stringify(pt) + " | " + JSON.stringify(p2));
+          const cellsTxt = AR.blocks().filter((b) => b.kind === "table").map((b) => JSON.stringify(b.rows)).join("");
+          ok("نسبة الإنجاز الأسبوعية تُحسب تلقائياً من المجاميع المنقولة (15 ÷ 20 = 75%)", /75%/.test(cellsTxt), cellsTxt.slice(0, 120)); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
