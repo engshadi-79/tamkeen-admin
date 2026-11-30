@@ -72,6 +72,9 @@
   const tpl = () => TPLS.find((x) => x.id === curId) || TPLS[0];
   const fkey = (si, label) => si + ":" + label;
   const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+  /* بيانات الاعتماد ثابتة في كل النماذج؛ والتاريخ هو تاريخ الإعداد */
+  const SIGN_FIXED = { by: "د.يوسف جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
+  const signRows = () => { const dt = "التاريخ:" + String((d.head && d.head.prep) || "").replace(/-/g, "/"); return [["by", "boss", "approve"].map((k) => "الاسم والتوقيع: " + SIGN_FIXED[k]), [dt, dt, dt]]; };
   function defaults(t) {
     const now = new Date(), sat = new Date(now); sat.setDate(now.getDate() - ((now.getDay() + 1) % 7));
     const thu = new Date(sat); thu.setDate(sat.getDate() + 5);
@@ -80,7 +83,7 @@
       week: iso(sat) + " / " + iso(thu), month: String(now.getMonth() + 1).padStart(2, "0") + " / " + now.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: t.code.replace("KSACH-", "") + "-" + iso(now).replace(/-/g, "") };
     const tables = {};
     t.sec.forEach((s) => { if (s.tbl) tables[s.tbl.id] = (s.tbl.fixed || Array.from({ length: s.tbl.rows || 3 })).map((fx) => s.tbl.heads.map((h, ci) => (s.tbl.fixed && ci === 0 ? fx : ""))); });
-    return { head, fields: {}, tables, sign: { by: head.by, boss: "", approve: "" } };
+    return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED) };
   }
   function load(id) {
     curId = id;
@@ -117,7 +120,7 @@
     if (t.note) out.push({ kind: "para", text: t.note, sizePt: 9.5 });
     out.push({ kind: "bold", text: "الإعداد والمراجعة والاعتماد" });
     out.push({ kind: "table", headers: ["معدّ التقرير", "المسؤول المباشر", "جهة الاعتماد"], widths: [0.34, 0.33, 0.33], align: ["center", "center", "center"],
-      rows: [["الاسم والتوقيع: " + (d.sign.by || ""), "الاسم والتوقيع: " + (d.sign.boss || ""), "الاسم والتوقيع: " + (d.sign.approve || "")], ["التاريخ: " + (d.head.prep || ""), "التاريخ:", "التاريخ:"]], sizePt: 10.5 });
+      rows: signRows(), sizePt: 10.5 });
     return out;
   }
   /* ===== المعاينة بتصميم النموذج نفسه (ألوانه وجداوله وترتيبه) على صفحات الترويسة ===== */
@@ -140,8 +143,8 @@
     });
     if (t.note) N.push(el(`<div class="arf-note">${esc(t.note)}</div>`));
     N.push(el(`<div class="arf-sec">الإعداد والمراجعة والاعتماد</div>`));
-    const sg = t.id === "AR-F01" ? ["", "", ""] : ["الاسم والتوقيع: ", "الاسم والتوقيع: ", "الاسم والتوقيع: "], dt = t.id === "AR-F01" ? "" : "التاريخ: ";
-    N.push(el(`<table class="arf-t arf-data"><thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody><tr><td>${esc(sg[0] + (d.sign.by || ""))}</td><td>${esc(sg[1] + (d.sign.boss || ""))}</td><td>${esc(sg[2] + (d.sign.approve || ""))}</td></tr><tr><td>${esc(dt + (d.head.prep || ""))}</td><td>${esc(dt)}</td><td>${esc(dt)}</td></tr></tbody></table>`));
+    const sr = signRows();
+    N.push(el(`<table class="arf-t arf-data"><thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody>${sr.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
     return N;
   }
   /* توزيع العناصر على صفحات الترويسة؛ الجدول الطويل يُقسَم بين الصفحات مع تكرار رأسه */
@@ -229,9 +232,7 @@
       }
       // جدول الاعتماد
       if (head.join("|") === ["معدّ التقرير", "المسؤول المباشر", "جهة الاعتماد"].map(norm).join("|")) {
-        const vals = [d.sign.by, d.sign.boss, d.sign.approve];
-        if (trs[1]) cellsOf(trs[1]).forEach((c, ci) => { if (vals[ci]) setCell(c, vals[ci], /الاسم/.test(txt(c))); });
-        if (trs[2] && d.head.prep) { const c0 = cellsOf(trs[2])[0]; if (c0) setCell(c0, d.head.prep, /التاريخ/.test(txt(c0))); }
+        signRows().forEach((r, ri) => { if (trs[ri + 1]) cellsOf(trs[ri + 1]).forEach((c, ci) => { if (r[ci] != null) setCell(c, r[ci]); }); });
         return;
       }
       // جداول (عنوان | قيمة): الترويسة والحقول النصية
@@ -263,10 +264,7 @@
           ${s.tbl.fixed ? "" : `<button type="button" class="btn secondary small" data-ar-act="row-add" data-t="${s.tbl.id}">+ صف</button>`}` : ""}
         ${s.note ? `<p class="cc-note">${esc(s.note)}</p>` : ""}</fieldset>`).join("")}
       ${t.note ? `<p class="cc-note">${esc(t.note)}</p>` : ""}
-      <fieldset class="ar-sec"><legend>الإعداد والمراجعة والاعتماد</legend><div class="grid-fields">
-        <label class="field"><span>معدّ التقرير</span><input data-ar-s="by" value="${esc(d.sign.by || "")}"></label>
-        <label class="field"><span>المسؤول المباشر</span><input data-ar-s="boss" value="${esc(d.sign.boss || "")}"></label>
-        <label class="field"><span>جهة الاعتماد</span><input data-ar-s="approve" value="${esc(d.sign.approve || "")}"></label></div></fieldset>
+      <fieldset class="ar-sec"><legend>الإعداد والمراجعة والاعتماد</legend><p class="cc-note">ثابتة في كل النماذج: معدّ التقرير ${esc(SIGN_FIXED.by)}، والمسؤول المباشر وجهة الاعتماد ${esc(SIGN_FIXED.boss)}؛ والتاريخ هو «تاريخ الإعداد».</p></fieldset>
       <div class="btn-row"><button type="button" class="btn secondary small" data-ar-act="new">مسودة جديدة لهذا النموذج</button></div>`;
   }
   /* الحالة تظهر في مربع الذكاء أعلى النموذج، فنُظهر الأخطاء أيضاً كإشعار حتى لا تضيع عمّن يضغط «صِغ» في أسفل الصفحة */
@@ -369,7 +367,7 @@ ${notes}`,
     const host = $("view-admreports");
     host.addEventListener("input", (e) => {
       const el = e.target;
-      if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; if (el.dataset.arH === "by" && !d.sign.by) d.sign.by = el.value; }
+      if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; }
       else if (el.dataset.arF) d.fields[el.dataset.arF] = el.value;
       else if (el.dataset.arC) { const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value; }
       else if (el.dataset.arS) d.sign[el.dataset.arS] = el.value;
