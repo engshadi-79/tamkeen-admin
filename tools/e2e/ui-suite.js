@@ -1776,6 +1776,8 @@ async function suite() {
         App.ui.toast = ot;
         ok("زر «صِغ» للحقل: يكتب النص، وعند الفشل أو الرد الفارغ يظهر إشعار واضح ويبقى نص الحقل", okTxt === "انقطع التيار الكهربائي صباحاً." && onlyField && errShown && kept && emptyShown && keptEmpty, JSON.stringify(toasts)); }
       App.ai.hasKey = kh; App.ai.generate = kg;
+      { const fr = document.getElementById("ar-form").getBoundingClientRect(), gw = [...document.querySelectorAll("#ar-form .ar-grid-wrap")].map((w) => w.getBoundingClientRect());
+        ok("جداول النموذج لا تخرج عن بطاقته (وإلا غطّتها المعاينة فلا تُكتب خلاياها)", gw.length >= 2 && gw.every((r) => r.left >= fr.left - 1 && r.right <= fr.right + 1), JSON.stringify([fr.left, fr.right, gw.map((r) => [r.left, r.right])])); }
       { const bl = AR.blocks(), sg = bl.find((x) => x.kind === "table" && x.headers[0] === "معدّ التقرير"), pv2 = document.getElementById("ar-preview").textContent;
         ok("بيانات الاعتماد ثابتة: معدّ التقرير د.يوسف جربوع، والمسؤول وجهة الاعتماد د.عصام أبو خليل، والتاريخ تاريخ الإعداد", !!sg && sg.rows[0].join("|") === "الاسم والتوقيع: د.يوسف جربوع|الاسم والتوقيع: د.عصام أبو خليل|الاسم والتوقيع: د.عصام أبو خليل" && /^التاريخ:\d{4}\/\d{2}\/\d{2}$/.test(sg.rows[1][0]) && sg.rows[1].every((x) => x === sg.rows[1][0]) && /د\.يوسف جربوع/.test(pv2), JSON.stringify(sg && sg.rows)); }
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
