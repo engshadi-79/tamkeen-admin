@@ -185,3 +185,5 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .ar-claude { margin-top: 8px; font-size: 13px; }
 .ar-claude summary { cursor: pointer; color: var(--teal-700, #0f766e); font-weight: 700; }
 .ar-claude textarea { width: 100%; margin: 6px 0; }
+.ar-bridge { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+#ar-bridge-state.on { color: var(--teal-700, #0f766e); font-weight: 700; }
