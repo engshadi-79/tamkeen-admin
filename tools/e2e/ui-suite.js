@@ -1703,7 +1703,7 @@ async function suite() {
     ok("المسار #center يعرض الصفحة المستقلة", document.getElementById("view-center").classList.contains("active") && !document.getElementById("view-converter").classList.contains("active"), [...document.querySelectorAll(".view.active")].map((x) => x.id));
     {   // «المزيد»: الأزرار الثانوية في قائمة منسدلة، والأساسية ظاهرة، والزر يعمل من داخل القائمة
       const mm = (v) => document.querySelector("#view-" + v + " .page-head .more-menu");
-      for (let i = 0; i < 120 && !mm("registry"); i++) await wait(100);   // تُبنى القوائم عند تهيئة الصفحة
+      for (let i = 0; i < 400 && !mm("registry"); i++) await wait(100);   // التهيئة تنتظر الشبكة أحياناً فتتأخر عشرات الثواني   // تُبنى القوائم عند تهيئة الصفحة
       ok("قائمة «المزيد» في الصفحات المزدحمة الست", ["registry", "roster", "admin", "hospitality", "letters", "screen"].every((v) => !!mm(v)), ["registry", "roster", "admin", "hospitality", "letters", "screen"].filter((v) => !mm(v)).join());
       ok("الوارد: «قيد جديد» و«رفع ملفات» ظاهران، و«المحذوفات» و«سجل النشاط» داخل «المزيد»", !mm("registry").contains(document.getElementById("reg-add")) && !mm("registry").contains(document.getElementById("reg-bulk")) && mm("registry").contains(document.getElementById("reg-trash")) && mm("registry").contains(document.getElementById("reg-activity")), "registry");
       ok("المستفيدون: «حذف القائمة» داخل «المزيد» لا في الواجهة", mm("roster").contains(document.getElementById("ros-clear")) && !mm("roster").contains(document.getElementById("ros-add")), "roster");
@@ -1878,6 +1878,19 @@ async function suite() {
           const dI = document.querySelector('[data-ar-h="day"]'); dI.value = "2026-12-04"; dI.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
           ok("رقم التقرير متسلسل تلقائياً: يلي أكبر رقم سابق (03 بعد 01 و02)، و01 لأقدم تقرير، ويظهر في الحقل، ولا يُمسّ رقم كتبتَه بيدك",
             no3 === "03" && auto3 === true && shown3 === "03" && no1 === "01" && AR._state().head.no === "77" && AR._state().head.noAuto === false, no3 + " | " + no1 + " | " + AR._state().head.no); }
+        { const sh = document.getElementById("ar-tpl"); sh.value = "AR-F01"; sh.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const hv = () => ({ p: document.querySelector('[data-ar-h="project"]'), b: document.querySelector('[data-ar-h="by"]'), dp: document.querySelector('[data-ar-h="dept"]') });
+          const h0 = hv(), s0 = AR._state().head;
+          const fixed0 = s0.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف جربوع" && s0.dept === "المقر الرئيسي" && h0.p.readOnly && h0.b.readOnly && h0.dp.readOnly;
+          const fb = document.querySelector('[data-ar-fx="dept"]'); fb.value = "فرع غزة"; fb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
+          const changed = AR._state().head.dept === "فرع غزة" && hv().dp.value === "فرع غزة" && App.store.get().admHeader.dept === "فرع غزة";
+          const sv = document.getElementById("ar-tpl"); sv.value = "AR-F04"; sv.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const f4 = document.querySelector('[data-ar-h="dept"]'), freeDept = !f4.readOnly;
+          const sb = document.getElementById("ar-tpl"); sb.value = "AR-F02"; sb.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const f2 = AR._state().head.dept === "فرع غزة";
+          fb.value = "المقر الرئيسي"; const fb2 = document.querySelector('[data-ar-fx="dept"]'); fb2.value = "المقر الرئيسي"; fb2.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
+          ok("بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تظهر ثابتة للقراءة فقط، ويغيّرها المستخدم من «البيانات الثابتة» فتتغير في كل التقارير، ولا تُفرض على «الجهة/الموقع» في تقرير الزيارة",
+            fixed0 && changed && freeDept && f2, JSON.stringify([fixed0, changed, freeDept, f2])); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));

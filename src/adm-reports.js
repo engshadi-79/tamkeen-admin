@@ -68,12 +68,17 @@
 
   /* ===== المسودة: لكل نموذج مسودة واحدة محفوظة على هذا الجهاز ===== */
   const KEY = "tamkeen:admrep:";
-  let curId = "", d = null, timer = 0, aiCtl = null, archTimer = 0, dgFrom = null, dgTo = null;
+  let curId = "", d = null, timer = 0, aiCtl = null, archTimer = 0, fxTimer = 0, dgFrom = null, dgTo = null;
   const tpl = () => TPLS.find((x) => x.id === curId) || TPLS[0];
   const fkey = (si, label) => si + ":" + label;
   const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
   /* بيانات الاعتماد ثابتة في كل النماذج؛ والتاريخ هو تاريخ الإعداد */
   const SIGN_FIXED = { by: "د.يوسف جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
+  /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
+  const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف جربوع", dept: "المقر الرئيسي" };
+  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
+  const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
+  function refreshFixed() { if (!d || !d.head) return; const H = HDR(); fixedKeys(tpl()).forEach((k) => { d.head[k] = H[k]; }); }
   const signRows = () => { const dt = "التاريخ:" + String((d.head && d.head.prep) || "").replace(/-/g, "/"); return [["by", "boss", "approve"].map((k) => "الاسم والتوقيع: " + SIGN_FIXED[k]), [dt, dt, dt]]; };
   function defaults(t, at) {
     const now = new Date(), base = at ? new Date(at + "T12:00:00") : now, sat = new Date(base); sat.setDate(base.getDate() - ((base.getDay() + 1) % 7));
@@ -82,6 +87,7 @@
     const head = { project: proj, by: (App.profile && App.profile.name && App.profile.name()) || store.get().signer || "", dept: "مركز مسارات التمكين للتدريب والتطوير", day: iso(base), prep: iso(now),
       week: iso(sat) + " / " + iso(thu), month: String(base.getMonth() + 1).padStart(2, "0") + " / " + base.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: "" };
     head.noAuto = true; head.no = rankNo(t, dateOf(t, head));   // رقم التقرير متسلسل تلقائياً
+    { const H0 = HDR(); fixedKeys(t).forEach((k) => { head[k] = H0[k]; }); }
     const tables = {};
     t.sec.forEach((s) => { if (s.tbl) tables[s.tbl.id] = (s.tbl.fixed || Array.from({ length: s.tbl.rows || 3 })).map((fx) => s.tbl.heads.map((h, ci) => (s.tbl.fixed && ci === 0 ? fx : ""))); });
     return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED) };
@@ -90,7 +96,7 @@
     curId = id; dgFrom = dgTo = null;
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY + id) || "null"); } catch (e) { v = null; }
     d = v && v.head ? v : defaults(tpl());
-    refreshNo();
+    refreshNo(); refreshFixed();
   }
   const saveSoon = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); archSoon(); }, 300); };
 
@@ -254,7 +260,8 @@
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
-      <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
+      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label></div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا مرة واحدة فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
+      <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' readonly class="ar-fixed" title="بيانات ثابتة: تُعدَّل من «البيانات الثابتة» أعلاه"' : ""}></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات اليوم التالي من تقرير ذلك اليوم المؤرشف. ما ليس فيه (الوحدة والمستهدف والمنجز والأعداد) تكتبه بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
@@ -464,7 +471,7 @@ ${notes}`,
     try {
       const t = tpl(); if (!d || !hasContent(t, d)) return;
       const dt = dateOf(t, d.head); if (!dt) return;
-      refreshNo();
+      refreshNo(); refreshFixed();
       const A = ARCH(), key = t.id + "|" + dt;
       if (A[key] && key !== d._arch) { if (ui.toast) ui.toast("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". غيّر تاريخ هذا التقرير أو افتح المحفوظ من الأرشيف."); return; }
       if (d._arch && d._arch !== key && A[d._arch]) delete A[d._arch];
@@ -480,7 +487,7 @@ ${notes}`,
     archiveNow();
     curId = e.id; dgFrom = dgTo = null;
     const base = defaults(tpl()); d = JSON.parse(JSON.stringify(e.d));
-    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key; refreshNo();
+    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key; refreshNo(); refreshFixed();
     try { localStorage.setItem(KEY + curId, JSON.stringify(d)); localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
     renderForm(); renderPreview(); renderArchive();
     return true;
@@ -780,6 +787,11 @@ ${notes}`,
     document.addEventListener("visibilitychange", () => { if (document.hidden) archiveNow(); });
     host.addEventListener("input", (e) => {
       const el = e.target;
+      if (el.dataset.arFx) {
+        HDR()[el.dataset.arFx] = el.value; clearTimeout(fxTimer); fxTimer = setTimeout(() => { if (store.save) store.save(); }, 600);
+        refreshFixed(); const hi = document.querySelector('[data-ar-h="' + el.dataset.arFx + '"]'); if (hi) hi.value = d.head[el.dataset.arFx] || "";
+        saveSoon(); return;
+      }
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
       if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }
       if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
