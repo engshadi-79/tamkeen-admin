@@ -80,7 +80,8 @@
     const thu = new Date(sat); thu.setDate(sat.getDate() + 5);
     const proj = (store.PROJECT && store.PROJECT.name) || "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً وذوي الإعاقة في قطاع غزة (PP-003)";
     const head = { project: proj, by: (App.profile && App.profile.name && App.profile.name()) || store.get().signer || "", dept: "مركز مسارات التمكين للتدريب والتطوير", day: iso(base), prep: iso(now),
-      week: iso(sat) + " / " + iso(thu), month: String(base.getMonth() + 1).padStart(2, "0") + " / " + base.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: t.code.replace("KSACH-", "") + "-" + iso(base).replace(/-/g, "") };
+      week: iso(sat) + " / " + iso(thu), month: String(base.getMonth() + 1).padStart(2, "0") + " / " + base.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: "" };
+    head.noAuto = true; head.no = rankNo(t, dateOf(t, head));   // رقم التقرير متسلسل تلقائياً
     const tables = {};
     t.sec.forEach((s) => { if (s.tbl) tables[s.tbl.id] = (s.tbl.fixed || Array.from({ length: s.tbl.rows || 3 })).map((fx) => s.tbl.heads.map((h, ci) => (s.tbl.fixed && ci === 0 ? fx : ""))); });
     return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED) };
@@ -89,6 +90,7 @@
     curId = id; dgFrom = dgTo = null;
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY + id) || "null"); } catch (e) { v = null; }
     d = v && v.head ? v : defaults(tpl());
+    refreshNo();
   }
   const saveSoon = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); archSoon(); }, 300); };
 
@@ -443,12 +445,26 @@ ${notes}`,
   }
   const cellsFilled = (s, r) => r.some((c, ci) => String(c || "").trim() && !(s.tbl.num && ci === 0) && !(s.tbl.fixed && ci === 0));
   const hasContent = (t, x) => !!(String(x.notes || "").trim() || Object.values(x.fields || {}).some((v) => String(v || "").trim()) || t.sec.some((s) => s.tbl && ((x.tables || {})[s.tbl.id] || []).some((r) => cellsFilled(s, r))));
+  /* رقم التقرير المتسلسل: يلي أكبر رقم بين التقارير المؤرشفة لنفس النموذج بتاريخ أسبق (وإلا عددها + 1)، ولا يمسّ رقماً كتبتَه بيدك */
+  const pad2 = (n) => String(n).padStart(2, "0");
+  function rankNo(t, dt, selfKey) {
+    const prev = Object.keys(ARCH()).filter((k) => k !== selfKey).map((k) => ARCH()[k]).filter((e) => e.id === t.id && e.date < dt);
+    const nums = prev.map((e) => parseInt(String(((e.d || {}).head || {}).no || ""), 10)).filter((n) => isFinite(n));
+    return pad2(nums.length ? Math.max.apply(null, nums) + 1 : prev.length + 1);
+  }
+  function refreshNo() {
+    if (!d || !d.head) return;
+    const t = tpl();
+    if (d.head.noAuto === undefined && /^[A-Z]{2}-F\d+/.test(String(d.head.no || ""))) d.head.noAuto = true;   // الرقم القديم (رمز+تاريخ) يتحوّل إلى متسلسل
+    if (d.head.noAuto) { const dt = dateOf(t, d.head); if (dt) d.head.no = rankNo(t, dt, d._arch); }
+  }
   function archSoon() { clearTimeout(archTimer); archTimer = setTimeout(archiveNow, 1200); }
   function archiveNow() {
     clearTimeout(archTimer);
     try {
       const t = tpl(); if (!d || !hasContent(t, d)) return;
       const dt = dateOf(t, d.head); if (!dt) return;
+      refreshNo();
       const A = ARCH(), key = t.id + "|" + dt;
       if (A[key] && key !== d._arch) { if (ui.toast) ui.toast("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". غيّر تاريخ هذا التقرير أو افتح المحفوظ من الأرشيف."); return; }
       if (d._arch && d._arch !== key && A[d._arch]) delete A[d._arch];
@@ -464,7 +480,7 @@ ${notes}`,
     archiveNow();
     curId = e.id; dgFrom = dgTo = null;
     const base = defaults(tpl()); d = JSON.parse(JSON.stringify(e.d));
-    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key;
+    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key; refreshNo();
     try { localStorage.setItem(KEY + curId, JSON.stringify(d)); localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
     renderForm(); renderPreview(); renderArchive();
     return true;
@@ -767,7 +783,7 @@ ${notes}`,
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
       if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }
       if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
-      if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; }
+      if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; if (el.dataset.arH === "no") d.head.noAuto = false; }
       else if (el.dataset.arF) d.fields[el.dataset.arF] = el.value;
       else if (el.dataset.arC) { const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value; }
       else if (el.dataset.arS) d.sign[el.dataset.arS] = el.value;
@@ -776,7 +792,11 @@ ${notes}`,
       saveSoon();
     });
     host.addEventListener("change", (e) => {
-      if (e.target.dataset && e.target.dataset.arH) { checkDateConflict(); return; }
+      if (e.target.dataset && e.target.dataset.arH) {
+        checkDateConflict(); refreshNo();
+        const ni = document.querySelector('[data-ar-h="no"]'); if (ni && d) ni.value = d.head.no || "";
+        saveNow(); renderPreview(); return;
+      }
       if (e.target.id !== "ar-tpl") return;
       archiveNow(); saveNow(); load(e.target.value); try { localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
       renderForm(); renderPreview();
