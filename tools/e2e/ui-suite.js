@@ -1766,14 +1766,15 @@ async function suite() {
       ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && st.fields["2:المعيقات / المستجدات"] === "تأخر توريد الأقمشة." && st.tables.t1.length === 2 && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t1[0][2] === "تسجيلها في الوارد" && st.tables.t1[1][1] === "اجتماع مع المدربين حول الجدول" && st.tables.t1[1][3] === "قيد التنفيذ" && /معاملة واحدة/.test(req) && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
       { const bt = document.querySelector('[data-ar-act="ai-one"][data-k^="2:"]'), tx = document.querySelector('[data-ar-f^="2:"]'); tx.value = "انقطاع الكهرباء"; tx.dispatchEvent(new Event("input", { bubbles: true }));
         const toasts = []; const ot = App.ui.toast; App.ui.toast = (m) => { toasts.push(m); };
-        App.ai.generate = async (o) => { o.onText("انقطع التيار الكهربائي صباحاً."); return "end"; }; bt.click(); await wait(300);
+        let sent = ""; App.ai.generate = async (o) => { sent = o.request; o.onText("انقطع التيار الكهربائي صباحاً."); return "end"; }; bt.click(); await wait(300);
+        const onlyField = /انقطاع الكهرباء/.test(sent) && !/استلام 3 مراسلات/.test(sent);
         const okTxt = tx.value;
         App.ai.generate = async () => { throw new Error("فشل الاتصال"); }; tx.value = "انقطاع الكهرباء"; bt.click(); await wait(300);
         const errShown = toasts.some((m) => /فشل الاتصال/.test(m)), kept = tx.value === "انقطاع الكهرباء";
         App.ai.generate = async () => "end"; bt.click(); await wait(300);
         const emptyShown = toasts.some((m) => /لم يُرجع النموذج نصاً/.test(m)), keptEmpty = tx.value === "انقطاع الكهرباء";
         App.ui.toast = ot;
-        ok("زر «صِغ» للحقل: يكتب النص، وعند الفشل أو الرد الفارغ يظهر إشعار واضح ويبقى نص الحقل", okTxt === "انقطع التيار الكهربائي صباحاً." && errShown && kept && emptyShown && keptEmpty, JSON.stringify(toasts)); }
+        ok("زر «صِغ» للحقل: يكتب النص، وعند الفشل أو الرد الفارغ يظهر إشعار واضح ويبقى نص الحقل", okTxt === "انقطع التيار الكهربائي صباحاً." && onlyField && errShown && kept && emptyShown && keptEmpty, JSON.stringify(toasts)); }
       App.ai.hasKey = kh; App.ai.generate = kg;
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
