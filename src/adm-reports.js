@@ -364,11 +364,11 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
     } catch (e) { bridgeOk = false; bridgeWhy = e && e.name === "TimeoutError" ? "timeout" : "blocked"; }
     paintBridge(); return bridgeOk;
   }
-  async function aiViaBridge() {
+  async function aiViaBridge(skipConfirm) {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
     if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
     const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [];
-    if (Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يكتبه Claude. متابعة؟")) return;
+    if (!skipConfirm && Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يكتبه Claude. متابعة؟")) return;
     if (!(await bridgePing())) { aiStatus(bridgeHelp(), true); return; }
     aiCtl = new AbortController(); setBusy(true);
     const t0 = Date.now(), tick = setInterval(() => aiStatus("Claude يكتب… " + Math.round((Date.now() - t0) / 1000) + " ث"), 1000); aiStatus("أُرسل الطلب إلى Claude…");
@@ -397,7 +397,11 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
       saveNow(); renderForm(); renderPreview();
       aiStatus("تم: كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
     } catch (e) {
-      aiStatus(e.name === "AbortError" ? "أُوقف التوليد." : e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً." : (e.message || String(e)), e.name !== "AbortError");
+      const msg = e.name === "AbortError" ? "أُوقف التوليد." : e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً." : (e.message || String(e));
+      const busyErr = e.name !== "AbortError" && /503|مشغولة|high demand|overloaded|429|UNAVAILABLE/i.test(String(e.message || e));
+      if (busyErr) {   // ازدحام عند مزوّد الخدمة: ننتقل إلى Claude عبر الجسر إن كان شغّالاً (بعد أن تُحرَّر حالة الواجهة)
+        setTimeout(async () => { if (await bridgePing()) { aiStatus("خدمة الذكاء الاصطناعي مشغولة — أُحوّل الطلب إلى Claude عبر الجسر…"); aiViaBridge(true); } else aiStatus(msg + "\nالحل: شغّل جسر Claude ثم اضغط «✨ توليد بـ Claude»، أو أعد المحاولة بعد قليل.", true); }, 0);
+      } else aiStatus(msg, e.name !== "AbortError");
     } finally { aiCtl = null; setBusy(false); }
   }
   async function aiOne(k) {
