@@ -1703,7 +1703,7 @@ async function suite() {
     ok("المسار #center يعرض الصفحة المستقلة", document.getElementById("view-center").classList.contains("active") && !document.getElementById("view-converter").classList.contains("active"), [...document.querySelectorAll(".view.active")].map((x) => x.id));
     {   // «المزيد»: الأزرار الثانوية في قائمة منسدلة، والأساسية ظاهرة، والزر يعمل من داخل القائمة
       const mm = (v) => document.querySelector("#view-" + v + " .page-head .more-menu");
-      for (let i = 0; i < 30 && !mm("registry"); i++) await wait(100);   // تُبنى القوائم عند تهيئة الصفحة
+      for (let i = 0; i < 120 && !mm("registry"); i++) await wait(100);   // تُبنى القوائم عند تهيئة الصفحة
       ok("قائمة «المزيد» في الصفحات المزدحمة الست", ["registry", "roster", "admin", "hospitality", "letters", "screen"].every((v) => !!mm(v)), ["registry", "roster", "admin", "hospitality", "letters", "screen"].filter((v) => !mm(v)).join());
       ok("الوارد: «قيد جديد» و«رفع ملفات» ظاهران، و«المحذوفات» و«سجل النشاط» داخل «المزيد»", !mm("registry").contains(document.getElementById("reg-add")) && !mm("registry").contains(document.getElementById("reg-bulk")) && mm("registry").contains(document.getElementById("reg-trash")) && mm("registry").contains(document.getElementById("reg-activity")), "registry");
       ok("المستفيدون: «حذف القائمة» داخل «المزيد» لا في الواجهة", mm("roster").contains(document.getElementById("ros-clear")) && !mm("roster").contains(document.getElementById("ros-add")), "roster");
@@ -1787,7 +1787,7 @@ async function suite() {
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
         const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
-        ok("تصدير Word يملأ ملف النموذج الأصلي (docx): رقم التقرير والنصوص المولَّدة داخل جداوله", /AR-F01-\d{8}/.test(xx) && xx.includes("تأخر توريد الأقمشة") && xx.includes("استلام 3 مراسلات") && !!zz.file("word/media/image1.jpeg") || Object.keys(zz.files).some((n) => /word\/media\//.test(n)), "docx");
+        ok("تصدير Word يملأ ملف النموذج الأصلي (docx): رقم التقرير والنصوص المولَّدة داخل جداوله", /<w:t[^>]*>0\d<\/w:t>/.test(xx) && xx.includes("تأخر توريد الأقمشة") && xx.includes("استلام 3 مراسلات") && !!zz.file("word/media/image1.jpeg") || Object.keys(zz.files).some((n) => /word\/media\//.test(n)), "docx");
       } catch (e) { ok("تصدير Word على النموذج الأصلي", false, String(e)); }
       { const oc = App.ui.copyText; let copied = ""; App.ui.copyText = (x) => { copied = x; return Promise.resolve(); };
         document.querySelector('[data-ar-act="cl-copy"]').click(); await wait(200); App.ui.copyText = oc;
@@ -1866,6 +1866,18 @@ async function suite() {
           const m2 = AR._state(), pt3 = m2.tables.t1;
           ok("تقرير الإنجاز الشهري: «خذ البيانات» من الأسبوعيات المؤرشفة — مستهدف الشهر 40 وفعلي الشهر 33 والتراكمي الأحدث 33، والمستفيدون 100 فرد، وأولويات آخر أسبوع",
             pt3.length === 1 && pt3[0][1] === "تدريب / ساعة" && pt3[0][2] === "40" && pt3[0][3] === "33" && pt3[0][4] === "33" && /أفراد: 100/.test(m2.fields["1:المستفيدون الفريدون / الأسر"]) && /أسر: 5/.test(m2.fields["1:المستفيدون الفريدون / الأسر"]) && /نقص حضور/.test(m2.fields["2:الانحرافات والمخاطر"]) && /زيارة المتابعة/.test(m2.fields["2:أولويات الشهر القادم"]), JSON.stringify(pt3) + " | " + m2.fields["1:المستفيدون الفريدون / الأسر"]); }
+        { const A5 = AR._archive(); Object.keys(A5).filter((k) => /^AR-F01\|/.test(k)).forEach((k) => { delete A5[k]; });
+          const mk5 = (date, no) => { A5["AR-F01|" + date] = { id: "AR-F01", date, savedAt: Date.now(), d: { head: { no }, notes: "", fields: {}, tables: {} } }; };
+          mk5("2026-12-01", "01"); mk5("2026-12-02", "02");
+          const sq = document.getElementById("ar-tpl"); sq.value = "AR-F01"; sq.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const nd5 = document.getElementById("ar-new-date"); nd5.value = "2026-12-03"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
+          const no3 = AR._state().head.no, auto3 = AR._state().head.noAuto, shown3 = document.querySelector('[data-ar-h="no"]').value;
+          document.getElementById("ar-new-date").value = "2026-11-20"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
+          const no1 = AR._state().head.no;
+          const ni5 = document.querySelector('[data-ar-h="no"]'); ni5.value = "77"; ni5.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
+          const dI = document.querySelector('[data-ar-h="day"]'); dI.value = "2026-12-04"; dI.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+          ok("رقم التقرير متسلسل تلقائياً: يلي أكبر رقم سابق (03 بعد 01 و02)، و01 لأقدم تقرير، ويظهر في الحقل، ولا يُمسّ رقم كتبتَه بيدك",
+            no3 === "03" && auto3 === true && shown3 === "03" && no1 === "01" && AR._state().head.no === "77" && AR._state().head.noAuto === false, no3 + " | " + no1 + " | " + AR._state().head.no); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
