@@ -252,7 +252,7 @@
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات اليوم التالي من تقرير ذلك اليوم المؤرشف. ما ليس فيه (الوحدة والمستهدف والمنجز والأعداد) تكتبه بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
-      ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من التقارير اليومية المؤرشفة</b><p class="cc-note">يجمع من يوميّاتك المؤرشفة في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): البنود والإنجازات والمعيقات وأولويات القادم${t.id === "AR-F02" ? " وملخص الدوام" : " ومجاميع المستهدف والمنجز وأعداد المستفيدين"}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
+      ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
         ${itemsTbl(t) ? "" : `<div class="ar-dg"><span class="cc-note">استعن بتقاريرك المؤرشفة (اليومية وغيرها) في هذا التقرير:</span><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-dg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-dg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-digest">📚 أضف ملخصها إلى الملاحظات</button></div></div>`}
@@ -569,7 +569,7 @@ ${notes}`,
   }
   const FROM_RANGE = {
     "AR-F02": {
-      srcs: ["AR-F01"], label: "التقارير الإدارية اليومية",
+      srcs: ["AR-F01"], label: "التقارير الإدارية اليومية", title: "التقارير اليومية المؤرشفة", hint: "البنود والإنجازات والمعيقات وأولويات القادم وملخص الدوام",
       fill(es) {
         const items = adminItems(es), tables = {}, fields = {};
         tables.t1 = items.map((i) => ["", i.work, "", "", i.status, i.follow]);
@@ -596,7 +596,7 @@ ${notes}`,
       }
     },
     "PR-F02": {
-      srcs: ["PR-F01", "AR-F01"], label: "تقارير الإنجاز اليومية (وإلا الإدارية اليومية)",
+      srcs: ["PR-F01", "AR-F01"], label: "تقارير الإنجاز اليومية (وإلا الإدارية اليومية)", title: "التقارير اليومية المؤرشفة", hint: "البنود ومجاميع المستهدف والمنجز وأعداد المستفيدين ومستهدفات الغد",
       fill(es, srcId) {
         const tables = {}, fields = {};
         if (srcId === "PR-F01") {
@@ -630,23 +630,87 @@ ${notes}`,
         if (lastPri) tables.t2 = String(lastPri).split(/[؛\n]+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
         return { tables, fields, n: items.length, days: es.length };
       }
+    },
+    /* الشهري الإداري: من الأسبوعيات الإدارية (وإلا من اليوميات)، والأعداد محسوبة من بنودها */
+    "AR-F03": {
+      srcs: ["AR-F02", "AR-F01"], label: "التقارير الإدارية الأسبوعية (وإلا اليومية)", title: "التقارير الأسبوعية المؤرشفة",
+      hint: "مؤشرات الأداء (أعداد محسوبة من البنود) والمراجعة الإدارية والقرارات والأولويات",
+      fill(es, srcId, byId) {
+        const weeks = srcId === "AR-F02" ? es : (() => { const p = FROM_RANGE["AR-F02"].fill(es); return [{ id: "AR-F02", date: es[0].date, d: { tables: p.tables, fields: p.fields } }]; })();
+        const items = new Map();
+        weeks.forEach((w) => tblOf(w, "t1").filter((r) => clean1(r[1])).forEach((r) => items.set(clean1(r[1]), { work: clean1(r[1]), status: clean1(r[4]) })));
+        const list = [...items.values()], doneN = list.filter((i) => isDone(i.status)).length, cnt = (re) => list.filter((i) => re.test(i.work)).length;
+        const dEs = (byId && byId["AR-F01"]) || (srcId === "AR-F01" ? es : []), dItems = adminItems(dEs), dDone = dItems.filter((i) => isDone(i.status)).length;
+        const abs = dEs.map((e) => numOf((tblOf(e, "t2")[0] || [])[2])).filter((x) => x != null), absSum = abs.reduce((p, c) => p + c, 0);
+        const fx = (a, b, c, n) => [a, b == null ? "" : String(b), c == null ? "" : String(c), n || ""];
+        const src = "من " + weeks.length + " تقرير أسبوعي مؤرشف";
+        const tables = { t1: [
+          dItems.length ? fx("المعاملات المنجزة", dItems.length, dDone, "من " + dEs.length + " تقرير يومي مؤرشف") : fx("المعاملات المنجزة", list.length || null, list.length ? doneN : null, list.length ? src : ""),
+          fx("التكليفات المنفذة", list.length || null, list.length ? doneN : null, list.length ? src + " (منجز / الكل)" : ""),
+          fx("الاجتماعات / الزيارات", null, list.length ? cnt(/اجتماع|زيارة|لقاء|معرض/) : null, "عدّ البنود بكلمات مفتاحية — راجعه"),
+          fx("طلبات الشراء المعالجة", null, list.length ? cnt(/شراء|مشتري|توريد/) : null, "عدّ البنود بكلمات مفتاحية — راجعه"),
+          fx("حالات الغياب / التأخير", null, abs.length ? absSum : null, abs.length ? "مجموع الغياب في " + abs.length + " يوماً مؤرشفاً" : "")
+        ] };
+        const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
+        const fields = {};
+        fields["1:شؤون الموظفين والالتزام"] = wl("0:الموارد البشرية والدوام").join("\n");
+        fields["1:الموارد والمرافق والإمدادات"] = wl("0:المشتريات واللوجستيات").concat(wl("0:السلامة والمرافق")).join("\n");
+        fields["1:المراسلات والتنسيق"] = wl("0:المراسلات والاجتماعات").join("\n");
+        const bl = wl("2:المعيقات والقرارات المطلوبة");
+        fields["1:المخاطر والملاحظات الرقابية"] = bl.filter((l) => !/قرار|طلب/.test(l)).join("\n");
+        fields["2:القرارات المطلوبة"] = bl.filter((l) => /قرار|طلب/.test(l)).join("\n");
+        const lastPri = [...weeks].reverse().map((w) => clean1((((w.d || {}).fields || {})["2:أولويات الأسبوع القادم"]) || "")).find(Boolean);
+        fields["2:الأولويات والإجراءات التصحيحية"] = lastPri || "";
+        return { tables, fields, n: list.length, days: weeks.length };
+      }
+    },
+    /* الشهري للإنجاز: من الأسبوعيات (وإلا من يوميات الإنجاز) */
+    "PR-F03": {
+      srcs: ["PR-F02", "PR-F01"], label: "تقارير الإنجاز الأسبوعية (وإلا اليومية)", title: "التقارير الأسبوعية المؤرشفة",
+      hint: "مجاميع المستهدف والفعلي والتراكمي والمستفيدين والانحرافات والأولويات",
+      fill(es, srcId) {
+        const weeks = srcId === "PR-F02" ? es : (() => { const p = FROM_RANGE["PR-F02"].fill(es, "PR-F01"); return [{ id: "PR-F02", date: es[0].date, d: { tables: p.tables, fields: p.fields } }]; })();
+        const acts = new Map();
+        weeks.forEach((w) => tblOf(w, "t1").filter((r) => clean1(r[1])).forEach((r) => {
+          const k = clean1(r[1]), a = acts.get(k) || { name: k, unit: "", tg: null, ac: null, cum: null };
+          if (!a.unit && clean1(r[2])) a.unit = clean1(r[2]);
+          const tg = numOf(r[3]), ac = numOf(r[4]), cu = numOf(r[6]);
+          if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac; if (cu != null) a.cum = cu;
+          acts.set(k, a);
+        }));
+        const s = (v) => (v == null ? "" : String(v));
+        const tables = { t1: [...acts.values()].map((a) => ["", a.name + (a.unit ? " / " + a.unit : ""), s(a.tg), s(a.ac), s(a.cum), "", ""]) };
+        const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
+        const fields = {};
+        const sumRe = (re) => weeks.map((w) => { const m = String((((w.d || {}).fields || {})["1:النتائج والمستفيدون والمناطق"]) || "").match(re); return m ? Number(m[1]) : null; }).filter((x) => x != null);
+        const ind = sumRe(/أفراد: الفعلي (\d+)/), fam = sumRe(/أسر: الفعلي (\d+)/), add = (a) => a.reduce((p, c) => p + c, 0);
+        const ben = [];
+        if (ind.length) ben.push("أفراد: " + add(ind)); if (fam.length) ben.push("أسر: " + add(fam));
+        if (ben.length) fields["1:المستفيدون الفريدون / الأسر"] = "مجموع الأسابيع المؤرشفة — " + ben.join("، ") + " (قد يتكرر المستفيد بين الأسابيع؛ الفريدون يُحصون من الكشوف)";
+        fields["2:الانحرافات والمخاطر"] = wl("1:الانحرافات وأسباب التأخير").join("\n");
+        fields["2:الإجراءات التصحيحية"] = wl("1:التصحيح والدعم المطلوب").join("\n");
+        const lastT2 = [...weeks].reverse().map((w) => tblOf(w, "t2").filter((r) => clean1(r[1])).map((r) => "- " + clean1(r[1]))).find((x) => x.length);
+        fields["2:أولويات الشهر القادم"] = lastT2 ? lastT2.join("\n") : "";
+        return { tables, fields, n: acts.size, days: weeks.length };
+      }
     }
   };
+  const SRC_NAME = { "AR-F01": "يومية إدارية", "PR-F01": "يومية إنجاز", "AR-F02": "أسبوعية إدارية", "PR-F02": "أسبوعية إنجاز" };
   function fillFromRange() {
     const t = tpl(), m = FROM_RANGE[t.id]; if (!m) return;
     const from = ($("ar-rg-from") || {}).value || dgRange(t)[0], to = ($("ar-rg-to") || {}).value || dgRange(t)[1];
     const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date));
-    let srcId = "", es = [];
-    for (const id of m.srcs) { const x = pick(id); if (x.length) { srcId = id; es = x; break; } }
-    if (!es.length) { aiStatus("لا توجد تقارير يومية مؤرشفة بين " + from + " و" + to + " (المصدر: " + m.label + "). اكتب اليوميات أولاً فتُحفظ تلقائياً في الأرشيف.", true); return; }
-    const out = m.fill(es, srcId);
-    if (!out.n && !Object.values(out.fields).some(Boolean)) { aiStatus("اليوميات المؤرشفة في هذه الفترة لا تحوي ما يُنقل.", true); return; }
+    const byId = {}; m.srcs.forEach((id) => { byId[id] = pick(id); });
+    const srcId = m.srcs.find((id) => byId[id].length) || "", es = srcId ? byId[srcId] : [];
+    if (!es.length) { aiStatus("لا توجد تقارير مؤرشفة بين " + from + " و" + to + " (المصدر: " + m.label + "). اكتبها أولاً فتُحفظ تلقائياً في الأرشيف.", true); return; }
+    const out = m.fill(es, srcId, byId);
+    if (!out.n && !Object.values(out.fields).some(Boolean)) { aiStatus("التقارير المؤرشفة في هذه الفترة لا تحوي ما يُنقل.", true); return; }
     const has = Object.values(d.fields).some((x) => String(x || "").trim()) || Object.keys(out.tables).some((id) => (d.tables[id] || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())));
-    if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في اليوميات المؤرشفة. متابعة؟")) return;
+    if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في التقارير المؤرشفة. متابعة؟")) return;
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
-    aiStatus("أُخذت بيانات " + out.days + " تقرير يومي مؤرشف (" + (srcId === "PR-F01" ? "إنجاز" : "إداري") + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات والتراكمي والمسؤولين والمواعيد).");
+    aiStatus("أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة).");
   }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
