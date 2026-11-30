@@ -256,6 +256,10 @@
         ${itemsTbl(t) ? `<p class="cc-note">اكتب كل معاملة في سطر مستقل؛ يضع كل سطر في صف «${esc(itemsTbl(t).heads[1])}» ويولّد له بقية الأعمدة (${esc(itemsTbl(t).heads.slice(2).join("، "))}).</p>` : ""}
         <textarea id="ar-notes" rows="${itemsTbl(t) ? 7 : 4}" placeholder="${itemsTbl(t) ? "اكتب كل معاملة في سطر مستقل، مثال:&#10;استلام 3 مراسلات من الجمعية&#10;اجتماع مع المدربين حول الجدول&#10;تأخر توريد الأقمشة" : "اكتب ملاحظاتك المختصرة عمّا حدث، مثال: استلمنا 3 مراسلات من الجمعية، اجتماع مع المدربين حول الجدول، تأخر توريد الأقمشة، 12 حاضراً من 14 موظفاً…"}">${esc(d.notes || "")}</textarea>
         <div class="btn-row"><button class="btn" type="button" data-ar-act="ai-all">توليد التقرير</button><button class="btn danger" type="button" data-ar-act="ai-stop" hidden>إيقاف</button></div>
+        <details class="ar-claude"><summary>بلا مفتاح: استعن بـ Claude المجاني (نسخ ولصق)</summary>
+          <div class="btn-row"><button class="btn secondary small" type="button" data-ar-act="cl-copy">📋 انسخ الطلب إلى Claude</button></div>
+          <textarea id="ar-paste" rows="4" placeholder="الصق هنا ردّ Claude (كتلة JSON)"></textarea>
+          <div class="btn-row"><button class="btn secondary small" type="button" data-ar-act="cl-apply">⬇️ طبّق الردّ على التقرير</button></div></details>
         <p class="ai-status" id="ar-ai-status" role="status"></p>
         <p class="cc-note">يملأ الحقول والجداول بلغة إدارية رسمية من ملاحظاتك فقط، ولا يخترع أرقاماً: ما لم تذكره يتركه فارغاً لتكمله. راجع النص قبل التصدير.</p>
       </div>
@@ -290,14 +294,8 @@
     if (!App.ai || !App.ai.hasKey()) { aiStatus("أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات».", true); if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return false; }
     return true;
   }
-  async function aiAll() {
-    const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
-    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
-    if (!aiReady()) return;
-    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [], filled = Object.values(d.fields).some((x) => String(x || "").trim());
-    if (filled && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يولّده الذكاء الاصطناعي. متابعة؟")) return;
-    aiCtl = new AbortController(); setBusy(true); aiStatus("جارٍ الكتابة…"); let text = "";
-    const request = `املأ «${t.t}» (${t.code}) — الدورية: ${t.per}. الغرض: ${t.purpose}
+  function buildRequest(t, notes, lines) {
+    return `املأ «${t.t}» (${t.code}) — الدورية: ${t.per}. الغرض: ${t.purpose}
 بيانات الترويسة: ${t.head.map(([lb, k]) => lb + ": " + (d.head[k] || "—")).join("؛ ")}
 ملاحظات المعدّ (المصدر الوحيد للمعلومات):
 ${notes}
@@ -308,9 +306,9 @@ ${schemaText(t, lines)}
 ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
 - الجداول: صف لكل عنصر مذكور في الملاحظات، بلا عمود «م». الخلية التي لا تعرف قيمتها اتركها "".
 - الحقل الذي لا تتناوله الملاحظات اتركه "".`;
-    try {
-      await App.ai.generate({ request, systemPrompt: SYS, signal: aiCtl.signal, onText: (c) => { text += c; aiStatus("جارٍ الكتابة… " + text.length + " حرفاً"); } });
-      const j = jsonOf(text); let nf = 0, nt = 0;
+  }
+  function applyJson(j, t, lines) {
+    let nf = 0, nt = 0;
       Object.keys(j.fields || {}).forEach((k) => { if (t.sec.some((s, si) => s.f && s.f.some((lb) => fkey(si, lb) === k))) { d.fields[k] = String(j.fields[k] || "").trim(); if (d.fields[k]) nf++; } });
       t.sec.forEach((s) => {
         if (!s.tbl || !Array.isArray((j.tables || {})[s.tbl.id])) return;
@@ -320,6 +318,38 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
         else d.tables[s.tbl.id] = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         nt++;
       });
+    return { nf, nt };
+  }
+  /* بلا مفتاح: يُنسخ الطلب كاملاً إلى محادثة Claude المجانية ويُلصق ردّه فيُطبَّق كما يطبّق «توليد التقرير» ردّ الذكاء الاصطناعي */
+  function copyForClaude() {
+    const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
+    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [];
+    const txt = SYS + "\n\n" + buildRequest(t, notes, lines) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
+    return ui.copyText(txt).then(() => { aiStatus("نُسخ الطلب. الصقه في محادثة Claude، ثم انسخ ردّه والصقه في خانة «ردّ Claude» أدناه واضغط «طبّق الردّ»."); ui.toast("نُسخ الطلب لـ Claude"); });
+  }
+  function applyPasted() {
+    const ta = $("ar-paste"), raw = ta ? ta.value.trim() : "";
+    if (!raw) { aiStatus("الصق ردّ Claude في الخانة أولاً.", true); return; }
+    const t = tpl(), lines = itemsTbl(t) ? itemLines(($("ar-notes") || {}).value) : [];
+    if (Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بردّ Claude. متابعة؟")) return;
+    try {
+      const { nf, nt } = applyJson(jsonOf(raw), t, lines);
+      saveNow(); renderForm(); renderPreview();
+      aiStatus("طُبّق ردّ Claude: كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
+    } catch (e) { aiStatus("تعذّر فهم الردّ: " + (e.message || e) + " — اطلب من Claude إعادة الردّ بصيغة JSON فقط.", true); }
+  }
+  async function aiAll() {
+    const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
+    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    if (!aiReady()) return;
+    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [], filled = Object.values(d.fields).some((x) => String(x || "").trim());
+    if (filled && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يولّده الذكاء الاصطناعي. متابعة؟")) return;
+    aiCtl = new AbortController(); setBusy(true); aiStatus("جارٍ الكتابة…"); let text = "";
+    const request = buildRequest(t, notes, lines);
+    try {
+      await App.ai.generate({ request, systemPrompt: SYS, signal: aiCtl.signal, onText: (c) => { text += c; aiStatus("جارٍ الكتابة… " + text.length + " حرفاً"); } });
+      const { nf, nt } = applyJson(jsonOf(text), t, lines);
       saveNow(); renderForm(); renderPreview();
       aiStatus("تم: كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
     } catch (e) {
@@ -505,6 +535,8 @@ ${notes}`,
       if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
       if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
       if (a === "arc-digest") return addDigest();
+      if (a === "cl-copy") return copyForClaude();
+      if (a === "cl-apply") return applyPasted();
       if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة (يبقى ما حُفظ منها في الأرشيف). متابعة؟")) return; archiveNow(); d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
       if (a === "ar-word") return exportWord();
       if (a === "ar-print") return printForm(false);

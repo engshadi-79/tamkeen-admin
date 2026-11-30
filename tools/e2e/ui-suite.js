@@ -1785,6 +1785,12 @@ async function suite() {
         const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
         ok("تصدير Word يملأ ملف النموذج الأصلي (docx): رقم التقرير والنصوص المولَّدة داخل جداوله", /AR-F01-\d{8}/.test(xx) && xx.includes("تأخر توريد الأقمشة") && xx.includes("استلام 3 مراسلات") && !!zz.file("word/media/image1.jpeg") || Object.keys(zz.files).some((n) => /word\/media\//.test(n)), "docx");
       } catch (e) { ok("تصدير Word على النموذج الأصلي", false, String(e)); }
+      { const oc = App.ui.copyText; let copied = ""; App.ui.copyText = (x) => { copied = x; return Promise.resolve(); };
+        document.querySelector('[data-ar-act="cl-copy"]').click(); await wait(200); App.ui.copyText = oc;
+        const pa = document.getElementById("ar-paste"); pa.value = "هذا ردّي:\n```json\n" + JSON.stringify({ fields: {}, tables: { t1: [["تسجيلها في الوارد", "منجز", "لا يوجد"], ["إعداد المحضر", "قيد التنفيذ", "اعتماده"]] } }) + "\n```\nانتهى";
+        document.querySelector('[data-ar-act="cl-apply"]').click(); await wait(200);
+        const t1 = AR._state().tables.t1;
+        ok("بلا مفتاح: «انسخ الطلب إلى Claude» ينسخ التعليمات والمعاملات، و«طبّق الردّ» يملأ الجدول من ردّ ملصوق فيه كتلة JSON", /أنت كاتب تقارير/.test(copied) && /استلام 3 مراسلات/.test(copied) && /JSON فقط/.test(copied) && t1.length === 2 && t1[0][1] === "استلام 3 مراسلات" && t1[0][2] === "تسجيلها في الوارد" && t1[1][3] === "قيد التنفيذ", JSON.stringify(t1)); }
       { AR._archiveNow(); const A = AR._archive(), k1 = Object.keys(A).find((k) => /^AR-F01\|\d{4}-\d{2}-\d{2}$/.test(k)), listed = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]');
         ok("الأرشيف: التقرير اليومي يُحفظ تلقائياً بتاريخه ويظهر في قائمة الأرشيف", !!k1 && A[k1].d.tables.t1[0][1] === "استلام 3 مراسلات" && listed && Array.isArray(App.store.get().admArchive ? [1] : []), k1);
         const sl = document.getElementById("ar-tpl"); sl.value = "PR-F02"; sl.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
