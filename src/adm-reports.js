@@ -12,7 +12,7 @@
   const TPLS = [
     { id: "AR-F01", code: "KSACH-AR-F01", grp: "التقارير الإدارية", t: "التقرير الإداري اليومي", per: "يومياً", purpose: "يوثق الأعمال الإدارية والمستجدات والتكليفات التي تتطلب المتابعة.",
       head: STD_HEAD(["القسم / الموقع", "dept"], ["تاريخ العمل", "day"]), sec: [
-        { t: "1. الأعمال الإدارية والمعاملات", tbl: { id: "t1", heads: ["م", "العمل / المعاملة", "الإجراء المتخذ", "الحالة", "المتابعة المطلوبة"], rows: 5, num: true } },
+        { t: "1. الأعمال الإدارية والمعاملات", tbl: { id: "t1", heads: ["م", "العمل / المعاملة", "الإجراء المتخذ", "الحالة", "المتابعة المطلوبة"], rows: 5, num: true, items: true } },
         { t: "2. شؤون الموظفين والدوام", tbl: { id: "t2", heads: ["إجمالي العاملين", "الحضور", "الغياب", "الإجازات", "ملاحظات الدوام"], rows: 1 } },
         { t: "3. المستجدات والاحتياجات", f: ["المعيقات / المستجدات", "طلبات الدعم والقرارات", "أولويات اليوم التالي"] }] },
     { id: "AR-F02", code: "KSACH-AR-F02", grp: "التقارير الإدارية", t: "التقرير الإداري الأسبوعي", per: "نهاية كل أسبوع", purpose: "يلخص سير العمل الإداري والتنسيق والالتزام بالتكليفات.",
@@ -251,7 +251,8 @@
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"></label>`).join("")}</div>
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
-        <textarea id="ar-notes" rows="4" placeholder="اكتب ملاحظاتك المختصرة عمّا حدث، مثال: استلمنا 3 مراسلات من الجمعية، اجتماع مع المدربين حول الجدول، تأخر توريد الأقمشة، 12 حاضراً من 14 موظفاً…">${esc(d.notes || "")}</textarea>
+        ${itemsTbl(t) ? `<p class="cc-note">اكتب كل معاملة في سطر مستقل؛ يضع كل سطر في صف «${esc(itemsTbl(t).heads[1])}» ويولّد له بقية الأعمدة (${esc(itemsTbl(t).heads.slice(2).join("، "))}).</p>` : ""}
+        <textarea id="ar-notes" rows="${itemsTbl(t) ? 7 : 4}" placeholder="${itemsTbl(t) ? "اكتب كل معاملة في سطر مستقل، مثال:&#10;استلام 3 مراسلات من الجمعية&#10;اجتماع مع المدربين حول الجدول&#10;تأخر توريد الأقمشة" : "اكتب ملاحظاتك المختصرة عمّا حدث، مثال: استلمنا 3 مراسلات من الجمعية، اجتماع مع المدربين حول الجدول، تأخر توريد الأقمشة، 12 حاضراً من 14 موظفاً…"}">${esc(d.notes || "")}</textarea>
         <div class="btn-row"><button class="btn" type="button" data-ar-act="ai-all">توليد التقرير</button><button class="btn danger" type="button" data-ar-act="ai-stop" hidden>إيقاف</button></div>
         <p class="ai-status" id="ar-ai-status" role="status"></p>
         <p class="cc-note">يملأ الحقول والجداول بلغة إدارية رسمية من ملاحظاتك فقط، ولا يخترع أرقاماً: ما لم تذكره يتركه فارغاً لتكمله. راجع النص قبل التصدير.</p>
@@ -272,10 +273,14 @@
 
   /* ===== الذكاء الاصطناعي ===== */
   const SYS = "أنت كاتب تقارير إدارية في مركز تدريب ضمن مشروع تنموي في قطاع غزة. اكتب بالعربية الفصحى بلغة إدارية رسمية موجزة ودقيقة، بجمل خبرية قصيرة أو نقاط. لا تخترع أرقاماً أو أسماء أو تواريخ لم تُذكر في الملاحظات؛ ما لا تعرفه اتركه فارغاً. لا تستعمل التنسيق (لا نجوم ولا عناوين ماركداون).";
-  function schemaText(t) {
+  /* جدول «المعاملات»: كل سطر من الملاحظات صف، يوضع نصه كما كُتب في عمود العمل/المعاملة ويُولَّد الباقي */
+  const itemsTbl = (t) => { const s = t.sec.find((x) => x.tbl && x.tbl.items); return s ? s.tbl : null; };
+  const itemLines = (notes) => String(notes || "").split(/\n+/).map((x) => x.replace(/^\s*(?:[-–•*]+|\d+\s*[.)\-])\s*/, "").trim()).filter(Boolean);
+  function schemaText(t, lines) {
     const L = [];
     t.sec.forEach((s, si) => {
       if (s.f) s.f.forEach((lb) => L.push(`- حقل "${fkey(si, lb)}": ${lb} (ضمن ${s.t})`));
+      if (s.tbl && s.tbl.items) { L.push(`- جدول "${s.tbl.id}" (${s.t}): كل سطر من ملاحظات المعدّ معاملة واحدة، وعددها ${lines.length}. أعد صفاً واحداً لكل معاملة بنفس الترتيب والعدد بالأعمدة التالية فقط، ولا تُعد نص المعاملة نفسه: ${s.tbl.heads.slice(2).join(" | ")}. اقترح «${s.tbl.heads[2]}» بصياغة إدارية مناسبة لنوع المعاملة، و«${s.tbl.heads[3]}» من: منجز / قيد التنفيذ / معلّق إن دلّ عليها النص وإلا اتركها "" ، و«${s.tbl.heads[4]}» بخطوة متابعة معقولة أو "". لا تخترع أسماء أو أرقاماً أو تواريخ.`); return; }
       if (s.tbl) L.push(`- جدول "${s.tbl.id}" (${s.t}) أعمدته: ${s.tbl.heads.filter((h, ci) => !(s.tbl.num && ci === 0)).join(" | ")}${s.tbl.fixed ? " — صفوفه ثابتة بالترتيب: " + s.tbl.fixed.join("، ") + " (أعد قيم الأعمدة بعد الأول لكل صف)" : ""}`);
     });
     return L.join("\n");
@@ -289,7 +294,7 @@
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
     if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
     if (!aiReady()) return;
-    const t = tpl(), filled = Object.values(d.fields).some((x) => String(x || "").trim());
+    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [], filled = Object.values(d.fields).some((x) => String(x || "").trim());
     if (filled && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يولّده الذكاء الاصطناعي. متابعة؟")) return;
     aiCtl = new AbortController(); setBusy(true); aiStatus("جارٍ الكتابة…"); let text = "";
     const request = `املأ «${t.t}» (${t.code}) — الدورية: ${t.per}. الغرض: ${t.purpose}
@@ -299,8 +304,8 @@ ${notes}
 
 أعد JSON فقط بهذا الشكل: {"fields": {"<معرّف الحقل>": "النص"}, "tables": {"<معرّف الجدول>": [["قيمة العمود الأول", "..."], ...]}}
 الحقول والجداول المطلوبة:
-${schemaText(t)}
-- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
+${schemaText(t, lines)}
+${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
 - الجداول: صف لكل عنصر مذكور في الملاحظات، بلا عمود «م». الخلية التي لا تعرف قيمتها اتركها "".
 - الحقل الذي لا تتناوله الملاحظات اتركه "".`;
     try {
@@ -310,7 +315,8 @@ ${schemaText(t)}
       t.sec.forEach((s) => {
         if (!s.tbl || !Array.isArray((j.tables || {})[s.tbl.id])) return;
         const src = j.tables[s.tbl.id];
-        if (s.tbl.fixed) d.tables[s.tbl.id] = s.tbl.fixed.map((fx, ri) => [fx].concat((src[ri] || []).slice(-(s.tbl.heads.length - 1)).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
+        if (s.tbl.items && lines.length) { const w = s.tbl.heads.length, n = w - 2; d.tables[s.tbl.id] = lines.map((ln, i) => [""].concat([ln]).concat((src[i] || []).map(String).slice(-n)).concat(Array(w).fill("")).slice(0, w)); }
+        else if (s.tbl.fixed) d.tables[s.tbl.id] = s.tbl.fixed.map((fx, ri) => [fx].concat((src[ri] || []).slice(-(s.tbl.heads.length - 1)).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         else d.tables[s.tbl.id] = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         nt++;
       });

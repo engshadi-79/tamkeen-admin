@@ -1758,12 +1758,12 @@ async function suite() {
       const sel = document.getElementById("ar-tpl"); sel.value = "AR-F01"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
       const kh = App.ai.hasKey, kg = App.ai.generate; let req = "";
       App.ai.hasKey = () => true;
-      App.ai.generate = async (o) => { req = o.request; const s = JSON.stringify({ fields: { "2:المعيقات / المستجدات": "تأخر توريد الأقمشة." }, tables: { t1: [["استلام 3 مراسلات", "تسجيلها في الوارد", "منجز", ""]], t2: [["14", "12", "2", "0", ""]] } }); for (let i = 0; i < s.length; i += 30) o.onText(s.slice(i, i + 30)); return "end"; };
+      App.ai.generate = async (o) => { req = o.request; const s = JSON.stringify({ fields: { "2:المعيقات / المستجدات": "تأخر توريد الأقمشة." }, tables: { t1: [["تسجيلها في الوارد", "منجز", "لا يوجد"], ["إعداد محضر الاجتماع", "قيد التنفيذ", "اعتماد المحضر"]], t2: [["14", "12", "2", "0", ""]] } }); for (let i = 0; i < s.length; i += 30) o.onText(s.slice(i, i + 30)); return "end"; };
       window.confirm = () => true;
-      document.getElementById("ar-notes").value = "استلمنا 3 مراسلات، 12 من 14 حاضرون، تأخر الأقمشة";
+      document.getElementById("ar-notes").value = "1. استلام 3 مراسلات\nاجتماع مع المدربين حول الجدول";
       document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 30 && !/تم:/.test((document.getElementById("ar-ai-status") || {}).textContent); i++) await wait(100);
       const st = AR._state(), pv = document.getElementById("ar-preview").textContent;
-      ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && st.fields["2:المعيقات / المستجدات"] === "تأخر توريد الأقمشة." && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
+      ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && st.fields["2:المعيقات / المستجدات"] === "تأخر توريد الأقمشة." && st.tables.t1.length === 2 && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t1[0][2] === "تسجيلها في الوارد" && st.tables.t1[1][1] === "اجتماع مع المدربين حول الجدول" && st.tables.t1[1][3] === "قيد التنفيذ" && /معاملة واحدة/.test(req) && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
       App.ai.hasKey = kh; App.ai.generate = kg;
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
