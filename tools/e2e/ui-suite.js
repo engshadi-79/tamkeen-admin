@@ -1874,11 +1874,11 @@ async function suite() {
             pt3.length === 1 && pt3[0][1] === "تدريب / ساعة" && pt3[0][2] === "40" && pt3[0][3] === "33" && pt3[0][4] === "33" && /أفراد: 100/.test(m2.fields["1:المستفيدون الفريدون / الأسر"]) && /أسر: 5/.test(m2.fields["1:المستفيدون الفريدون / الأسر"]) && /نقص حضور/.test(m2.fields["2:الانحرافات والمخاطر"]) && /زيارة المتابعة/.test(m2.fields["2:أولويات الشهر القادم"]), JSON.stringify(pt3) + " | " + m2.fields["1:المستفيدون الفريدون / الأسر"]); }
         { const A5 = AR._archive(); Object.keys(A5).filter((k) => /^AR-F01\|/.test(k)).forEach((k) => { delete A5[k]; });
           const mk5 = (date, no) => { A5["AR-F01|" + date] = { id: "AR-F01", date, savedAt: Date.now(), d: { head: { no }, notes: "", fields: {}, tables: {} } }; };
-          mk5("2026-12-01", "01"); mk5("2026-12-02", "02");
+          mk5("2026-10-01", "01"); mk5("2026-10-02", "02");
           const sq = document.getElementById("ar-tpl"); sq.value = "AR-F01"; sq.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
-          const nd5 = document.getElementById("ar-new-date"); nd5.value = "2026-12-03"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
+          const nd5 = document.getElementById("ar-new-date"); nd5.value = "2026-10-03"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
           const no3 = AR._state().head.no, auto3 = AR._state().head.noAuto, shown3 = document.querySelector('[data-ar-h="no"]').value;
-          document.getElementById("ar-new-date").value = "2026-11-20"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
+          document.getElementById("ar-new-date").value = "2026-09-20"; document.querySelector('[data-ar-act="new-at"]').click(); await wait(250);
           const no1 = AR._state().head.no;
           const ni5 = document.querySelector('[data-ar-h="no"]'); ni5.value = "77"; ni5.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
           const dI = document.querySelector('[data-ar-h="day"]'); dI.value = "2026-12-04"; dI.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
@@ -1899,15 +1899,16 @@ async function suite() {
           ok("بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تظهر ثابتة للقراءة فقط، ويغيّرها المستخدم من «البيانات الثابتة» فتتغير في كل التقارير، ولا تُفرض على «الجهة/الموقع» في تقرير الزيارة",
             fixed0 && changed && freeDept && f2, JSON.stringify([fixed0, changed, freeDept, f2])); }
         { const A6 = AR._archive(); A6["AR-F01|2026-12-09"] = { id: "AR-F01", date: "2026-12-09", savedAt: Date.now(), d: { head: {}, notes: "", fields: { "2:المعيقات / المستجدات": "عطل المولد" }, tables: { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""], ["", "متابعة تعبئة استبيانات التقييم القبلي + التعهد بالالتزام بالتدريب", "تحصيل", "منجز", ""], ["", "اجتماع مع المدربين ", "", "منجز", ""]], t2: [] } } };
-          const oa = App.centerCmd.attForDay, og = App.centerCmd.autoGather, om = App.centerCmd.missingBrief; let gathered = [], ready = false, failGather = false;
+          const oa = App.centerCmd.attForDay, og = App.centerCmd.autoGather, om = App.centerCmd.missingBrief, oi = App.centerCmd.impactDay; let gathered = [], ready = false, failGather = false;
           const sample = (dd) => ({ date: dd, tracks: [{ track: "الخياطة", expected: 14, present: 12, absent: 2, excused: 0 }, { track: "التجميل", expected: 10, present: 9, absent: 0, excused: 1 }, { track: "غير معروف", expected: 3, present: 3, absent: 0, excused: 0 }], expected: 27, present: 24, absent: 2, excused: 1, unmarked: 0, at: Date.now() });
           App.centerCmd.attForDay = async (dd) => (ready && dd.indexOf("2026-12-") === 0 ? sample(dd) : null);
           App.centerCmd.missingBrief = () => (ready ? { total: 125, missing: 22, done: 103, at: Date.now() } : null);
+          App.centerCmd.impactDay = (dd) => (ready && dd.indexOf("2026-12-") === 0 ? { date: dd, tracks: [{ track: "التجميل النسائي - كوافير", n: 9 }, { track: "التطريز والخياطة", n: 11 }], total: 20, at: Date.now() } : null);   // إحصائية المركز: الخياطة 11 (كشوف الحضور 12)
           App.centerCmd.autoGather = async (mode, p) => { gathered.push(mode); if (failGather) throw new Error("الإضافة غير متصلة"); ready = true; return true; };
           const sp2 = document.getElementById("ar-tpl"); sp2.value = "PR-F01"; sp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(600);
           const pa = AR._state(), ta = pa.tables.t1, t2a = pa.tables.t2;
-          const both = gathered.join() === "attend,prepledge" && ta.length === 10 && ta[0][1] === "تدريب مسار التجميل" && ta[0][2] === "متدرب/ة" && ta[0][3] === "10" && ta[0][4] === "9" && ta[0][5] === "الغياب: 0، بعذر: 1" && ta[1][1] === "تدريب مسار التسويق الرقمي" && ta[1][3] === "" && ta[2][1] === "تدريب مسار الخياطة" && ta[2][3] === "14" && ta[2][4] === "12" && ta[2][5] === "الغياب: 2" && ta[5][4] === "103" && ta[5][5] === "المتبقي: 22" && ta[5][3] === "250" && ta[7][3] === "5" && ta[7][4] === "2" && ta[8][1] === "تدريب مسار غير معروف" && ta[9][1] === "اجتماع مع المدربين" && t2a[0][1] === "125" && t2a[0][2] === "24" && /^- حضور المتدربين في المسارات: 24 من 125 \(غياب 2، بعذر 1\)\.$/m.test(pa.fields["2:أبرز الإنجازات"]) && document.querySelector('[data-ar-c="t2|0|1"]').dataset.arFx === "targetPeople";
+          const both = gathered.join() === "attend,impactday,prepledge" && ta.length === 10 && ta[0][1] === "تدريب مسار التجميل" && ta[0][2] === "متدرب/ة" && ta[0][3] === "10" && ta[0][4] === "9" && ta[0][5] === "الغياب: 0، بعذر: 1" && ta[1][1] === "تدريب مسار التسويق الرقمي" && ta[1][3] === "" && ta[2][1] === "تدريب مسار الخياطة" && ta[2][3] === "14" && ta[2][4] === "11" && ta[2][5] === "الغياب: 2، كشوف الحضور: 12" && ta[5][4] === "103" && ta[5][5] === "المتبقي: 22" && ta[5][3] === "250" && ta[7][3] === "5" && ta[7][4] === "2" && ta[8][1] === "تدريب مسار غير معروف" && ta[9][1] === "اجتماع مع المدربين" && t2a[0][1] === "125" && t2a[0][2] === "23" && /^- حضور المتدربين في المسارات: 23 من 125 \(غياب 2، بعذر 1\)\.$/m.test(pa.fields["2:أبرز الإنجازات"]) && document.querySelector('[data-ar-c="t2|0|1"]').dataset.arFx === "targetPeople";
           document.getElementById("ar-src-date").value = "2026-12-10"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(600);
           const pb = AR._state().tables.t1;
           ready = false; failGather = true; gathered = [];
@@ -1916,7 +1917,7 @@ async function suite() {
           failGather = true; ready = false; gathered = [];
           document.getElementById("ar-src-date").value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(500);
           const miss = document.getElementById("ar-ai-status").textContent;
-          App.centerCmd.attForDay = oa; App.centerCmd.autoGather = og; App.centerCmd.missingBrief = om;
+          App.centerCmd.attForDay = oa; App.centerCmd.autoGather = og; App.centerCmd.missingBrief = om; App.centerCmd.impactDay = oi;
           ok("تقرير الإنجاز اليومي: «خذ البيانات» يجلب الحضور ثم الاستبيانات والتعهد (103 من 125، المتبقي 22) ويرتّب المسارات الثابتة أولاً ثم الأنشطة بلا تكرار، ويكمل بالإداري إن تعذّر الجلب مع تنبيه",
             both && failMsg.indexOf("تعذّر جلب الحضور تلقائياً") >= 0 && adminKept, JSON.stringify(ta.map((r) => r.slice(1))) + " | " + failMsg);
           ok("تقرير الإنجاز اليومي: لا إداري ولا حضور ولا استبيانات لذلك اليوم → رسالة واضحة", /لا يوجد/.test(miss) && /تعذّر|لا جلسات|لا حضور/.test(miss) && pb[0][1] === "تدريب مسار التجميل", miss); }
@@ -1935,11 +1936,11 @@ async function suite() {
           App.centerCmd.autoGather = async (mode) => { pctNow = 50; await new Promise((r) => setTimeout(r, mode === "attend" ? 1300 : 200)); gone = true; return true; };
           const sg = document.getElementById("ar-tpl"); sg.value = "PR-F01"; sg.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-src-date").value = "2026-12-11"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(900);
-          const pg = document.getElementById("ar-prog"), mid = !!pg && !pg.hidden && /جلب الحضور والغياب/.test(pg.textContent) && /قراءة الجلسة 3 من 6/.test(pg.textContent) && /\d+%/.test(pg.textContent) && parseFloat(pg.querySelector(".ar-bar > i").style.width) > 20 && !!pg.querySelector(".ar-prog-steps .act");
+          const pg = document.getElementById("ar-prog"), mid = !!pg && !pg.hidden && /جلب الحضور والغياب/.test(pg.textContent) && /قراءة الجلسة 3 من 6/.test(pg.textContent) && /\d+%/.test(pg.textContent) && parseFloat(pg.querySelector(".ar-bar > i").style.width) > 10 && !!pg.querySelector(".ar-prog-steps .act");
           for (let i = 0; i < 50 && !/انتهى الجلب/.test((document.getElementById("ar-prog") || {}).textContent || ""); i++) await wait(100);
-          const pe = document.getElementById("ar-prog"), fin = /انتهى الجلب/.test(pe.textContent) && pe.querySelector(".ar-bar > i").style.width === "100%" && pe.querySelectorAll(".ar-prog-steps .done").length === 4;
+          const pe = document.getElementById("ar-prog"), fin = /انتهى الجلب/.test(pe.textContent) && pe.querySelector(".ar-bar > i").style.width === "100%" && pe.querySelectorAll(".ar-prog-steps .done").length === 5;
           App.centerCmd.attForDay = oa7; App.centerCmd.autoGather = og7; App.centerCmd.progress = op7; App.centerCmd.missingBrief = om7;
-          ok("شريط التقدّم عند «خذ البيانات»: يظهر أثناء الجلب بالمرحلة ونسبة الوكيل ونصه، ثم «انتهى الجلب» 100% بالمراحل الأربع مكتملة وتبقى بعد إعادة الرسم", mid && fin, (pg && pg.textContent.slice(0, 160)) + " | " + (pe && pe.textContent.slice(0, 120))); }
+          ok("شريط التقدّم عند «خذ البيانات»: يظهر أثناء الجلب بالمرحلة ونسبة الوكيل ونصه، ثم «انتهى الجلب» 100% بالمراحل الخمس مكتملة وتبقى بعد إعادة الرسم", mid && fin, (pg && pg.textContent.slice(0, 160)) + " | " + (pe && pe.textContent.slice(0, 120))); }
         { const oa8 = App.centerCmd.attForDay, og8 = App.centerCmd.autoGather, om8 = App.centerCmd.missingBrief; let calls = 0;
           App.centerCmd.attForDay = async (dd) => ({ date: dd, tracks: [{ track: "قديم", expected: 9, present: 9, absent: 0, excused: 0 }], expected: 9, present: 9, absent: 0, excused: 0, unmarked: 0, at: Date.now() - 3600 * 1000 });   // قراءة قديمة في الذاكرة
           App.centerCmd.missingBrief = () => null;
@@ -1993,6 +1994,17 @@ async function suite() {
           ok("الجملة الثابتة تظهر حتى لو كان الحقل فارغاً", !!row2 && row2[1].indexOf(FX) >= 0 && row2[1].split("\n").length === 1, row2 && row2[1]);
           const sw = document.getElementById("ar-tpl"); sw.value = "PR-F01"; sw.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
         { const nm = AR._fileName(); ok("اسم أي ملف يُستخرج: اسم التقرير وتاريخه ثم «- التمكين الاقتصادي» في النهاية", /^تقرير الإنجاز اليومي للمشروع .+ - التمكين الاقتصادي$/.test(nm), nm); }
+        { const o = { day: "2026-12-01|2026-12-01", at: Date.now(), tables: [{ heads: ["م", "المسار", "ذكر", "أنثى", "المجموع", "سليم"], rows: [{ cells: ["1", "مسار التجميل النسائي - كوافير", "0", "25", "25", "22"] }, { cells: ["2", "مسار الحلاقة الرجالية", "24", "0", "24", "24"] }, { cells: ["", "المجموع", "24", "25", "49", "46"] }] }] };
+          const r = App.centerCmd._impDay(o, "2026-12-01"), r2 = App.centerCmd._impDay(o, "2026-12-02");
+          ok("إحصائية الحضور من المركز: عدد الحاضرين لكل مسار من عمود «المجموع» بلا صف المجموع، وتُهمَل لغير اليوم المطلوب", !!r && r.tracks.length === 2 && r.tracks[0].track === "التجميل النسائي - كوافير" && r.tracks[0].n === 25 && r.tracks[1].n === 24 && r.total === 49 && r2 === null, JSON.stringify(r)); }
+        { const A8 = AR._archive(); Object.keys(A8).filter((k) => /^PR-F01\|/.test(k)).forEach((k) => { delete A8[k]; });
+          const n1 = AR._rankNo("PR-F01", "2026-12-01");
+          A8["PR-F01|2026-12-01"] = { id: "PR-F01", date: "2026-12-01", savedAt: Date.now(), d: { head: { no: "03" }, notes: "", fields: {}, tables: {} } };
+          A8["PR-F01|2026-11-30"] = { id: "PR-F01", date: "2026-11-30", savedAt: Date.now(), d: { head: { no: "02" }, notes: "", fields: {}, tables: {} } };
+          const n2 = AR._rankNo("PR-F01", "2026-12-02"), n3 = AR._rankNo("PR-F01", "2026-12-03");
+          delete A8["PR-F01|2026-12-01"]; delete A8["PR-F01|2026-11-30"];
+          ok("ترقيم التقرير اليومي: يبدأ من 03 في 2026-12-01 ثم يستمر (04 في الغد)، ولا يتأثر بتقارير ما قبل تاريخ البدء", n1 === "03" && n2 === "04" && n3 === "04", n1 + "," + n2 + "," + n3); }
+        { const w1 = AR._workLine("فحص واستلام عدد 97 مقص", "فحص المقصات واستلام 97 مقص"), w2 = AR._workLine("استلام 3 مراسلات", "بديل Claude"); ok("إزالة التكرار في السطر: لا يُكرَّر الموضوع بعد الشرطة، وتبقى الإضافة المفيدة", w1 === "فحص واستلام عدد 97 مقص" && w2 === "استلام 3 مراسلات — بديل Claude", w1 + " | " + w2); }
         { const f = AR._fmt("-إرجاع 19 شنطة.\n- إرجاع 19 شنطة\nاستكمال تعبئة الاستبيانات والتعهدات،\n\n- استكمال تعبئة الاستبيانات والتعهدات.-");
           ok("تنسيق السطور: شرطة في أول كل سطر ونقطة في آخره، وإسقاط السطر المكرر", f === "- إرجاع 19 شنطة.\n- استكمال تعبئة الاستبيانات والتعهدات.", JSON.stringify(f)); }
         { const sk = AR._fixedSkeleton(), skn = sk.map((r) => r[1]);
