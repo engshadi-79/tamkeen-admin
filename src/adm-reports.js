@@ -75,6 +75,7 @@
   /* بيانات الاعتماد ثابتة في كل النماذج؛ والتاريخ هو تاريخ الإعداد */
   const SIGN_FIXED = { by: "د.يوسف علي أبو جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
+  const isCenterCol = (h) => /^(الحالة|الوحدة|المستهدف|الفعلي|المنجز|الإنجاز %|التراكمي|العدد المستهدف|العدد الفعلي|مستهدف الشهر|فعلي الشهر|فعلي تراكمي|مستهدف كلي|تراكمي %)/.test(String(h || ""));   // أعمدة الوحدة والأرقام والحالة موسَّطة
   const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", lateAsPresent: "1", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
   const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";   /* ترحيل الاسم القديم المحفوظ */ Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
   const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
@@ -150,7 +151,7 @@
         const rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r));
         const used = s.tbl.fixed ? rows : rows.filter((r) => cellsFilled(s, r));   // الصفوف المُدخَلة فقط: لا صفوف فارغة زائدة
         const all = s.tbl.fixed || used.length ? used : [s.tbl.heads.map(() => "")];
-        N.push(el(`<table class="arf-t arf-data"><thead><tr>${s.tbl.heads.map((x, ci) => `<th${s.tbl.num && ci === 0 ? ' class="arf-n"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${all.map((r, ri) => `<tr>${s.tbl.heads.map((x, ci) => (s.tbl.num && ci === 0) ? `<td class="arf-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<th>${esc(r[0])}</th>` : `<td>${cell(r[ci])}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+        N.push(el(`<table class="arf-t arf-data"><thead><tr>${s.tbl.heads.map((x, ci) => `<th${s.tbl.num && ci === 0 ? ' class="arf-n"' : isCenterCol(x) ? ' class="arf-c"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${all.map((r, ri) => `<tr>${s.tbl.heads.map((x, ci) => (s.tbl.num && ci === 0) ? `<td class="arf-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<th>${esc(r[0])}</th>` : `<td${isCenterCol(x) ? ' class="arf-c"' : ""}>${cell(r[ci])}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
       }
       if (s.note) N.push(el(`<div class="arf-note">${esc(s.note)}</div>`));
     });
@@ -211,7 +212,7 @@
     const kids = (n, tag) => [...n.childNodes].filter((c) => c.namespaceURI === WNS && c.localName === tag);
     const txt = (n) => q(n, "t").map((x) => x.textContent).join("");
     /* نص في خلية: أول فقرة فيها تحتفظ بخصائصها، وكل سطر فقرة، والخط كخط النموذج */
-    function setCell(tc, text, append) {
+    function setCell(tc, text, append, center) {
       const ps = kids(tc, "p"), p0 = ps[0]; if (!p0) return;
       const base = append ? txt(tc).trim() + " " : "";
       const lines = String(base + (text == null ? "" : text)).split("\n");
@@ -226,6 +227,12 @@
         const tt = xml.createElementNS(WNS, "w:t"); tt.setAttribute("xml:space", "preserve"); tt.textContent = ln; r.appendChild(tt); p.appendChild(r);
         if (i) tc.appendChild(p);
       });
+      if (center) kids(tc, "p").forEach((p) => {   // توسيط النص أفقياً في الخلية (عمود «الحالة»)
+        let pp = kids(p, "pPr")[0]; if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
+        kids(pp, "jc").forEach((x) => pp.removeChild(x));
+        const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", "center");
+        const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc);
+      });
     }
     const hv = new Map(t.head.map(([lb, k]) => [norm(lb), d.head[k] || ""]));
     const fv = new Map(); t.sec.forEach((s, si) => (s.f || []).forEach((lb) => fv.set(norm(lb), fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || ""))));
@@ -236,13 +243,13 @@
       const s = t.sec.find((x) => x.tbl && x.tbl.heads.length === head.length && x.tbl.heads.every((h2, i) => norm(h2) === head[i]));
       if (s) {
         const rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r));
-        if (s.tbl.fixed) { trs.slice(1).forEach((tr) => { const cs = cellsOf(tr), r = rows.find((x) => norm(x[0]) === norm(txt(cs[0]))); if (r) cs.forEach((c, ci) => { if (ci) setCell(c, r[ci] || ""); }); }); return; }
+        if (s.tbl.fixed) { trs.slice(1).forEach((tr) => { const cs = cellsOf(tr), r = rows.find((x) => norm(x[0]) === norm(txt(cs[0]))); if (r) cs.forEach((c, ci) => { if (ci) setCell(c, r[ci] || "", false, isCenterCol(s.tbl.heads[ci])); }); }); return; }
         const data = rows.filter((r) => r.some((c, ci) => String(c || "").trim() && !(s.tbl.num && ci === 0)));
         let body = trs.slice(1);
         while (body.length < data.length) { const cl = body[body.length - 1].cloneNode(true); tbl.appendChild(cl); body.push(cl); }
         body.slice(Math.max(data.length, 1)).forEach((tr) => tbl.removeChild(tr));   // صفوف النموذج الأصلي الفارغة الزائدة (حتى 9 في اليومي) تُحذف
         body = body.slice(0, Math.max(data.length, 1));
-        data.forEach((r, ri) => cellsOf(body[ri]).forEach((c, ci) => { if (s.tbl.num && ci === 0) setCell(c, String(ri + 1)); else setCell(c, r[ci] || ""); }));
+        data.forEach((r, ri) => cellsOf(body[ri]).forEach((c, ci) => { if (s.tbl.num && ci === 0) setCell(c, String(ri + 1)); else setCell(c, r[ci] || "", false, isCenterCol(s.tbl.heads[ci])); }));
         return;
       }
       // جدول الاعتماد
