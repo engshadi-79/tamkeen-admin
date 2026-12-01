@@ -1783,7 +1783,10 @@ async function suite() {
       { const rowsOf = (tb) => tb.querySelectorAll("tbody tr").length, pv = [...document.querySelectorAll("#ar-preview table.arf-data")].find((x) => /العمل \/ المعاملة/.test(x.textContent));
         const blob2 = await AR.fillDocx(), z2 = await JSZip.loadAsync(await blob2.arrayBuffer()), x2 = new DOMParser().parseFromString(await z2.file("word/document.xml").async("string"), "application/xml");
         const W2 = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", tb2 = [...x2.getElementsByTagNameNS(W2, "tbl")].find((t0) => /العمل \/ المعاملة/.test(t0.textContent)), nTr = [...tb2.childNodes].filter((n) => n.localName === "tr").length;
-        ok("جدول المعاملات بعدد المُدخَل فقط: المعاينة وWord بلا صفوف فارغة زائدة (لا صف 9)", !!pv && rowsOf(pv) === 2 && nTr === 3, "preview=" + (pv && rowsOf(pv)) + " docx=" + nTr); }
+        ok("جدول المعاملات بعدد المُدخَل فقط: المعاينة وWord بلا صفوف فارغة زائدة (لا صف 9)", !!pv && rowsOf(pv) === 2 && nTr === 3, "preview=" + (pv && rowsOf(pv)) + " docx=" + nTr);
+        const stCells = [...x2.getElementsByTagNameNS(W2, "tc")].filter((tc) => /^\s*منجز\s*$/.test(tc.textContent)), centered = stCells.length > 0 && stCells.every((tc) => [...tc.getElementsByTagNameNS(W2, "jc")].some((j) => j.getAttributeNS(W2, "val") === "center"));
+        const pvSt = [...pv.querySelectorAll("th, td")].filter((c) => c.classList.contains("arf-c"));
+        ok("عمود «الحالة» موسَّط أفقياً في المعاينة وفي Word", centered && pvSt.length >= 3 && getComputedStyle(pvSt[pvSt.length - 1]).textAlign === "center", stCells.length + " | " + pvSt.length); }
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
         const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
@@ -1971,6 +1974,9 @@ async function suite() {
           const tz = AR._state().tables.t1;
           App.ai.generate = og10; App.ai.hasKey = oh10;
           ok("تُضاف سطور ملاحظاتك إلى جدول الإنجاز اليومي صفوفاً حتى لو لم يرجع الذكاء جدولاً (والصفوف الثابتة تبقى)", tz.length === 9 && /فحص واستلام شنط/.test(tz[8][1]) && tz[0][1] === "تدريب مسار التجميل النسائي", JSON.stringify(tz.map((r) => r[1]).slice(7))); }
+        { const pvF = [...document.querySelectorAll("#ar-preview table.arf-data")].find((x) => /النشاط \/ المؤشر/.test(x.textContent)), ths = [...pvF.querySelectorAll("th")], cel = (h) => ths.find((th) => th.textContent.trim() === h);
+          const row0 = pvF.querySelector("tbody tr");
+          ok("أعمدة «الوحدة» و«المستهدف» و«المنجز» موسَّطة في معاينة الإنجاز اليومي (رأساً وخلايا)", ["الوحدة", "المستهدف", "المنجز"].every((h) => cel(h) && cel(h).classList.contains("arf-c")) && [2, 3, 4].every((i) => row0.children[i].classList.contains("arf-c")) && !row0.children[1].classList.contains("arf-c"), ths.map((x) => x.className).join()); }
         { const c0 = document.querySelector('[data-ar-c="t1|0|4"]'), c1 = document.querySelector('[data-ar-c="t1|1|4"]');
           c0.value = "22"; c0.dispatchEvent(new Event("input", { bubbles: true })); c1.value = "20"; c1.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
           const b2 = document.querySelector('[data-ar-c="t2|0|2"]');
