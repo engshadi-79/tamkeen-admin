@@ -5728,7 +5728,7 @@
       t.expected++; if (e.absent > 0) t.absent++; else if (e.excused > 0) t.excused++; else t.present++;
     });
     const tracks = [...by.values()].sort((a, b) => a.track.localeCompare(b.track, "ar")), sum = (k) => tracks.reduce((p, t) => p + t[k], 0);
-    return tracks.length ? { date, tracks, expected: sum("expected"), present: sum("present"), absent: sum("absent"), excused: sum("excused") } : null;
+    return tracks.length ? { date, tracks, expected: sum("expected"), present: sum("present"), absent: sum("absent"), excused: sum("excused"), at: o.at ? new Date(o.at).getTime() : 0 } : null;
   }
   App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
