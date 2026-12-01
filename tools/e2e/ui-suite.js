@@ -1882,14 +1882,15 @@ async function suite() {
         { const sh = document.getElementById("ar-tpl"); sh.value = "AR-F01"; sh.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           const hv = () => ({ p: document.querySelector('[data-ar-h="project"]'), b: document.querySelector('[data-ar-h="by"]'), dp: document.querySelector('[data-ar-h="dept"]') });
           const h0 = hv(), s0 = AR._state().head;
-          const fixed0 = s0.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف علي أبو جربوع" && s0.dept === "المقر الرئيسي" && h0.p.readOnly && h0.b.readOnly && h0.dp.readOnly;
-          const fb = document.querySelector('[data-ar-fx="dept"]'); fb.value = "فرع غزة"; fb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
-          const changed = AR._state().head.dept === "فرع غزة" && hv().dp.value === "فرع غزة" && App.store.get().admHeader.dept === "فرع غزة";
+          const fixed0 = s0.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف علي أبو جربوع" && s0.dept === "المقر الرئيسي" && !h0.p.readOnly && h0.b.dataset.arFx === "by" && h0.dp.dataset.arFx === "dept";
+          const fb = hv().dp; fb.value = "فرع غزة"; fb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);   // التعديل من الحقل نفسه داخل التقرير
+          const boxIn = document.querySelector('details.ar-fixedbox [data-ar-fx="dept"]');
+          const changed = AR._state().head.dept === "فرع غزة" && boxIn.value === "فرع غزة" && hv().dp.value === "فرع غزة" && App.store.get().admHeader.dept === "فرع غزة";
           const sv = document.getElementById("ar-tpl"); sv.value = "AR-F04"; sv.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           const f4 = document.querySelector('[data-ar-h="dept"]'), freeDept = !f4.readOnly;
           const sb = document.getElementById("ar-tpl"); sb.value = "AR-F02"; sb.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           const f2 = AR._state().head.dept === "فرع غزة";
-          fb.value = "المقر الرئيسي"; const fb2 = document.querySelector('[data-ar-fx="dept"]'); fb2.value = "المقر الرئيسي"; fb2.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
+          const fb2 = hv().dp; fb2.value = "المقر الرئيسي"; fb2.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
           ok("بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تظهر ثابتة للقراءة فقط، ويغيّرها المستخدم من «البيانات الثابتة» فتتغير في كل التقارير، ولا تُفرض على «الجهة/الموقع» في تقرير الزيارة",
             fixed0 && changed && freeDept && f2, JSON.stringify([fixed0, changed, freeDept, f2])); }
         { const A6 = AR._archive(); A6["AR-F01|2026-12-09"] = { id: "AR-F01", date: "2026-12-09", savedAt: Date.now(), d: { head: {}, notes: "", fields: { "2:المعيقات / المستجدات": "عطل المولد" }, tables: { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""]], t2: [] } } };
@@ -1897,7 +1898,7 @@ async function suite() {
           const sp = document.getElementById("ar-tpl"); sp.value = "PR-F01"; sp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(400);
           const pa = AR._state(), ta = pa.tables.t1, t2a = pa.tables.t2;
-          const both = ta.length === 3 && ta[0][1] === "اجتماع مع المدربين" && ta[1][1] === "تدريب مسار الخياطة" && ta[1][2] === "متدرب" && ta[1][3] === "14" && ta[1][4] === "12" && ta[1][5] === "الغياب: 2" && ta[2][4] === "9" && ta[2][5] === "الغياب: 0، بعذر: 1" && t2a[0][0] === "أفراد" && t2a[0][1] === "125" && t2a[0][2] === "21" && document.querySelector('[data-ar-c="t2|0|1"]').readOnly && /حضور المتدربين في المسارات: 21 من 24/.test(pa.fields["2:أبرز الإنجازات"]);
+          const both = ta.length === 3 && ta[0][1] === "اجتماع مع المدربين" && ta[1][1] === "تدريب مسار الخياطة" && ta[1][2] === "متدرب" && ta[1][3] === "14" && ta[1][4] === "12" && ta[1][5] === "الغياب: 2" && ta[2][4] === "9" && ta[2][5] === "الغياب: 0، بعذر: 1" && t2a[0][0] === "أفراد" && t2a[0][1] === "125" && t2a[0][2] === "21" && document.querySelector('[data-ar-c="t2|0|1"]').dataset.arFx === "targetPeople" && /حضور المتدربين في المسارات: 21 من 24/.test(pa.fields["2:أبرز الإنجازات"]);
           document.getElementById("ar-src-date").value = "2026-12-10"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(400);
           const pb = AR._state().tables.t1;
           document.getElementById("ar-src-date").value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(300);
