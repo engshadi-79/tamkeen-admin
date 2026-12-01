@@ -5699,7 +5699,16 @@
     grad: (p) => { if (p.from) { state.grad.from = p.from; state.grad.to = p.to; } return runGrad(); },
     groups: () => runGroups(),
     monthly: (p) => { if (p.month) state.monthly.month = p.month; return runMonthly(); },
+    /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
+    prepledge: () => { const c0 = state.mis, keep = { kind: c0.kind, picks: c0.picks, tracks: c0.tracks, status: c0.status }; c0.kind = "pick"; c0.picks = ["pre", "pledge"]; c0.tracks = []; c0.status = "active"; return runMissing().finally(() => Object.assign(c0, keep)); },
   };
+  /* موجز القبلي + التعهد: عدد الطلاب الحاليين ومن أكمل الاثنين ومن بقي (بلا أسماء) */
+  function missingBrief() {
+    const o = state.mis.out; if (!o || o.kind !== "pick" || !(o.picks || []).includes("pre") || !(o.picks || []).includes("pledge") || (o.picks || []).length !== 2) return null;
+    const tb = (o.extra && o.extra.targetsBy) || {}, total = Object.values(tb).reduce((p, x) => p + x, 0); if (!total) return null;
+    const cn = (o.extra && o.extra.counts) || {};
+    return { total, missing: o.rows.length, done: Math.max(0, total - o.rows.length), pre: cn.pre, pledge: cn.pledge, at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 };
+  }
   async function autoGather(mode, p) {
     const f = AUTO_RUN[mode]; if (!f) throw new Error("لا جمع تلقائي لهذه الأداة");
     if (state.busy) throw new Error("أداة أخرى تعمل الآن؛ أعد المحاولة بعد انتهائها");
@@ -5746,7 +5755,7 @@
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
     return o ? attDaySummary(o, date, opts) : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
