@@ -75,7 +75,7 @@
   /* بيانات الاعتماد ثابتة في كل النماذج؛ والتاريخ هو تاريخ الإعداد */
   const SIGN_FIXED = { by: "د.يوسف علي أبو جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
-  const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
+  const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", lateAsPresent: "1" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
   const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";   /* ترحيل الاسم القديم المحفوظ */ Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
   const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
   function refreshFixed() {
@@ -263,7 +263,7 @@
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
-      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
+      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="cc-chk ar-mb"><input type="checkbox" data-ar-fxc="lateAsPresent" ${HDR().lateAsPresent !== "0" ? "checked" : ""}> <span>احسب المتأخر ضمن «المنجز» (الحاضرين)</span></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' data-ar-fx="' + k + '" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"' : ""}></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب الحضور والغياب لهذا اليوم تلقائياً من نظام المركز (تلزم الإضافة متصلة) فيضع في أول الجدول صفاً لكل مسار (المستهدف = المتوقع حضورهم، والمنجز = الحاضرون)، ثم يضيف بعده أنشطة التقرير الإداري اليومي المؤرشف وأبرز الإنجازات والمعيقات ومستهدفات الغد. الباقي تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
@@ -581,7 +581,8 @@ ${notes}`,
         const done = (r) => /منجز|مكتمل|تم/.test(String(r[3] || ""));
         const adminRows = rows.map((r) => ["", String(r[1]).trim(), "", "", "", done(r) ? "" : (String(r[3] || "").trim() ? "الحالة: " + String(r[3]).trim() : "")]);
         // الحضور والغياب للمسارات مصدر آخر للجدول: صف لكل مسار (المستهدف = المتوقع حضورهم، المنجز = الحاضرون)
-        const trackRows = att ? att.tracks.map((tr) => ["", "تدريب مسار " + tr.track, "متدرب", String(tr.expected), String(tr.present), tr.absent || tr.excused ? "الغياب: " + tr.absent + (tr.excused ? "، بعذر: " + tr.excused : "") : ""]) : [];
+        const trackNote = (tr) => [tr.absent || tr.excused ? "الغياب: " + tr.absent + (tr.excused ? "، بعذر: " + tr.excused : "") : "", tr.late ? "متأخر: " + tr.late + (att.lateAsPresent === false ? " (غير محسوب)" : " (محسوب حاضراً)") : "", tr.unmarked ? "بلا حالة: " + tr.unmarked : "", tr.dup ? "صفوف مكررة: " + tr.dup : ""].filter(Boolean).join("، ");
+        const trackRows = att ? att.tracks.map((tr) => ["", "تدريب مسار " + tr.track, "متدرب", String(tr.expected), String(tr.present), trackNote(tr)]) : [];
         const doneTxt = rows.filter(done).map((r) => "- " + String(r[1]).trim() + (String(r[2] || "").trim() ? " — " + String(r[2]).trim() : "")).join("\n");
         const attTxt = att ? "- حضور المتدربين في المسارات: " + att.present + " من " + att.expected + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
         const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
@@ -634,7 +635,7 @@ ${notes}`,
             }
           }, 400);
           try {
-            await cc.autoGather("attend", { from: dt, to: dt }); const got = await cc.attForDay(dt);
+            await cc.autoGather("attend", { from: dt, to: dt }); const got = await cc.attForDay(dt, { lateAsPresent: HDR().lateAsPresent !== "0" });
             if (got && got.at >= t0 - 1000) att = got; else attNote = got ? "لم تصل قراءة جديدة لهذا اليوم (وُجدت قراءة أقدم في الذاكرة ولم تُستعمل)." : "قُرئ الحضور لكن لا جلسات بهذا اليوم.";
           } catch (x) { attNote = "تعذّر جلب الحضور تلقائياً من النظام: " + (x && x.message ? x.message : x); }
           finally { clearInterval(progTimer); setBusy(false); }
@@ -653,7 +654,7 @@ ${notes}`,
       progSet(3, "تعبئة التقرير…", 92);
       d.tables.t1 = out.t1; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
       saveNow();
-      const parts = []; if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + ") في أول الجدول"); if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً) بعدها");
+      const parts = []; if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + (att.late ? "؛ " + att.late + " متأخر " + (att.lateAsPresent === false ? "غير محسوبين" : "محسوبون حاضرين") : "") + ") في أول الجدول"); if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً) بعدها");
       const done = "أُخذ بتاريخ " + dt + ": " + parts.join(" + ") + ". " + (attNote ? attNote + " " : "") + "أكمل الوحدة والمستهدف والمنجز للأنشطة الأخرى بنفسك — لا تُنقل لأنها غير موجودة في المصدر.";
       progEnd(true, "انتهى الجلب", parts.join(" + "));
       renderForm(); renderPreview(); aiStatus(done);
@@ -880,6 +881,7 @@ ${notes}`,
         if (el.dataset.arFx === "targetPeople") { const tc = document.querySelector('[data-ar-c="t2|0|1"]'); if (tc) tc.value = String(HDR().targetPeople); }
         saveSoon(); return;
       }
+      if (el.hasAttribute && el.hasAttribute("data-ar-fxc")) { HDR()[el.dataset.arFxc] = el.checked ? "1" : "0"; clearTimeout(fxTimer); fxTimer = setTimeout(() => { if (store.save) store.save(); }, 600); return; }
       if (el.hasAttribute && el.hasAttribute("data-ar-mb")) { d.mergeBase = el.checked; saveSoon(); return; }
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
       if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }

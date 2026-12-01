@@ -5717,26 +5717,34 @@
   }
   /* ملخص حضور يوم واحد لكل مسار (بلا أسماء) لتقرير الإنجاز اليومي: من القراءة المعروضة أو المحفوظة أو سجل قراءات هذا الجهاز؛ لا يقرأ من نظام المركز */
   /* تلخيص قراءة حضور ليوم واحد لكل مسار: يُحسب فقط من له حالة حضور مسجّلة (حاضر/متأخر/غائب/بعذر)؛ ومن بلا حالة يُعدّ «بلا تسجيل» ولا يدخل في المتوقع ولا الحاضرين */
-  function attDaySummary(o, date) {
-    const by = new Map(); let unmarked = 0;
+  function attDaySummary(o, date, opts) {
+    const lateOK = !(opts && opts.lateAsPresent === false), by = new Map();
+    const T = (k) => by.get(k) || by.set(k, { track: k, expected: 0, present: 0, late: 0, absent: 0, excused: 0, unmarked: 0, rows: 0, dup: 0, _seen: new Set() }).get(k);
     ((o && o.students) || []).forEach((e) => {
       if (!(e.sessions > 0)) return;
-      const legacy = e.present === undefined;   // سجل قديم محفوظ بلا عدّاد الحاضر: نستنتج الحاضر من غير الغائب
+      const t = T(e.track || "بلا مسار"), legacy = e.present === undefined;   // سجل قديم محفوظ بلا عدّاد الحاضر: نستنتج الحاضر من غير الغائب
       const marked = legacy ? true : (e.present || 0) + (e.late || 0) + (e.absent || 0) + (e.excused || 0) > 0;
-      if (!marked) { unmarked++; return; }
-      const k = e.track || "بلا مسار", t = by.get(k) || by.set(k, { track: k, expected: 0, present: 0, absent: 0, excused: 0 }).get(k);
-      t.expected++; if (e.absent > 0) t.absent++; else if (e.excused > 0) t.excused++; else t.present++;
+      if (!marked) { t.unmarked++; return; }
+      t.expected++;
+      if (e.absent > 0) t.absent++;
+      else if (e.excused > 0) t.excused++;
+      else if (e.late > 0 && !(e.present > 0)) { t.late++; if (lateOK) t.present++; }   // المتأخر: يُحسب حاضراً أو لا بحسب الإعداد
+      else t.present++;
     });
-    const tracks = [...by.values()].sort((a, b) => a.track.localeCompare(b.track, "ar")), sum = (k) => tracks.reduce((p, t) => p + t[k], 0);
-    return tracks.length ? { date, tracks, expected: sum("expected"), present: sum("present"), absent: sum("absent"), excused: sum("excused"), unmarked, at: o.at ? new Date(o.at).getTime() : 0 } : null;
+    // الصفوف الخام (إن توفرت): عدد الصفوف مقابل الطلاب المميّزين في المسار لكشف التكرار
+    ((o && o.raw) || []).forEach((se) => { const t = by.get(attTrackName(se.track)); if (!t) return; (se.rows || []).forEach((r) => { t.rows++; t._seen.add(r.sid || r.name); }); });
+    by.forEach((t) => { t.dup = Math.max(0, t.rows - t._seen.size); delete t._seen; });
+    const tracks = [...by.values()].filter((t) => t.expected > 0).sort((a, b) => a.track.localeCompare(b.track, "ar")), sum = (k) => tracks.reduce((p, t) => p + t[k], 0);
+    const unmarked = [...by.values()].reduce((p, t) => p + t.unmarked, 0);
+    return tracks.length ? { date, tracks, expected: sum("expected"), present: sum("present"), late: sum("late"), absent: sum("absent"), excused: sum("excused"), unmarked, lateAsPresent: lateOK, at: o.at ? new Date(o.at).getTime() : 0 } : null;
   }
   /* ملخص حضور يوم واحد لكل مسار (بلا أسماء) لتقرير الإنجاز اليومي: من القراءة المعروضة أو المحفوظة أو سجل قراءات هذا الجهاز؛ لا يقرأ من نظام المركز */
-  async function attForDay(date) {
+  async function attForDay(date, opts) {
     if (!date) return null;
     try { if (!state.attHist) await Promise.race([extLoad(), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* السجل غير متاح */ }   // لا ننتظر الإضافة أكثر من 1.5 ث
     const cands = [state.att.out, snapData && snapData.data && snapData.data.att].concat(state.attHist || []);
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
-    return o ? attDaySummary(o, date) : null;
+    return o ? attDaySummary(o, date, opts) : null;
   }
   App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
