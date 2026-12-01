@@ -1916,6 +1916,12 @@ async function suite() {
             both && failMsg.indexOf("تعذّر جلب الحضور تلقائياً") >= 0 && adminKept && 1, failMsg);
           ok("تقرير الإنجاز اليومي: الحضور والغياب للمسارات مصدر للجدول 1 (صف لكل مسار: المستهدف = المتوقع والمنجز = الحاضرون) مع التقرير الإداري أو وحده، ومجموع المستفيدين، وتنبيه إن لم يوجد أيٌّ منهما",
             both && pb.length === 2 && pb[0][1] === "تدريب مسار الخياطة" && /لا يوجد/.test(miss) && /لا جلسات/.test(miss), JSON.stringify(ta) + " | " + JSON.stringify(t2a) + " | " + miss); }
+        { const S = (track, o) => Object.assign({ track, sessions: 1, present: 0, late: 0, absent: 0, excused: 0 }, o);
+          const r = App.centerCmd._attDay({ at: Date.now(), students: [S("الرقمي", { present: 1 }), S("الرقمي", { late: 1 }), S("الرقمي", { absent: 1 }), S("الرقمي", {}), S("الرقمي", {}), S("الخياطة", { excused: 1 }), S("الخياطة", { present: 1 })] }, "2026-11-30");
+          const leg = App.centerCmd._attDay({ students: [{ track: "ق", sessions: 1, absent: 1, excused: 0 }, { track: "ق", sessions: 1, absent: 0, excused: 0 }] }, "2026-11-30");
+          const dg = r.tracks.find((x) => x.track === "الرقمي");
+          ok("ملخص حضور اليوم لكل مسار: من بلا حالة حضور مسجّلة لا يدخل في المتوقع ولا الحاضرين (3 من 5 في الرقمي)، والمتأخر يُعدّ حاضراً، والسجل القديم بلا عدّاد الحاضر يُستنتج",
+            dg.expected === 3 && dg.present === 2 && dg.absent === 1 && r.unmarked === 2 && r.expected === 5 && r.excused === 1 && leg.expected === 2 && leg.present === 1 && leg.absent === 1, JSON.stringify(r)); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));

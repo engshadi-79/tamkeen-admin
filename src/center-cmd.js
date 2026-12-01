@@ -5716,21 +5716,29 @@
     return { flagged: o.students.filter((e) => c(e) > thr).length, near: o.students.filter((e) => c(e) === thr).length, students: o.students.length, from: o.from, to: o.to, ago: agoText(o.at) };
   }
   /* ملخص حضور يوم واحد لكل مسار (بلا أسماء) لتقرير الإنجاز اليومي: من القراءة المعروضة أو المحفوظة أو سجل قراءات هذا الجهاز؛ لا يقرأ من نظام المركز */
-  async function attForDay(date) {
-    if (!date) return null;
-    try { if (!state.attHist) await Promise.race([extLoad(), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* السجل غير متاح */ }   // لا ننتظر الإضافة أكثر من 1.5 ث
-    const cands = [state.att.out, snapData && snapData.data && snapData.data.att].concat(state.attHist || []);
-    const o = cands.find((x) => x && x.students && x.from === date && x.to === date); if (!o) return null;
-    const by = new Map();
-    o.students.forEach((e) => {
+  /* تلخيص قراءة حضور ليوم واحد لكل مسار: يُحسب فقط من له حالة حضور مسجّلة (حاضر/متأخر/غائب/بعذر)؛ ومن بلا حالة يُعدّ «بلا تسجيل» ولا يدخل في المتوقع ولا الحاضرين */
+  function attDaySummary(o, date) {
+    const by = new Map(); let unmarked = 0;
+    ((o && o.students) || []).forEach((e) => {
       if (!(e.sessions > 0)) return;
+      const legacy = e.present === undefined;   // سجل قديم محفوظ بلا عدّاد الحاضر: نستنتج الحاضر من غير الغائب
+      const marked = legacy ? true : (e.present || 0) + (e.late || 0) + (e.absent || 0) + (e.excused || 0) > 0;
+      if (!marked) { unmarked++; return; }
       const k = e.track || "بلا مسار", t = by.get(k) || by.set(k, { track: k, expected: 0, present: 0, absent: 0, excused: 0 }).get(k);
       t.expected++; if (e.absent > 0) t.absent++; else if (e.excused > 0) t.excused++; else t.present++;
     });
     const tracks = [...by.values()].sort((a, b) => a.track.localeCompare(b.track, "ar")), sum = (k) => tracks.reduce((p, t) => p + t[k], 0);
-    return tracks.length ? { date, tracks, expected: sum("expected"), present: sum("present"), absent: sum("absent"), excused: sum("excused"), at: o.at ? new Date(o.at).getTime() : 0 } : null;
+    return tracks.length ? { date, tracks, expected: sum("expected"), present: sum("present"), absent: sum("absent"), excused: sum("excused"), unmarked, at: o.at ? new Date(o.at).getTime() : 0 } : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  /* ملخص حضور يوم واحد لكل مسار (بلا أسماء) لتقرير الإنجاز اليومي: من القراءة المعروضة أو المحفوظة أو سجل قراءات هذا الجهاز؛ لا يقرأ من نظام المركز */
+  async function attForDay(date) {
+    if (!date) return null;
+    try { if (!state.attHist) await Promise.race([extLoad(), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* السجل غير متاح */ }   // لا ننتظر الإضافة أكثر من 1.5 ث
+    const cands = [state.att.out, snapData && snapData.data && snapData.data.att].concat(state.attHist || []);
+    const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
+    return o ? attDaySummary(o, date) : null;
+  }
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
