@@ -363,6 +363,7 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
         else d.tables[s.tbl.id] = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         nt++;
       });
+    syncBeneficiaries();
     return { nf, nt };
   }
   /* بلا مفتاح: يُنسخ الطلب كاملاً إلى محادثة Claude المجانية ويُلصق ردّه فيُطبَّق كما يطبّق «توليد التقرير» ردّ الذكاء الاصطناعي */
@@ -624,6 +625,16 @@ ${notes}`,
     });
     const rest = old.filter((o, oi) => !used.has(oi) && String(o[1] || "").trim() && !top.some((r) => isDup(r[1], o[1], 0.8)));
     d.tables.t1 = top.concat(rest); d.fixedTop = sk.length;
+    syncBeneficiaries();
+  }
+  /* «العدد الفعلي» للأفراد = مجموع الحاضرين (المنجز) في صفوف المسارات، فيتبع ما يجلبه النظام من الحضور اليومي أو ما تكتبه */
+  function syncBeneficiaries() {
+    if (!d || !d.tables || tpl().id !== "PR-F01" || !d.tables.t2 || !d.tables.t2[0]) return;
+    const fx = d.fixedTop || 0, nTr = fx - 3;
+    const nums = (d.tables.t1 || []).filter((r, i) => i < nTr || (i >= fx && /^تدريب مسار/.test(String(r[1] || "")))).map((r) => numOf(r[4])).filter((x) => x != null);
+    if (!nums.length) return;
+    d.tables.t2[0][2] = String(nums.reduce((p, c) => p + c, 0));
+    if (!String(d.tables.t2[0][3] || "").trim() && d.head && d.head.day) d.tables.t2[0][3] = "حضور المسارات بتاريخ " + d.head.day;
   }
   function fixAttr(t, s, ri, ci) {
     if (t.id !== "PR-F01") return "";
@@ -977,7 +988,10 @@ ${notes}`,
       if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
       if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; if (el.dataset.arH === "no") d.head.noAuto = false; }
       else if (el.dataset.arF) d.fields[el.dataset.arF] = el.value;
-      else if (el.dataset.arC) { const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value; }
+      else if (el.dataset.arC) {
+        const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value;
+        if (tid === "t1" && c === "4") { syncBeneficiaries(); const bi = document.querySelector('[data-ar-c="t2|0|2"]'); if (bi && d.tables.t2 && d.tables.t2[0]) bi.value = d.tables.t2[0][2] || ""; }
+      }
       else if (el.dataset.arS) d.sign[el.dataset.arS] = el.value;
       else if (el.id === "ar-notes") d.notes = el.value;
       else return;

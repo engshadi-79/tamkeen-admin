@@ -1971,6 +1971,10 @@ async function suite() {
           const tz = AR._state().tables.t1;
           App.ai.generate = og10; App.ai.hasKey = oh10;
           ok("تُضاف سطور ملاحظاتك إلى جدول الإنجاز اليومي صفوفاً حتى لو لم يرجع الذكاء جدولاً (والصفوف الثابتة تبقى)", tz.length === 9 && /فحص واستلام شنط/.test(tz[8][1]) && tz[0][1] === "تدريب مسار التجميل النسائي", JSON.stringify(tz.map((r) => r[1]).slice(7))); }
+        { const c0 = document.querySelector('[data-ar-c="t1|0|4"]'), c1 = document.querySelector('[data-ar-c="t1|1|4"]');
+          c0.value = "22"; c0.dispatchEvent(new Event("input", { bubbles: true })); c1.value = "20"; c1.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
+          const b2 = document.querySelector('[data-ar-c="t2|0|2"]');
+          ok("«العدد الفعلي» للأفراد = مجموع الحاضرين في صفوف المسارات ويتحدّث فوراً (22 + 20 = 42)", AR._state().tables.t2[0][2] === "42" && b2.value === "42", AR._state().tables.t2[0][2]); }
         { const f = AR._fmt("-إرجاع 19 شنطة.\n- إرجاع 19 شنطة\nاستكمال تعبئة الاستبيانات والتعهدات،\n\n- استكمال تعبئة الاستبيانات والتعهدات.-");
           ok("تنسيق السطور: شرطة في أول كل سطر ونقطة في آخره، وإسقاط السطر المكرر", f === "- إرجاع 19 شنطة.\n- استكمال تعبئة الاستبيانات والتعهدات.", JSON.stringify(f)); }
         { const sk = AR._fixedSkeleton(), skn = sk.map((r) => r[1]);
