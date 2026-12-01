@@ -1963,6 +1963,14 @@ async function suite() {
           App.ai.generate = og9; App.ai.hasKey = oh9;
           ok("التقرير الإداري الشهري: «توليد التقرير» يدمج بيانات الأسبوعيات المؤرشفة مع ملاحظاتك في تقرير واحد (الأرقام من الأسبوعيات تبقى، وما كتبه الذكاء والملاحظات يُضاف)، ويمكن إيقاف الدمج",
             merged && alone, req9.slice(0, 80) + " | " + JSON.stringify(mg.tables.t1[1])); }
+        { const og10 = App.ai.generate, oh10 = App.ai.hasKey; App.ai.hasKey = () => true; window.confirm = () => true;
+          const sy = document.getElementById("ar-tpl"); sy.value = "PR-F01"; sy.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          App.ai.generate = async (o) => { o.onText(JSON.stringify({ fields: {}, tables: {} })); return "end"; };   // ردّ بلا جدول
+          document.getElementById("ar-notes").value = "فحص واستلام شنط الحقائب التدريبية من شركة اشتيوي (شنط مسار الخياطة 98 شنطة) وتم ارجاع 19 شنطة"; document.getElementById("ar-notes").dispatchEvent(new Event("input", { bubbles: true }));
+          document.querySelector('[data-ar-act="ai-all"]').click(); await wait(600);
+          const tz = AR._state().tables.t1;
+          App.ai.generate = og10; App.ai.hasKey = oh10;
+          ok("تُضاف سطور ملاحظاتك إلى جدول الإنجاز اليومي صفوفاً حتى لو لم يرجع الذكاء جدولاً (والصفوف الثابتة تبقى)", tz.length === 9 && /فحص واستلام شنط/.test(tz[8][1]) && tz[0][1] === "تدريب مسار التجميل النسائي", JSON.stringify(tz.map((r) => r[1]).slice(7))); }
         { const f = AR._fmt("-إرجاع 19 شنطة.\n- إرجاع 19 شنطة\nاستكمال تعبئة الاستبيانات والتعهدات،\n\n- استكمال تعبئة الاستبيانات والتعهدات.-");
           ok("تنسيق السطور: شرطة في أول كل سطر ونقطة في آخره، وإسقاط السطر المكرر", f === "- إرجاع 19 شنطة.\n- استكمال تعبئة الاستبيانات والتعهدات.", JSON.stringify(f)); }
         { const sk = AR._fixedSkeleton(), skn = sk.map((r) => r[1]);
