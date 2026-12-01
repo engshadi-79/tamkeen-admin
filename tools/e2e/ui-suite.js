@@ -1786,7 +1786,10 @@ async function suite() {
         ok("جدول المعاملات بعدد المُدخَل فقط: المعاينة وWord بلا صفوف فارغة زائدة (لا صف 9)", !!pv && rowsOf(pv) === 2 && nTr === 3, "preview=" + (pv && rowsOf(pv)) + " docx=" + nTr);
         const stCells = [...x2.getElementsByTagNameNS(W2, "tc")].filter((tc) => /^\s*منجز\s*$/.test(tc.textContent)), centered = stCells.length > 0 && stCells.every((tc) => [...tc.getElementsByTagNameNS(W2, "jc")].some((j) => j.getAttributeNS(W2, "val") === "center"));
         const pvSt = [...pv.querySelectorAll("th, td")].filter((c) => c.classList.contains("arf-c"));
-        ok("عمود «الحالة» موسَّط أفقياً في المعاينة وفي Word", centered && pvSt.length >= 3 && getComputedStyle(pvSt[pvSt.length - 1]).textAlign === "center", stCells.length + " | " + pvSt.length); }
+        ok("عمود «الحالة» موسَّط أفقياً في المعاينة وفي Word", centered && pvSt.length >= 3 && getComputedStyle(pvSt[pvSt.length - 1]).textAlign === "center", stCells.length + " | " + pvSt.length);
+        const hasJc = (tc) => [...tc.getElementsByTagNameNS(W2, "jc")].some((j) => j.getAttributeNS(W2, "val") === "center"), allTc = [...x2.getElementsByTagNameNS(W2, "tc")];
+        const byTc = allTc.find((tc) => /د\.يوسف علي أبو جربوع/.test(tc.textContent) && !/الاسم والتوقيع/.test(tc.textContent)), prTc = allTc.find((tc) => /^\s*التمكين الاقتصادي للفئات/.test(tc.textContent));
+        ok("بيانات الترويسة في وسط الخلية ما عدا «المشروع / الإدارة» (Word)", !!byTc && hasJc(byTc) && !!prTc && !hasJc(prTc), (byTc ? hasJc(byTc) : "no-by") + " | " + (prTc ? hasJc(prTc) : "no-proj")); }
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
         const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
@@ -1993,6 +1996,8 @@ async function suite() {
           const row2 = AR.blocks().flatMap((b) => (b.rows || [])).find((r) => r[0] === "المعيقات / المستجدات");
           ok("الجملة الثابتة تظهر حتى لو كان الحقل فارغاً", !!row2 && row2[1].indexOf(FX) >= 0 && row2[1].split("\n").length === 1, row2 && row2[1]);
           const sw = document.getElementById("ar-tpl"); sw.value = "PR-F01"; sw.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
+        { const hd = document.querySelector("#ar-preview table.arf-head"), tds = [...hd.querySelectorAll("td")];
+          ok("بيانات الترويسة في وسط الخلية ما عدا «المشروع / الإدارة» (المعاينة)", tds.length === 6 && !tds[0].classList.contains("arf-c") && tds.slice(1).every((x) => x.classList.contains("arf-c")), tds.map((x) => x.className).join()); }
         { const nm = AR._fileName(); ok("اسم أي ملف يُستخرج: اسم التقرير وتاريخه ثم «- التمكين الاقتصادي» في النهاية", /^تقرير الإنجاز اليومي للمشروع .+ - التمكين الاقتصادي$/.test(nm), nm); }
         { const o = { day: "2026-12-01|2026-12-01", at: Date.now(), tables: [{ heads: ["م", "المسار", "ذكر", "أنثى", "المجموع", "سليم"], rows: [{ cells: ["1", "مسار التجميل النسائي - كوافير", "0", "25", "25", "22"] }, { cells: ["2", "مسار الحلاقة الرجالية", "24", "0", "24", "24"] }, { cells: ["", "المجموع", "24", "25", "49", "46"] }] }] };
           const r = App.centerCmd._impDay(o, "2026-12-01"), r2 = App.centerCmd._impDay(o, "2026-12-02");
