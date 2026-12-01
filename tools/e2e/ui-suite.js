@@ -1922,6 +1922,17 @@ async function suite() {
           const dg = r.tracks.find((x) => x.track === "الرقمي");
           ok("ملخص حضور اليوم لكل مسار: من بلا حالة حضور مسجّلة لا يدخل في المتوقع ولا الحاضرين (3 من 5 في الرقمي)، والمتأخر يُعدّ حاضراً، والسجل القديم بلا عدّاد الحاضر يُستنتج",
             dg.expected === 3 && dg.present === 2 && dg.absent === 1 && r.unmarked === 2 && r.expected === 5 && r.excused === 1 && leg.expected === 2 && leg.present === 1 && leg.absent === 1, JSON.stringify(r)); }
+        { const oa7 = App.centerCmd.attForDay, og7 = App.centerCmd.autoGather, op7 = App.centerCmd.progress; let gone = false, pctNow = 0;
+          App.centerCmd.attForDay = async (dd) => (gone ? { date: dd, tracks: [{ track: "الخياطة", expected: 14, present: 12, absent: 2, excused: 0 }], expected: 14, present: 12, absent: 2, excused: 0, unmarked: 0, at: Date.now() } : null);
+          App.centerCmd.progress = () => ({ busy: true, text: "قراءة الجلسة 3 من 6", pct: pctNow, i: 1, n: 1 });
+          App.centerCmd.autoGather = async () => { pctNow = 50; await new Promise((r) => setTimeout(r, 1300)); gone = true; return true; };
+          const sg = document.getElementById("ar-tpl"); sg.value = "PR-F01"; sg.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          document.getElementById("ar-src-date").value = "2026-12-11"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(900);
+          const pg = document.getElementById("ar-prog"), mid = !!pg && !pg.hidden && /جلب الحضور والغياب/.test(pg.textContent) && /قراءة الجلسة 3 من 6/.test(pg.textContent) && /\d+%/.test(pg.textContent) && parseFloat(pg.querySelector(".ar-bar > i").style.width) > 20 && !!pg.querySelector(".ar-prog-steps .act");
+          for (let i = 0; i < 40 && !/انتهى الجلب/.test((document.getElementById("ar-prog") || {}).textContent || ""); i++) await wait(100);
+          const pe = document.getElementById("ar-prog"), fin = /انتهى الجلب/.test(pe.textContent) && pe.querySelector(".ar-bar > i").style.width === "100%" && pe.querySelectorAll(".ar-prog-steps .done").length === 3;
+          App.centerCmd.attForDay = oa7; App.centerCmd.autoGather = og7; App.centerCmd.progress = op7;
+          ok("شريط التقدّم عند «خذ البيانات»: يظهر أثناء الجلب بالمرحلة ونسبة الوكيل ونصه، ثم «انتهى الجلب» 100% بالمراحل الثلاث مكتملة وتبقى بعد إعادة الرسم", mid && fin, (pg && pg.textContent.slice(0, 160)) + " | " + (pe && pe.textContent.slice(0, 120))); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));

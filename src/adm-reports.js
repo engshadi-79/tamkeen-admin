@@ -68,7 +68,7 @@
 
   /* ===== المسودة: لكل نموذج مسودة واحدة محفوظة على هذا الجهاز ===== */
   const KEY = "tamkeen:admrep:";
-  let curId = "", d = null, timer = 0, aiCtl = null, archTimer = 0, fxTimer = 0, dgFrom = null, dgTo = null;
+  let curId = "", d = null, timer = 0, aiCtl = null, archTimer = 0, fxTimer = 0, dgFrom = null, dgTo = null, prog = null, progTimer = 0;
   const tpl = () => TPLS.find((x) => x.id === curId) || TPLS[0];
   const fkey = (si, label) => si + ":" + label;
   const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
@@ -96,7 +96,7 @@
     return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED) };
   }
   function load(id) {
-    curId = id; dgFrom = dgTo = null;
+    curId = id; dgFrom = dgTo = null; if (prog && prog.done) prog = null;
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY + id) || "null"); } catch (e) { v = null; }
     d = v && v.head ? v : defaults(tpl());
     refreshNo(); refreshFixed();
@@ -265,7 +265,7 @@
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' data-ar-fx="' + k + '" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"' : ""}></label>`).join("")}</div>
-      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب الحضور والغياب لهذا اليوم تلقائياً من نظام المركز (تلزم الإضافة متصلة) فيضع في أول الجدول صفاً لكل مسار (المستهدف = المتوقع حضورهم، والمنجز = الحاضرون)، ثم يضيف بعده أنشطة التقرير الإداري اليومي المؤرشف وأبرز الإنجازات والمعيقات ومستهدفات الغد. الباقي تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
+      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب الحضور والغياب لهذا اليوم تلقائياً من نظام المركز (تلزم الإضافة متصلة) فيضع في أول الجدول صفاً لكل مسار (المستهدف = المتوقع حضورهم، والمنجز = الحاضرون)، ثم يضيف بعده أنشطة التقرير الإداري اليومي المؤرشف وأبرز الإنجازات والمعيقات ومستهدفات الغد. الباقي تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
@@ -574,35 +574,72 @@ ${notes}`,
       }
     }
   };
+  /* شريط التقدّم أثناء «خذ البيانات»: 3 مراحل (جلب الحضور، بناء الجدول، تعبئة التقرير) مع نسبة مئوية ووقت منقضٍ؛ ويبقى «انتهى» ظاهراً بعد إعادة رسم النموذج */
+  const PROG_STEPS = ["جلب الحضور والغياب", "بناء الجدول", "تعبئة التقرير"];
+  function progInner() {
+    const p = prog; if (!p) return "";
+    const el = Math.round(((p.end || Date.now()) - p.t0) / 1000), tm = Math.floor(el / 60) + ":" + String(el % 60).padStart(2, "0");
+    const pct = p.done ? 100 : Math.max(2, Math.min(99, p.pct || 2));
+    return '<div class="ar-prog-h"><b class="' + (p.err ? "bad" : p.done ? "ok" : "") + '">' + (p.err ? "✗ " : p.done ? "✓ " : "") + esc(p.label) + '</b><span>' + tm + '</span></div>'
+      + '<div class="ar-bar' + (p.ind && !p.done && !p.err ? " ind" : "") + (p.err ? " bad" : p.done ? " ok" : "") + '"><i style="width:' + pct.toFixed(0) + '%"></i><em>' + (p.done ? "100%" : p.ind ? "" : pct.toFixed(0) + "%") + '</em></div>'
+      + '<div class="ar-prog-steps">' + PROG_STEPS.map((x, i) => '<span class="' + (p.done || i + 1 < p.stage ? "done" : i + 1 === p.stage && !p.err ? "act" : "") + '">' + (i + 1) + ". " + esc(x) + '</span>').join("") + '</div>'
+      + (p.detail ? '<div class="ar-prog-d">' + esc(p.detail) + '</div>' : "");
+  }
+  const progHtml = () => '<div class="ar-prog" id="ar-prog"' + (prog ? "" : " hidden") + ">" + progInner() + "</div>";
+  function paintProg() { const e = $("ar-prog"); if (e) { e.hidden = !prog; e.innerHTML = progInner(); } }
+  function progSet(stage, label, pct, o) { prog = Object.assign(prog && !prog.done ? prog : { t0: Date.now() }, { stage, label, pct, ind: false, done: false, err: false, end: 0, detail: "" }, o || {}); paintProg(); }
+  function progEnd(ok, label, detail) { clearInterval(progTimer); if (prog) { prog.done = ok; prog.err = !ok; prog.label = label; prog.detail = detail || ""; prog.end = Date.now(); } paintProg(); }
+  let fillBusy = false;
   async function fillFromArchive() {
+    if (fillBusy) { ui.toast("الجلب جارٍ بالفعل، انتظر انتهاءه."); return; }
+    fillBusy = true; try { await fillFromArchive1(); } finally { fillBusy = false; }
+  }
+  async function fillFromArchive1() {
     const t = tpl(), m = FROM_ARC[t.id]; if (!m) return;
     const dt = ($("ar-src-date") || {}).value || dateOf(t, d.head);
     const e = ARCH()[m.src + "|" + dt], cc = App.centerCmd;
+    prog = null; progSet(1, "يبدأ جلب بيانات " + dt + "…", 3, { ind: true });
     let att = null, attNote = "";
-    if (m.att && cc && cc.attForDay) {
-      try { att = await cc.attForDay(dt); } catch (x) { att = null; }
-      // قراءة محفوظة حديثة (أو ليوم مضى) تُستعمل؛ وإلا يُجلب الحضور والغياب لهذا اليوم تلقائياً بضغطتك هذه
-      const dayEnd = new Date(dt + "T23:59:59").getTime(), fresh = att && (att.at >= dayEnd || Date.now() - att.at < 20 * 60 * 1000);   // قراءة أُخذت أثناء ذلك اليوم قد تكون ناقصة: تُعاد
-      if (!fresh && cc.autoGather) {
-        aiStatus("أجلب حضور وغياب " + dt + " من نظام المركز… قد يستغرق ذلك دقيقة.");
-        setBusy(true);
-        try { await cc.autoGather("attend", { from: dt, to: dt }); const got = await cc.attForDay(dt); if (got) att = got; else if (!att) attNote = "قُرئ الحضور لكن لا جلسات بهذا اليوم."; }
-        catch (x) { attNote = "تعذّر جلب الحضور تلقائياً: " + (x && x.message ? x.message : x) + (att ? " — استُعملت القراءة المحفوظة." : ""); }
-        finally { setBusy(false); }
+    try {
+      if (m.att && cc && cc.attForDay) {
+        try { att = await cc.attForDay(dt); } catch (x) { att = null; }
+        // قراءة محفوظة حديثة (أو أُخذت بعد انتهاء ذلك اليوم) تُستعمل؛ وإلا يُجلب الحضور والغياب لهذا اليوم تلقائياً بضغطتك هذه
+        const dayEnd = new Date(dt + "T23:59:59").getTime(), fresh = att && (att.at >= dayEnd || Date.now() - att.at < 20 * 60 * 1000);
+        if (!fresh && cc.autoGather) {
+          progSet(1, "جلب الحضور والغياب لـ " + dt + " من نظام المركز…", 5, { ind: true, detail: "قد يستغرق دقيقة؛ لا تغلق الصفحة." });
+          setBusy(true); const t0 = Date.now();
+          clearInterval(progTimer);
+          progTimer = setInterval(() => {   // نقرأ تقدّم الوكيل (نص ونسبة)، وإلا نسبة تقريبية بالزمن
+            const pr = cc.progress ? cc.progress() : null;
+            if (prog && !prog.done && prog.stage === 1) {
+              if (pr && pr.pct != null) { prog.ind = false; prog.pct = 5 + pr.pct * 0.65; } else { prog.ind = true; prog.pct = Math.min(60, 5 + (Date.now() - t0) / 1000 * 1.2); }
+              if (pr && pr.text) prog.detail = pr.text;
+              paintProg();
+            }
+          }, 400);
+          try { await cc.autoGather("attend", { from: dt, to: dt }); const got = await cc.attForDay(dt); if (got) att = got; else if (!att) attNote = "قُرئ الحضور لكن لا جلسات بهذا اليوم."; }
+          catch (x) { attNote = "تعذّر جلب الحضور تلقائياً: " + (x && x.message ? x.message : x) + (att ? " — استُعملت القراءة المحفوظة." : ""); }
+          finally { clearInterval(progTimer); setBusy(false); }
+        } else if (att) progSet(1, "استُعملت قراءة حضور محفوظة لـ " + dt, 60, { detail: "أُخذت حديثاً فلا حاجة لإعادة الجلب." });
       }
-    }
-    if (!e && !att) {
-      const have = Object.values(ARCH()).filter((x) => x.id === m.src).map((x) => x.date).sort().reverse().slice(0, 5);
-      aiStatus((attNote ? attNote + " — " : "لا حضور لهذا اليوم. ") + "ولا يوجد «" + m.label + "» مؤرشف بتاريخ " + dt + "." + (have.length ? " المتوفر من التقارير: " + have.join("، ") + "." : ""), true); return;
-    }
-    const out = m.fill(e ? e.d : null, att, dt);
-    if (!out.n) { aiStatus("«" + m.label + "» بتاريخ " + dt + " لا يحوي معاملات لنقلها.", true); return; }
-    const has = (d.tables.t1 || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())) || Object.values(d.fields).some((x) => String(x || "").trim());
-    if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات المأخوذة. متابعة؟")) return;
-    d.tables.t1 = out.t1; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
-    saveNow(); renderForm(); renderPreview();
-    const parts = []; if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + ") في أول الجدول"); if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً) بعدها");
-    aiStatus("أُخذ بتاريخ " + dt + ": " + parts.join(" + ") + ". " + (attNote ? attNote + " " : "") + "أكمل الوحدة والمستهدف والمنجز للأنشطة الأخرى بنفسك — لا تُنقل لأنها غير موجودة في المصدر.");
+      if (!e && !att) {
+        const have = Object.values(ARCH()).filter((x) => x.id === m.src).map((x) => x.date).sort().reverse().slice(0, 5);
+        const msg = (attNote ? attNote + " — " : "لا حضور لهذا اليوم. ") + "ولا يوجد «" + m.label + "» مؤرشف بتاريخ " + dt + "." + (have.length ? " المتوفر من التقارير: " + have.join("، ") + "." : "");
+        progEnd(false, "لم يكتمل الجلب", msg); aiStatus(msg, true); return;
+      }
+      progSet(2, "بناء جدول المسارات والأنشطة…", 78);
+      const out = m.fill(e ? e.d : null, att, dt);
+      if (!out.n) { const msg = "«" + m.label + "» بتاريخ " + dt + " لا يحوي معاملات لنقلها."; progEnd(false, "لا شيء يُنقل", msg); aiStatus(msg, true); return; }
+      const has = (d.tables.t1 || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())) || Object.values(d.fields).some((x) => String(x || "").trim());
+      if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات المأخوذة. متابعة؟")) { progEnd(false, "أُلغي قبل التعبئة", ""); return; }
+      progSet(3, "تعبئة التقرير…", 92);
+      d.tables.t1 = out.t1; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
+      saveNow();
+      const parts = []; if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + ") في أول الجدول"); if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً) بعدها");
+      const done = "أُخذ بتاريخ " + dt + ": " + parts.join(" + ") + ". " + (attNote ? attNote + " " : "") + "أكمل الوحدة والمستهدف والمنجز للأنشطة الأخرى بنفسك — لا تُنقل لأنها غير موجودة في المصدر.";
+      progEnd(true, "انتهى الجلب", parts.join(" + "));
+      renderForm(); renderPreview(); aiStatus(done);
+    } catch (x) { progEnd(false, "تعذّر الجلب", String((x && x.message) || x)); aiStatus(String((x && x.message) || x), true); }
   }
   /* «خذ البيانات من التقارير اليومية المؤرشفة»: التقريران الأسبوعيان يستمدّان من يوميّاتهما المؤرشفة في أسبوع التقرير (ما فيها فقط؛ لا اختراع) */
   const numOf = (v) => { const x = String(v == null ? "" : v).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d.]/g, ""); return x && !isNaN(Number(x)) ? Number(x) : null; };
