@@ -1940,6 +1940,24 @@ async function suite() {
           const stale = document.getElementById("ar-ai-status").textContent, noOld = !AR._state().tables.t1.some((r) => /قديم/.test(r[1]));
           App.centerCmd.attForDay = oa8; App.centerCmd.autoGather = og8;
           ok("«خذ البيانات» يجلب من النظام في كل ضغطة ولا يعتمد على قراءة قديمة في الذاكرة: يُستدعى الجلب، وتُهمَل القراءة الأقدم مع تنبيه", calls === 1 && noOld && /لم تصل قراءة جديدة/.test(stale), calls + " | " + stale); }
+        { const og9 = App.ai.generate, oh9 = App.ai.hasKey; let req9 = ""; App.ai.hasKey = () => true; window.confirm = () => true;
+          const A9 = AR._archive(); Object.keys(A9).filter((k) => /^AR-F02\|/.test(k)).forEach((k) => { delete A9[k]; });
+          const mk9 = (date, fields, tables) => { A9["AR-F02|" + date] = { id: "AR-F02", date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
+          mk9("2026-11-07", { "0:المراسلات والاجتماعات": "- اجتماع مع المدربين", "2:المعيقات والقرارات المطلوبة": "- [2026-11-03] تأخر الأقمشة", "2:أولويات الأسبوع القادم": "متابعة التوريد" }, { t1: [["", "اجتماع مع المدربين", "", "", "منجز", ""], ["", "شراء أقمشة", "", "", "قيد التنفيذ", "المتابعة"]] });
+          mk9("2026-11-14", { "2:أولويات الأسبوع القادم": "إغلاق المشتريات" }, { t1: [["", "شراء أقمشة", "", "", "منجز", ""], ["", "زيارة ميدانية", "", "", "منجز", ""]] });
+          App.ai.generate = async (o) => { req9 = o.request; const s9 = JSON.stringify({ fields: { "1:المراسلات والتنسيق": "اجتماع تقييم الدورة واجتماع المدربين", "2:القرارات المطلوبة": "" }, tables: { t1: [["المعاملات المنجزة", "", "", ""], ["التكليفات المنفذة", "", "", "ملاحظة المعدّ"], ["الاجتماعات / الزيارات", "", "", ""], ["طلبات الشراء المعالجة", "", "", ""], ["حالات الغياب / التأخير", "", "", ""]] } }); o.onText(s9); return "end"; };
+          const sm = document.getElementById("ar-tpl"); sm.value = "AR-F03"; sm.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          document.getElementById("ar-rg-from").value = "2026-11-01"; document.getElementById("ar-rg-to").value = "2026-11-30";
+          document.getElementById("ar-notes").value = "عقد اجتماع تقييم الدورة"; document.getElementById("ar-notes").dispatchEvent(new Event("input", { bubbles: true }));
+          document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 40 && !/دُمجت/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
+          const mg = AR._state(), row = mg.tables.t1[1];
+          const merged = /المصدر الأول/.test(req9) && /التكليفات المنفذة/.test(req9) && /عقد اجتماع تقييم الدورة/.test(req9) && row[0] === "التكليفات المنفذة" && row[1] === "3" && row[2] === "3" && row[3] === "ملاحظة المعدّ" && mg.fields["1:المراسلات والتنسيق"] === "اجتماع تقييم الدورة واجتماع المدربين" && mg.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات";
+          const cb = document.querySelector("input[data-ar-mb]"); cb.checked = false; cb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
+          document.querySelector('[data-ar-act="ai-all"]').click(); await wait(500);
+          const alone = /المصدر الوحيد للمعلومات/.test(req9) && !/المصدر الأول/.test(req9);
+          App.ai.generate = og9; App.ai.hasKey = oh9;
+          ok("التقرير الإداري الشهري: «توليد التقرير» يدمج بيانات الأسبوعيات المؤرشفة مع ملاحظاتك في تقرير واحد (الأرقام من الأسبوعيات تبقى، وما كتبه الذكاء والملاحظات يُضاف)، ويمكن إيقاف الدمج",
+            merged && alone, req9.slice(0, 80) + " | " + JSON.stringify(mg.tables.t1[1])); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
