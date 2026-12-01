@@ -5700,8 +5700,20 @@
     groups: () => runGroups(),
     monthly: (p) => { if (p.month) state.monthly.month = p.month; return runMonthly(); },
     /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
+    /* إحصائية الحضور (قياس الأثر ← الملخص) ليوم واحد لكل الطلاب: عدد الحاضرين لكل مسار كما يحسبه المركز نفسه؛ ونعيد إعدادات الأداة كما كانت */
+    impactday: (p) => { const c0 = state.imp, keep = { from: c0.from, to: c0.to, tracks: c0.tracks, stages: c0.stages, pages: c0.pages, srv: c0.srv, extra: c0.extra }, gk = state.groups; c0.from = p.from; c0.to = p.to; c0.tracks = []; c0.stages = []; c0.pages = ["impact"]; c0.srv = {}; c0.extra = ""; state.groups = []; return runImpact().then(() => { if (c0.out) c0.out.day = p.from + "|" + p.to; }).finally(() => { Object.assign(c0, keep); state.groups = gk; }); },
     prepledge: () => { const c0 = state.mis, keep = { kind: c0.kind, picks: c0.picks, tracks: c0.tracks, status: c0.status }; c0.kind = "pick"; c0.picks = ["pre", "pledge"]; c0.tracks = []; c0.status = "active"; return runMissing().finally(() => Object.assign(c0, keep)); },
   };
+  /* عدد الحاضرين لكل مسار من جدول «نتائج التقرير» في إحصائية الحضور (بلا أسماء) */
+  function impactFromOut(o, date) {
+    if (!o || o.day !== date + "|" + date) return null;
+    const tb = (o.tables || []).find((t) => (t.heads || []).includes("المسار") && (t.heads || []).some((h) => /^المجموع/.test(h))); if (!tb) return null;
+    const ti = tb.heads.indexOf("المسار"), si = tb.heads.findIndex((h) => /^المجموع/.test(h));
+    const num = (v) => { const x = Number(String(v == null ? "" : v).replace(/[٠-٩]/g, (d0) => "٠١٢٣٤٥٦٧٨٩".indexOf(d0)).replace(/[^\d.]/g, "")); return String(v == null ? "" : v).trim() === "" || isNaN(x) ? null : x; };
+    const tracks = (tb.rows || []).map((r) => ({ track: attTrackName(String((r.cells || [])[ti] || "").trim()), n: num((r.cells || [])[si]) })).filter((x) => x.track && x.n != null && !/^المجموع/.test(x.track));
+    return tracks.length ? { date, tracks, total: tracks.reduce((p, x) => p + x.n, 0), at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 } : null;
+  }
+  const impactDay = (date) => impactFromOut(state.imp.out, date);
   /* موجز القبلي + التعهد: عدد الطلاب الحاليين ومن أكمل الاثنين ومن بقي (بلا أسماء) */
   function missingBrief() {
     const o = state.mis.out; if (!o || o.kind !== "pick" || !(o.picks || []).includes("pre") || !(o.picks || []).includes("pledge") || (o.picks || []).length !== 2) return null;
@@ -5755,7 +5767,7 @@
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
     return o ? attDaySummary(o, date, opts) : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, impactDay, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
