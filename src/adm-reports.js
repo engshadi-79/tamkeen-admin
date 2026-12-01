@@ -33,7 +33,7 @@
       note: "المرفقات (إن وجدت): محضر الاجتماع / صور مسموح بها / وثائق ذات صلة." },
     { id: "PR-F01", code: "KSACH-PR-F01", grp: "تقارير الإنجاز", t: "تقرير الإنجاز اليومي للمشروع", per: "يومياً", purpose: "يسجل نتائج التنفيذ الفعلية، وأعداد المستفيدين، ومصادر التحقق.",
       head: STD_HEAD(["القسم / الموقع", "dept"], ["تاريخ التنفيذ", "day"]), sec: [
-        { t: "1. الإنجاز اليومي", tbl: { id: "t1", heads: ["م", "النشاط / المؤشر", "الوحدة", "المستهدف", "المنجز", "الفرق / السبب"], rows: 5, num: true, items: true, hint: "كل سطر من ملاحظات المعدّ نشاط أو مهمة واحدة. أعد صفاً واحداً لكل نشاط بنفس الترتيب والعدد بالأعمدة التالية فقط ولا تُعد نص النشاط نفسه: الوحدة | المستهدف | المنجز | الفرق / السبب. «الوحدة»: كلمة واحدة تناسب النشاط (مثل: إعلان، تقرير، محضر، اجتماع، شنطة، زيارة، متدرب/ة). «المستهدف» و«المنجز»: أرقام فقط؛ خذها من أرقام السطر إن وُجدت، وإن كان إنجازاً مفرداً تم (إعلان/تقرير/محضر/اجتماع) فاكتب 1 و1، وإلا اتركهما نصاً فارغاً. «الفرق / السبب»: السبب أو النقص إن ذُكر في السطر وإلا 0. لا تخترع أرقاماً غير مذكورة، ولا تكرر نشاطاً." } },
+        { t: "1. الإنجاز اليومي", tbl: { id: "t1", heads: ["م", "النشاط / المؤشر", "الوحدة", "المستهدف", "المنجز", "الفرق / السبب"], rows: 5, num: true, items: true, hint: "كل سطر من ملاحظات المعدّ نشاط أو مهمة واحدة. أعد صفاً واحداً لكل نشاط بنفس الترتيب والعدد بالأعمدة التالية فقط ولا تُعد نص النشاط نفسه: الوحدة | المستهدف | المنجز | الفرق / السبب. «الوحدة»: كلمة واحدة تناسب النشاط (مثل: إعلان، تقرير، محضر، اجتماع، شنطة، زيارة، متدرب/ة). «المستهدف» و«المنجز»: أرقام فقط؛ خذها من أرقام السطر إن وُجدت، وإن كان إنجازاً مفرداً تم (إعلان/تقرير/محضر/اجتماع) فاكتب 1 و1، وإلا اتركهما نصاً فارغاً. «الفرق / السبب»: السبب أو النقص إن ذُكر في السطر وإلا 0. مثال: «فحص واستلام شنط الحقائب من شركة (شنط الخياطة 98 وشنط الكوافير 83 وشنط الحلاقة 98) وتم إرجاع 19 شنطة غير مطابقة» ← الوحدة: شنطة، المستهدف: 298 (المستلم والمرتجع معاً)، المنجز: 279 (المستلم السليم)، الفرق / السبب: 19 شنطة رُفضت لعدم مطابقة المواصفات. لا تخترع أرقاماً غير مذكورة، ولا تكرر نشاطاً." } },
         { t: "2. المستفيدون خلال اليوم", tbl: { id: "t2", heads: ["الوحدة", "العدد المستهدف", "العدد الفعلي", "الموقع / ملاحظات"], fixed: ["أفراد", "أسر"] } },
         { t: "3. ملخص التنفيذ", f: ["أبرز الإنجازات", "المعيقات والإجراء المتخذ", "مستهدفات اليوم التالي", "مصدر التحقق / رقم الكشف"] }],
       note: "تسجل الأعداد وفق تعريف المؤشر؛ لا تجمع الأسر والأفراد أو الزيارات المتكررة بوصفها مستفيدين فريدين." },
@@ -347,8 +347,10 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
       Object.keys(j.fields || {}).forEach((k) => { if (t.sec.some((s, si) => s.f && s.f.some((lb) => fkey(si, lb) === k))) { const v = String(j.fields[k] || "").trim(); if (v || !base) d.fields[k] = v; if (v) nf++; } });
       if (LINE_KEYS[t.id]) LINE_KEYS[t.id].forEach((k) => { if (d.fields[k]) d.fields[k] = fmtLines(d.fields[k]); });   // شرطة أول كل سطر ونقطة آخره وبلا تكرار
       t.sec.forEach((s) => {
-        if (!s.tbl || !Array.isArray((j.tables || {})[s.tbl.id])) return;
-        const src = j.tables[s.tbl.id];
+        if (!s.tbl) return;
+        const given = Array.isArray((j.tables || {})[s.tbl.id]);
+        if (!given && !(s.tbl.items && lines.length)) return;   // جدول الأنشطة: تُضاف سطور ملاحظاتك صفوفاً حتى لو لم يرجع الذكاء جدولاً
+        const src = given ? j.tables[s.tbl.id] : [];
         if (base && !s.tbl.items) {   // دمج الجدول: الخلية الفارغة من الذكاء تُبقي قيمة الأساس، والصفوف الناقصة من ردّه تُستكمل من الأساس
           const w = s.tbl.heads.length, prev = d.tables[s.tbl.id] || [];
           if (s.tbl.fixed) d.tables[s.tbl.id] = s.tbl.fixed.map((fx, ri) => { const row = [fx].concat((src[ri] || []).slice(-(w - 1)).map(String)).concat(Array(w).fill("")).slice(0, w); return row.map((cell, ci) => (ci && !String(cell || "").trim() && prev[ri] ? prev[ri][ci] || "" : cell)); });
@@ -361,6 +363,7 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
         else d.tables[s.tbl.id] = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         nt++;
       });
+    syncBeneficiaries();
     return { nf, nt };
   }
   /* بلا مفتاح: يُنسخ الطلب كاملاً إلى محادثة Claude المجانية ويُلصق ردّه فيُطبَّق كما يطبّق «توليد التقرير» ردّ الذكاء الاصطناعي */
@@ -622,6 +625,16 @@ ${notes}`,
     });
     const rest = old.filter((o, oi) => !used.has(oi) && String(o[1] || "").trim() && !top.some((r) => isDup(r[1], o[1], 0.8)));
     d.tables.t1 = top.concat(rest); d.fixedTop = sk.length;
+    syncBeneficiaries();
+  }
+  /* «العدد الفعلي» للأفراد = مجموع الحاضرين (المنجز) في صفوف المسارات، فيتبع ما يجلبه النظام من الحضور اليومي أو ما تكتبه */
+  function syncBeneficiaries() {
+    if (!d || !d.tables || tpl().id !== "PR-F01" || !d.tables.t2 || !d.tables.t2[0]) return;
+    const fx = d.fixedTop || 0, nTr = fx - 3;
+    const nums = (d.tables.t1 || []).filter((r, i) => i < nTr || (i >= fx && /^تدريب مسار/.test(String(r[1] || "")))).map((r) => numOf(r[4])).filter((x) => x != null);
+    if (!nums.length) return;
+    d.tables.t2[0][2] = String(nums.reduce((p, c) => p + c, 0));
+    if (!String(d.tables.t2[0][3] || "").trim() && d.head && d.head.day) d.tables.t2[0][3] = "حضور المسارات بتاريخ " + d.head.day;
   }
   function fixAttr(t, s, ri, ci) {
     if (t.id !== "PR-F01") return "";
@@ -975,7 +988,10 @@ ${notes}`,
       if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
       if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; if (el.dataset.arH === "no") d.head.noAuto = false; }
       else if (el.dataset.arF) d.fields[el.dataset.arF] = el.value;
-      else if (el.dataset.arC) { const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value; }
+      else if (el.dataset.arC) {
+        const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value;
+        if (tid === "t1" && c === "4") { syncBeneficiaries(); const bi = document.querySelector('[data-ar-c="t2|0|2"]'); if (bi && d.tables.t2 && d.tables.t2[0]) bi.value = d.tables.t2[0][2] || ""; }
+      }
       else if (el.dataset.arS) d.sign[el.dataset.arS] = el.value;
       else if (el.id === "ar-notes") d.notes = el.value;
       else return;
