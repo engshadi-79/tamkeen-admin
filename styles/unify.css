@@ -211,3 +211,5 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .ar-prog-steps span.act { background: rgba(15, 139, 141, .16); color: var(--teal-700, #0f766e); font-weight: 700; }
 .ar-prog-steps span.done { background: rgba(15, 138, 79, .14); color: #0f8a4f; }
 .ar-prog-d { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.ar-mb { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 13px; }
+.ar-mb input { margin-top: 3px; }

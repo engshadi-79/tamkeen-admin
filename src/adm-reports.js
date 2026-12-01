@@ -271,6 +271,7 @@
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
         ${itemsTbl(t) ? "" : `<div class="ar-dg"><span class="cc-note">استعن بتقاريرك المؤرشفة (اليومية وغيرها) في هذا التقرير:</span><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-dg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-dg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-digest">📚 أضف ملخصها إلى الملاحظات</button></div></div>`}
         ${itemsTbl(t) ? `<p class="cc-note">اكتب كل معاملة في سطر مستقل؛ يضع كل سطر في صف «${esc(itemsTbl(t).heads[1])}» ويولّد له بقية الأعمدة (${esc(itemsTbl(t).heads.slice(2).join("، "))}).</p>` : ""}
+        ${FROM_RANGE[t.id] ? `<label class="cc-chk ar-mb"><input type="checkbox" data-ar-mb ${d.mergeBase !== false ? "checked" : ""}> <span>ادمج ملاحظاتك مع بيانات ${esc(FROM_RANGE[t.id].title)} للفترة (من/إلى في بطاقة «خذ البيانات») في تقرير واحد</span></label>` : ""}
         <textarea id="ar-notes" rows="${itemsTbl(t) ? 7 : 4}" placeholder="${itemsTbl(t) ? "اكتب كل معاملة في سطر مستقل، مثال:&#10;استلام 3 مراسلات من الجمعية&#10;اجتماع مع المدربين حول الجدول&#10;تأخر توريد الأقمشة" : "اكتب ملاحظاتك المختصرة عمّا حدث، مثال: استلمنا 3 مراسلات من الجمعية، اجتماع مع المدربين حول الجدول، تأخر توريد الأقمشة، 12 حاضراً من 14 موظفاً…"}">${esc(d.notes || "")}</textarea>
         <div class="btn-row"><button class="btn" type="button" data-ar-act="ai-all">توليد التقرير</button><button class="btn" type="button" data-ar-act="ai-bridge" title="يرسل الطلب إلى Claude Code على جهازك عبر الجسر المحلي ويطبّق الردّ تلقائياً">✨ توليد بـ Claude</button><button class="btn danger" type="button" data-ar-act="ai-stop" hidden>إيقاف</button></div>
         <details class="ar-claude"><summary>بلا مفتاح: استعن بـ Claude المجاني (نسخ ولصق)</summary>
@@ -312,25 +313,39 @@
     if (!App.ai || !App.ai.hasKey()) { aiStatus("أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات».", true); if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return false; }
     return true;
   }
-  function buildRequest(t, notes, lines) {
+  function buildRequest(t, notes, lines, base) {
+    const baseTxt = base
+      ? "المصدر الأول — بيانات مجمّعة تلقائياً من " + base.out.days + " تقرير مؤرشف (" + SRC_NAME[base.srcId] + "، من " + base.from + " إلى " + base.to + ") بصيغة JSON؛ هي الأساس فأبقِ أرقامها وبنودها كما هي:\n" + JSON.stringify({ fields: base.out.fields, tables: base.out.tables }).slice(0, 9000) + "\n\nالمصدر الثاني — ملاحظات المعدّ التي كتبها بيده (أضف ما فيها إلى المصدر الأول وادمجهما في تقرير واحد متسق بلا تكرار، وأعد صياغة الحقول النصية بلغة إدارية موحّدة):"
+      : "ملاحظات المعدّ (المصدر الوحيد للمعلومات):";
     return `املأ «${t.t}» (${t.code}) — الدورية: ${t.per}. الغرض: ${t.purpose}
 بيانات الترويسة: ${t.head.map(([lb, k]) => lb + ": " + (d.head[k] || "—")).join("؛ ")}
-ملاحظات المعدّ (المصدر الوحيد للمعلومات):
-${notes}
+${baseTxt}
+${notes || "(لا ملاحظات إضافية: اعتمد على المصدر الأول وحده)"}
 
 أعد JSON فقط بهذا الشكل: {"fields": {"<معرّف الحقل>": "النص"}, "tables": {"<معرّف الجدول>": [["قيمة العمود الأول", "..."], ...]}}
 الحقول والجداول المطلوبة:
 ${schemaText(t, lines)}
 ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
 - الجداول: صف لكل عنصر مذكور في الملاحظات، بلا عمود «م». الخلية التي لا تعرف قيمتها اتركها "".
-- الحقل الذي لا تتناوله الملاحظات اتركه "".`;
+- الحقل الذي لا تتناوله الملاحظات اتركه "".${base ? "\n- ما في المصدر الأول له الأولوية: لا تحذف منه بنداً ولا رقماً، وأضف من ملاحظات المعدّ ما يكمله، وأعد جداول المصدر الأول كاملة بقيمها مع إضافة ما ورد في الملاحظات." : ""}`;
   }
-  function applyJson(j, t, lines) {
+  function applyJson(j, t, lines, base) {
     let nf = 0, nt = 0;
-      Object.keys(j.fields || {}).forEach((k) => { if (t.sec.some((s, si) => s.f && s.f.some((lb) => fkey(si, lb) === k))) { d.fields[k] = String(j.fields[k] || "").trim(); if (d.fields[k]) nf++; } });
+    if (base && base.out) {   // الأساس أولاً (قيم الأسبوعيات)، ثم يُكمَّل بما كتبه الذكاء الاصطناعي دون مسح ما في الأساس بفراغ
+      Object.keys(base.out.tables).forEach((id) => { if ((base.out.tables[id] || []).length) d.tables[id] = JSON.parse(JSON.stringify(base.out.tables[id])); });
+      Object.keys(base.out.fields).forEach((k) => { if (base.out.fields[k]) d.fields[k] = base.out.fields[k]; });
+    }
+      Object.keys(j.fields || {}).forEach((k) => { if (t.sec.some((s, si) => s.f && s.f.some((lb) => fkey(si, lb) === k))) { const v = String(j.fields[k] || "").trim(); if (v || !base) d.fields[k] = v; if (v) nf++; } });
       t.sec.forEach((s) => {
         if (!s.tbl || !Array.isArray((j.tables || {})[s.tbl.id])) return;
         const src = j.tables[s.tbl.id];
+        if (base && !s.tbl.items) {   // دمج الجدول: الخلية الفارغة من الذكاء تُبقي قيمة الأساس، والصفوف الناقصة من ردّه تُستكمل من الأساس
+          const w = s.tbl.heads.length, prev = d.tables[s.tbl.id] || [];
+          if (s.tbl.fixed) d.tables[s.tbl.id] = s.tbl.fixed.map((fx, ri) => { const row = [fx].concat((src[ri] || []).slice(-(w - 1)).map(String)).concat(Array(w).fill("")).slice(0, w); return row.map((cell, ci) => (ci && !String(cell || "").trim() && prev[ri] ? prev[ri][ci] || "" : cell)); });
+          else { const ni = s.tbl.num ? 1 : 0, rows = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(w).fill("")).slice(0, w)), have = new Set(rows.map((r) => clean1(r[ni])));
+            d.tables[s.tbl.id] = rows.concat(prev.filter((r) => clean1(r[ni]) && !have.has(clean1(r[ni])))); }
+          nt++; return;
+        }
         if (s.tbl.items && lines.length) { const w = s.tbl.heads.length, n = w - 2; d.tables[s.tbl.id] = lines.map((ln, i) => [""].concat([ln]).concat((src[i] || []).map(String).slice(-n)).concat(Array(w).fill("")).slice(0, w)); }
         else if (s.tbl.fixed) d.tables[s.tbl.id] = s.tbl.fixed.map((fx, ri) => [fx].concat((src[ri] || []).slice(-(s.tbl.heads.length - 1)).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         else d.tables[s.tbl.id] = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
@@ -341,9 +356,10 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
   /* بلا مفتاح: يُنسخ الطلب كاملاً إلى محادثة Claude المجانية ويُلصق ردّه فيُطبَّق كما يطبّق «توليد التقرير» ردّ الذكاء الاصطناعي */
   function copyForClaude() {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
-    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
-    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [];
-    const txt = SYS + "\n\n" + buildRequest(t, notes, lines) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
+    const t = tpl(), base = baseOf(t);
+    if (!notes && !base) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    const lines = itemsTbl(t) ? itemLines(notes) : [];
+    const txt = SYS + "\n\n" + buildRequest(t, notes, lines, base) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
     return ui.copyText(txt).then(() => { aiStatus("نُسخ الطلب. الصقه في محادثة Claude، ثم انسخ ردّه والصقه في خانة «ردّ Claude» أدناه واضغط «طبّق الردّ»."); ui.toast("نُسخ الطلب لـ Claude"); });
   }
   function applyPasted() {
@@ -352,9 +368,9 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
     const t = tpl(), lines = itemsTbl(t) ? itemLines(($("ar-notes") || {}).value) : [];
     if (Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بردّ Claude. متابعة؟")) return;
     try {
-      const { nf, nt } = applyJson(jsonOf(raw), t, lines);
+      const base = baseOf(t), { nf, nt } = applyJson(jsonOf(raw), t, lines, base);
       saveNow(); renderForm(); renderPreview();
-      aiStatus("طُبّق ردّ Claude: كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
+      aiStatus("طُبّق ردّ Claude" + mergeNote(base) + ": كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
     } catch (e) { aiStatus("تعذّر فهم الردّ: " + (e.message || e) + " — اطلب من Claude إعادة الردّ بصيغة JSON فقط.", true); }
   }
   /* جسر Claude المحلي (tools/claude-bridge.js): برنامج صغير على جهازك يمرّر الطلب إلى Claude Code باشتراكك ويعيد الردّ بلا نسخ ولصق */
@@ -378,36 +394,38 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
   }
   async function aiViaBridge(skipConfirm) {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
-    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
-    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [];
+    const t = tpl(), base = baseOf(t);
+    if (!notes && !base) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    const lines = itemsTbl(t) ? itemLines(notes) : [];
     if (!skipConfirm && Object.values(d.fields).some((x) => String(x || "").trim()) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يكتبه Claude. متابعة؟")) return;
     if (!(await bridgePing())) { aiStatus(bridgeHelp(), true); return; }
     aiCtl = new AbortController(); setBusy(true);
     const t0 = Date.now(), tick = setInterval(() => aiStatus("Claude يكتب… " + Math.round((Date.now() - t0) / 1000) + " ث"), 1000); aiStatus("أُرسل الطلب إلى Claude…");
     try {
-      const prompt = SYS + "\n\n" + buildRequest(t, notes, lines) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
+      const prompt = SYS + "\n\n" + buildRequest(t, notes, lines, base) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
       const r = await fetch(BRIDGE + "/ask", { method: "POST", headers: { "Content-Type": "application/json" }, targetAddressSpace: "loopback", body: JSON.stringify({ prompt }), signal: aiCtl.signal });
       const j = await r.json(); if (!j.ok) throw new Error(j.error || "تعذّر الطلب");
-      const { nf, nt } = applyJson(jsonOf(j.text), t, lines);
+      const { nf, nt } = applyJson(jsonOf(j.text), t, lines, base);
       saveNow(); renderForm(); renderPreview(); paintBridge();
-      aiStatus("كتب Claude: " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
+      aiStatus("كتب Claude" + mergeNote(base) + ": " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
     } catch (e) {
       aiStatus(e.name === "AbortError" ? "أُوقف التوليد." : (e.message === "Failed to fetch" ? "انقطع الاتصال بجسر Claude." : (e.message || String(e))), e.name !== "AbortError");
     } finally { clearInterval(tick); aiCtl = null; setBusy(false); }
   }
   async function aiAll() {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
-    if (!notes) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    const t0 = tpl(), base = baseOf(t0);
+    if (!notes && !base) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
     if (!aiReady()) return;
-    const t = tpl(), lines = itemsTbl(t) ? itemLines(notes) : [], filled = Object.values(d.fields).some((x) => String(x || "").trim());
+    const t = t0, lines = itemsTbl(t) ? itemLines(notes) : [], filled = Object.values(d.fields).some((x) => String(x || "").trim());
     if (filled && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يولّده الذكاء الاصطناعي. متابعة؟")) return;
     aiCtl = new AbortController(); setBusy(true); aiStatus("جارٍ الكتابة…"); let text = "";
-    const request = buildRequest(t, notes, lines);
+    const request = buildRequest(t, notes, lines, base);
     try {
       await App.ai.generate({ request, systemPrompt: SYS, signal: aiCtl.signal, onText: (c) => { text += c; aiStatus("جارٍ الكتابة… " + text.length + " حرفاً"); } });
-      const { nf, nt } = applyJson(jsonOf(text), t, lines);
+      const { nf, nt } = applyJson(jsonOf(text), t, lines, base);
       saveNow(); renderForm(); renderPreview();
-      aiStatus("تم: كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
+      aiStatus("تم" + mergeNote(base) + ": كُتب " + nf + " حقلاً و" + nt + " جدولاً. راجع النصوص وأكمل الفارغ قبل التصدير.");
     } catch (e) {
       const msg = e.name === "AbortError" ? "أُوقف التوليد." : e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً." : (e.message || String(e));
       const busyErr = e.name !== "AbortError" && /503|مشغولة|high demand|overloaded|429|UNAVAILABLE/i.test(String(e.message || e));
@@ -785,21 +803,29 @@ ${notes}`,
     }
   };
   const SRC_NAME = { "AR-F01": "يومية إدارية", "PR-F01": "يومية إنجاز", "AR-F02": "أسبوعية إدارية", "PR-F02": "أسبوعية إنجاز" };
-  function fillFromRange() {
-    const t = tpl(), m = FROM_RANGE[t.id]; if (!m) return;
+  /* تجميع بيانات الفترة من الأرشيف (تُستعمل في «خذ البيانات» وفي دمجها مع ملاحظات المعدّ عند التوليد) */
+  function rangeData(t) {
+    const m = FROM_RANGE[t.id]; if (!m) return null;
     const from = ($("ar-rg-from") || {}).value || dgRange(t)[0], to = ($("ar-rg-to") || {}).value || dgRange(t)[1];
     const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date));
     const byId = {}; m.srcs.forEach((id) => { byId[id] = pick(id); });
     const srcId = m.srcs.find((id) => byId[id].length) || "", es = srcId ? byId[srcId] : [];
-    if (!es.length) { aiStatus("لا توجد تقارير مؤرشفة بين " + from + " و" + to + " (المصدر: " + m.label + "). اكتبها أولاً فتُحفظ تلقائياً في الأرشيف.", true); return; }
-    const out = m.fill(es, srcId, byId);
+    return { m, from, to, es, srcId, out: es.length ? m.fill(es, srcId, byId) : null };
+  }
+  const mergeOn = (t) => !!FROM_RANGE[t.id] && d.mergeBase !== false;
+  function baseOf(t) { if (!mergeOn(t)) return null; const r = rangeData(t); return r && r.out && (r.out.n || Object.values(r.out.fields).some(Boolean)) ? r : null; }
+  const mergeNote = (base) => (base ? " (دُمجت بيانات " + base.out.days + " تقرير مؤرشف مع ملاحظاتك في تقرير واحد)" : "");
+  function fillFromRange() {
+    const t = tpl(), m = FROM_RANGE[t.id]; if (!m) return;
+    const r = rangeData(t), from = r.from, to = r.to, srcId = r.srcId, out = r.out;
+    if (!out) { aiStatus("لا توجد تقارير مؤرشفة بين " + from + " و" + to + " (المصدر: " + m.label + "). اكتبها أولاً فتُحفظ تلقائياً في الأرشيف.", true); return; }
     if (!out.n && !Object.values(out.fields).some(Boolean)) { aiStatus("التقارير المؤرشفة في هذه الفترة لا تحوي ما يُنقل.", true); return; }
-    const has = Object.values(d.fields).some((x) => String(x || "").trim()) || Object.keys(out.tables).some((id) => (d.tables[id] || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())));
+    const has = Object.values(d.fields).some((x) => String(x || "").trim()) || Object.keys(out.tables).some((id) => (d.tables[id] || []).some((r2) => r2.some((c, ci) => ci && String(c || "").trim())));
     if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في التقارير المؤرشفة. متابعة؟")) return;
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
-    aiStatus("أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة).");
+    aiStatus("أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
   }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
@@ -854,6 +880,7 @@ ${notes}`,
         if (el.dataset.arFx === "targetPeople") { const tc = document.querySelector('[data-ar-c="t2|0|1"]'); if (tc) tc.value = String(HDR().targetPeople); }
         saveSoon(); return;
       }
+      if (el.hasAttribute && el.hasAttribute("data-ar-mb")) { d.mergeBase = el.checked; saveSoon(); return; }
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
       if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }
       if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
