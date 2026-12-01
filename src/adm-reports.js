@@ -73,12 +73,15 @@
   const fkey = (si, label) => si + ":" + label;
   const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
   /* بيانات الاعتماد ثابتة في كل النماذج؛ والتاريخ هو تاريخ الإعداد */
-  const SIGN_FIXED = { by: "د.يوسف جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
+  const SIGN_FIXED = { by: "د.يوسف علي أبو جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
-  const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف جربوع", dept: "المقر الرئيسي" };
-  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
+  const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
+  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";   /* ترحيل الاسم القديم المحفوظ */ Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
   const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
-  function refreshFixed() { if (!d || !d.head) return; const H = HDR(); fixedKeys(tpl()).forEach((k) => { d.head[k] = H[k]; }); }
+  function refreshFixed() {
+    if (!d || !d.head) return; const H = HDR(); fixedKeys(tpl()).forEach((k) => { d.head[k] = H[k]; });
+    if (tpl().id === "PR-F01" && d.tables && d.tables.t2 && d.tables.t2[0]) d.tables.t2[0][1] = String(H.targetPeople);   // «العدد المستهدف» للأفراد ثابت
+  }
   const signRows = () => { const dt = "التاريخ:" + String((d.head && d.head.prep) || "").replace(/-/g, "/"); return [["by", "boss", "approve"].map((k) => "الاسم والتوقيع: " + SIGN_FIXED[k]), [dt, dt, dt]]; };
   function defaults(t, at) {
     const now = new Date(), base = at ? new Date(at + "T12:00:00") : now, sat = new Date(base); sat.setDate(base.getDate() - ((base.getDay() + 1) % 7));
@@ -260,7 +263,7 @@
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
-      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label></div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا مرة واحدة فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
+      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا مرة واحدة فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' readonly class="ar-fixed" title="بيانات ثابتة: تُعدَّل من «البيانات الثابتة» أعلاه"' : ""}></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات الغد من التقرير الإداري اليومي المؤرشف لذلك اليوم، ويضيف صفاً لكل مسار من «الحضور والغياب» (المستهدف = المتوقع حضورهم، والمنجز = الحاضرون) إن وُجدت قراءة حضور محفوظة ليوم واحد بهذا التاريخ. الباقي تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
@@ -280,7 +283,7 @@
       </div>
       ${t.sec.map((s, si) => `<fieldset class="ar-sec"><legend>${esc(s.t)}</legend>
         ${s.f ? s.f.map((lb) => `<label class="field ar-f"><span>${esc(lb)} <button type="button" class="conv-link" data-ar-act="ai-one" data-k="${esc(fkey(si, lb))}" title="صِغ هذا الحقل بالذكاء الاصطناعي من ملاحظاتك فيه">✨ صِغ</button></span><textarea rows="3" data-ar-f="${esc(fkey(si, lb))}">${esc(d.fields[fkey(si, lb)] || "")}</textarea></label>`).join("") : ""}
-        ${s.tbl ? `<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr>${s.tbl.heads.map((h) => `<th>${esc(h)}</th>`).join("")}${s.tbl.fixed ? "" : "<th></th>"}</tr></thead><tbody>${(d.tables[s.tbl.id] || []).map((r, ri) => `<tr>${s.tbl.heads.map((h, ci) => (s.tbl.num && ci === 0) ? `<td class="ar-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<td class="ar-n">${esc(r[0])}</td>` : `<td><input data-ar-c="${s.tbl.id}|${ri}|${ci}" value="${esc(r[ci] || "")}" ${s.tbl.pct && s.tbl.pct[0] === ci ? 'placeholder="تلقائي"' : ""}></td>`).join("")}${s.tbl.fixed ? "" : `<td><button type="button" class="conv-link" data-ar-act="row-del" data-t="${s.tbl.id}" data-r="${ri}" title="احذف الصف">✕</button></td>`}</tr>`).join("")}</tbody></table></div>
+        ${s.tbl ? `<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr>${s.tbl.heads.map((h) => `<th>${esc(h)}</th>`).join("")}${s.tbl.fixed ? "" : "<th></th>"}</tr></thead><tbody>${(d.tables[s.tbl.id] || []).map((r, ri) => `<tr>${s.tbl.heads.map((h, ci) => (s.tbl.num && ci === 0) ? `<td class="ar-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<td class="ar-n">${esc(r[0])}</td>` : `<td><input data-ar-c="${s.tbl.id}|${ri}|${ci}" value="${esc(r[ci] || "")}" ${t.id === "PR-F01" && s.tbl.id === "t2" && ri === 0 && ci === 1 ? 'readonly class="ar-fixed" title="ثابت: يُعدَّل من «البيانات الثابتة»"' : ""} ${s.tbl.pct && s.tbl.pct[0] === ci ? 'placeholder="تلقائي"' : ""}></td>`).join("")}${s.tbl.fixed ? "" : `<td><button type="button" class="conv-link" data-ar-act="row-del" data-t="${s.tbl.id}" data-r="${ri}" title="احذف الصف">✕</button></td>`}</tr>`).join("")}</tbody></table></div>
           ${s.tbl.fixed ? "" : `<button type="button" class="btn secondary small" data-ar-act="row-add" data-t="${s.tbl.id}">+ صف</button>`}` : ""}
         ${s.note ? `<p class="cc-note">${esc(s.note)}</p>` : ""}</fieldset>`).join("")}
       ${t.note ? `<p class="cc-note">${esc(t.note)}</p>` : ""}
@@ -565,7 +568,7 @@ ${notes}`,
         const attTxt = att ? "- حضور المتدربين في المسارات: " + att.present + " من " + att.expected + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
         const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || rows.map((r) => String(r[4] || "").trim()).filter(Boolean).map((x) => "- " + x).join("\n");
-        return { t1: adminRows.concat(trackRows), t2: att ? [["أفراد", String(att.expected), String(att.present), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
+        return { t1: adminRows.concat(trackRows), t2: att ? [["أفراد", String(HDR().targetPeople), String(att.present), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
           fields: { "2:أبرز الإنجازات": [doneTxt, attTxt].filter(Boolean).join("\n"), "2:المعيقات والإجراء المتخذ": block, "2:مستهدفات اليوم التالي": next },
           n: adminRows.length + trackRows.length, nAdmin: adminRows.length, nTracks: trackRows.length, nDone: rows.filter(done).length };
       }
@@ -798,6 +801,7 @@ ${notes}`,
       if (el.dataset.arFx) {
         HDR()[el.dataset.arFx] = el.value; clearTimeout(fxTimer); fxTimer = setTimeout(() => { if (store.save) store.save(); }, 600);
         refreshFixed(); const hi = document.querySelector('[data-ar-h="' + el.dataset.arFx + '"]'); if (hi) hi.value = d.head[el.dataset.arFx] || "";
+        if (el.dataset.arFx === "targetPeople") { const tc = document.querySelector('[data-ar-c="t2|0|1"]'); if (tc) tc.value = String(HDR().targetPeople); }
         saveSoon(); return;
       }
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }

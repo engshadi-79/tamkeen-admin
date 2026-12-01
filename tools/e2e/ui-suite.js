@@ -1779,7 +1779,7 @@ async function suite() {
       { const fr = document.getElementById("ar-form").getBoundingClientRect(), gw = [...document.querySelectorAll("#ar-form .ar-grid-wrap")].map((w) => w.getBoundingClientRect());
         ok("جداول النموذج لا تخرج عن بطاقته (وإلا غطّتها المعاينة فلا تُكتب خلاياها)", gw.length >= 2 && gw.every((r) => r.left >= fr.left - 1 && r.right <= fr.right + 1), JSON.stringify([fr.left, fr.right, gw.map((r) => [r.left, r.right])])); }
       { const bl = AR.blocks(), sg = bl.find((x) => x.kind === "table" && x.headers[0] === "معدّ التقرير"), pv2 = document.getElementById("ar-preview").textContent;
-        ok("بيانات الاعتماد ثابتة: معدّ التقرير د.يوسف جربوع، والمسؤول وجهة الاعتماد د.عصام أبو خليل، والتاريخ تاريخ الإعداد", !!sg && sg.rows[0].join("|") === "الاسم والتوقيع: د.يوسف جربوع|الاسم والتوقيع: د.عصام أبو خليل|الاسم والتوقيع: د.عصام أبو خليل" && /^التاريخ:\d{4}\/\d{2}\/\d{2}$/.test(sg.rows[1][0]) && sg.rows[1].every((x) => x === sg.rows[1][0]) && /د\.يوسف جربوع/.test(pv2), JSON.stringify(sg && sg.rows)); }
+        ok("بيانات الاعتماد ثابتة: معدّ التقرير د.يوسف علي أبو جربوع، والمسؤول وجهة الاعتماد د.عصام أبو خليل، والتاريخ تاريخ الإعداد", !!sg && sg.rows[0].join("|") === "الاسم والتوقيع: د.يوسف علي أبو جربوع|الاسم والتوقيع: د.عصام أبو خليل|الاسم والتوقيع: د.عصام أبو خليل" && /^التاريخ:\d{4}\/\d{2}\/\d{2}$/.test(sg.rows[1][0]) && sg.rows[1].every((x) => x === sg.rows[1][0]) && /د\.يوسف علي أبو جربوع/.test(pv2), JSON.stringify(sg && sg.rows)); }
       { const rowsOf = (tb) => tb.querySelectorAll("tbody tr").length, pv = [...document.querySelectorAll("#ar-preview table.arf-data")].find((x) => /العمل \/ المعاملة/.test(x.textContent));
         const blob2 = await AR.fillDocx(), z2 = await JSZip.loadAsync(await blob2.arrayBuffer()), x2 = new DOMParser().parseFromString(await z2.file("word/document.xml").async("string"), "application/xml");
         const W2 = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", tb2 = [...x2.getElementsByTagNameNS(W2, "tbl")].find((t0) => /العمل \/ المعاملة/.test(t0.textContent)), nTr = [...tb2.childNodes].filter((n) => n.localName === "tr").length;
@@ -1882,7 +1882,7 @@ async function suite() {
         { const sh = document.getElementById("ar-tpl"); sh.value = "AR-F01"; sh.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           const hv = () => ({ p: document.querySelector('[data-ar-h="project"]'), b: document.querySelector('[data-ar-h="by"]'), dp: document.querySelector('[data-ar-h="dept"]') });
           const h0 = hv(), s0 = AR._state().head;
-          const fixed0 = s0.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف جربوع" && s0.dept === "المقر الرئيسي" && h0.p.readOnly && h0.b.readOnly && h0.dp.readOnly;
+          const fixed0 = s0.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف علي أبو جربوع" && s0.dept === "المقر الرئيسي" && h0.p.readOnly && h0.b.readOnly && h0.dp.readOnly;
           const fb = document.querySelector('[data-ar-fx="dept"]'); fb.value = "فرع غزة"; fb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
           const changed = AR._state().head.dept === "فرع غزة" && hv().dp.value === "فرع غزة" && App.store.get().admHeader.dept === "فرع غزة";
           const sv = document.getElementById("ar-tpl"); sv.value = "AR-F04"; sv.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
@@ -1897,7 +1897,7 @@ async function suite() {
           const sp = document.getElementById("ar-tpl"); sp.value = "PR-F01"; sp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(400);
           const pa = AR._state(), ta = pa.tables.t1, t2a = pa.tables.t2;
-          const both = ta.length === 3 && ta[0][1] === "اجتماع مع المدربين" && ta[1][1] === "تدريب مسار الخياطة" && ta[1][2] === "متدرب" && ta[1][3] === "14" && ta[1][4] === "12" && ta[1][5] === "الغياب: 2" && ta[2][4] === "9" && ta[2][5] === "الغياب: 0، بعذر: 1" && t2a[0][0] === "أفراد" && t2a[0][1] === "24" && t2a[0][2] === "21" && /حضور المتدربين في المسارات: 21 من 24/.test(pa.fields["2:أبرز الإنجازات"]);
+          const both = ta.length === 3 && ta[0][1] === "اجتماع مع المدربين" && ta[1][1] === "تدريب مسار الخياطة" && ta[1][2] === "متدرب" && ta[1][3] === "14" && ta[1][4] === "12" && ta[1][5] === "الغياب: 2" && ta[2][4] === "9" && ta[2][5] === "الغياب: 0، بعذر: 1" && t2a[0][0] === "أفراد" && t2a[0][1] === "125" && t2a[0][2] === "21" && document.querySelector('[data-ar-c="t2|0|1"]').readOnly && /حضور المتدربين في المسارات: 21 من 24/.test(pa.fields["2:أبرز الإنجازات"]);
           document.getElementById("ar-src-date").value = "2026-12-10"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(400);
           const pb = AR._state().tables.t1;
           document.getElementById("ar-src-date").value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(300);
