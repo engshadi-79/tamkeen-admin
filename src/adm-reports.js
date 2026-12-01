@@ -582,7 +582,7 @@ ${notes}`,
     if (m.att && cc && cc.attForDay) {
       try { att = await cc.attForDay(dt); } catch (x) { att = null; }
       // قراءة محفوظة حديثة (أو ليوم مضى) تُستعمل؛ وإلا يُجلب الحضور والغياب لهذا اليوم تلقائياً بضغطتك هذه
-      const fresh = att && (dt < iso(new Date()) || Date.now() - att.at < 20 * 60 * 1000);
+      const dayEnd = new Date(dt + "T23:59:59").getTime(), fresh = att && (att.at >= dayEnd || Date.now() - att.at < 20 * 60 * 1000);   // قراءة أُخذت أثناء ذلك اليوم قد تكون ناقصة: تُعاد
       if (!fresh && cc.autoGather) {
         aiStatus("أجلب حضور وغياب " + dt + " من نظام المركز… قد يستغرق ذلك دقيقة.");
         setBusy(true);
@@ -601,7 +601,7 @@ ${notes}`,
     if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات المأخوذة. متابعة؟")) return;
     d.tables.t1 = out.t1; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
-    const parts = []; if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً) في أول الجدول"); if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً) بعدها");
+    const parts = []; if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + ") في أول الجدول"); if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً) بعدها");
     aiStatus("أُخذ بتاريخ " + dt + ": " + parts.join(" + ") + ". " + (attNote ? attNote + " " : "") + "أكمل الوحدة والمستهدف والمنجز للأنشطة الأخرى بنفسك — لا تُنقل لأنها غير موجودة في المصدر.");
   }
   /* «خذ البيانات من التقارير اليومية المؤرشفة»: التقريران الأسبوعيان يستمدّان من يوميّاتهما المؤرشفة في أسبوع التقرير (ما فيها فقط؛ لا اختراع) */
