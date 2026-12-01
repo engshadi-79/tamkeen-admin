@@ -1763,7 +1763,7 @@ async function suite() {
       document.getElementById("ar-notes").value = "1. استلام 3 مراسلات\nاجتماع مع المدربين حول الجدول";
       document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 30 && !/تم:/.test((document.getElementById("ar-ai-status") || {}).textContent); i++) await wait(100);
       const st = AR._state(), pv = document.getElementById("ar-preview").textContent;
-      ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && st.fields["2:المعيقات / المستجدات"] === "تأخر توريد الأقمشة." && st.tables.t1.length === 2 && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t1[0][2] === "تسجيلها في الوارد" && st.tables.t1[1][1] === "اجتماع مع المدربين حول الجدول" && st.tables.t1[1][3] === "قيد التنفيذ" && /معاملة واحدة/.test(req) && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
+      ok("«توليد التقرير»: الطلب يذكر الحقول والجداول ويمنع اختراع الأرقام، فتُملأ ويظهر النص في المعاينة", /"t1"/.test(req) && /لا تعرف قيمتها/.test(req) && /تأخر توريد الأقمشة\.$/.test(st.fields["2:المعيقات / المستجدات"]) && st.tables.t1.length === 2 && st.tables.t1[0][1] === "استلام 3 مراسلات" && st.tables.t1[0][2] === "تسجيلها في الوارد" && st.tables.t1[1][1] === "اجتماع مع المدربين حول الجدول" && st.tables.t1[1][3] === "قيد التنفيذ" && /معاملة واحدة/.test(req) && st.tables.t2[0].join() === "14,12,2,0," && /استلام 3 مراسلات/.test(pv), (document.getElementById("ar-ai-status") || {}).textContent);
       { const bt = document.querySelector('[data-ar-act="ai-one"][data-k^="2:"]'), tx = document.querySelector('[data-ar-f^="2:"]'); tx.value = "انقطاع الكهرباء"; tx.dispatchEvent(new Event("input", { bubbles: true }));
         const toasts = []; const ot = App.ui.toast; App.ui.toast = (m) => { toasts.push(m); };
         let sent = ""; App.ai.generate = async (o) => { sent = o.request; o.onText("انقطع التيار الكهربائي صباحاً."); return "end"; }; bt.click(); await wait(300);
@@ -1981,6 +1981,18 @@ async function suite() {
           c0.value = "22"; c0.dispatchEvent(new Event("input", { bubbles: true })); c1.value = "20"; c1.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
           const b2 = document.querySelector('[data-ar-c="t2|0|2"]');
           ok("«العدد الفعلي» للأفراد = مجموع الحاضرين في صفوف المسارات ويتحدّث فوراً (22 + 20 = 42)", AR._state().tables.t2[0][2] === "42" && b2.value === "42", AR._state().tables.t2[0][2]); }
+        { const sz = document.getElementById("ar-tpl"); sz.value = "AR-F01"; sz.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const FX = "عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام";
+          const fld = document.querySelector('[data-ar-f="2:المعيقات / المستجدات"]');
+          fld.value = "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام\nتعطل المولد صباحاً"; fld.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
+          const row = AR.blocks().flatMap((b) => (b.rows || [])).find((r) => r[0] === "المعيقات / المستجدات"), lines = String(row ? row[1] : "").split("\n");
+          const prevTxt = document.getElementById("ar-preview").textContent;
+          ok("«المعيقات / المستجدات» في الإداري اليومي: الجملة الثابتة أول سطر دائماً وبلا تكرار، وما كتبتَه بعدها (المعاينة والتصدير)", lines[0].indexOf(FX) >= 0 && lines.filter((l) => l.indexOf(FX) >= 0).length === 1 && lines[1] === "تعطل المولد صباحاً" && prevTxt.indexOf(FX) >= 0, JSON.stringify(lines));
+          fld.value = ""; fld.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
+          const row2 = AR.blocks().flatMap((b) => (b.rows || [])).find((r) => r[0] === "المعيقات / المستجدات");
+          ok("الجملة الثابتة تظهر حتى لو كان الحقل فارغاً", !!row2 && row2[1].indexOf(FX) >= 0 && row2[1].split("\n").length === 1, row2 && row2[1]);
+          const sw = document.getElementById("ar-tpl"); sw.value = "PR-F01"; sw.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
+        { const nm = AR._fileName(); ok("اسم أي ملف يُستخرج: اسم التقرير وتاريخه ثم «- التمكين الاقتصادي» في النهاية", /^تقرير الإنجاز اليومي للمشروع .+ - التمكين الاقتصادي$/.test(nm), nm); }
         { const f = AR._fmt("-إرجاع 19 شنطة.\n- إرجاع 19 شنطة\nاستكمال تعبئة الاستبيانات والتعهدات،\n\n- استكمال تعبئة الاستبيانات والتعهدات.-");
           ok("تنسيق السطور: شرطة في أول كل سطر ونقطة في آخره، وإسقاط السطر المكرر", f === "- إرجاع 19 شنطة.\n- استكمال تعبئة الاستبيانات والتعهدات.", JSON.stringify(f)); }
         { const sk = AR._fixedSkeleton(), skn = sk.map((r) => r[1]);
