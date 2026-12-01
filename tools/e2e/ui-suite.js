@@ -1920,8 +1920,10 @@ async function suite() {
           const r = App.centerCmd._attDay({ at: Date.now(), students: [S("الرقمي", { present: 1 }), S("الرقمي", { late: 1 }), S("الرقمي", { absent: 1 }), S("الرقمي", {}), S("الرقمي", {}), S("الخياطة", { excused: 1 }), S("الخياطة", { present: 1 })] }, "2026-11-30");
           const leg = App.centerCmd._attDay({ students: [{ track: "ق", sessions: 1, absent: 1, excused: 0 }, { track: "ق", sessions: 1, absent: 0, excused: 0 }] }, "2026-11-30");
           const dg = r.tracks.find((x) => x.track === "الرقمي");
+          const nl = App.centerCmd._attDay({ at: Date.now(), students: [S("الرقمي", { present: 1 }), S("الرقمي", { late: 1 })], raw: [{ track: "مسار الرقمي", rows: [{ sid: "1" }, { sid: "1" }, { sid: "2" }] }] }, "2026-11-30", { lateAsPresent: false }).tracks[0];
+          const lateOpt = nl.present === 1 && nl.late === 1 && nl.expected === 2 && nl.dup === 1 && dg.late === 1;
           ok("ملخص حضور اليوم لكل مسار: من بلا حالة حضور مسجّلة لا يدخل في المتوقع ولا الحاضرين (3 من 5 في الرقمي)، والمتأخر يُعدّ حاضراً، والسجل القديم بلا عدّاد الحاضر يُستنتج",
-            dg.expected === 3 && dg.present === 2 && dg.absent === 1 && r.unmarked === 2 && r.expected === 5 && r.excused === 1 && leg.expected === 2 && leg.present === 1 && leg.absent === 1, JSON.stringify(r)); }
+            lateOpt && dg.expected === 3 && dg.present === 2 && dg.absent === 1 && r.unmarked === 2 && r.expected === 5 && r.excused === 1 && leg.expected === 2 && leg.present === 1 && leg.absent === 1, JSON.stringify(r)); }
         { const oa7 = App.centerCmd.attForDay, og7 = App.centerCmd.autoGather, op7 = App.centerCmd.progress; let gone = false, pctNow = 0;
           App.centerCmd.attForDay = async (dd) => (gone ? { date: dd, tracks: [{ track: "الخياطة", expected: 14, present: 12, absent: 2, excused: 0 }], expected: 14, present: 12, absent: 2, excused: 0, unmarked: 0, at: Date.now() } : null);
           App.centerCmd.progress = () => ({ busy: true, text: "قراءة الجلسة 3 من 6", pct: pctNow, i: 1, n: 1 });
