@@ -262,7 +262,7 @@
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label></div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا مرة واحدة فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' readonly class="ar-fixed" title="بيانات ثابتة: تُعدَّل من «البيانات الثابتة» أعلاه"' : ""}></label>`).join("")}</div>
-      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات اليوم التالي من تقرير ذلك اليوم المؤرشف. ما ليس فيه (الوحدة والمستهدف والمنجز والأعداد) تكتبه بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
+      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يملأ جدول الأنشطة وأبرز الإنجازات والمعيقات ومستهدفات الغد من التقرير الإداري اليومي المؤرشف لذلك اليوم، ويضيف صفاً لكل مسار من «الحضور والغياب» (المستهدف = المتوقع حضورهم، والمنجز = الحاضرون) إن وُجدت قراءة حضور محفوظة ليوم واحد بهذا التاريخ. الباقي تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div></div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
@@ -553,33 +553,41 @@ ${notes}`,
   const FROM_ARC = {
     "PR-F01": {
       src: "AR-F01", label: "التقرير الإداري اليومي",
-      fill(sd) {
+      att: true,
+      fill(sd, att, dt) {
         const g = (k) => String(((sd || {}).fields || {})[k] || "").trim();
         const rows = (((sd || {}).tables || {}).t1 || []).filter((r) => String(r[1] || "").trim());
         const done = (r) => /منجز|مكتمل|تم/.test(String(r[3] || ""));
-        const t1 = rows.map((r) => ["", String(r[1]).trim(), "", "", "", done(r) ? "" : (String(r[3] || "").trim() ? "الحالة: " + String(r[3]).trim() : "")]);
+        const adminRows = rows.map((r) => ["", String(r[1]).trim(), "", "", "", done(r) ? "" : (String(r[3] || "").trim() ? "الحالة: " + String(r[3]).trim() : "")]);
+        // الحضور والغياب للمسارات مصدر آخر للجدول: صف لكل مسار (المستهدف = المتوقع حضورهم، المنجز = الحاضرون)
+        const trackRows = att ? att.tracks.map((tr) => ["", "تدريب مسار " + tr.track, "متدرب", String(tr.expected), String(tr.present), tr.absent || tr.excused ? "الغياب: " + tr.absent + (tr.excused ? "، بعذر: " + tr.excused : "") : ""]) : [];
         const doneTxt = rows.filter(done).map((r) => "- " + String(r[1]).trim() + (String(r[2] || "").trim() ? " — " + String(r[2]).trim() : "")).join("\n");
+        const attTxt = att ? "- حضور المتدربين في المسارات: " + att.present + " من " + att.expected + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
         const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || rows.map((r) => String(r[4] || "").trim()).filter(Boolean).map((x) => "- " + x).join("\n");
-        return { t1, fields: { "2:أبرز الإنجازات": doneTxt, "2:المعيقات والإجراء المتخذ": block, "2:مستهدفات اليوم التالي": next }, n: rows.length, nDone: rows.filter(done).length };
+        return { t1: adminRows.concat(trackRows), t2: att ? [["أفراد", String(att.expected), String(att.present), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
+          fields: { "2:أبرز الإنجازات": [doneTxt, attTxt].filter(Boolean).join("\n"), "2:المعيقات والإجراء المتخذ": block, "2:مستهدفات اليوم التالي": next },
+          n: adminRows.length + trackRows.length, nAdmin: adminRows.length, nTracks: trackRows.length, nDone: rows.filter(done).length };
       }
     }
   };
-  function fillFromArchive() {
+  async function fillFromArchive() {
     const t = tpl(), m = FROM_ARC[t.id]; if (!m) return;
     const dt = ($("ar-src-date") || {}).value || dateOf(t, d.head);
     const e = ARCH()[m.src + "|" + dt];
-    if (!e) {
+    let att = null; try { att = m.att && App.centerCmd && App.centerCmd.attForDay ? await App.centerCmd.attForDay(dt) : null; } catch (x) { att = null; }
+    if (!e && !att) {
       const have = Object.values(ARCH()).filter((x) => x.id === m.src).map((x) => x.date).sort().reverse().slice(0, 5);
-      aiStatus("لا يوجد «" + m.label + "» مؤرشف بتاريخ " + dt + "." + (have.length ? " المتوفر: " + have.join("، ") + "." : " اكتب ذلك التقرير أولاً فيُحفظ تلقائياً في الأرشيف."), true); return;
+      aiStatus("لا يوجد «" + m.label + "» مؤرشف بتاريخ " + dt + (m.att ? " ولا قراءة حضور محفوظة ليوم واحد بهذا التاريخ (اقرأ الحضور ليوم " + dt + " من «أوامر نظام المركز»)" : "") + "." + (have.length ? " المتوفر من التقارير: " + have.join("، ") + "." : ""), true); return;
     }
-    const out = m.fill(e.d);
+    const out = m.fill(e ? e.d : null, att, dt);
     if (!out.n) { aiStatus("«" + m.label + "» بتاريخ " + dt + " لا يحوي معاملات لنقلها.", true); return; }
     const has = (d.tables.t1 || []).some((r) => r.some((c, ci) => ci && String(c || "").trim())) || Object.values(d.fields).some((x) => String(x || "").trim());
-    if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بما في «" + m.label + "». متابعة؟")) return;
-    d.tables.t1 = out.t1; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
+    if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات المأخوذة. متابعة؟")) return;
+    d.tables.t1 = out.t1; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
-    aiStatus("أُخذت بيانات «" + m.label + "» بتاريخ " + dt + ": " + out.n + " نشاطاً (" + out.nDone + " منجزاً) مع المعيقات ومستهدفات اليوم التالي. أكمل الوحدة والمستهدف والمنجز والأعداد بنفسك — لا تُنقل لأنها غير موجودة في ذلك التقرير.");
+    const parts = []; if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» (" + out.nDone + " منجزاً)"); if (out.nTracks) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + " (" + att.present + " من " + att.expected + " حاضراً)");
+    aiStatus("أُخذ بتاريخ " + dt + ": " + parts.join(" + ") + ". أكمل الوحدة والمستهدف والمنجز للأنشطة الأخرى بنفسك — لا تُنقل لأنها غير موجودة في المصدر.");
   }
   /* «خذ البيانات من التقارير اليومية المؤرشفة»: التقريران الأسبوعيان يستمدّان من يوميّاتهما المؤرشفة في أسبوع التقرير (ما فيها فقط؛ لا اختراع) */
   const numOf = (v) => { const x = String(v == null ? "" : v).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d.]/g, ""); return x && !isNaN(Number(x)) ? Number(x) : null; };

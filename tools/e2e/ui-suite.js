@@ -1821,13 +1821,14 @@ async function suite() {
         ok("الاستعانة بالأرشيف: ملخص التقارير المؤرشفة (اليومي) يُضاف إلى ملاحظات تقرير آخر بتاريخه واسم نموذجه ومعاملاته", /التقرير الإداري اليومي/.test(nv) && /استلام 3 مراسلات/.test(nv) && /انقطاع الكهرباء/.test(nv), nv.slice(0, 200));
         document.querySelector('#ar-arc-list [data-ar-act="arc-open"][data-k="' + k1 + '"]').click(); await wait(300);
         ok("فتح تقرير من الأرشيف يعيد النموذج وبياناته إلى المحرر", document.getElementById("ar-tpl").value === "AR-F01" && AR._state().tables.t1[0][1] === "استلام 3 مراسلات" && AR._state()._arch === k1, document.getElementById("ar-tpl").value);
-        { const dtSrc = k1.split("|")[1], sp = document.getElementById("ar-tpl"); sp.value = "PR-F01"; sp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+        { const oa0 = App.centerCmd.attForDay; App.centerCmd.attForDay = async () => null;   // هذا الاختبار للتقرير الإداري وحده
+          const dtSrc = k1.split("|")[1], sp = document.getElementById("ar-tpl"); sp.value = "PR-F01"; sp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           const sdI = document.getElementById("ar-src-date"); sdI.value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(150);
           const missMsg = document.getElementById("ar-ai-status").textContent;
           sdI.value = dtSrc; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(250);
           const st1 = AR._state(), t1p = st1.tables.t1;
           ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري اليومي المؤرشف يملأ الأنشطة والمعيقات ولا يخترع الأرقام، ويبلّغ إن لم يوجد تقرير بذلك التاريخ",
-            /لا يوجد/.test(missMsg) && t1p.length === 2 && t1p[0][1] === "استلام 3 مراسلات" && t1p[0][3] === "" && t1p[0][4] === "" && /انقطاع الكهرباء/.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && t1p[1][1] === "اجتماع مع المدربين حول الجدول" && t1p[0][5] === "" && /استلام 3 مراسلات — بديل Claude/.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p)); }
+            /لا يوجد/.test(missMsg) && t1p.length === 2 && t1p[0][1] === "استلام 3 مراسلات" && t1p[0][3] === "" && t1p[0][4] === "" && /انقطاع الكهرباء/.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && t1p[1][1] === "اجتماع مع المدربين حول الجدول" && t1p[0][5] === "" && /استلام 3 مراسلات — بديل Claude/.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p)); App.centerCmd.attForDay = oa0; }
         { const A2 = AR._archive(); const mk = (id, date, fields, tables) => { A2[id + "|" + date] = { id, date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
           mk("AR-F01", "2026-11-23", { "2:المعيقات / المستجدات": "تأخر الأقمشة", "2:أولويات اليوم التالي": "متابعة التوريد" }, { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""], ["", "استلام مواد النظافة", "تسجيل الاستلام", "قيد التنفيذ", "الجرد"]], t2: [["20", "18", "2", "1", "تأخر موظف"]] });
           mk("AR-F01", "2026-11-24", { "2:المعيقات / المستجدات": "انقطاع الكهرباء" }, { t1: [["", "استلام مواد النظافة", "تسجيل الاستلام", "منجز", ""]], t2: [["20", "16", "4", "0", ""]] });
@@ -1891,6 +1892,19 @@ async function suite() {
           fb.value = "المقر الرئيسي"; const fb2 = document.querySelector('[data-ar-fx="dept"]'); fb2.value = "المقر الرئيسي"; fb2.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
           ok("بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تظهر ثابتة للقراءة فقط، ويغيّرها المستخدم من «البيانات الثابتة» فتتغير في كل التقارير، ولا تُفرض على «الجهة/الموقع» في تقرير الزيارة",
             fixed0 && changed && freeDept && f2, JSON.stringify([fixed0, changed, freeDept, f2])); }
+        { const A6 = AR._archive(); A6["AR-F01|2026-12-09"] = { id: "AR-F01", date: "2026-12-09", savedAt: Date.now(), d: { head: {}, notes: "", fields: { "2:المعيقات / المستجدات": "عطل المولد" }, tables: { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""]], t2: [] } } };
+          const oa = App.centerCmd.attForDay; App.centerCmd.attForDay = async (dd) => (dd === "2026-12-09" || dd === "2026-12-10" ? { date: dd, tracks: [{ track: "الخياطة", expected: 14, present: 12, absent: 2, excused: 0 }, { track: "التجميل", expected: 10, present: 9, absent: 0, excused: 1 }], expected: 24, present: 21, absent: 2, excused: 1 } : null);
+          const sp = document.getElementById("ar-tpl"); sp.value = "PR-F01"; sp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(400);
+          const pa = AR._state(), ta = pa.tables.t1, t2a = pa.tables.t2;
+          const both = ta.length === 3 && ta[0][1] === "اجتماع مع المدربين" && ta[1][1] === "تدريب مسار الخياطة" && ta[1][2] === "متدرب" && ta[1][3] === "14" && ta[1][4] === "12" && ta[1][5] === "الغياب: 2" && ta[2][4] === "9" && ta[2][5] === "الغياب: 0، بعذر: 1" && t2a[0][0] === "أفراد" && t2a[0][1] === "24" && t2a[0][2] === "21" && /حضور المتدربين في المسارات: 21 من 24/.test(pa.fields["2:أبرز الإنجازات"]);
+          document.getElementById("ar-src-date").value = "2026-12-10"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(400);
+          const pb = AR._state().tables.t1;
+          document.getElementById("ar-src-date").value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(300);
+          const miss = document.getElementById("ar-ai-status").textContent;
+          App.centerCmd.attForDay = oa;
+          ok("تقرير الإنجاز اليومي: الحضور والغياب للمسارات مصدر للجدول 1 (صف لكل مسار: المستهدف = المتوقع والمنجز = الحاضرون) مع التقرير الإداري أو وحده، ومجموع المستفيدين، وتنبيه إن لم يوجد أيٌّ منهما",
+            both && pb.length === 2 && pb[0][1] === "تدريب مسار الخياطة" && /لا يوجد/.test(miss) && /قراءة حضور/.test(miss), JSON.stringify(ta) + " | " + JSON.stringify(t2a) + " | " + miss); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
