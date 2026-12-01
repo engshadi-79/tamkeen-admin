@@ -602,10 +602,8 @@ ${notes}`,
     let att = null, attNote = "";
     try {
       if (m.att && cc && cc.attForDay) {
-        try { att = await cc.attForDay(dt); } catch (x) { att = null; }
-        // قراءة محفوظة حديثة (أو أُخذت بعد انتهاء ذلك اليوم) تُستعمل؛ وإلا يُجلب الحضور والغياب لهذا اليوم تلقائياً بضغطتك هذه
-        const dayEnd = new Date(dt + "T23:59:59").getTime(), fresh = att && (att.at >= dayEnd || Date.now() - att.at < 20 * 60 * 1000);
-        if (!fresh && cc.autoGather) {
+        // في كل ضغطة يُجلب الحضور والغياب لهذا اليوم من نظام المركز من جديد؛ لا تُستعمل القراءات المحفوظة في الذاكرة
+        if (cc.autoGather) {
           progSet(1, "جلب الحضور والغياب لـ " + dt + " من نظام المركز…", 5, { ind: true, detail: "قد يستغرق دقيقة؛ لا تغلق الصفحة." });
           setBusy(true); const t0 = Date.now();
           clearInterval(progTimer);
@@ -617,10 +615,12 @@ ${notes}`,
               paintProg();
             }
           }, 400);
-          try { await cc.autoGather("attend", { from: dt, to: dt }); const got = await cc.attForDay(dt); if (got) att = got; else if (!att) attNote = "قُرئ الحضور لكن لا جلسات بهذا اليوم."; }
-          catch (x) { attNote = "تعذّر جلب الحضور تلقائياً: " + (x && x.message ? x.message : x) + (att ? " — استُعملت القراءة المحفوظة." : ""); }
+          try {
+            await cc.autoGather("attend", { from: dt, to: dt }); const got = await cc.attForDay(dt);
+            if (got && got.at >= t0 - 1000) att = got; else attNote = got ? "لم تصل قراءة جديدة لهذا اليوم (وُجدت قراءة أقدم في الذاكرة ولم تُستعمل)." : "قُرئ الحضور لكن لا جلسات بهذا اليوم.";
+          } catch (x) { attNote = "تعذّر جلب الحضور تلقائياً من النظام: " + (x && x.message ? x.message : x); }
           finally { clearInterval(progTimer); setBusy(false); }
-        } else if (att) progSet(1, "استُعملت قراءة حضور محفوظة لـ " + dt, 60, { detail: "أُخذت حديثاً فلا حاجة لإعادة الجلب." });
+        } else attNote = "الجلب التلقائي للحضور غير متاح في هذه النسخة.";
       }
       if (!e && !att) {
         const have = Object.values(ARCH()).filter((x) => x.id === m.src).map((x) => x.date).sort().reverse().slice(0, 5);

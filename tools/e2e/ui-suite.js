@@ -1933,6 +1933,13 @@ async function suite() {
           const pe = document.getElementById("ar-prog"), fin = /انتهى الجلب/.test(pe.textContent) && pe.querySelector(".ar-bar > i").style.width === "100%" && pe.querySelectorAll(".ar-prog-steps .done").length === 3;
           App.centerCmd.attForDay = oa7; App.centerCmd.autoGather = og7; App.centerCmd.progress = op7;
           ok("شريط التقدّم عند «خذ البيانات»: يظهر أثناء الجلب بالمرحلة ونسبة الوكيل ونصه، ثم «انتهى الجلب» 100% بالمراحل الثلاث مكتملة وتبقى بعد إعادة الرسم", mid && fin, (pg && pg.textContent.slice(0, 160)) + " | " + (pe && pe.textContent.slice(0, 120))); }
+        { const oa8 = App.centerCmd.attForDay, og8 = App.centerCmd.autoGather; let calls = 0;
+          App.centerCmd.attForDay = async (dd) => ({ date: dd, tracks: [{ track: "قديم", expected: 9, present: 9, absent: 0, excused: 0 }], expected: 9, present: 9, absent: 0, excused: 0, unmarked: 0, at: Date.now() - 3600 * 1000 });   // قراءة قديمة في الذاكرة
+          App.centerCmd.autoGather = async () => { calls++; return true; };
+          document.getElementById("ar-src-date").value = "2026-12-12"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
+          const stale = document.getElementById("ar-ai-status").textContent, noOld = !AR._state().tables.t1.some((r) => /قديم/.test(r[1]));
+          App.centerCmd.attForDay = oa8; App.centerCmd.autoGather = og8;
+          ok("«خذ البيانات» يجلب من النظام في كل ضغطة ولا يعتمد على قراءة قديمة في الذاكرة: يُستدعى الجلب، وتُهمَل القراءة الأقدم مع تنبيه", calls === 1 && noOld && /لم تصل قراءة جديدة/.test(stale), calls + " | " + stale); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
