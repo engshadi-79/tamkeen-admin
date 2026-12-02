@@ -22,8 +22,8 @@
         { t: "3. القضايا المرفوعة وأولويات الأسبوع القادم", f: ["المعيقات والقرارات المطلوبة", "أولويات الأسبوع القادم"] }] },
     { id: "AR-F03", code: "KSACH-AR-F03", grp: "التقارير الإدارية", t: "التقرير الإداري الشهري", per: "نهاية كل شهر", purpose: "يستخدم لتقييم الانضباط الإداري وكفاءة الموارد والالتزام بالإجراءات.",
       style: "أسلوب التقرير المطلوب (مثال على مستوى الصياغة والتفصيل، لا تنسخ أرقامه ولا وقائعه):\n- ملاحظات المؤشرات: جملة واحدة تفسّر الفرق بين المخطط والفعلي بسببه الواقعي، مثل «تأجلت 4 معاملات بانتظار توقيع الجهة المانحة» و«تأخر توريد مواد مسار الإكسسوارات بسبب صعوبة إدخال البضائع» و«أغلبها بسبب انقطاع المواصلات».\n- المراجعة الإدارية: كل حقل من جملة إلى ثلاث جمل بوقائع محددة، مثل «الالتزام العام جيد. تجاوز التأخير الحدّ المسموح بسبب ظروف التنقل، وجرى توثيق الحالات.» و«أُرسلت 3 مراسلات للجهة المانحة بخصوص التوريد، وتم التنسيق مع المدربين لتعديل جدول الحصص.»\n- المخاطر والملاحظات الرقابية: الأثر المحتمل للنقص، مثل «قد يؤخر نقص المواد إنجاز ساعات التدريب المقررة، ورُصدت حاجة لتوثيق أدق لاستلام العُهد.»\n- القرارات المطلوبة: قرارات محددة قابلة للاعتماد، مثل «اعتماد مورّد بديل للمواد الخام، والموافقة على شراء بطاريات أو مولّد احتياطي».\n- قاعدة الربط: كل مؤشر أقل من المخطط (أو أسوأ منه كالغياب) يقابله إجراء تصحيحي واضح في «الأولويات والإجراءات التصحيحية»؛ اذكر الإجراء مقابل سببه، فهذا أول ما يبحث عنه المراجع. ولا تخترع أرقاماً أو وقائع غير واردة في المصدرين.",
-      head: STD_HEAD(["القسم / الموقع", "dept"], ["الشهر / السنة", "month"]), sec: [
-        { t: "1. مؤشرات الأداء الإداري", tbl: { id: "t1", heads: ["المؤشر", "المخطط / المطلوب", "الفعلي", "ملاحظات / تفسير"], fixed: ["المعاملات المنجزة", "التكليفات المنفذة", "الاجتماعات / الزيارات", "طلبات الشراء المعالجة", "حالات الغياب / التأخير"] } },
+      head: STD_HEAD(["القسم / الموقع", "dept"], ["الشهر / السنة", "month"]), stat: true, sec: [
+        { t: "1. مؤشرات الأداء الإداري", tbl: { id: "t1", heads: ["المؤشر", "المخطط / المطلوب", "الفعلي", "ملاحظات / تفسير"], fixed: ["المعاملات المنجزة \"تدريب\"", "التكليفات المنفذة", "الاجتماعات / الزيارات", "طلبات الشراء المعالجة", "حالات الغياب", "التأخير"] } },
         { t: "2. المراجعة الإدارية", f: ["شؤون الموظفين والالتزام", "الموارد والمرافق والإمدادات", "المراسلات والتنسيق", "المخاطر والملاحظات الرقابية"] },
         { t: "3. القرارات والأولويات للشهر القادم", f: ["القرارات المطلوبة", "الأولويات والإجراءات التصحيحية"] }] },
     { id: "AR-F04", code: "KSACH-AR-F04", grp: "التقارير الإدارية", t: "تقرير الزيارة والاجتماع الإداري", per: "بعد كل زيارة ميدانية أو اجتماع إداري", purpose: "يوثق النتائج والتوصيات دون استبدال محضر الاجتماع.",
@@ -69,7 +69,7 @@
 
   /* ===== المسودة: لكل نموذج مسودة واحدة محفوظة على هذا الجهاز ===== */
   const KEY = "tamkeen:admrep:";
-  let curId = "", d = null, timer = 0, aiCtl = null, archTimer = 0, fxTimer = 0, dgFrom = null, dgTo = null, prog = null, progTimer = 0;
+  let curId = "", d = null, statTimer = 0, timer = 0, aiCtl = null, archTimer = 0, fxTimer = 0, dgFrom = null, dgTo = null, prog = null, progTimer = 0;
   const tpl = () => TPLS.find((x) => x.id === curId) || TPLS[0];
   const fkey = (si, label) => si + ":" + label;
   const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
@@ -77,16 +77,25 @@
   const SIGN_FIXED = { by: "د.يوسف علي أبو جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
   const isCenterCol = (h) => /^(الحالة|الوحدة|المستهدف|الفعلي|المنجز|الإنجاز %|التراكمي|العدد المستهدف|العدد الفعلي|مستهدف الشهر|فعلي الشهر|فعلي تراكمي|مستهدف كلي|تراكمي %)/.test(String(h || ""));   // أعمدة الوحدة والأرقام والحالة موسَّطة
-  const HDR_DEF = { project: "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", plansAR03: "40\n25\n6\n8\n≤ 5", blockerFixed: "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.", lateAsPresent: "1", seqFrom: "2026-12-01", seqStart: "03", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
-  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";  if (h.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" || /PP-003/.test(h.project || "")) h.project = HDR_DEF.project;   /* ترحيل الاسم القديم المحفوظ */ Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
+  const HDR_DEF = { project: "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", plansAR03: "250\n1\n2\n7\n0\n0", blockerFixed: "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.", lateAsPresent: "1", seqFrom: "2026-12-01", seqStart: "03", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
+  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";  if (h.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" || /PP-003/.test(h.project || "")) h.project = HDR_DEF.project;   /* ترحيل الاسم القديم المحفوظ */ if (h.plansAR03 === "40\n25\n6\n8\n≤ 5") h.plansAR03 = HDR_DEF.plansAR03; Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
   const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
   function refreshFixed() {
     if (!d || !d.head) return; const H = HDR(); fixedKeys(tpl()).forEach((k) => { d.head[k] = H[k]; });
     if (tpl().id === "PR-F01" && d.tables && d.tables.t2 && d.tables.t2[0]) d.tables.t2[0][1] = String(H.targetPeople);   // «العدد المستهدف» للأفراد ثابت
     ensureFixedRows();
+    if (tpl().id === "AR-F03") { migrateAR03(); ensureStat(); }
     if (tpl().id === "AR-F01" && d.fields) d.fields[BLOCK_KEY] = withFixedLine(d.fields[BLOCK_KEY]);
     if (tpl().id === "AR-F03" && d.tables && d.tables.t1) { const pl = String(H.plansAR03 || "").split(/\n+/).map((x) => x.trim()); d.tables.t1.forEach((r, i) => { if (pl[i]) r[1] = pl[i]; }); }
   }
+  /* مؤشرات AR-F03 ستة صفوف كتقريرك الفعلي (الغياب والتأخير منفصلان)؛ تُرحَّل المسودات والأرشيف القديمة بحسب اسم المؤشر */
+  function migrateAR03() {
+    if (!d.tables || !d.tables.t1) return;
+    const fx = tpl().sec[0].tbl.fixed, old = d.tables.t1, ok = old.length === fx.length && fx.every((l, i) => old[i][0] === l);
+    if (ok) return;
+    d.tables.t1 = fx.map((l) => { const o = old.find((r) => r[0] === l) || old.find((r) => r[0] === l.replace(/\s*"تدريب"/, "")) || (l === "حالات الغياب" ? old.find((r) => /الغياب/.test(r[0])) : null); return o ? [l].concat(o.slice(1, 4)).concat(["", "", ""]).slice(0, 4) : [l, "", "", ""]; });
+  }
+  function ensureStat() { if (tpl().id !== "AR-F03" || !d) return; d.stat = App.admStat.ensure(d.stat || {}, trackNames(), HDR().targetSurveys); }
   const signRows = () => { const dt = "التاريخ:" + String((d.head && d.head.prep) || "").replace(/-/g, "/"); return [["by", "boss", "approve"].map((k) => "الاسم والتوقيع: " + SIGN_FIXED[k]), [dt, dt, dt]]; };
   function defaults(t, at) {
     const now = new Date(), base = at ? new Date(at + "T12:00:00") : now, sat = new Date(base); sat.setDate(base.getDate() - ((base.getDay() + 1) % 7));
@@ -140,6 +149,47 @@
       rows: signRows(), sizePt: 10.5 });
     return out;
   }
+  /* ===== التقرير الإحصائي الملحق بالتقرير الشهري: جداول ونسب وفقرات ورسوم تُحسب من الأرقام المُدخَلة ===== */
+  const figCache = new Map();
+  const figUrl = (key, f) => { if (!figCache.has(key)) { if (figCache.size > 40) figCache.clear(); try { figCache.set(key, f.cv().toDataURL("image/png")); } catch (e) { figCache.set(key, ""); } } return figCache.get(key); };
+  function statCalc() { ensureStat(); const S = App.admStat, c = S.calc(d.stat); return { S, st: d.stat, c, tx: S.text(d.stat, c, HDR().project) }; }
+  function statTables(c) {
+    const trRows = c.tr.map((r) => [r.name, r.m, r.f, r.t]).concat([["الإجمالي", c.M, c.F, c.T]]);
+    const dist = (x) => x.rows.map((r) => [r.name, r.n, r.pct]).concat([["الإجمالي", x.total, x.total ? "100%" : "0.0%"]]);
+    return [
+      { h: "أولاً: نظرة عامة على أعداد الحضور حسب المسار", heads: ["المسار التدريبي", "ذكور", "إناث", "الإجمالي"], rows: trRows, fig: 0, note: "note1" },
+      { h: "ثانياً: التوزيع حسب الجنس", fig: [1, 2], note: "note2" },
+      { h: "ثالثاً: التوزيع حسب الوضع الصحي", heads: ["الوضع الصحي", "العدد", "النسبة"], rows: dist(c.health), fig: 3 },
+      { h: "رابعاً: التوزيع حسب الحالة الاجتماعية", heads: ["الحالة الاجتماعية", "العدد", "النسبة"], rows: dist(c.marital), fig: 4 },
+      { h: "خامساً: التوزيع حسب مستوى الدخل", heads: ["مستوى الدخل", "العدد", "النسبة"], rows: dist(c.income), fig: 5 },
+      { h: "سادساً: التوزيع الجغرافي للمستفيدين", heads: ["المنطقة", "العدد", "النسبة"], rows: dist(c.region), fig: 6 }
+    ];
+  }
+  function statNodes(N, el) {
+    const { S, st, c, tx } = statCalc(), figs = S.figures(st, c), key = JSON.stringify([st.tr, st.health, st.marital, st.income, c.region.rows]);
+    N.push(el(`<div class="arf-sec">التقرير الإحصائي</div>`), el(`<div class="arf-stt">تحليل حضور المستفيدين في المسارات التدريبية</div>`), el(`<div class="arf-stp">${esc(HDR().project)}</div>`));
+    N.push(el(`<div class="arf-stp"><b>الفترة المشمولة بالتقرير:</b> ${esc(S.periodLine(st, c))}</div>`), el(`<div class="arf-stp"><b>إجمالي عدد الحاضرين:</b> ${esc(S.totalLine(c))}</div>`));
+    N.push(el(`<div class="arf-sec">مقدمة</div>`), el(`<div class="arf-stp arf-just">${esc(tx.intro1)}</div>`), el(`<div class="arf-stp arf-just">${esc(tx.intro2)}</div>`));
+    statTables(c).forEach((b) => {
+      N.push(el(`<div class="arf-sec">${esc(b.h)}</div>`));
+      if (b.heads) N.push(el(`<table class="arf-t arf-data"><thead><tr>${b.heads.map((x, i) => `<th${i ? ' class="arf-c"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((x, i) => (i ? `<td class="arf-c">${esc(x)}</td>` : `<th>${esc(x)}</th>`)).join("")}</tr>`).join("")}</tbody></table>`));
+      [].concat(b.fig).forEach((fi) => { const u = figUrl(key + fi, figs[fi]); if (u) N.push(el(`<div class="arf-fig"><img src="${u}" alt=""><div>${esc(figs[fi].cap)}</div></div>`)); });
+      if (b.note && tx[b.note]) N.push(el(`<div class="arf-stp arf-just">${esc(tx[b.note])}</div>`));
+    });
+  }
+  function statForm() {
+    const { st, c, tx } = statCalc(), S = App.admStat, num = (k, i, j, v) => `<input data-ar-st="${k}|${i}|${j}" inputmode="numeric" value="${esc(v)}">`;
+    const dist = (k, title) => `<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>${title}</th><th>العدد</th><th>النسبة</th></tr></thead><tbody>${st[k].map((r, i) => `<tr><td class="ar-n">${esc(r[0])}</td><td>${num(k, i, 1, r[1])}</td><td class="ar-n">${S.pc(S.nz(r[1]), c[k].total)}</td></tr>`).join("")}</tbody></table></div>`;
+    const txa = (k, lb) => `<label class="field ar-f"><span>${lb} <small class="cc-note">(اتركه فارغاً لتُكتب الفقرة تلقائياً من الأرقام)</small></span><textarea rows="3" data-ar-st="txt|${k}" placeholder="${esc(tx[k])}">${esc((st.txt || {})[k] || "")}</textarea></label>`;
+    return `<fieldset class="ar-sec ar-stat"><legend>التقرير الإحصائي (يُلحق بالتقرير الشهري)</legend>
+      <p class="cc-note">أدخل الأرقام فقط؛ تُحسب الإجماليات والنسب والرسوم البيانية والفقرات تلقائياً وتظهر في المعاينة وملف Word. المرحلة والمخطط والمسارات الخمسة من الإعدادات الثابتة.</p>
+      <div class="grid-fields"><label class="field"><span>من تاريخ</span><input type="date" data-ar-st="from"  value="${esc(st.from)}"></label><label class="field"><span>إلى تاريخ</span><input type="date" data-ar-st="to" value="${esc(st.to)}"></label><label class="field"><span>العدد المخطط للمرحلة</span><input data-ar-st="plan" inputmode="numeric" value="${esc(st.plan)}"></label><label class="field"><span>المرحلة</span><input data-ar-st="phase" value="${esc(st.phase)}"></label></div>
+      <div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>المسار التدريبي</th><th>ذكور</th><th>إناث</th><th>الإجمالي</th></tr></thead><tbody>${st.tr.map((r, i) => `<tr><td><input data-ar-st="trn|${i}|0" value="${esc(r[0])}"></td><td>${num("tr", i, 1, r[1])}</td><td>${num("tr", i, 2, r[2])}</td><td class="ar-n">${c.tr[i].t}</td></tr>`).join("")}<tr><td class="ar-n">الإجمالي</td><td class="ar-n">${c.M}</td><td class="ar-n">${c.F}</td><td class="ar-n">${c.T}</td></tr></tbody></table></div>
+      ${dist("health", "الوضع الصحي")}${dist("marital", "الحالة الاجتماعية")}${dist("income", "مستوى الدخل")}
+      <div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>المنطقة</th><th>العدد</th><th>النسبة</th><th></th></tr></thead><tbody>${st.region.map((r, i) => `<tr><td><input data-ar-st="reg|${i}|0" value="${esc(r[0])}"></td><td>${num("region", i, 1, r[1])}</td><td class="ar-n">${S.pc(S.nz(r[1]), c.region.total)}</td><td><button type="button" class="conv-link" data-ar-act="st-del" data-r="${i}" title="احذف الصف">✕</button></td></tr>`).join("")}</tbody></table></div>
+      <button type="button" class="btn secondary small" data-ar-act="st-add">+ منطقة</button>
+      ${txa("intro1", "المقدمة")}${txa("intro2", "الفقرة الثانية من المقدمة")}${txa("note1", "تعليق «أولاً»")}${txa("note2", "تعليق «ثانياً»")}</fieldset>`;
+  }
   /* ===== المعاينة بتصميم النموذج نفسه (ألوانه وجداوله وترتيبه) على صفحات الترويسة ===== */
   const cell = (v) => esc(String(v == null ? "" : v)).replace(/\n/g, "<br>");
   function formNodes() {
@@ -158,6 +208,7 @@
       }
       if (s.note) N.push(el(`<div class="arf-note">${esc(s.note)}</div>`));
     });
+    if (t.stat) statNodes(N, el);
     if (t.note) N.push(el(`<div class="arf-note">${esc(t.note)}</div>`));
     N.push(el(`<div class="arf-sec">الإعداد والمراجعة والاعتماد</div>`));
     const sr = signRows();
@@ -205,9 +256,50 @@
   /* ===== Word: يُملأ ملف النموذج الأصلي نفسه (assets/admforms) فيبقى تنسيقه وترويسته كما هما تماماً ===== */
   const WNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const norm = (s) => String(s || "").replace(/\s+/g, " ").replace(/[إأآ]/g, "ا").trim();
+  /* التقرير الإحصائي في ملف Word: فقرات وجداول وصور الرسوم في قالب تقريرك الفعلي (assets/admforms/AR-F03.docx) تُستبدل بأرقام هذا الشهر */
+  function makeStatWord(xml, zip, kids, q, txt, setCell) {
+    const { S, st, c, tx } = statCalc(), body = q(xml, "body")[0], ps = () => kids(body, "p");
+    const mkRun = (rp0, text, bold) => { const r = xml.createElementNS(WNS, "w:r"); if (rp0) { const rp = rp0.cloneNode(true); if (!bold) kids(rp, "b").concat(kids(rp, "bCs")).forEach((x) => rp.removeChild(x)); r.appendChild(rp); } const t1 = xml.createElementNS(WNS, "w:t"); t1.setAttribute("xml:space", "preserve"); t1.textContent = text; r.appendChild(t1); return r; };
+    const runsOf = (p) => kids(p, "r").filter((r) => q(r, "t").length);
+    function setPara(p, text) { const rs = runsOf(p); if (!rs.length) return; const rp = kids(rs[0], "rPr")[0]; rs.forEach((r) => p.removeChild(r)); p.appendChild(mkRun(rp, text, true)); }
+    function setLabelValue(p, label, val) { const rs = runsOf(p); if (!rs.length) return; const rp = kids(rs[0], "rPr")[0]; rs.forEach((r) => p.removeChild(r)); p.appendChild(mkRun(rp, label + " ", true)); p.appendChild(mkRun(rp, val, false)); }
+    const find = (re) => ps().find((p) => re.test(txt(p).trim()));
+    function paragraphs() {
+      let p;
+      if ((p = find(/^الفترة المشمولة بالتقرير/))) setLabelValue(p, "الفترة المشمولة بالتقرير:", S.periodLine(st, c));
+      if ((p = find(/^إجمالي عدد الحاضرين:/))) setLabelValue(p, "إجمالي عدد الحاضرين:", S.totalLine(c));
+      if ((p = find(/^يقدّم هذا التقرير/))) setPara(p, tx.intro1);
+      if ((p = find(/^بلغ إجمالي عدد الحاضرين/))) setPara(p, tx.intro2);
+      if ((p = find(/^يُلاحظ من الجدول/))) setPara(p, tx.note1);
+      if ((p = find(/^من إجمالي .* حاضراً/))) setPara(p, tx.note2);
+      if ((p = find(/^مشروع التمكين الاقتصادي/))) setPara(p, HDR().project);
+    }
+    const cnt = (tc, v, center) => setCell(tc, String(v), false, center);
+    function fillDist(tbl, trs, cellsOf, rows, total) {
+      let body0 = trs.slice(1, -1); const totalTr = trs[trs.length - 1];
+      while (body0.length < rows.length) { const cl = body0[body0.length - 1].cloneNode(true); tbl.insertBefore(cl, totalTr); body0.push(cl); }
+      body0.slice(Math.max(rows.length, 1)).forEach((tr) => tbl.removeChild(tr)); body0 = body0.slice(0, Math.max(rows.length, 1));
+      rows.forEach((r, i) => { const cs = cellsOf(body0[i]); setCell(cs[0], r.name); cnt(cs[1], r.n, true); cnt(cs[2], r.pct, true); });
+      const tc = cellsOf(totalTr); setCell(tc[0], "الإجمالي"); cnt(tc[1], total, true); cnt(tc[2], total ? "100%" : "0.0%", true);
+    }
+    function table(tbl, trs, head, cellsOf) {
+      const h = head.join("|"), nm = (x) => norm(x);
+      if (h === ["المسار التدريبي", "ذكور", "إناث", "الإجمالي"].map(nm).join("|")) {
+        c.tr.forEach((r, i) => { const tr = trs[i + 1]; if (!tr) return; const cs = cellsOf(tr); setCell(cs[0], r.name); cnt(cs[1], r.m, true); cnt(cs[2], r.f, true); cnt(cs[3], r.t, true); });
+        const last = trs[trs.length - 1], cs = cellsOf(last); setCell(cs[0], "الإجمالي"); cnt(cs[1], c.M, true); cnt(cs[2], c.F, true); cnt(cs[3], c.T, true); return true;
+      }
+      if (h === ["الوضع الصحي", "العدد", "النسبة"].map(nm).join("|")) { fillDist(tbl, trs, cellsOf, c.health.rows, c.health.total); return true; }
+      if (h === ["الحالة الاجتماعية", "العدد", "النسبة"].map(nm).join("|")) { fillDist(tbl, trs, cellsOf, c.marital.rows, c.marital.total); return true; }
+      if (h === ["مستوى الدخل", "العدد", "النسبة"].map(nm).join("|")) { fillDist(tbl, trs, cellsOf, c.income.rows, c.income.total); return true; }
+      if (h === ["المنطقة", "العدد", "النسبة"].map(nm).join("|")) { fillDist(tbl, trs, cellsOf, c.region.rows, c.region.total); return true; }
+      return false;
+    }
+    async function images() { const figs = S.figures(st, c); for (let i = 0; i < figs.length; i++) { const bytes = await S.pngBytes(figs[i].cv()); zip.file("word/media/image" + (i + 1) + ".png", bytes); } }
+    return { paragraphs, table, images };
+  }
   async function fillDocx() {
     if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
-    const t = tpl(), res = await fetch("assets/admforms/" + t.id + ".docx?v=1");
+    const t = tpl(), res = await fetch("assets/admforms/" + t.id + ".docx?v=" + (t.stat ? 2 : 1));
     if (!res.ok) throw new Error("تعذّر تحميل ملف النموذج");
     const zip = await window.JSZip.loadAsync(await res.arrayBuffer());
     const xml = new DOMParser().parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
@@ -237,11 +329,14 @@
         const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc);
       });
     }
+    const statWord = t.stat ? makeStatWord(xml, zip, kids, q, txt, setCell) : null;
+    if (statWord) statWord.paragraphs();
     const hv = new Map(t.head.map(([lb, k]) => [norm(lb), d.head[k] || ""]));
     const fv = new Map(); t.sec.forEach((s, si) => (s.f || []).forEach((lb) => fv.set(norm(lb), fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || ""))));
     q(xml, "tbl").forEach((tbl) => {
       const trs = kids(tbl, "tr"); if (!trs.length) return;
       const cellsOf = (tr) => kids(tr, "tc"), head = cellsOf(trs[0]).map((c) => norm(txt(c)));
+      if (t.stat && statWord && statWord.table(tbl, trs, head, cellsOf)) return;
       // جدول بيانات: صفه الأول عناوين أحد جداول النموذج
       const s = t.sec.find((x) => x.tbl && x.tbl.heads.length === head.length && x.tbl.heads.every((h2, i) => norm(h2) === head[i]));
       if (s) {
@@ -263,6 +358,7 @@
       // جداول (عنوان | قيمة): الترويسة والحقول النصية
       trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k), false, k !== norm("المشروع / الإدارة")); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
     });
+    if (statWord) await statWord.images();
     zip.file("word/document.xml", new XMLSerializer().serializeToString(xml));
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   }
@@ -275,7 +371,7 @@
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
-      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="field"><span>مستهدف صفّي الاستبيانات والتوقيع على الكشوف</span><input data-ar-fx="targetSurveys" inputmode="numeric" value="${esc(HDR().targetSurveys)}"></label><label class="cc-chk ar-mb"><input type="checkbox" data-ar-fxc="lateAsPresent" ${HDR().lateAsPresent !== "0" ? "checked" : ""}> <span>احسب المتأخر ضمن «المنجز» (الحاضرين)</span></label><label class="field ar-wide"><span>المسارات الثابتة في أول جدول الإنجاز اليومي (سطر لكل مسار بالترتيب)</span><textarea rows="5" data-ar-fx="trackOrder">${esc(HDR().trackOrder)}</textarea></label>` : ""}${t.id === "AR-F01" || t.id === "PR-F01" ? `<label class="field"><span>يبدأ ترقيم التقرير اليومي من رقم</span><input data-ar-fx="seqStart" inputmode="numeric" value="${esc(HDR().seqStart)}"></label><label class="field"><span>…ابتداءً من تاريخ</span><input type="date" data-ar-fx="seqFrom" value="${esc(HDR().seqFrom)}"></label>` : ""}${t.id === "AR-F03" ? `<label class="field ar-wide"><span>المخطط الشهري لمؤشرات الأداء (سطر لكل مؤشر بالترتيب: المعاملات، التكليفات، الاجتماعات، الشراء، الغياب)</span><textarea rows="5" data-ar-fx="plansAR03">${esc(HDR().plansAR03)}</textarea></label>` : ""}${t.id === "AR-F01" ? `<label class="field ar-wide"><span>الجملة الثابتة في «المعيقات / المستجدات» (تبقى أول سطر دائماً)</span><textarea rows="3" data-ar-fx="blockerFixed">${esc(HDR().blockerFixed)}</textarea></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
+      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="field"><span>مستهدف صفّي الاستبيانات والتوقيع على الكشوف</span><input data-ar-fx="targetSurveys" inputmode="numeric" value="${esc(HDR().targetSurveys)}"></label><label class="cc-chk ar-mb"><input type="checkbox" data-ar-fxc="lateAsPresent" ${HDR().lateAsPresent !== "0" ? "checked" : ""}> <span>احسب المتأخر ضمن «المنجز» (الحاضرين)</span></label><label class="field ar-wide"><span>المسارات الثابتة في أول جدول الإنجاز اليومي (سطر لكل مسار بالترتيب)</span><textarea rows="5" data-ar-fx="trackOrder">${esc(HDR().trackOrder)}</textarea></label>` : ""}${t.id === "AR-F01" || t.id === "PR-F01" ? `<label class="field"><span>يبدأ ترقيم التقرير اليومي من رقم</span><input data-ar-fx="seqStart" inputmode="numeric" value="${esc(HDR().seqStart)}"></label><label class="field"><span>…ابتداءً من تاريخ</span><input type="date" data-ar-fx="seqFrom" value="${esc(HDR().seqFrom)}"></label>` : ""}${t.id === "AR-F03" ? `<label class="field ar-wide"><span>المخطط الشهري لمؤشرات الأداء (سطر لكل مؤشر بالترتيب: المعاملات، التكليفات، الاجتماعات، الشراء، الغياب، التأخير)</span><textarea rows="6" data-ar-fx="plansAR03">${esc(HDR().plansAR03)}</textarea></label>` : ""}${t.id === "AR-F01" ? `<label class="field ar-wide"><span>الجملة الثابتة في «المعيقات / المستجدات» (تبقى أول سطر دائماً)</span><textarea rows="3" data-ar-fx="blockerFixed">${esc(HDR().blockerFixed)}</textarea></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' data-ar-fx="' + k + '" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"' : ""}></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب من نظام المركز لهذا اليوم: الحضور والغياب لكل مسار، وعدد من أكمل الاستبيان القبلي والتعهد. الصفوف الثابتة (المسارات، وتعبئة الاستبيانات والتعهد، والتوقيع على الكشوف، ومتابعة سير التدريبات) تبقى في أول الجدول كل يوم وتتغير قيمها فقط، ثم تليها أنشطة التقرير الإداري المؤرشف بلا تكرار. غذِّني بملاحظاتك واضغط «توليد التقرير» لأعيد صياغة بقية الأنشطة والفقرات.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
@@ -300,6 +396,7 @@
           ${s.tbl.fixed ? "" : `<button type="button" class="btn secondary small" data-ar-act="row-add" data-t="${s.tbl.id}">+ صف</button>`}` : ""}
         ${s.note ? `<p class="cc-note">${esc(s.note)}</p>` : ""}</fieldset>`).join("")}
       ${t.note ? `<p class="cc-note">${esc(t.note)}</p>` : ""}
+      ${t.stat ? statForm() : ""}
       <fieldset class="ar-sec"><legend>الإعداد والمراجعة والاعتماد</legend><p class="cc-note">ثابتة في كل النماذج: معدّ التقرير ${esc(SIGN_FIXED.by)}، والمسؤول المباشر وجهة الاعتماد ${esc(SIGN_FIXED.boss)}؛ والتاريخ هو «تاريخ الإعداد».</p></fieldset>
       <div class="btn-row"><button type="button" class="btn secondary small" data-ar-act="new">مسودة جديدة لهذا النموذج</button></div>`;
   }
@@ -896,11 +993,12 @@ ${notes}`,
         const fx = (a, b, c, n) => [a, b == null ? "" : String(b), c == null ? "" : String(c), n || ""];
         const src = "من " + weeks.length + " تقرير أسبوعي مؤرشف";
         const tables = { t1: [
-          dItems.length ? fx("المعاملات المنجزة", dItems.length, dDone, "من " + dEs.length + " تقرير يومي مؤرشف") : fx("المعاملات المنجزة", list.length || null, list.length ? doneN : null, list.length ? src : ""),
+          dItems.length ? fx("المعاملات المنجزة \"تدريب\"", dItems.length, dDone, "من " + dEs.length + " تقرير يومي مؤرشف") : fx("المعاملات المنجزة \"تدريب\"", list.length || null, list.length ? doneN : null, list.length ? src : ""),
           fx("التكليفات المنفذة", list.length || null, list.length ? doneN : null, list.length ? src + " (منجز / الكل)" : ""),
           fx("الاجتماعات / الزيارات", null, list.length ? cnt(/اجتماع|زيارة|لقاء|معرض/) : null, "عدّ البنود بكلمات مفتاحية — راجعه"),
           fx("طلبات الشراء المعالجة", null, list.length ? cnt(/شراء|مشتري|توريد/) : null, "عدّ البنود بكلمات مفتاحية — راجعه"),
-          fx("حالات الغياب / التأخير", null, abs.length ? absSum : null, abs.length ? "مجموع الغياب في " + abs.length + " يوماً مؤرشفاً" : "")
+          fx("حالات الغياب", null, abs.length ? absSum : null, abs.length ? "مجموع الغياب في " + abs.length + " يوماً مؤرشفاً" : ""),
+          fx("التأخير", null, null, "")
         ] };
         const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
         const fields = {};
@@ -1039,6 +1137,12 @@ ${notes}`,
         const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value;
         if (tid === "t1" && c === "4") { syncBeneficiaries(); const bi = document.querySelector('[data-ar-c="t2|0|2"]'); if (bi && d.tables.t2 && d.tables.t2[0]) bi.value = d.tables.t2[0][2] || ""; }
       }
+      else if (el.dataset.arSt) {
+        const p = el.dataset.arSt.split("|"), st = d.stat; ensureStat();
+        if (p[0] === "txt") st.txt[p[1]] = el.value; else if (p[0] === "trn") st.tr[+p[1]][0] = el.value; else if (p[0] === "reg") st.region[+p[1]][0] = el.value;
+        else if (p.length === 3) st[p[0]][+p[1]][+p[2]] = el.value; else st[p[0]] = el.value;
+        clearTimeout(statTimer); statTimer = setTimeout(() => { const f = document.querySelector(".ar-stat"); if (f) { const act = document.activeElement, id = act && act.dataset ? act.dataset.arSt : null, pos = act && act.selectionStart; f.outerHTML = statForm(); if (id) { const n2 = document.querySelector('[data-ar-st="' + id + '"]'); if (n2) { n2.focus(); try { n2.setSelectionRange(pos, pos); } catch (x) { /* date */ } } } } }, 700);
+      }
       else if (el.dataset.arS) d.sign[el.dataset.arS] = el.value;
       else if (el.id === "ar-notes") d.notes = el.value;
       else return;
@@ -1065,6 +1169,8 @@ ${notes}`,
       if (a === "ai-one") return aiOne(b.dataset.k);
       if (a === "ai-stop") { if (aiCtl) aiCtl.abort(); return; }
       if (a === "ai-settings") { if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return; }
+      if (a === "st-add") { ensureStat(); d.stat.region.push(["", ""]); saveNow(); renderForm(); return renderPreview(); }
+      if (a === "st-del") { ensureStat(); if (d.stat.region.length > 1) d.stat.region.splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
       if (a === "row-add") { const s = tpl().sec.find((x) => x.tbl && x.tbl.id === b.dataset.t); d.tables[b.dataset.t].push(s.tbl.heads.map(() => "")); saveNow(); renderForm(); return renderPreview(); }
       if (a === "row-del") { d.tables[b.dataset.t].splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
       if (a === "arc-open") { if (openArchived(b.dataset.k)) { ui.toast("فُتح التقرير من الأرشيف"); const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" }); } return; }

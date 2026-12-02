@@ -1869,7 +1869,7 @@ async function suite() {
           document.getElementById("ar-rg-from").value = "2026-11-01"; document.getElementById("ar-rg-to").value = "2026-11-30"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const m1 = AR._state(), mt = m1.tables.t1;
           ok("التقرير الإداري الشهري: «خذ البيانات» من الأسبوعيات المؤرشفة — مؤشرات محسوبة من بنودها (3 تكليفات منفذة من 3، اجتماعان/زيارتان، شراء واحد)، والقرارات تُفصل عن المخاطر، وأولويات آخر أسبوع",
-            mt.length === 5 && mt[1][0] === "التكليفات المنفذة" && mt[0][1] === "40" && mt[1][1] === "25" && mt[4][1] === "≤ 5" && mt[1][2] === "3" && mt[2][2] === "2" && mt[3][2] === "1" && /اجتماع مع المدربين/.test(m1.fields["1:المراسلات والتنسيق"]) && /اعتماد الشراء/.test(m1.fields["2:القرارات المطلوبة"]) && !/اعتماد الشراء/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && /تأخر الأقمشة/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && m1.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات", JSON.stringify(mt));
+            mt.length === 6 && mt[1][0] === "التكليفات المنفذة" && mt[0][1] === "250" && mt[1][1] === "1" && mt[4][1] === "0" && mt[5][0] === "التأخير" && mt[1][2] === "3" && mt[2][2] === "2" && mt[3][2] === "1" && /اجتماع مع المدربين/.test(m1.fields["1:المراسلات والتنسيق"]) && /اعتماد الشراء/.test(m1.fields["2:القرارات المطلوبة"]) && !/اعتماد الشراء/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && /تأخر الأقمشة/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && m1.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات", JSON.stringify(mt));
           const s4 = document.getElementById("ar-tpl"); s4.value = "PR-F03"; s4.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-rg-from").value = "2026-11-01"; document.getElementById("ar-rg-to").value = "2026-11-30"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const m2 = AR._state(), pt3 = m2.tables.t1;
@@ -1963,13 +1963,23 @@ async function suite() {
           document.getElementById("ar-notes").value = "عقد اجتماع تقييم الدورة"; document.getElementById("ar-notes").dispatchEvent(new Event("input", { bubbles: true }));
           document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 40 && !/دُمجت/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
           const mg = AR._state(), row = mg.tables.t1[1];
-          const merged = /المصدر الأول/.test(req9) && /التكليفات المنفذة/.test(req9) && /عقد اجتماع تقييم الدورة/.test(req9) && row[0] === "التكليفات المنفذة" && row[1] === "25" && row[2] === "3" && /أسلوب التقرير المطلوب/.test(req9) && /قاعدة الربط/.test(req9) && row[3] === "ملاحظة المعدّ" && mg.fields["1:المراسلات والتنسيق"] === "اجتماع تقييم الدورة واجتماع المدربين" && mg.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات";
+          const merged = /المصدر الأول/.test(req9) && /التكليفات المنفذة/.test(req9) && /عقد اجتماع تقييم الدورة/.test(req9) && row[0] === "التكليفات المنفذة" && row[1] === "1" && row[2] === "3" && /أسلوب التقرير المطلوب/.test(req9) && /قاعدة الربط/.test(req9) && row[3] === "ملاحظة المعدّ" && mg.fields["1:المراسلات والتنسيق"] === "اجتماع تقييم الدورة واجتماع المدربين" && mg.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات";
           const cb = document.querySelector("input[data-ar-mb]"); cb.checked = false; cb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
           document.querySelector('[data-ar-act="ai-all"]').click(); await wait(500);
           const alone = /المصدر الوحيد للمعلومات/.test(req9) && !/المصدر الأول/.test(req9);
           App.ai.generate = og9; App.ai.hasKey = oh9;
           ok("التقرير الإداري الشهري: «توليد التقرير» يدمج بيانات الأسبوعيات المؤرشفة مع ملاحظاتك في تقرير واحد (الأرقام من الأسبوعيات تبقى، وما كتبه الذكاء والملاحظات يُضاف)، ويمكن إيقاف الدمج",
             merged && alone, req9.slice(0, 80) + " | " + JSON.stringify(mg.tables.t1[1])); }
+        { const sy3 = document.getElementById("ar-tpl"); sy3.value = "AR-F03"; sy3.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const st3 = AR._state().stat; st3.from = "2026-11-16"; st3.to = "2026-11-30"; st3.plan = "250";
+          [[0, 50], [20, 30], [5, 48], [53, 0], [0, 49]].forEach((r, i) => { st3.tr[i][1] = String(r[0]); st3.tr[i][2] = String(r[1]); });
+          st3.health[0][1] = "219"; st3.health[1][1] = "36"; st3.region = [["الوسطى", "218"], ["خانيونس", "37"]];
+          const SC = App.admStat.calc(st3), TX = App.admStat.text(st3, SC, "المشروع");
+          const blob3 = await AR.fillDocx(), z3 = await JSZip.loadAsync(await blob3.arrayBuffer()), x3 = await z3.file("word/document.xml").async("string"), im3 = await z3.file("word/media/image1.png").async("uint8array");
+          ok("التقرير الإحصائي الملحق بالشهري: الإجماليات والنسب والفقرات تُحسب من الأرقام (255 حاضراً، 177 إناث 69.4%، تجاوز المخطط بـ 5)، وتُكتب في Word مع صور الرسوم الجديدة",
+            SC.T === 255 && SC.F === 177 && SC.M === 78 && /69\.4%/.test(TX.note2) && /بـ5/.test(TX.intro2) && /16-11-2026/.test(x3) && /255 مستفيداً/.test(x3) && /85\.9%/.test(x3) && /خانيونس/.test(x3) && im3.length > 3000 && !/16-11-2026 إلى 30-11-2026 \(15 يوماً\)، وهي الفترة الممتدة/.test(x3), [SC.T, [/69\.4%/.test(TX.note2), /بـ5/.test(TX.intro2), /16-11-2026/.test(x3), /255 مستفيداً/.test(x3), /85\.9%/.test(x3), /خانيونس/.test(x3)].join(), im3.length].join(" | "));
+          { const pl3 = document.querySelector('[data-ar-st="plan"]'); pl3.dispatchEvent(new Event("input", { bubbles: true })); await wait(1200); }
+          const pvt = document.getElementById("ar-preview").textContent; ok("المعاينة تعرض التقرير الإحصائي بجداوله ونسبه وأشكاله", /التقرير الإحصائي/.test(pvt) && /85\.9%/.test(pvt) && document.querySelectorAll("#ar-preview .arf-fig img").length === 7, document.querySelectorAll("#ar-preview .arf-fig img").length); }
         { const og10 = App.ai.generate, oh10 = App.ai.hasKey; App.ai.hasKey = () => true; window.confirm = () => true;
           const sy = document.getElementById("ar-tpl"); sy.value = "PR-F01"; sy.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           App.ai.generate = async (o) => { o.onText(JSON.stringify({ fields: {}, tables: {} })); return "end"; };   // ردّ بلا جدول
