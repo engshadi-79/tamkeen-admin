@@ -513,6 +513,8 @@ body.locked .app { filter: blur(6px); pointer-events: none; user-select: none; }
 .ros-table td { padding: 4px 6px; }
 .ros-table input[type=text] { width: 100%; min-width: 90px; font-size: 13.5px; padding: 5px 7px; }
 .ros-table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--teal-600); cursor: pointer; }
+.ros-table td.ros-nm { min-width: 260px; }
+.ros-table td.ros-nm input[type=text] { min-width: 250px; field-sizing: content; }
 .ros-check { text-align: center; }
 .ros-check input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--teal-600); cursor: pointer; }
 .ros-sel { width: 100%; min-width: 96px; font-size: 13px; padding: 4px 6px; font-weight: 700; }
