@@ -77,8 +77,8 @@
   const SIGN_FIXED = { by: "د.يوسف علي أبو جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
   const isCenterCol = (h) => /^(الحالة|الوحدة|المستهدف|الفعلي|المنجز|الإنجاز %|التراكمي|العدد المستهدف|العدد الفعلي|مستهدف الشهر|فعلي الشهر|فعلي تراكمي|مستهدف كلي|تراكمي %)/.test(String(h || ""));   // أعمدة الوحدة والأرقام والحالة موسَّطة
-  const HDR_DEF = { project: "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", plansAR03: "40\n25\n6\n8\n≤ 5", blockerFixed: "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.", lateAsPresent: "1", seqFrom: "2026-12-01", seqStart: "03", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
-  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";   /* ترحيل الاسم القديم المحفوظ */ Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
+  const HDR_DEF = { project: "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", plansAR03: "40\n25\n6\n8\n≤ 5", blockerFixed: "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.", lateAsPresent: "1", seqFrom: "2026-12-01", seqStart: "03", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
+  const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";  if (h.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" || /PP-003/.test(h.project || "")) h.project = HDR_DEF.project;   /* ترحيل الاسم القديم المحفوظ */ Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
   const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
   function refreshFixed() {
     if (!d || !d.head) return; const H = HDR(); fixedKeys(tpl()).forEach((k) => { d.head[k] = H[k]; });
@@ -91,7 +91,7 @@
   function defaults(t, at) {
     const now = new Date(), base = at ? new Date(at + "T12:00:00") : now, sat = new Date(base); sat.setDate(base.getDate() - ((base.getDay() + 1) % 7));
     const thu = new Date(sat); thu.setDate(sat.getDate() + 5);
-    const proj = (store.PROJECT && store.PROJECT.name) || "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً وذوي الإعاقة في قطاع غزة (PP-003)";
+    const proj = (store.PROJECT && store.PROJECT.name) || "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة";
     const head = { project: proj, by: (App.profile && App.profile.name && App.profile.name()) || store.get().signer || "", dept: "مركز مسارات التمكين للتدريب والتطوير", day: iso(base), prep: iso(now),
       week: iso(sat) + " / " + iso(thu), month: String(base.getMonth() + 1).padStart(2, "0") + " / " + base.getFullYear(), donor: (store.get().reportSettings || {}).recipient || "", span: "", no: "" };
     head.noAuto = true; head.no = rankNo(t, dateOf(t, head));   // رقم التقرير متسلسل تلقائياً
