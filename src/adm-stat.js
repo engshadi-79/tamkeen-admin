@@ -20,7 +20,7 @@
   /* يكمّل ما نقص في نسخة محفوظة قديمة */
   function ensure(st, trackNames, plan) {
     const df = defaults(trackNames, plan); Object.keys(df).forEach((k) => { if (st[k] === undefined) st[k] = df[k]; });
-    if (st.tr.length !== trackNames.length) st.tr = trackNames.map((n, i) => st.tr[i] || ["مسار " + n, "", ""]);
+    if (!st.tr || !st.tr.length) st.tr = trackNames.map((n) => ["مسار " + n, "", ""]);
     return st;
   }
   const sumCol = (rows, i) => rows.reduce((p, r) => p + nz(r[i]), 0);

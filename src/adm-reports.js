@@ -182,12 +182,12 @@
     const dist = (k, title) => `<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>${title}</th><th>العدد</th><th>النسبة</th></tr></thead><tbody>${st[k].map((r, i) => `<tr><td class="ar-n">${esc(r[0])}</td><td>${num(k, i, 1, r[1])}</td><td class="ar-n">${S.pc(S.nz(r[1]), c[k].total)}</td></tr>`).join("")}</tbody></table></div>`;
     const txa = (k, lb) => `<label class="field ar-f"><span>${lb} <small class="cc-note">(اتركه فارغاً لتُكتب الفقرة تلقائياً من الأرقام)</small></span><textarea rows="3" data-ar-st="txt|${k}" placeholder="${esc(tx[k])}">${esc((st.txt || {})[k] || "")}</textarea></label>`;
     return `<fieldset class="ar-sec ar-stat"><legend>التقرير الإحصائي (يُلحق بالتقرير الشهري)</legend>
-      <p class="cc-note">أدخل الأرقام فقط؛ تُحسب الإجماليات والنسب والرسوم البيانية والفقرات تلقائياً وتظهر في المعاينة وملف Word. المرحلة والمخطط والمسارات الخمسة من الإعدادات الثابتة.</p>
+      <p class="cc-note">الأرقام تُجلب من صفحة «إحصائيات المسارات» في المركز لشهر التقرير (أو الفترة أدناه) عند الضغط على «توليد بـ Claude» أو «اجلب الأرقام»، ويمكنك تعديلها بيدك. تُحسب الإجماليات والنسب والرسوم البيانية والفقرات تلقائياً وتظهر في المعاينة وملف Word. المرحلة والمخطط والمسارات الخمسة من الإعدادات الثابتة.</p>
       <div class="grid-fields"><label class="field"><span>من تاريخ</span><input type="date" data-ar-st="from"  value="${esc(st.from)}"></label><label class="field"><span>إلى تاريخ</span><input type="date" data-ar-st="to" value="${esc(st.to)}"></label><label class="field"><span>العدد المخطط للمرحلة</span><input data-ar-st="plan" inputmode="numeric" value="${esc(st.plan)}"></label><label class="field"><span>المرحلة</span><input data-ar-st="phase" value="${esc(st.phase)}"></label></div>
       <div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>المسار التدريبي</th><th>ذكور</th><th>إناث</th><th>الإجمالي</th></tr></thead><tbody>${st.tr.map((r, i) => `<tr><td><input data-ar-st="trn|${i}|0" value="${esc(r[0])}"></td><td>${num("tr", i, 1, r[1])}</td><td>${num("tr", i, 2, r[2])}</td><td class="ar-n">${c.tr[i].t}</td></tr>`).join("")}<tr><td class="ar-n">الإجمالي</td><td class="ar-n">${c.M}</td><td class="ar-n">${c.F}</td><td class="ar-n">${c.T}</td></tr></tbody></table></div>
       ${dist("health", "الوضع الصحي")}${dist("marital", "الحالة الاجتماعية")}${dist("income", "مستوى الدخل")}
       <div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>المنطقة</th><th>العدد</th><th>النسبة</th><th></th></tr></thead><tbody>${st.region.map((r, i) => `<tr><td><input data-ar-st="reg|${i}|0" value="${esc(r[0])}"></td><td>${num("region", i, 1, r[1])}</td><td class="ar-n">${S.pc(S.nz(r[1]), c.region.total)}</td><td><button type="button" class="conv-link" data-ar-act="st-del" data-r="${i}" title="احذف الصف">✕</button></td></tr>`).join("")}</tbody></table></div>
-      <button type="button" class="btn secondary small" data-ar-act="st-add">+ منطقة</button>
+      <button type="button" class="btn secondary small" data-ar-act="st-add">+ منطقة</button> <button type="button" class="btn secondary small" data-ar-act="st-fetch" title="يقرأ من صفحة إحصائيات المسارات في المركز لفترة «من/إلى» (أو لشهر التقرير) ويملأ الأرقام">📥 اجلب الأرقام من المركز</button>
       ${txa("intro1", "المقدمة")}${txa("intro2", "الفقرة الثانية من المقدمة")}${txa("note1", "تعليق «أولاً»")}${txa("note2", "تعليق «ثانياً»")}</fieldset>`;
   }
   /* ===== المعاينة بتصميم النموذج نفسه (ألوانه وجداوله وترتيبه) على صفحات الترويسة ===== */
@@ -471,6 +471,7 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
         else d.tables[s.tbl.id] = src.map((r) => (s.tbl.num ? [""] : []).concat((r || []).map(String)).concat(Array(s.tbl.heads.length).fill("")).slice(0, s.tbl.heads.length));
         nt++;
       });
+    if (t.stat && j.stat && typeof j.stat === "object") { ensureStat(); ["intro1", "intro2", "note1", "note2"].forEach((k) => { const v = String(j.stat[k] || "").trim(); if (v) { d.stat.txt[k] = v; nf++; } }); }
     syncBeneficiaries();
     return { nf, nt };
   }
@@ -513,17 +514,41 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
     } catch (e) { bridgeOk = false; bridgeWhy = e && e.name === "TimeoutError" ? "timeout" : "blocked"; }
     paintBridge(); return bridgeOk;
   }
+  /* ===== التقرير الإحصائي الشهري: أرقامه تُجلب من صفحة إحصائيات المسارات في المركز (بضغطتك على «توليد بـ Claude» أو «اجلب الأرقام») ===== */
+  function statRange() {
+    const m = /(\d{1,2})\s*\/\s*(\d{4})/.exec(String((d.head || {}).month || "")), st = d.stat || {};
+    if (!m) return [st.from || "", st.to || ""];
+    const y = +m[2], mo = +m[1], pad = (n) => String(n).padStart(2, "0"), mk = y + "-" + pad(mo), last = new Date(y, mo, 0).getDate();
+    return st.from && st.to && st.from.slice(0, 7) === mk && st.to.slice(0, 7) === mk ? [st.from, st.to] : [mk + "-01", mk + "-" + pad(last)];
+  }
+  async function fetchStat(quiet) {
+    const cc = App.centerCmd; if (!cc || !cc.autoGather || !cc.trackStatRange) throw new Error("جلب المركز غير متاح في هذه النسخة.");
+    ensureStat(); const [f, t2] = statRange();
+    aiStatus("يُقرأ من نظام المركز: إحصائيات المسارات من " + f + " إلى " + t2 + "…");
+    await cc.autoGather("trackstat", { from: f, to: t2 });
+    const r = cc.trackStatRange(f, t2); if (!r) throw new Error("لم تصل أرقام إحصائيات المسارات للفترة " + f + " إلى " + t2 + ".");
+    const st = d.stat; st.from = f; st.to = t2; st.tr = r.tr; st.health = r.health; st.marital = r.marital; st.income = r.income; st.region = r.region; st.txt = {}; st.fetchedAt = Date.now();
+    saveNow(); const fs0 = document.querySelector(".ar-stat"); if (fs0) fs0.outerHTML = statForm(); renderPreview();
+    if (!quiet) aiStatus("جُلبت أرقام التقرير الإحصائي من المركز للفترة " + f + " إلى " + t2 + " (" + App.admStat.calc(st).T + " حاضراً).");
+    return r;
+  }
+  const statPrompt = () => {
+    ensureStat(); const S = App.admStat, st = d.stat, c = S.calc(st), auto = S.text(Object.assign({}, st, { txt: {} }), c, HDR().project);
+    const nums = { الفترة: S.periodLine(st, c), المخطط: st.plan, المرحلة: st.phase, المسارات: c.tr.map((r) => ({ المسار: r.name, ذكور: r.m, إناث: r.f, الإجمالي: r.t })), الإجمالي: { ذكور: c.M, إناث: c.F, الكل: c.T }, الصحي: c.health.rows.map((r) => [r.name, r.n, r.pct]), الاجتماعي: c.marital.rows.map((r) => [r.name, r.n, r.pct]), الدخل: c.income.rows.map((r) => [r.name, r.n, r.pct]), المناطق: c.region.rows.map((r) => [r.name, r.n, r.pct]) };
+    return "\n\nالتقرير الإحصائي الملحق بالتقرير الشهري: أرقامه التالية جُلبت من نظام المركز (إحصائيات المسارات) ولا تُغيَّر: " + JSON.stringify(nums) + "\nأضف إلى JSON مفتاح \"stat\" بأربعة نصوص بالفصحى الإدارية الرسمية، من الأرقام أعلاه فقط دون اختلاق أرقام أو مقارنات بمراحل أخرى: {\"intro1\": \"مقدمة تعرّف بالتقرير وفترته وأهدافه\", \"intro2\": \"إجمالي الحاضرين مقارنة بالمخطط وتوزيعهم على المسارات\", \"note1\": \"تعليق على أعداد الحضور حسب المسار (الأعلى والأدنى والفارق)\", \"note2\": \"تعليق على التوزيع حسب الجنس بالأرقام والنسب\"}. مسودة مبنية على الأرقام يمكنك تحسين صياغتها وإثراؤها بتحليل موجز دون أرقام جديدة: " + JSON.stringify(auto);
+  };
   async function aiViaBridge(skipConfirm) {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
     const t = tpl(), base = baseOf(t);
-    if (!notes && !base) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
+    if (!notes && !base && !t.stat) { aiStatus("اكتب ملاحظاتك المختصرة أولاً.", true); return; }
     const lines = itemsTbl(t) ? itemLines(notes) : [];
     if (!skipConfirm && anyField(d.fields) && !window.confirm("ستُستبدل نصوص الحقول والجداول الحالية بما يكتبه Claude. متابعة؟")) return;
     if (!(await bridgePing())) { aiStatus(bridgeHelp(), true); return; }
     aiCtl = new AbortController(); setBusy(true);
+    if (t.stat) { try { await fetchStat(true); } catch (e) { aiStatus("تعذّر جلب أرقام التقرير الإحصائي من المركز: " + (e.message || e), true); aiCtl = null; setBusy(false); return; } }
     const t0 = Date.now(), tick = setInterval(() => aiStatus("Claude يكتب… " + Math.round((Date.now() - t0) / 1000) + " ث"), 1000); aiStatus("أُرسل الطلب إلى Claude…");
     try {
-      const prompt = SYS + "\n\n" + buildRequest(t, notes, lines, base) + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
+      const prompt = SYS + "\n\n" + buildRequest(t, notes, lines, base) + (t.stat ? statPrompt() : "") + "\n\nأعد JSON فقط داخل كتلة كود واحدة بلا أي شرح قبلها أو بعدها.";
       const r = await fetch(BRIDGE + "/ask", { method: "POST", headers: { "Content-Type": "application/json" }, targetAddressSpace: "loopback", body: JSON.stringify({ prompt }), signal: aiCtl.signal });
       const j = await r.json(); if (!j.ok) throw new Error(j.error || "تعذّر الطلب");
       const { nf, nt } = applyJson(jsonOf(j.text), t, lines, base);
@@ -1159,7 +1184,7 @@ ${notes}`,
       archiveNow(); saveNow(); load(e.target.value); try { localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
       renderForm(); renderPreview();
     });
-    host.addEventListener("click", (e) => {
+    host.addEventListener("click", async (e) => {
       const cell = e.target.closest(".ar-grid td"); if (cell && e.target.tagName === "TD") { const inp = cell.querySelector("input"); if (inp) { inp.focus(); return; } }   // النقر على أي موضع في الخلية يفتحها للكتابة
       const b = e.target.closest("button"); if (!b) return;
       const a = b.dataset.arAct || b.id;
@@ -1169,6 +1194,7 @@ ${notes}`,
       if (a === "ai-one") return aiOne(b.dataset.k);
       if (a === "ai-stop") { if (aiCtl) aiCtl.abort(); return; }
       if (a === "ai-settings") { if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return; }
+      if (a === "st-fetch") { setBusy(true); try { await fetchStat(); } catch (e) { aiStatus("تعذّر الجلب: " + (e.message || e), true); } finally { setBusy(false); } return; }
       if (a === "st-add") { ensureStat(); d.stat.region.push(["", ""]); saveNow(); renderForm(); return renderPreview(); }
       if (a === "st-del") { ensureStat(); if (d.stat.region.length > 1) d.stat.region.splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
       if (a === "row-add") { const s = tpl().sec.find((x) => x.tbl && x.tbl.id === b.dataset.t); d.tables[b.dataset.t].push(s.tbl.heads.map(() => "")); saveNow(); renderForm(); return renderPreview(); }

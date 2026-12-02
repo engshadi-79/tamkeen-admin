@@ -5702,6 +5702,7 @@
     /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
     /* صفحة «إحصائيات المسارات» (/admin/reports/track-attendance-statistics) بتاريخ يوم واحد: الحاضرون لكل مسار كما يحسبهم المركز نفسه (المرجع) */
     impactday: (p) => runTrackAtt(p.from),
+    trackstat: (p) => runTrackAtt(p.from, p.to),
     prepledge: () => { const c0 = state.mis, keep = { kind: c0.kind, picks: c0.picks, tracks: c0.tracks, status: c0.status }; c0.kind = "pick"; c0.picks = ["pre", "pledge"]; c0.tracks = []; c0.status = "active"; return runMissing().finally(() => Object.assign(c0, keep)); },
   };
   /* عدد الحاضرين لكل مسار من جدول «نتائج التقرير» في صفحة إحصائيات المسارات (بلا أسماء).
@@ -5720,21 +5721,39 @@
     return tracks.length ? { date, tracks, total: tracks.reduce((p, x) => p + x.n, 0), at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 } : null;
   }
   /* قراءة صفحة إحصائيات المسارات بتاريخ يوم واحد؛ تتحقق أن الصفحة طبّقت التاريخ المطلوب قبل اعتماد أرقامها */
-  async function runTrackAtt(date) {
+  async function runTrackAtt(date, dateTo) {
+    const to = dateTo || date, per0 = date === to ? date : date + " إلى " + to;
     const v = String((App.centerAgent && App.centerAgent.isReady() && App.centerAgent.version()) || ""), n = v.split(".").map(Number);
     if (!(n.length >= 3 && (n[0] > 1 || (n[0] === 1 && (n[1] > 6 || (n[1] === 6 && (n[2] || 0) >= 2)))))) { state.resultError = "حدّث إضافة «وكيل تمكين» إلى الإصدار 1.6.2 لقراءة إحصائيات المسارات" + (v ? " (إصدارك " + v + ")." : "."); return; }
     state.busy = true; state.resultError = ""; state.progress = ""; render(); refreshStatus();
     try {
       requireAgent12();
-      const rs = await runCommands([{ type: "page", source: "trackatt", label: "إحصائيات المسارات — " + date, params: { date_from: date, date_to: date } }]);
+      const rs = await runCommands([{ type: "page", source: "trackatt", label: "إحصائيات المسارات — " + per0, params: { date_from: date, date_to: to } }]);
       const r0 = rs[0]; if (!r0 || r0.type !== "page") throw new Error("لم تصل صفحة إحصائيات المسارات من الإضافة.");
       const per = (r0.stats || []).map((x) => String(x.label || "")).find((x) => /مدة الفترة/.test(x)), dd = per ? per.match(/(\d{4}-\d{2}-\d{2})\D+(\d{4}-\d{2}-\d{2})/) : null;
-      if (dd && (dd[1] !== date || dd[2] !== date)) throw new Error("صفحة إحصائيات المسارات لم تطبّق تاريخ " + date + " (عرضت " + dd[1] + " إلى " + dd[2] + ")؛ لم تُعتمد أرقامها.");
-      state.trackAtt = { day: date + "|" + date, at: new Date(), tables: r0.tables || [], stats: r0.stats || [] };
+      if (dd && (dd[1] !== date || dd[2] !== to)) throw new Error("صفحة إحصائيات المسارات لم تطبّق الفترة " + per0 + " (عرضت " + dd[1] + " إلى " + dd[2] + ")؛ لم تُعتمد أرقامها.");
+      state.trackAtt = { day: date + "|" + to, at: new Date(), tables: r0.tables || [], stats: r0.stats || [] };
     } catch (err) { state.resultError = err.message || String(err); }
     finally { state.busy = false; render(); refreshStatus(); }
   }
   const impactDay = (date) => impactFromOut(state.trackAtt, date);
+  /* أرقام التقرير الإحصائي الشهري من صفحة إحصائيات المسارات لفترة (من/إلى): الحضور حسب الجنس لكل مسار، ثم الوضع الصحي والحالة الاجتماعية والدخل والمنطقة (بلا أسماء).
+     رأس الجدول مزدوج: المجموعات (عدد الحضور 2، المجموع، الوضع الصحي 2، الحالة 4، الدخل 4، العنوان 2) ثم عناوينها الفرعية الأربعة عشر؛ والخلايا: م، المسار، ثم القيم بالترتيب نفسه (المجموع بعد الجنس) */
+  function trackStatRange(from, to) {
+    const o = state.trackAtt; if (!o || o.day !== from + "|" + to) return null;
+    const tb = (o.tables || []).find((t) => (t.heads || []).includes("المسار") && (t.heads || []).some((h) => /^المجموع/.test(h))); if (!tb) return null;
+    const ai = tb.heads.indexOf("العنوان"), subs = ai >= 0 ? tb.heads.slice(ai + 1) : tb.heads.slice(-14);
+    if (subs.length !== 14) throw new Error("تغيّر شكل جدول إحصائيات المسارات (أعمدته الفرعية " + subs.length + " لا 14)؛ لم تُعتمد أرقامه.");
+    const ti = tb.heads.indexOf("المسار"), num = (v) => { const x = Number(String(v == null ? "" : v).replace(/[٠-٩]/g, (d0) => "٠١٢٣٤٥٦٧٨٩".indexOf(d0)).replace(/[^\d.]/g, "")); return isNaN(x) ? 0 : x; };
+    const rows = (tb.rows || []).map((r) => r.cells || []).filter((c) => c.length >= ti + 16 && String(c[ti] || "").trim() && !/^المجموع/.test(String(c[ti]).trim()));
+    if (!rows.length) return null;
+    const val = (c, i) => num(c[ti + 1 + (i < 2 ? i : i + 1)]), sum = (i) => rows.reduce((p, c) => p + val(c, i), 0);
+    const grp = (a, b) => subs.slice(a, b).map((l, k) => [String(l).trim(), String(sum(a + k))]);
+    const INC = [[/معدوم/, "معدوم الدخل"], [/أقل/, "أقل من 500 شيكل"], [/حتى|500.*1000/, "من 500 حتى 1000 شيكل"], [/أكثر/, "أكثر من 1000 شيكل"]];
+    const inc = INC.map(([re, nm]) => { const k = subs.slice(8, 12).findIndex((l) => re.test(l)); return k < 0 ? null : [nm, String(sum(8 + k))]; }).filter(Boolean);
+    const reg = grp(12, 14).filter((x) => Number(x[1]) > 0);
+    return { tr: rows.map((c) => [String(c[ti]).trim(), String(val(c, 0)), String(val(c, 1))]), health: grp(2, 4), marital: grp(4, 8), income: inc.length === 4 ? inc : grp(8, 12), region: reg.length ? reg : grp(12, 14), at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 };
+  }
   /* طلبة مرحلة واحدة من المركز (الاسم، الهوية، الجوال، المسار، المجموعة): قراءة فقط بضغطة المستخدم، لصفحة «المستفيدون» */
   async function studentsForStage(stageT) {
     const g = STAGES.find((x) => x.t === stageT); if (!g) throw new Error("«" + stageT + "» ليست من مراحل نظام المركز (الأولى والثانية والثالثة).");
@@ -5799,7 +5818,7 @@
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
     return o ? attDaySummary(o, date, opts) : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
