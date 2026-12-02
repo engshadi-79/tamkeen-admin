@@ -744,6 +744,9 @@ ${notes}`,
     const t = tpl(), m = FROM_ARC[t.id]; if (!m) return;
     const dt = ($("ar-src-date") || {}).value || dateOf(t, d.head);
     const e = ARCH()[m.src + "|" + dt], cc = App.centerCmd;
+    // التأكيد قبل بدء الجلب وأنت أمام الشاشة (نافذة التأكيد تُلغى تلقائياً إن انتقلتَ إلى صفحة أخرى أثناء الجلب)
+    const hasNow = (d.tables.t1 || []).some((r, i) => i >= (d.fixedTop || 0) && r.some((c, ci) => ci && String(c || "").trim())) || anyField(d.fields);
+    if (hasNow && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات التي تُجلب الآن. متابعة؟")) return;
     prog = null; progSet(1, "يبدأ جلب بيانات " + dt + "…", 3, { ind: true });
     let att = null, brief = null; const notes = [];
     try {
@@ -780,10 +783,10 @@ ${notes}`,
         progEnd(false, "لم يكتمل الجلب", msg); aiStatus(msg, true); return;
       }
       progSet(4, "بناء جدول المسارات والأنشطة…", 88);
+      // تغيّر النموذج أو التقرير المفتوح أثناء الجلب (فتحتَ صفحة أخرى): لا نكتب في تقرير آخر
+      if (tpl().id !== t.id) { const msg = "انتهى الجلب لكن النموذج تغيّر أثناءه؛ عُد إلى «" + t.t + "» واضغط «خذ البيانات» مرة أخرى."; progEnd(false, "تغيّر النموذج أثناء الجلب", msg); aiStatus(msg, true); return; }
       ensureFixedRows();
       const out = m.fill(e ? e.d : null, att, dt, brief, imp);
-      const has = (d.tables.t1 || []).some((r, i) => i >= (d.fixedTop || 0) && r.some((c, ci) => ci && String(c || "").trim())) || anyField(d.fields);
-      if (has && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات المأخوذة. متابعة؟")) { progEnd(false, "أُلغي قبل التعبئة", ""); return; }
       progSet(5, "تعبئة التقرير…", 95);
       d.tables.t1 = out.t1; d.fixedTop = out.fixedTop; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
       saveNow();
