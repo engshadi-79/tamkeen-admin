@@ -678,13 +678,14 @@ ${notes}`,
         const trackNote = (tr) => [tr.absent || tr.excused ? "الغياب: " + tr.absent + (tr.excused ? "، بعذر: " + tr.excused : "") : "", tr.late ? "متأخر: " + tr.late + (att.lateAsPresent === false ? " (غير محسوب)" : " (محسوب حاضراً)") : "", tr.unmarked ? "بلا حالة: " + tr.unmarked : "", tr.dup ? "صفوف مكررة: " + tr.dup : ""].filter(Boolean).join("، ") || "0";
         // الحاضرون لكل مسار: من إحصائية المركز إن توفرت (هي المرجع)، وإلا من كشوف الحضور
         const impOf = (tr) => (imp ? imp.tracks.find((x) => nrm(x.track).includes(nrm(tr.track)) || nrm(tr.track).includes(nrm(x.track))) : null);
-        const presOf = (tr) => { const m = impOf(tr); return m ? m.n : tr.present; };
-        const trNote = (tr) => { const n = trackNote(tr), m = impOf(tr); return m && m.n !== tr.present ? (n === "0" ? "" : n + "، ") + "كشوف الحضور: " + tr.present : n; };
-        const totalPresent = att ? att.tracks.reduce((p, tr) => p + presOf(tr), 0) : 0;
+        const presOf = (tr) => { if (!imp) return null; const m = impOf(tr); return m ? m.n : tr.present; };   // بلا إحصائيات المركز لا رقم (لا نعود إلى كشوف الحضور بصمت)
+        const ps = (tr) => { const v = presOf(tr); return v == null ? "" : String(v); };
+        const trNote = (tr) => { const n = trackNote(tr), m = impOf(tr); if (!imp) return (n === "0" ? "" : n + "، ") + "الحاضرون لم يُجلبوا من إحصائيات المسارات"; return m && m.n !== tr.present ? (n === "0" ? "" : n + "، ") + "كشوف الحضور: " + tr.present : n; };
+        const totalPresent = att && imp ? att.tracks.reduce((p, tr) => p + presOf(tr), 0) : null;
         const usedTr = new Set(), matchTr = (name) => (att ? att.tracks.find((x) => !usedTr.has(x.track) && (nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track)))) : null);
         const trackRows = tn.map((name) => {
           const tr = matchTr(name); if (tr) usedTr.add(tr.track);
-          if (tr) return ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), String(presOf(tr)), trNote(tr)];
+          if (tr) return ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), ps(tr), trNote(tr)];
           const o = oldOf("تدريب مسار " + name, 0.8); return ["", "تدريب مسار " + name, "متدرب/ة", String(o[3] || ""), String(o[4] || ""), String(o[5] || "")];   // لا بيانات لهذا المسار اليوم: نُبقي ما كان
         });
         const have = trackRows.filter((r, i) => att && att.tracks.some((x) => r[1] === "تدريب مسار " + x.track)).length;
@@ -692,15 +693,15 @@ ${notes}`,
         const row6 = ["", FIX_TITLES.pre, "متدرب/ة", ts, brief ? String(brief.done) : String(o6[4] || ""), brief ? (brief.missing ? "المتبقي: " + brief.missing : "0") : String(o6[5] || "")];
         const row7 = ["", FIX_TITLES.sign, "متدرب/ة", ts, String(o7[4] || ""), String(o7[5] || "")];
         const row8 = ["", FIX_TITLES.run, "مسار", String(tn.length), att ? String(have) : String(o8[4] || ""), att ? (have === tn.length ? "0" : (tn.length - have) + " لم تُقرأ") : String(o8[5] || "")];
-        const extraTracks = att ? att.tracks.filter((x) => !usedTr.has(x.track)).map((tr) => ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), String(presOf(tr)), trNote(tr)]) : [];
+        const extraTracks = att ? att.tracks.filter((x) => !usedTr.has(x.track)).map((tr) => ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), ps(tr), trNote(tr)]) : [];
         const varRows = [];
         adm.forEach((r) => { const txt = String(r[1]).trim(); if (fixedTitles.some((f) => isDup(txt, f, 0.6)) || varRows.some((v) => isDup(v[1], txt))) return; varRows.push(["", txt, "", "", "", done(r) ? "" : (String(r[3] || "").trim() ? "الحالة: " + String(r[3]).trim() : "")]); });
         const t1 = trackRows.concat([row6, row7, row8], extraTracks, varRows);
         const doneLines = adm.filter(done).filter((r) => !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6))).map((r) => workLine(r[1], r[2]));
-        const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
+        const attTxt = att && totalPresent != null ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
         const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || adm.map((r) => String(r[4] || "").trim()).filter(Boolean).join("\n");
-        return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
+        return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, totalPresent == null ? "" : String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
           fields: { "2:أبرز الإنجازات": fmtLines([attTxt].concat(doneLines).filter(Boolean).join("\n")), "2:المعيقات والإجراء المتخذ": fmtLines(block), "2:مستهدفات اليوم التالي": fmtLines(next) },
           n: t1.length, nAdmin: varRows.length, nTracks: att ? att.tracks.length : 0, nDone: adm.filter(done).length };
       }
@@ -791,7 +792,7 @@ ${notes}`,
       d.tables.t1 = out.t1; d.fixedTop = out.fixedTop; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
       saveNow();
       const parts = [];
-      if (att) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + (imp ? " (الحاضرون من إحصائية المركز: " + imp.total + ")" : "") + " (" + (out.t2 ? out.t2[0][2] : att.present) + " من " + String(HDR().targetPeople) + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + (att.late ? "؛ " + att.late + " متأخر " + (att.lateAsPresent === false ? "غير محسوبين" : "محسوبون حاضرين") : "") + ")");
+      if (att) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + (imp ? " (الحاضرون من إحصائية المركز: " + imp.total + ")" : "") + " (" + (out.t2 && out.t2[0][2] ? out.t2[0][2] : "لم تُجلب") + " من " + String(HDR().targetPeople) + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + (att.late ? "؛ " + att.late + " متأخر " + (att.lateAsPresent === false ? "غير محسوبين" : "محسوبون حاضرين") : "") + ")");
       if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + String(HDR().targetPeople) + " (المتبقي " + brief.missing + ")");
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
