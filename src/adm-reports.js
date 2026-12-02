@@ -144,7 +144,7 @@
     const t = tpl(), h = d.head, N = [], el = (html) => { const w = document.createElement("div"); w.innerHTML = html.trim(); return w.firstElementChild; };
     N.push(el(`<div class="arf-title">${esc(t.t)}</div>`), el(`<div class="arf-code">${esc(t.code)}</div>`), el(`<div class="arf-per">الدورية: ${esc(t.per.split(" — ")[0])} | ${esc(t.purpose)}</div>`));
     const hv = t.head.map(([lb, k]) => [lb, h[k] || ""]);
-    N.push(el(`<table class="arf-t arf-head"><colgroup><col style="width:21.4%"><col style="width:28.6%"><col style="width:21.4%"><col style="width:28.6%"></colgroup><tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td>${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
+    N.push(el(`<table class="arf-t arf-head"><colgroup><col style="width:21.4%"><col style="width:28.6%"><col style="width:21.4%"><col style="width:28.6%"></colgroup><tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td${i === 0 ? "" : ' class="arf-c"'}>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td class="arf-c">${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
     t.sec.forEach((s, si) => {
       N.push(el(`<div class="arf-sec">${esc(s.t)}</div>`));
       if (s.f) N.push(el(`<table class="arf-t arf-fields"><colgroup><col style="width:33%"><col style="width:67%"></colgroup><tbody>${s.f.map((lb) => `<tr><th>${esc(lb)}</th><td>${cell(fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || ""))}</td></tr>`).join("")}</tbody></table>`));
@@ -259,7 +259,7 @@
         return;
       }
       // جداول (عنوان | قيمة): الترويسة والحقول النصية
-      trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k)); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
+      trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k), false, k !== norm("المشروع / الإدارة")); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
     });
     zip.file("word/document.xml", new XMLSerializer().serializeToString(xml));
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
