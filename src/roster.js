@@ -167,6 +167,7 @@
   }
 
   function applyImport() {
+    if (roOnly()) return;
     if (!pending) return;
     const m = meta();
     if (!rows().length) {
@@ -221,7 +222,7 @@
   const closeImport = () => { $("ros-import-modal").classList.remove("open"); $("ros-import-apply").disabled = true; };
 
   /* ===== التصفية ===== */
-  const filter = { q: "", col: {}, only: "" };
+  const filter = { q: "", col: {}, only: "", stage: "", track: "" };
 
   /* ترتيب العرض فقط (لا يمسّ ترتيب البيانات المحفوظة)، ويتذكّره كل جهاز */
   const SORT_KEY = "tamkeen-admin:ros-sort";
@@ -246,13 +247,50 @@
     return list.slice().sort((a, b) => (second ? cmp(val(a, second), val(b, second)) : 0) || cmp(val(a, name), val(b, name)));
   }
 
+  /* من يكتب في هذه الصفحة: المستخدم rasha (رشا بركة) ومديرو النظام؛ وغيرهم يرون البيانات حيّة بلا تعديل */
+  const canEdit = () => {
+    const u = App.cloud && App.cloud.ready && App.cloud.ready() && App.cloud.user && App.cloud.user();
+    if (!u) return true;   // بلا حساب (محلي): لا قيد
+    return !!u.admin || String(u.username || "").toLowerCase() === "rasha" || String(u.name || "").trim() === "رشا بركة";
+  };
+  const roOnly = () => { if (canEdit()) return false; ui.toast("هذه الصفحة للعرض فقط: التعديل لرشا ولمدير النظام"); return true; };
+  const STAGE_KEY = "المرحلة", STAGES_DEF = ["المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة"];
+  const stagesOf = () => { const m = meta(); return Array.isArray(m.stages) && m.stages.length ? m.stages : STAGES_DEF; };
+  const trackCol = () => colBy(/مسار/);
+  /* عمود «المرحلة»: يُضاف بعد المسار (تضيفه رشا أو المدير مرة واحدة ويصل للجميع بالمزامنة) */
+  function ensureStageCol() {
+    const m = meta(), have = m.columns.find((c) => c.key === STAGE_KEY);
+    if (have) { if (have.type !== "stage" && canEdit()) { have.type = "stage"; store.save(); } return; }
+    if (!canEdit() || !rows().length) return;
+    const ti = m.columns.findIndex((c) => /مسار/.test(normLabel(c.label)));
+    m.columns.splice(ti >= 0 ? ti + 1 : m.columns.length, 0, { key: STAGE_KEY, label: "المرحلة", type: "stage" });
+    rows().forEach((r) => { if (r.values[STAGE_KEY] === undefined) r.values[STAGE_KEY] = ""; });
+    store.save();
+  }
+  function stageFilterHtml() {
+    const tc = trackCol(), tracks = tc ? [...new Set(rows().map((r) => String(r.values[tc.key] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar")) : [];
+    const stages = [...new Set(stagesOf().concat(rows().map((r) => String(r.values[STAGE_KEY] || "").trim()).filter(Boolean)))];
+    const ed = canEdit();
+    return `<select id="ros-stage" title="عرض طلبة مرحلة واحدة فقط"><option value="">المرحلة: الكل</option>${stages.map((x) => `<option ${filter.stage === x ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__none" ${filter.stage === "__none" ? "selected" : ""}>بلا مرحلة</option></select>
+      <select id="ros-track" title="المسار">${"<option value=\"\">المسار: الكل</option>" + tracks.map((x) => `<option ${filter.track === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      ${ed ? `<select id="ros-bulk-stage" title="يعيّن المرحلة لكل السجلات المعروضة الآن (صفِّ بالمسار أولاً)"><option value="">عيّن مرحلة للمعروض…</option>${stages.map((x) => `<option>${esc(x)}</option>`).join("")}</select><button class="btn secondary" type="button" id="ros-add-stage">+ مرحلة</button>` : ""}`;
+  }
+  function lockUI() {
+    const ed = canEdit();
+    ["ros-add", "ros-add-col", "ros-cols", "ros-clear"].forEach((id) => { const b = $(id); if (b) b.hidden = !ed; });
+    document.querySelectorAll("#view-roster [data-ros-import]").forEach((b) => { b.hidden = !ed; });
+    document.querySelectorAll("#ros-body input, #ros-body select").forEach((el) => { el.disabled = !ed; });
+    document.querySelectorAll("#ros-body [data-del]").forEach((b) => { b.hidden = !ed; });
+    ["ros-intro", "ros-closing"].forEach((id) => { const e = $(id); if (e) e.disabled = !ed; });
+    const sub = $("ros-sub"); if (sub && !ed && sub.textContent.indexOf("عرض فقط") < 0) sub.textContent += " · عرض فقط (التعديل لرشا ومدير النظام)";
+  }
   function checkColumns() { return meta().columns.filter((c) => c.type === "select"); }
   function facetColumns() {
     // أعمدة نصية قليلة القيم تصلح للتصفية (المسار، المجموعة…)
     return meta().columns.filter((c) => {
       if (c.type === "select") return false;
       const vals = new Set(rows().map((r) => String(r.values[c.key] || "").trim()).filter(Boolean));
-      return vals.size > 1 && vals.size <= 30;
+      return c.type !== "stage" && c !== trackCol() && vals.size > 1 && vals.size <= 30;   // المرحلة والمسار لهما مرشّحان خاصان
     });
   }
 
@@ -268,6 +306,8 @@
           if (cellValue(r.values[key], col) !== val) return false;
         } else if (String(r.values[key] || "") !== val) return false;
       }
+      if (filter.stage) { const v = String(r.values[STAGE_KEY] || "").trim(); if (filter.stage === "__none" ? v !== "" : v !== filter.stage) return false; }
+      if (filter.track) { const tc = trackCol(); if (tc && String(r.values[tc.key] || "").trim() !== filter.track) return false; }
       if (filter.only === "new" && !r.isNew) return false;
       if (filter.only === "incomplete" && checkColumns().every((c) => isDone(r, c))) return false;
       return true;
@@ -319,9 +359,11 @@
   }
 
   /* ===== العرض ===== */
-  function render() {
+  function render() { renderInner(); lockUI(); }
+  function renderInner() {
     recoverColumns();
     migrate();
+    ensureStageCol();
     const m = meta();
     const has = rows().length > 0;
     $("ros-empty").hidden = has;
@@ -338,6 +380,7 @@
     const facets = facetColumns();
     $("ros-filters").innerHTML = `
       <div class="reg-search-box"><input type="text" id="ros-search" placeholder="بحث بالاسم أو الهوية أو الجوال" value="${esc(filter.q)}"></div>
+      ${stageFilterHtml()}
       ${facets.map((c) => {
         const vals = [...new Set(rows().map((r) => String(r.values[c.key] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
         return `<select data-facet="${esc(c.key)}"><option value="">${esc(c.label)}: الكل</option>${vals.map((v) => `<option ${filter.col[c.key] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
@@ -390,6 +433,7 @@
     $("ros-body").innerHTML = list.length ? list.map((r, i) => `<tr data-id="${r.id}" class="${r.isNew ? "ros-new" : ""}">
         <td class="nowrap">${ui.fmt(i + 1)}</td>
         ${m.columns.map((c) => {
+          if (c.type === "stage") { const v = String(r.values[c.key] || ""); return `<td><select data-k="${esc(c.key)}" class="ros-sel">${[...new Set(["", ...stagesOf(), v])].map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`; }
           if (c.type !== "select") return `<td><input type="text" data-k="${esc(c.key)}" value="${esc(r.values[c.key] || "")}"></td>`;
           const v = cellValue(r.values[c.key], c);
           // خياران فقط (تم / لم يتم): مربع تعليم كما في Excel. أكثر من خيارين: قائمة منسدلة
@@ -426,6 +470,7 @@
   }
 
   function onColumnsClick(e) {
+    if (roOnly()) return;
     const li = e.target.closest("li[data-key]");
     if (!li) return;
     const m = meta();
@@ -448,6 +493,7 @@
   }
 
   function onColumnsEdit(e) {
+    if (roOnly()) return;
     const li = e.target.closest("li[data-key]");
     if (!li) return;
     const col = meta().columns.find((c) => c.key === li.dataset.key);
@@ -502,6 +548,7 @@
   }
 
   function addNote() {
+    if (roOnly()) return;
     const rec = rows().find((r) => r.id === notesId);
     const text = $("ros-note-text").value.trim();
     if (!rec || !text) { $("ros-note-text").focus(); return; }
@@ -516,6 +563,7 @@
 
   /* ===== الإضافة اليدوية ===== */
   function addRecord() {
+    if (roOnly()) return;
     const m = meta();
     const rec = { id: store.uid(), values: {}, addedAt: new Date().toISOString(), source: "إضافة يدوية", isNew: true };
     m.columns.forEach((c) => { rec.values[c.key] = c.type === "select" ? (c.options || []).find((o) => o !== (c.doneValue || DONE)) || "" : ""; });
@@ -532,6 +580,7 @@
   }
 
   function addColumn() {
+    if (roOnly()) return;
     const label = prompt("اسم العمود الجديد (مثال: تعهد استلام الأدوات)");
     if (!label || !label.trim()) return;
     const isSelect = confirm("هل هذا العمود قائمة اختيار (تم / لم يتم)؟\nموافق = قائمة اختيار، إلغاء = حقل كتابة");
@@ -559,7 +608,7 @@
       rec.values[key] = e.target.checked ? (col.doneValue || DONE) : otherValue(col);
     } else {
       rec.values[key] = e.target.value;
-      if (e.target.tagName === "SELECT") e.target.className = `ros-sel ${e.target.value === (col.doneValue || DONE) ? "done" : e.target.value ? "not" : ""}`;
+      if (e.target.tagName === "SELECT" && col.type !== "stage") e.target.className = `ros-sel ${e.target.value === (col.doneValue || DONE) ? "done" : e.target.value ? "not" : ""}`;
     }
     rec.updatedAt = new Date().toISOString();
     // وقت تعديل هذه الخانة وحدها: الخادم يدمج الخانات فلا تمسح نسخةُ جهاز آخر ما عُدّل هنا
@@ -670,6 +719,7 @@
       const tr0 = e.target.closest("tr[data-id]");
       if (e.target.closest("[data-notes]")) { openNotes(rows().find((r) => r.id === tr0.dataset.id)); return; }
       if (!e.target.closest("[data-del]")) return;
+      if (roOnly()) return;
       const tr = e.target.closest("tr[data-id]");
       const rec = rows().find((r) => r.id === tr.dataset.id);
       const m = meta();
@@ -691,9 +741,27 @@
         try { box.setSelectionRange(at, at); } catch (err) { /* بعض المتصفحات تمنعه على أنواع أخرى */ }
       }
     });
+    $("ros-filters").addEventListener("click", (e) => {
+      if (e.target.id !== "ros-add-stage") return;
+      if (roOnly()) return;
+      const n = (prompt("اسم المرحلة الجديدة (مثال: المرحلة الرابعة)") || "").trim(); if (!n) return;
+      const cur = stagesOf().slice(); if (!cur.includes(n)) { cur.push(n); meta().stages = cur; store.save(); }
+      render();
+    });
     $("ros-filters").addEventListener("change", (e) => {
       if (e.target.dataset.facet) filter.col[e.target.dataset.facet] = e.target.value;
       if (e.target.id === "ros-only") filter.only = e.target.value;
+      if (e.target.id === "ros-stage") filter.stage = e.target.value;
+      if (e.target.id === "ros-track") filter.track = e.target.value;
+      if (e.target.id === "ros-bulk-stage" && e.target.value) {   // تعيين مرحلة لكل المعروض
+        if (roOnly()) { e.target.value = ""; return; }
+        const list = filtered(), st = e.target.value;
+        if (list.length && confirm("تعيين «" + st + "» لـ " + ui.fmt(list.length) + " سجلاً معروضاً الآن؟")) {
+          list.forEach((r) => { r.values[STAGE_KEY] = st; });
+          const cur = stagesOf(); if (!cur.includes(st)) meta().stages = cur.concat(st);
+          store.save(); ui.toast("عُيّنت " + st + " لـ " + ui.fmt(list.length) + " سجلاً");
+        }
+      }
       if (e.target.id === "ros-sort") {
         sortMode = e.target.value;
         try { localStorage.setItem(SORT_KEY, sortMode); } catch (err) { /* تخزين غير متاح */ }
@@ -737,6 +805,7 @@
     $("ros-report").addEventListener("click", () => App.docRender.print(reportBlocks(), `تقرير ${meta().name || "المستفيدين"} - ${ui.todayISO()}`, false));
     $("ros-report-word").addEventListener("click", () => App.docRender.exportWord(reportBlocks(), `تقرير ${meta().name || "المستفيدين"} - ${ui.todayISO()}`));
     $("ros-clear").addEventListener("click", () => {
+      if (roOnly()) return;
       if (!confirm("حذف القائمة كاملة من الأداة؟ لا يمكن التراجع، وتُحذف عند بقية المستخدمين أيضاً.")) return;
       if (App.shared) App.shared.allowWipe("roster");
       store.get().roster = [];
@@ -746,5 +815,5 @@
     });
   }
 
-  App.roster = { init, render };
+  App.roster = { init, render, _canEdit: canEdit, _stageCol: STAGE_KEY };
 })(window.App = window.App || {});

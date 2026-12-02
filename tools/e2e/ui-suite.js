@@ -2056,6 +2056,29 @@ async function suite() {
         window.confirm = () => true; document.querySelector('#ar-arc-list [data-ar-act="arc-del"][data-k="' + k1 + '"]').click(); await wait(100);
         ok("حذف تقرير من الأرشيف", !AR._archive()[k1], "del");
         try { delete App.store.get().admArchive; } catch (e) { /* */ } }
+      { const sd = App.store.get(), oldRows = sd.roster, oldMeta = sd.rosterMeta, oldCloud = App.cloud, oc2 = window.confirm; window.confirm = () => true;
+        const R = (n, t, g, st) => ({ id: "t" + n, values: { "اسم_الطالب": "طالب " + n, "المسار_الحالي": t, "المجموعة_الحالية": g, "المرحلة": st }, notes: [] });
+        sd.rosterMeta = { columns: [{ key: "اسم_الطالب", label: "اسم الطالب", type: "text" }, { key: "المسار_الحالي", label: "المسار الحالي", type: "text" }, { key: "المجموعة_الحالية", label: "المجموعة الحالية", type: "text" }], keyColumn: "اسم_الطالب", name: "", importedAt: "", lastImport: null };
+        sd.roster = [R(1, "مسار أ", "G1", "المرحلة الأولى"), R(2, "مسار ب", "G1", "المرحلة الأولى"), R(3, "مسار أ", "G2", "المرحلة الثانية"), R(4, "مسار أ", "G2", "")];
+        const body = () => document.querySelectorAll("#ros-body tr[data-id]").length, pick = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); };
+        App.roster.render();
+        const hasCols = !!document.getElementById("ros-stage") && !!document.getElementById("ros-track") && sd.rosterMeta.columns.some((c) => c.key === "المرحلة" && c.type === "stage");
+        pick("ros-stage", "المرحلة الأولى"); const s1 = body();
+        pick("ros-track", "مسار أ"); const s2 = body();
+        pick("ros-stage", ""); const s3 = body();
+        pick("ros-stage", "__none"); pick("ros-track", ""); const s4 = body();
+        pick("ros-bulk-stage", "المرحلة الثالثة"); const done = sd.roster.find((r) => r.id === "t4").values["المرحلة"] === "المرحلة الثالثة";
+        ok("المستفيدون: مرشّحان للمرحلة والمسار يعرضان طلبة المرحلة المختارة فقط، وعمود «المرحلة» يُضاف، وتعيين مرحلة للمعروض", hasCols && s1 === 2 && s2 === 1 && s3 === 3 && s4 === 1 && done, [hasCols, s1, s2, s3, s4, done].join());
+        pick("ros-stage", ""); pick("ros-track", "");
+        App.cloud = { ready: () => true, user: () => ({ username: "yazen", name: "يزن", admin: false }), onAuth() {}, people: async () => [] };
+        App.roster.render();
+        const roOk = !App.roster._canEdit() && document.getElementById("ros-add").hidden && [...document.querySelectorAll("#ros-body input, #ros-body select")].every((x) => x.disabled);
+        App.cloud = { ready: () => true, user: () => ({ username: "rasha", name: "رشا بركة", admin: false }), onAuth() {}, people: async () => [] }; App.roster.render();
+        const rashaOk = App.roster._canEdit() && !document.getElementById("ros-add").hidden && [...document.querySelectorAll("#ros-body input, #ros-body select")].every((x) => !x.disabled);
+        App.cloud = { ready: () => true, user: () => ({ username: "yousef", name: "الدكتور يوسف", admin: true }), onAuth() {}, people: async () => [] }; App.roster.render();
+        const admOk = App.roster._canEdit();
+        App.cloud = oldCloud; sd.roster = oldRows; sd.rosterMeta = oldMeta; window.confirm = oc2; App.roster.render();
+        ok("المستفيدون: غير رشا والمديرين عرض فقط (لا إضافة ولا تعديل)، ورشا والمدير يعدّلان", roOk && rashaOk && admOk, [roOk, rashaOk, admOk].join()); }
       ok("«التقارير الإدارية» في القائمة وبصلاحية المراسلات", !!document.querySelector('#primary-nav [data-view="admreports"]'), "nav");
       try { Object.keys(localStorage).filter((k) => k.startsWith("tamkeen:admrep:")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ }
       location.hash = "#center"; await wait(200);

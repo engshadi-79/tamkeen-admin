@@ -305,9 +305,9 @@
     let fastTick = 0;
     setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      fastTick += 30;
+      fastTick += 15;
       if (fastTick >= 180 || LIVE_VIEWS.some(active)) { fastTick = 0; sync(false); }   // توفير حصة النقل: 3 دقائق عادةً، 30 ثانية في الصفحات المشتركة
-    }, 30000);
+    }, 15000);   // الصفحات الحيّة (ومنها المستفيدون) كل 15 ثانية؛ وغيرها كل 3 دقائق
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") schedule(1000); });
   }
 
