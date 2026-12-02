@@ -273,7 +273,40 @@
     const ed = canEdit();
     return `<select id="ros-stage" title="عرض طلبة مرحلة واحدة فقط"><option value="">المرحلة: الكل</option>${stages.map((x) => `<option ${filter.stage === x ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__none" ${filter.stage === "__none" ? "selected" : ""}>بلا مرحلة</option></select>
       <select id="ros-track" title="المسار">${"<option value=\"\">المسار: الكل</option>" + tracks.map((x) => `<option ${filter.track === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
-      ${ed ? `<select id="ros-bulk-stage" title="يعيّن المرحلة لكل السجلات المعروضة الآن (صفِّ بالمسار أولاً)"><option value="">عيّن مرحلة للمعروض…</option>${stages.map((x) => `<option>${esc(x)}</option>`).join("")}</select><button class="btn secondary" type="button" id="ros-add-stage">+ مرحلة</button>` : ""}`;
+      ${ed ? `<select id="ros-bulk-stage" title="يعيّن المرحلة لكل السجلات المعروضة الآن (صفِّ بالمسار أولاً)"><option value="">عيّن مرحلة للمعروض…</option>${stages.map((x) => `<option>${esc(x)}</option>`).join("")}</select><button class="btn secondary" type="button" id="ros-add-stage">+ مرحلة</button><button class="btn" type="button" id="ros-fetch-stage" title="يجلب من نظام المركز طلبة المرحلة المختارة ويضيفهم">⬇️ جلب طلبة المرحلة من المركز</button>` : ""}`;
+  }
+  /* دمج طلبة مرحلة جاؤوا من المركز: يُطابَق الطالب بالهوية داخل المرحلة نفسها (يُحدَّث جواله ومساره ومجموعته)، وإلا فبسجل بلا مرحلة (تُعيَّن له)، وإلا يُضاف سجل جديد؛ والتعهدات والملاحظات لا تُمسّ */
+  function mergeFromCenter(list, stage) {
+    const m = meta(), colId = colBy(/هوي|هويه/), colName = colBy(/اسم/), colPhone = colBy(/جوال/), colTrack = trackCol(), colGroup = colBy(/مجموعه/);
+    if (!colId) throw new Error("لا يوجد عمود للهوية في القائمة لمطابقة الطلبة.");
+    const idOf = (r) => normId(r.values[colId.key]), stOf = (r) => String(r.values[STAGE_KEY] || "").trim();
+    let added = 0, updated = 0, assigned = 0;
+    list.forEach((x) => {
+      const id = normId(x.id); if (!id) return;
+      let rec = rows().find((r) => idOf(r) === id && stOf(r) === stage);
+      if (!rec) { rec = rows().find((r) => idOf(r) === id && !stOf(r)); if (rec) { rec.values[STAGE_KEY] = stage; assigned++; } }
+      const vals = { [colId.key]: x.id };
+      if (colName) vals[colName.key] = x.name; if (colPhone && x.phone) vals[colPhone.key] = x.phone; if (colTrack && x.track) vals[colTrack.key] = x.track; if (colGroup && x.group) vals[colGroup.key] = x.group;
+      if (!rec) {
+        rec = { id: store.uid(), values: {}, addedAt: new Date().toISOString(), source: "جلب من المركز: " + stage, isNew: true };
+        m.columns.forEach((c) => { rec.values[c.key] = c.type === "select" ? (c.options || []).find((o) => o !== (c.doneValue || DONE)) || "" : ""; });
+        rec.values[STAGE_KEY] = stage; Object.assign(rec.values, vals); rows().push(rec); added++;
+      } else { const before = JSON.stringify(rec.values); Object.keys(vals).forEach((k) => { if (vals[k]) rec.values[k] = vals[k]; }); if (JSON.stringify(rec.values) !== before) updated++; }
+    });
+    return { added, updated, assigned };
+  }
+  async function fetchStage() {
+    if (roOnly()) return;
+    const st = filter.stage; if (!st || st === "__none") { ui.toast("اختر المرحلة أولاً من قائمة «المرحلة»"); return; }
+    if (!App.centerCmd || !App.centerCmd.studentsForStage) { ui.toast("جلب المركز غير متاح في هذه النسخة"); return; }
+    if (!confirm("سيقرأ الموقع من نظام المركز طلبة «" + st + "» (قراءة فقط): يضيف الجدد، ويحدّث جوال ومسار ومجموعة الموجودين، ولا يمسّ التعهدات ولا الملاحظات. متابعة؟")) return;
+    const btn = $("ros-fetch-stage"); if (btn) { btn.disabled = true; btn.textContent = "…يُجلب من المركز"; }
+    try {
+      const list = await App.centerCmd.studentsForStage(st);
+      const r = mergeFromCenter(list, st);
+      store.save(); filter.q = ""; render();
+      ui.toast("«" + st + "»: " + ui.fmt(list.length) + " طالباً من المركز — أُضيف " + ui.fmt(r.added) + " وحُدّث " + ui.fmt(r.updated) + " وعُيّنت مرحلتهم لـ " + ui.fmt(r.assigned));
+    } catch (e) { ui.toast("تعذّر الجلب: " + (e.message || e)); render(); }
   }
   function lockUI() {
     const ed = canEdit();
@@ -742,6 +775,7 @@
       }
     });
     $("ros-filters").addEventListener("click", (e) => {
+      if (e.target.id === "ros-fetch-stage") { fetchStage(); return; }
       if (e.target.id !== "ros-add-stage") return;
       if (roOnly()) return;
       const n = (prompt("اسم المرحلة الجديدة (مثال: المرحلة الرابعة)") || "").trim(); if (!n) return;
@@ -815,5 +849,5 @@
     });
   }
 
-  App.roster = { init, render, _canEdit: canEdit, _stageCol: STAGE_KEY };
+  App.roster = { init, render, _canEdit: canEdit, _stageCol: STAGE_KEY, _merge: mergeFromCenter };
 })(window.App = window.App || {});

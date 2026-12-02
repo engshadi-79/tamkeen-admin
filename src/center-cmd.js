@@ -5735,6 +5735,17 @@
     finally { state.busy = false; render(); refreshStatus(); }
   }
   const impactDay = (date) => impactFromOut(state.trackAtt, date);
+  /* طلبة مرحلة واحدة من المركز (الاسم، الهوية، الجوال، المسار، المجموعة): قراءة فقط بضغطة المستخدم، لصفحة «المستفيدون» */
+  async function studentsForStage(stageT) {
+    const g = STAGES.find((x) => x.t === stageT); if (!g) throw new Error("«" + stageT + "» ليست من مراحل نظام المركز (الأولى والثانية والثالثة).");
+    if (state.busy) throw new Error("أداة أخرى تعمل الآن؛ أعد المحاولة بعد انتهائها.");
+    requireAgent12();
+    const trackIds = trackOpts().map((o) => String(o.v));
+    if (!trackIds.length) throw new Error("لم تُقرأ قائمة المسارات من المركز بعد؛ افتح «أوامر نظام المركز» مرة ثم أعد المحاولة.");
+    state.busy = true; state.resultError = ""; state.progress = "";
+    try { const r = await fetchPledgeMissing({ stages: [g.k], status: "active", tracks: [] }, trackIds); return r.students; }
+    finally { state.busy = false; refreshStatus(); }
+  }
   /* موجز القبلي + التعهد: عدد الطلاب الحاليين ومن أكمل الاثنين ومن بقي (بلا أسماء) */
   function missingBrief() {
     const o = state.mis.out; if (!o || o.kind !== "pick" || !(o.picks || []).includes("pre") || !(o.picks || []).includes("pledge") || (o.picks || []).length !== 2) return null;
@@ -5788,7 +5799,7 @@
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
     return o ? attDaySummary(o, date, opts) : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, impactDay, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
