@@ -24,6 +24,7 @@
     ["GET", /^\/admin\/evaluation-submissions(\?[^#]*)?$/],  // قائمة إرسالات الاستبيانات (قراءة فقط)
     ["GET", /^\/admin\/reports\/evaluation-missing-submissions(\?[^#]*)?$/],  // تقرير «لم يعبئوا الاستبيان» (قراءة فقط)
     ["GET", /^\/admin\/evaluation-impact-reports\/(summary|pre-post|impact|questions|responses)(\?[^#]*)?$/],  // إحصاءات قياس الأثر (قراءة فقط)
+    ["GET", /^\/admin\/reports\/track-attendance-statistics(\?[^#]*)?$/],  // إحصائيات المسارات: الحضور الفعلي لكل مسار بتاريخ (قراءة فقط) — 1.6.2
     ["GET", /^\/admin\/training-attendances(\?[^#]*)?$/],          // قائمة جلسات الحضور (قراءة فقط)
     ["GET", /^\/admin\/training-attendances\/\d+\/edit$/],       // حضور جلسة واحدة — قراءة فقط، لا يُحفَظ منه شيء
     ["GET", /^\/admin\/students\/export-excel(\?[^#]*)?$/],
@@ -344,7 +345,7 @@
   /* ===== صفحات تقارير للقراءة فقط: كل جداولها وأرقامها وقوائم التصفية فيها =====
      لا نعرف بنية كل صفحة سلفاً، فنقرأ عامّاً: كل جدول بعنوانه، والأرقام الظاهرة في البطاقات، وحقول نموذج التصفية (لمعرفة
      معاملات الرابط المتاحة). الطلب GET واحد (مع متابعة ترقيم الصفحات على أكبر جدول)، وللرابط المسموح به فقط (ALLOW). */
-  const PAGES = { impact: "/admin/evaluation-impact-reports/summary", "pre-post": "/admin/evaluation-impact-reports/pre-post", "impact-m": "/admin/evaluation-impact-reports/impact", questions: "/admin/evaluation-impact-reports/questions", responses: "/admin/evaluation-impact-reports/responses" };
+  const PAGES = { impact: "/admin/evaluation-impact-reports/summary", "pre-post": "/admin/evaluation-impact-reports/pre-post", "impact-m": "/admin/evaluation-impact-reports/impact", questions: "/admin/evaluation-impact-reports/questions", responses: "/admin/evaluation-impact-reports/responses", trackatt: "/admin/reports/track-attendance-statistics" };
   /* عنوان التبويب الذي يحوي الجدول (إن كان داخل لوح تبويب) */
   const paneLabel = (el) => {
     const pane = el.closest(".tab-pane, [role=tabpanel], .accordion-collapse, .collapse");

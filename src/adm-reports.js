@@ -707,7 +707,7 @@ ${notes}`,
     }
   };
   /* شريط التقدّم أثناء «خذ البيانات»: 4 مراحل مع نسبة مئوية ووقت منقضٍ؛ ويبقى «انتهى» ظاهراً بعد إعادة رسم النموذج */
-  const PROG_STEPS = ["جلب الحضور والغياب", "جلب إحصائية الحضور", "جلب الاستبيانات والتعهدات", "بناء الجدول", "تعبئة التقرير"];
+  const PROG_STEPS = ["جلب الحضور والغياب", "جلب إحصائيات المسارات", "جلب الاستبيانات والتعهدات", "بناء الجدول", "تعبئة التقرير"];
   function progInner() {
     const p = prog; if (!p) return "";
     const el = Math.round(((p.end || Date.now()) - p.t0) / 1000), tm = Math.floor(el / 60) + ":" + String(el % 60).padStart(2, "0");
@@ -764,7 +764,7 @@ ${notes}`,
       let imp = null;
       if (att && m.att && cc && cc.autoGather && cc.impactDay) {
         try {
-          const ti = await gatherWithProgress(cc, "impactday", { from: dt, to: dt }, 2, "جلب إحصائية الحضور من نظام المركز…", 32, 24);
+          const ti = await gatherWithProgress(cc, "impactday", { from: dt, to: dt }, 2, "جلب إحصائيات المسارات (الحضور الفعلي) من نظام المركز…", 32, 24);
           const got = cc.impactDay(dt);
           if (got && got.at >= ti - 1000) imp = got; else notes.push("لم تصل إحصائية الحضور من المركز؛ استُعمل حضور الكشوف.");
         } catch (x) { notes.push("تعذّر جلب إحصائية الحضور: " + (x && x.message ? x.message : x) + " — استُعمل حضور الكشوف."); }
