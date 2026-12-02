@@ -215,3 +215,10 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .ar-mb input { margin-top: 3px; }
 
 .arf-t .arf-c { text-align: center; }   /* عمود «الحالة» موسَّط */
+.arf-stt { font-weight: 700; font-size: 2.6cqw; text-align: center; margin: 1cqw 0 .3cqw; color: #205C49; }
+.arf-stp { font-size: 1.9cqw; margin: .4cqw 0; line-height: 1.7; }
+.arf-just { text-align: justify; }
+.arf-fig { text-align: center; margin: .6cqw 0; }
+.arf-fig img { max-width: 62%; height: auto; }
+.arf-fig div { font-size: 1.6cqw; color: #51605A; }
+.ar-stat .grid-fields { margin-bottom: .6rem; }
