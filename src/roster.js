@@ -477,7 +477,7 @@
         <td class="nowrap">${ui.fmt(i + 1)}</td>
         ${m.columns.map((c) => {
           if (c.type === "stage") { const v = String(r.values[c.key] || ""); return `<td><select data-k="${esc(c.key)}" class="ros-sel">${[...new Set(["", ...stagesOf(), v])].map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`; }
-          if (c.type !== "select") return `<td><input type="text" data-k="${esc(c.key)}" value="${esc(r.values[c.key] || "")}"></td>`;
+          if (c.type !== "select") return `<td${/^اسم/.test(normLabel(c.label)) ? ' class="ros-nm"' : ""}><input type="text" data-k="${esc(c.key)}" value="${esc(r.values[c.key] || "")}"></td>`;
           const v = cellValue(r.values[c.key], c);
           // خياران فقط (تم / لم يتم): مربع تعليم كما في Excel. أكثر من خيارين: قائمة منسدلة
           if (isYesNo(c)) return `<td class="ros-check"><input type="checkbox" data-k="${esc(c.key)}" ${v === (c.doneValue || DONE) ? "checked" : ""} aria-label="${esc(c.label)}" title="${esc(c.label)}"></td>`;
