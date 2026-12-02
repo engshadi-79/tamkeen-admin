@@ -2069,6 +2069,10 @@ async function suite() {
         pick("ros-stage", "__none"); pick("ros-track", ""); const s4 = body();
         pick("ros-bulk-stage", "المرحلة الثالثة"); const done = sd.roster.find((r) => r.id === "t4").values["المرحلة"] === "المرحلة الثالثة";
         ok("المستفيدون: مرشّحان للمرحلة والمسار يعرضان طلبة المرحلة المختارة فقط، وعمود «المرحلة» يُضاف، وتعيين مرحلة للمعروض", hasCols && s1 === 2 && s2 === 1 && s3 === 3 && s4 === 1 && done, [hasCols, s1, s2, s3, s4, done].join());
+        { const opts = (sel) => [...document.querySelectorAll(sel + " option")].map((o) => o.value || o.textContent).filter((x) => !/: الكل/.test(x));
+          pick("ros-track", ""); pick("ros-stage", "المرحلة الثانية"); const tr2 = opts("#ros-track"), gr2 = opts("[data-facet=\"المجموعة_الحالية\"]");
+          pick("ros-stage", "المرحلة الأولى"); const tr1 = opts("#ros-track");
+          ok("المستفيدون: عند اختيار المرحلة لا تظهر إلا المسارات والمجموعات التابعة لها", tr2.join() === "مسار أ" && gr2.join() === "G2" && tr1.join() === "مسار أ,مسار ب", JSON.stringify([tr2, gr2, tr1])); }
         pick("ros-stage", ""); pick("ros-track", "");
         App.cloud = { ready: () => true, user: () => ({ username: "yazen", name: "يزن", admin: false }), onAuth() {}, people: async () => [] };
         App.roster.render();

@@ -267,8 +267,17 @@
     rows().forEach((r) => { if (r.values[STAGE_KEY] === undefined) r.values[STAGE_KEY] = ""; });
     store.save();
   }
+  /* السجلات ضمن المرحلة المختارة (ثم ضمن المسار إن طُلب) — منها تُؤخذ خيارات المسار والمجموعة فلا يظهر إلا ما يتبع المرحلة */
+  function scopeRows(withTrack) {
+    const tc = trackCol();
+    return rows().filter((r) => {
+      if (filter.stage) { const v = String(r.values[STAGE_KEY] || "").trim(); if (filter.stage === "__none" ? v !== "" : v !== filter.stage) return false; }
+      if (withTrack && filter.track && tc && String(r.values[tc.key] || "").trim() !== filter.track) return false;
+      return true;
+    });
+  }
   function stageFilterHtml() {
-    const tc = trackCol(), tracks = tc ? [...new Set(rows().map((r) => String(r.values[tc.key] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar")) : [];
+    const tc = trackCol(), tracks = tc ? [...new Set(scopeRows(false).map((r) => String(r.values[tc.key] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar")) : [];
     const stages = [...new Set(stagesOf().concat(rows().map((r) => String(r.values[STAGE_KEY] || "").trim()).filter(Boolean)))];
     const ed = canEdit();
     return `<select id="ros-stage" title="عرض طلبة مرحلة واحدة فقط"><option value="">المرحلة: الكل</option>${stages.map((x) => `<option ${filter.stage === x ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__none" ${filter.stage === "__none" ? "selected" : ""}>بلا مرحلة</option></select>
@@ -413,9 +422,10 @@
     const facets = facetColumns();
     $("ros-filters").innerHTML = `
       <div class="reg-search-box"><input type="text" id="ros-search" placeholder="بحث بالاسم أو الهوية أو الجوال" value="${esc(filter.q)}"></div>
-      ${stageFilterHtml()}
+      ${(() => { const h = stageFilterHtml(); const tc0 = trackCol(); if (filter.track && tc0 && !scopeRows(false).some((r) => String(r.values[tc0.key] || "").trim() === filter.track)) filter.track = ""; return h; })()}
       ${facets.map((c) => {
-        const vals = [...new Set(rows().map((r) => String(r.values[c.key] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+        const vals = [...new Set(scopeRows(/مجموعه/.test(normLabel(c.label))).map((r) => String(r.values[c.key] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+        if (filter.col[c.key] && !vals.includes(filter.col[c.key])) filter.col[c.key] = "";
         return `<select data-facet="${esc(c.key)}"><option value="">${esc(c.label)}: الكل</option>${vals.map((v) => `<option ${filter.col[c.key] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
       }).join("")}
       ${checkColumns().map((c) => `<select data-facet="${esc(c.key)}">
