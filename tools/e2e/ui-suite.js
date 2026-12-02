@@ -1788,7 +1788,7 @@ async function suite() {
         const pvSt = [...pv.querySelectorAll("th, td")].filter((c) => c.classList.contains("arf-c"));
         ok("عمود «الحالة» موسَّط أفقياً في المعاينة وفي Word", centered && pvSt.length >= 3 && getComputedStyle(pvSt[pvSt.length - 1]).textAlign === "center", stCells.length + " | " + pvSt.length);
         const hasJc = (tc) => [...tc.getElementsByTagNameNS(W2, "jc")].some((j) => j.getAttributeNS(W2, "val") === "center"), allTc = [...x2.getElementsByTagNameNS(W2, "tc")];
-        const byTc = allTc.find((tc) => /د\.يوسف علي أبو جربوع/.test(tc.textContent) && !/الاسم والتوقيع/.test(tc.textContent)), prTc = allTc.find((tc) => /^\s*التمكين الاقتصادي للفئات/.test(tc.textContent));
+        const byTc = allTc.find((tc) => /د\.يوسف علي أبو جربوع/.test(tc.textContent) && !/الاسم والتوقيع/.test(tc.textContent)), prTc = allTc.find((tc) => /^\s*مشروع التمكين الاقتصادي للفئات/.test(tc.textContent));
         ok("بيانات الترويسة في وسط الخلية ما عدا «المشروع / الإدارة» (Word)", !!byTc && hasJc(byTc) && !!prTc && !hasJc(prTc), (byTc ? hasJc(byTc) : "no-by") + " | " + (prTc ? hasJc(prTc) : "no-proj")); }
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
@@ -1890,7 +1890,7 @@ async function suite() {
         { const sh = document.getElementById("ar-tpl"); sh.value = "AR-F01"; sh.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           const hv = () => ({ p: document.querySelector('[data-ar-h="project"]'), b: document.querySelector('[data-ar-h="by"]'), dp: document.querySelector('[data-ar-h="dept"]') });
           const h0 = hv(), s0 = AR._state().head;
-          const fixed0 = s0.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف علي أبو جربوع" && s0.dept === "المقر الرئيسي" && !h0.p.readOnly && h0.b.dataset.arFx === "by" && h0.dp.dataset.arFx === "dept";
+          const fixed0 = s0.project === "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة" && s0.by === "د.يوسف علي أبو جربوع" && s0.dept === "المقر الرئيسي" && !h0.p.readOnly && h0.b.dataset.arFx === "by" && h0.dp.dataset.arFx === "dept";
           const fb = hv().dp; fb.value = "فرع غزة"; fb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);   // التعديل من الحقل نفسه داخل التقرير
           const boxIn = document.querySelector('details.ar-fixedbox [data-ar-fx="dept"]');
           const changed = AR._state().head.dept === "فرع غزة" && boxIn.value === "فرع غزة" && hv().dp.value === "فرع غزة" && App.store.get().admHeader.dept === "فرع غزة";
