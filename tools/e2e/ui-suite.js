@@ -1869,7 +1869,7 @@ async function suite() {
           document.getElementById("ar-rg-from").value = "2026-11-01"; document.getElementById("ar-rg-to").value = "2026-11-30"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const m1 = AR._state(), mt = m1.tables.t1;
           ok("التقرير الإداري الشهري: «خذ البيانات» من الأسبوعيات المؤرشفة — مؤشرات محسوبة من بنودها (3 تكليفات منفذة من 3، اجتماعان/زيارتان، شراء واحد)، والقرارات تُفصل عن المخاطر، وأولويات آخر أسبوع",
-            mt.length === 5 && mt[1][0] === "التكليفات المنفذة" && mt[1][1] === "3" && mt[1][2] === "3" && mt[2][2] === "2" && mt[3][2] === "1" && /اجتماع مع المدربين/.test(m1.fields["1:المراسلات والتنسيق"]) && /اعتماد الشراء/.test(m1.fields["2:القرارات المطلوبة"]) && !/اعتماد الشراء/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && /تأخر الأقمشة/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && m1.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات", JSON.stringify(mt));
+            mt.length === 5 && mt[1][0] === "التكليفات المنفذة" && mt[0][1] === "40" && mt[1][1] === "25" && mt[4][1] === "≤ 5" && mt[1][2] === "3" && mt[2][2] === "2" && mt[3][2] === "1" && /اجتماع مع المدربين/.test(m1.fields["1:المراسلات والتنسيق"]) && /اعتماد الشراء/.test(m1.fields["2:القرارات المطلوبة"]) && !/اعتماد الشراء/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && /تأخر الأقمشة/.test(m1.fields["1:المخاطر والملاحظات الرقابية"]) && m1.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات", JSON.stringify(mt));
           const s4 = document.getElementById("ar-tpl"); s4.value = "PR-F03"; s4.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-rg-from").value = "2026-11-01"; document.getElementById("ar-rg-to").value = "2026-11-30"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const m2 = AR._state(), pt3 = m2.tables.t1;
@@ -1963,7 +1963,7 @@ async function suite() {
           document.getElementById("ar-notes").value = "عقد اجتماع تقييم الدورة"; document.getElementById("ar-notes").dispatchEvent(new Event("input", { bubbles: true }));
           document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 40 && !/دُمجت/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
           const mg = AR._state(), row = mg.tables.t1[1];
-          const merged = /المصدر الأول/.test(req9) && /التكليفات المنفذة/.test(req9) && /عقد اجتماع تقييم الدورة/.test(req9) && row[0] === "التكليفات المنفذة" && row[1] === "3" && row[2] === "3" && row[3] === "ملاحظة المعدّ" && mg.fields["1:المراسلات والتنسيق"] === "اجتماع تقييم الدورة واجتماع المدربين" && mg.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات";
+          const merged = /المصدر الأول/.test(req9) && /التكليفات المنفذة/.test(req9) && /عقد اجتماع تقييم الدورة/.test(req9) && row[0] === "التكليفات المنفذة" && row[1] === "25" && row[2] === "3" && /أسلوب التقرير المطلوب/.test(req9) && /قاعدة الربط/.test(req9) && row[3] === "ملاحظة المعدّ" && mg.fields["1:المراسلات والتنسيق"] === "اجتماع تقييم الدورة واجتماع المدربين" && mg.fields["2:الأولويات والإجراءات التصحيحية"] === "إغلاق المشتريات";
           const cb = document.querySelector("input[data-ar-mb]"); cb.checked = false; cb.dispatchEvent(new Event("input", { bubbles: true })); await wait(100);
           document.querySelector('[data-ar-act="ai-all"]').click(); await wait(500);
           const alone = /المصدر الوحيد للمعلومات/.test(req9) && !/المصدر الأول/.test(req9);
