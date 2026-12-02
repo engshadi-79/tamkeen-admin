@@ -2013,6 +2013,15 @@ async function suite() {
           const sb2 = document.getElementById("ar-tpl"); sb2.value = "PR-F01"; sb2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           window.confirm = oc; App.centerCmd.autoGather = og; App.centerCmd.attForDay = oa; App.centerCmd.missingBrief = om; App.centerCmd.impactDay = oi;
           ok("«خذ البيانات»: التأكيد مرة واحدة قبل الجلب (لا بعده فلا يُلغى إن فتحتَ صفحة أخرى)، وإن تغيّر النموذج أثناء الجلب لا تُكتب البيانات في تقرير آخر", onlyFirst && tl && ev.filter((x) => x === "confirm").length <= 1 && /النموذج تغيّر/.test(swMsg) && swSt.every((r) => r[1] !== "نشاط اختباري للتحقق"), order + " | " + swMsg.slice(0, 80)); }
+        { const og = App.centerCmd.autoGather, oa = App.centerCmd.attForDay, om = App.centerCmd.missingBrief, oi = App.centerCmd.impactDay, oc = window.confirm; window.confirm = () => true;
+          App.centerCmd.attForDay = async (dd) => ({ date: dd, tracks: [{ track: "الخياطة", expected: 14, present: 12, absent: 2, excused: 0 }], expected: 14, present: 12, absent: 2, excused: 0, unmarked: 0, at: Date.now() });
+          App.centerCmd.missingBrief = () => null; App.centerCmd.impactDay = () => null;
+          App.centerCmd.autoGather = async (mode) => { if (mode === "impactday") throw new Error("حدّث إضافة وكيل تمكين إلى الإصدار 1.6.2"); return true; };
+          const sq = document.getElementById("ar-tpl"); sq.value = "PR-F01"; sq.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          document.getElementById("ar-src-date").value = "2026-12-15"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
+          const sx = AR._state(), rowX = sx.tables.t1.find((r) => /الخياطة/.test(r[1])), stx = document.getElementById("ar-ai-status").textContent;
+          App.centerCmd.autoGather = og; App.centerCmd.attForDay = oa; App.centerCmd.missingBrief = om; App.centerCmd.impactDay = oi; window.confirm = oc;
+          ok("إن لم تُجلب إحصائيات المسارات لا يُوضع رقم الكشوف (117 مثلاً) في «المنجز» ولا «العدد الفعلي»؛ تظهر ملاحظة وسبب واضح", !!rowX && rowX[4] === "" && /لم يُجلبوا من إحصائيات المسارات/.test(rowX[5]) && sx.tables.t2[0][2] === "" && /1\.6\.2/.test(stx), JSON.stringify(rowX) + " | " + stx.slice(0, 100)); }
         { const nm = AR._fileName(); ok("اسم أي ملف يُستخرج: اسم التقرير وتاريخه ثم «- التمكين الاقتصادي» في النهاية", /^تقرير الإنجاز اليومي للمشروع .+ - التمكين الاقتصادي$/.test(nm), nm); }
         { const o = { day: "2026-12-01|2026-12-01", at: Date.now(), tables: [{ heads: ["م", "المسار", "عدد الحضور", "المجموع", "الوضع الصحي", "ذكر", "أنثى", "سليم"], rows: [{ cells: ["1", "مسار التجميل النسائي - كوافير", "0", "25", "25", "22"] }, { cells: ["2", "مسار الحلاقة الرجالية", "24", "0", "24", "24"] }, { cells: ["", "المجموع", "24", "25", "49", "46"] }] }] };
           const r = App.centerCmd._impDay(o, "2026-12-01"), r2 = App.centerCmd._impDay(o, "2026-12-02");
