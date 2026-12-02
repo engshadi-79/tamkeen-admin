@@ -1998,6 +1998,21 @@ async function suite() {
           const sw = document.getElementById("ar-tpl"); sw.value = "PR-F01"; sw.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
         { const hd = document.querySelector("#ar-preview table.arf-head"), tds = [...hd.querySelectorAll("td")];
           ok("بيانات الترويسة في وسط الخلية ما عدا «المشروع / الإدارة» (المعاينة)", tds.length === 6 && !tds[0].classList.contains("arf-c") && tds.slice(1).every((x) => x.classList.contains("arf-c")), tds.map((x) => x.className).join()); }
+        { const oc = window.confirm, og = App.centerCmd.autoGather, oa = App.centerCmd.attForDay, om = App.centerCmd.missingBrief, oi = App.centerCmd.impactDay; const ev = [];
+          AR._archive()["AR-F01|2026-12-14"] = { id: "AR-F01", date: "2026-12-14", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, tables: { t1: [["", "نشاط اختباري للتحقق", "", "منجز", ""]], t2: [] } } };
+          window.confirm = () => { ev.push("confirm"); return true; };
+          App.centerCmd.attForDay = async () => null; App.centerCmd.missingBrief = () => null; App.centerCmd.impactDay = () => null;
+          App.centerCmd.autoGather = async (mode) => { ev.push("gather:" + mode); return true; };
+          document.getElementById("ar-src-date").value = "2026-12-14"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
+          const order = ev.join(), onlyFirst = ev[0] === "confirm" && ev.filter((x) => x === "confirm").length === 1;
+          const tl = AR._state().tables.t1.some((r) => r[1] === "نشاط اختباري للتحقق");
+          ev.length = 0;
+          App.centerCmd.autoGather = async (mode) => { ev.push("gather:" + mode); const sx = document.getElementById("ar-tpl"); sx.value = "AR-F02"; sx.dispatchEvent(new Event("change", { bubbles: true })); await wait(50); return true; };   // يفتح المستخدم نموذجاً آخر أثناء الجلب
+          document.getElementById("ar-src-date").value = "2026-12-14"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
+          const swMsg = (document.getElementById("ar-ai-status") || {}).textContent || "", swSt = AR._state().tables.t1;
+          const sb2 = document.getElementById("ar-tpl"); sb2.value = "PR-F01"; sb2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          window.confirm = oc; App.centerCmd.autoGather = og; App.centerCmd.attForDay = oa; App.centerCmd.missingBrief = om; App.centerCmd.impactDay = oi;
+          ok("«خذ البيانات»: التأكيد مرة واحدة قبل الجلب (لا بعده فلا يُلغى إن فتحتَ صفحة أخرى)، وإن تغيّر النموذج أثناء الجلب لا تُكتب البيانات في تقرير آخر", onlyFirst && tl && ev.filter((x) => x === "confirm").length <= 1 && /النموذج تغيّر/.test(swMsg) && swSt.every((r) => r[1] !== "نشاط اختباري للتحقق"), order + " | " + swMsg.slice(0, 80)); }
         { const nm = AR._fileName(); ok("اسم أي ملف يُستخرج: اسم التقرير وتاريخه ثم «- التمكين الاقتصادي» في النهاية", /^تقرير الإنجاز اليومي للمشروع .+ - التمكين الاقتصادي$/.test(nm), nm); }
         { const o = { day: "2026-12-01|2026-12-01", at: Date.now(), tables: [{ heads: ["م", "المسار", "ذكر", "أنثى", "المجموع", "سليم"], rows: [{ cells: ["1", "مسار التجميل النسائي - كوافير", "0", "25", "25", "22"] }, { cells: ["2", "مسار الحلاقة الرجالية", "24", "0", "24", "24"] }, { cells: ["", "المجموع", "24", "25", "49", "46"] }] }] };
           const r = App.centerCmd._impDay(o, "2026-12-01"), r2 = App.centerCmd._impDay(o, "2026-12-02");
