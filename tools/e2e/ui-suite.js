@@ -2077,6 +2077,11 @@ async function suite() {
         const rashaOk = App.roster._canEdit() && !document.getElementById("ros-add").hidden && [...document.querySelectorAll("#ros-body input, #ros-body select")].every((x) => !x.disabled);
         App.cloud = { ready: () => true, user: () => ({ username: "yousef", name: "الدكتور يوسف", admin: true }), onAuth() {}, people: async () => [] }; App.roster.render();
         const admOk = App.roster._canEdit();
+        { const sd2 = App.store.get(); sd2.rosterMeta.columns.push({ key: "رقم_الهوية", label: "رقم الهوية", type: "text" }, { key: "الجوال_1", label: "الجوال 1", type: "text" });
+          sd2.roster.forEach((r) => { r.values["رقم_الهوية"] = { t1: "100", t2: "200", t3: "100", t4: "300" }[r.id] || ""; r.values["المرحلة"] = r.id === "t3" ? "المرحلة الثالثة" : (r.id === "t1" ? "المرحلة الأولى" : ""); });
+          const mg = App.roster._merge([{ id: "100", name: "طالب 1", phone: "0599", track: "مسار أ", group: "G1" }, { id: "300", name: "طالب 4", phone: "0598", track: "مسار أ", group: "G2" }, { id: "999", name: "جديد", phone: "0597", track: "مسار ب", group: "G1" }], "المرحلة الثالثة");
+          const t1r = sd2.roster.find((r) => r.id === "t1"), t3r = sd2.roster.find((r) => r.id === "t3"), t4r = sd2.roster.find((r) => r.id === "t4"), newR = sd2.roster.find((r) => r.values["رقم_الهوية"] === "999");
+          ok("جلب طلبة المرحلة من المركز: يُطابَق بالهوية داخل المرحلة (تُحدَّث بياناته)، ومن بلا مرحلة تُعيَّن له، والجديد يُضاف بمرحلته، ولا يُمسّ سجل المرحلة الأولى لنفس الطالب", mg.updated === 2 && mg.assigned === 1 && mg.added === 1 && t3r.values["الجوال_1"] === "0599" && t4r.values["المرحلة"] === "المرحلة الثالثة" && t1r.values["المرحلة"] === "المرحلة الأولى" && !!newR && newR.values["المرحلة"] === "المرحلة الثالثة", JSON.stringify(mg)); }
         App.cloud = oldCloud; sd.roster = oldRows; sd.rosterMeta = oldMeta; window.confirm = oc2; App.roster.render();
         ok("المستفيدون: غير رشا والمديرين عرض فقط (لا إضافة ولا تعديل)، ورشا والمدير يعدّلان", roOk && rashaOk && admOk, [roOk, rashaOk, admOk].join()); }
       ok("«التقارير الإدارية» في القائمة وبصلاحية المراسلات", !!document.querySelector('#primary-nav [data-view="admreports"]'), "nav");
