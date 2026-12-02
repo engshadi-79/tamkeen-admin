@@ -5700,20 +5700,41 @@
     groups: () => runGroups(),
     monthly: (p) => { if (p.month) state.monthly.month = p.month; return runMonthly(); },
     /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
-    /* إحصائية الحضور (قياس الأثر ← الملخص) ليوم واحد لكل الطلاب: عدد الحاضرين لكل مسار كما يحسبه المركز نفسه؛ ونعيد إعدادات الأداة كما كانت */
-    impactday: (p) => { const c0 = state.imp, keep = { from: c0.from, to: c0.to, tracks: c0.tracks, stages: c0.stages, pages: c0.pages, srv: c0.srv, extra: c0.extra }, gk = state.groups; c0.from = p.from; c0.to = p.to; c0.tracks = []; c0.stages = []; c0.pages = ["impact"]; c0.srv = {}; c0.extra = ""; state.groups = []; return runImpact().then(() => { if (c0.out) c0.out.day = p.from + "|" + p.to; }).finally(() => { Object.assign(c0, keep); state.groups = gk; }); },
+    /* صفحة «إحصائيات المسارات» (/admin/reports/track-attendance-statistics) بتاريخ يوم واحد: الحاضرون لكل مسار كما يحسبهم المركز نفسه (المرجع) */
+    impactday: (p) => runTrackAtt(p.from),
     prepledge: () => { const c0 = state.mis, keep = { kind: c0.kind, picks: c0.picks, tracks: c0.tracks, status: c0.status }; c0.kind = "pick"; c0.picks = ["pre", "pledge"]; c0.tracks = []; c0.status = "active"; return runMissing().finally(() => Object.assign(c0, keep)); },
   };
-  /* عدد الحاضرين لكل مسار من جدول «نتائج التقرير» في إحصائية الحضور (بلا أسماء) */
+  /* عدد الحاضرين لكل مسار من جدول «نتائج التقرير» في صفحة إحصائيات المسارات (بلا أسماء).
+     رأس الجدول مزدوج (عدد الحضور ← ذكر/أنثى) فتتباعد الرؤوس عن الخلايا؛ لذا نأخذ «المجموع» من الخلية التي تساوي ذكر + أنثى قبلها */
   function impactFromOut(o, date) {
     if (!o || o.day !== date + "|" + date) return null;
     const tb = (o.tables || []).find((t) => (t.heads || []).includes("المسار") && (t.heads || []).some((h) => /^المجموع/.test(h))); if (!tb) return null;
-    const ti = tb.heads.indexOf("المسار"), si = tb.heads.findIndex((h) => /^المجموع/.test(h));
-    const num = (v) => { const x = Number(String(v == null ? "" : v).replace(/[٠-٩]/g, (d0) => "٠١٢٣٤٥٦٧٨٩".indexOf(d0)).replace(/[^\d.]/g, "")); return String(v == null ? "" : v).trim() === "" || isNaN(x) ? null : x; };
-    const tracks = (tb.rows || []).map((r) => ({ track: attTrackName(String((r.cells || [])[ti] || "").trim()), n: num((r.cells || [])[si]) })).filter((x) => x.track && x.n != null && !/^المجموع/.test(x.track));
+    const ti = tb.heads.indexOf("المسار");
+    const num = (v) => { const s0 = String(v == null ? "" : v).trim(); if (s0 === "") return null; const x = Number(s0.replace(/[٠-٩]/g, (d0) => "٠١٢٣٤٥٦٧٨٩".indexOf(d0)).replace(/[^\d.]/g, "")); return isNaN(x) ? null : x; };
+    const tracks = (tb.rows || []).map((r) => {
+      const cells = r.cells || [], track = attTrackName(String(cells[ti] || "").trim());
+      let k = -1; for (let i = ti + 3; i < cells.length; i++) { const a = num(cells[i]), b = num(cells[i - 1]), d1 = num(cells[i - 2]); if (a != null && b != null && d1 != null && a === b + d1) { k = i; break; } }
+      if (k < 0) k = ti + 3;
+      return { track, n: num(cells[k]) };
+    }).filter((x) => x.track && x.n != null && !/^المجموع/.test(x.track));
     return tracks.length ? { date, tracks, total: tracks.reduce((p, x) => p + x.n, 0), at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 } : null;
   }
-  const impactDay = (date) => impactFromOut(state.imp.out, date);
+  /* قراءة صفحة إحصائيات المسارات بتاريخ يوم واحد؛ تتحقق أن الصفحة طبّقت التاريخ المطلوب قبل اعتماد أرقامها */
+  async function runTrackAtt(date) {
+    const v = String((App.centerAgent && App.centerAgent.isReady() && App.centerAgent.version()) || ""), n = v.split(".").map(Number);
+    if (!(n.length >= 3 && (n[0] > 1 || (n[0] === 1 && (n[1] > 6 || (n[1] === 6 && (n[2] || 0) >= 2)))))) { state.resultError = "حدّث إضافة «وكيل تمكين» إلى الإصدار 1.6.2 لقراءة إحصائيات المسارات" + (v ? " (إصدارك " + v + ")." : "."); return; }
+    state.busy = true; state.resultError = ""; state.progress = ""; render(); refreshStatus();
+    try {
+      requireAgent12();
+      const rs = await runCommands([{ type: "page", source: "trackatt", label: "إحصائيات المسارات — " + date, params: { date_from: date, date_to: date } }]);
+      const r0 = rs[0]; if (!r0 || r0.type !== "page") throw new Error("لم تصل صفحة إحصائيات المسارات من الإضافة.");
+      const per = (r0.stats || []).map((x) => String(x.label || "")).find((x) => /مدة الفترة/.test(x)), dd = per ? per.match(/(\d{4}-\d{2}-\d{2})\D+(\d{4}-\d{2}-\d{2})/) : null;
+      if (dd && (dd[1] !== date || dd[2] !== date)) throw new Error("صفحة إحصائيات المسارات لم تطبّق تاريخ " + date + " (عرضت " + dd[1] + " إلى " + dd[2] + ")؛ لم تُعتمد أرقامها.");
+      state.trackAtt = { day: date + "|" + date, at: new Date(), tables: r0.tables || [], stats: r0.stats || [] };
+    } catch (err) { state.resultError = err.message || String(err); }
+    finally { state.busy = false; render(); refreshStatus(); }
+  }
+  const impactDay = (date) => impactFromOut(state.trackAtt, date);
   /* موجز القبلي + التعهد: عدد الطلاب الحاليين ومن أكمل الاثنين ومن بقي (بلا أسماء) */
   function missingBrief() {
     const o = state.mis.out; if (!o || o.kind !== "pick" || !(o.picks || []).includes("pre") || !(o.picks || []).includes("pledge") || (o.picks || []).length !== 2) return null;
