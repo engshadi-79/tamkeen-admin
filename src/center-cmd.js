@@ -5742,17 +5742,25 @@
   function trackStatRange(from, to) {
     const o = state.trackAtt; if (!o || o.day !== from + "|" + to) return null;
     const tb = (o.tables || []).find((t) => (t.heads || []).includes("المسار") && (t.heads || []).some((h) => /^المجموع/.test(h))); if (!tb) return null;
-    const ai = tb.heads.indexOf("العنوان"), subs = ai >= 0 ? tb.heads.slice(ai + 1) : tb.heads.slice(-14);
-    if (subs.length !== 14) throw new Error("تغيّر شكل جدول إحصائيات المسارات (أعمدته الفرعية " + subs.length + " لا 14)؛ لم تُعتمد أرقامه.");
+    const ai = tb.heads.indexOf("العنوان"), subs = (ai >= 0 ? tb.heads.slice(ai + 1) : []).map((l) => String(l).trim());
+    const bad = (why) => new Error("تغيّر شكل جدول إحصائيات المسارات (" + why + ")؛ لم تُعتمد أرقامه. أعمدته: " + subs.join("، "));
+    /* عدد الأعمدة الفرعية يتغيّر (يضيف المركز عموداً حين تظهر فئة أو منطقة جديدة)، فتُصنَّف بعناوينها: الجنس، الصحة، الحالة، الدخل، ثم المنطقة */
+    const KIND = [/^(ذكر|ذكور|أنثى|إناث)$/, /سليم|إعاقة|مريض|مرض|جريح|مصاب|إصابة|مزمن/, /أعزب|عزباء|آنسة|متزوج|مطلق|أرمل|منفصل|خاطب|مخطوب|مهجور/, /دخل|شيكل|\d/];
+    const kinds = []; subs.forEach((l, i) => { let k = KIND.findIndex((re) => re.test(l)); if (k < 0) k = /^(غير (محدد|معروف|ذلك)|أخرى|-*)$/.test(l) && i ? kinds[i - 1] : 4; kinds.push(k); });
+    if (kinds.some((k, i) => i && k < kinds[i - 1]) || kinds.filter((k) => k === 0).length !== 2 || [1, 2, 3, 4].some((k) => !kinds.includes(k))) throw bad("لم تُعرف مجموعات أعمدته");
     const ti = tb.heads.indexOf("المسار"), num = (v) => { const x = Number(String(v == null ? "" : v).replace(/[٠-٩]/g, (d0) => "٠١٢٣٤٥٦٧٨٩".indexOf(d0)).replace(/[^\d.]/g, "")); return isNaN(x) ? 0 : x; };
-    const rows = (tb.rows || []).map((r) => r.cells || []).filter((c) => c.length >= ti + 16 && String(c[ti] || "").trim() && !/^المجموع/.test(String(c[ti]).trim()));
+    const rows = (tb.rows || []).map((r) => r.cells || []).filter((c) => String(c[ti] || "").trim() && !/^المجموع/.test(String(c[ti]).trim()));
     if (!rows.length) return null;
+    /* الخلايا: م، المسار، ذكر، أنثى، المجموع، ثم بقية القيم بترتيب العناوين */
+    if (rows.some((c) => c.length !== ti + 2 + subs.length)) throw bad("عدد خلايا الصف لا يطابق العناوين");
     const val = (c, i) => num(c[ti + 1 + (i < 2 ? i : i + 1)]), sum = (i) => rows.reduce((p, c) => p + val(c, i), 0);
-    const grp = (a, b) => subs.slice(a, b).map((l, k) => [String(l).trim(), String(sum(a + k))]);
+    if (rows.some((c) => val(c, 0) + val(c, 1) !== num(c[ti + 3]) || [1, 2, 3, 4].some((k) => kinds.reduce((p, x, i) => (x === k ? p + val(c, i) : p), 0) > num(c[ti + 3])))) throw bad("مجاميع الصفوف لا تتطابق");
+    const grp = (k) => subs.map((l, i) => (kinds[i] === k ? [l, String(sum(i))] : null)).filter(Boolean);
+    /* الفئات المعتادة أولاً بأسمائها الموحّدة؛ وأي فئة إضافية تُذكر إن كان فيها أحد */
+    const usual = (k, defs) => { const all = grp(k), used = new Set(), out = []; defs.forEach(([re, nm]) => { const j = all.findIndex((x, n) => !used.has(n) && re.test(x[0])); if (j >= 0) { used.add(j); out.push([nm || all[j][0], all[j][1]]); } }); return out.concat(all.filter((x, n) => !used.has(n) && Number(x[1]) > 0)); };
     const INC = [[/معدوم/, "معدوم الدخل"], [/أقل/, "أقل من 500 شيكل"], [/حتى|500.*1000/, "من 500 حتى 1000 شيكل"], [/أكثر/, "أكثر من 1000 شيكل"]];
-    const inc = INC.map(([re, nm]) => { const k = subs.slice(8, 12).findIndex((l) => re.test(l)); return k < 0 ? null : [nm, String(sum(8 + k))]; }).filter(Boolean);
-    const reg = grp(12, 14).filter((x) => Number(x[1]) > 0);
-    return { tr: rows.map((c) => [String(c[ti]).trim(), String(val(c, 0)), String(val(c, 1))]), health: grp(2, 4), marital: grp(4, 8), income: inc.length === 4 ? inc : grp(8, 12), region: reg.length ? reg : grp(12, 14), at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 };
+    const reg = grp(4).filter((x) => Number(x[1]) > 0);
+    return { tr: rows.map((c) => [String(c[ti]).trim(), String(val(c, 0)), String(val(c, 1))]), health: usual(1, [[/سليم/], [/إعاقة/]]), marital: usual(2, [[/أعزب/], [/متزوج/], [/مطلق/], [/أرمل/]]), income: usual(3, INC), region: reg.length ? reg : grp(4), at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 };
   }
   /* طلبة مرحلة واحدة من المركز (الاسم، الهوية، الجوال، المسار، المجموعة): قراءة فقط بضغطة المستخدم، لصفحة «المستفيدون» */
   async function studentsForStage(stageT) {
