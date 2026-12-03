@@ -2119,6 +2119,14 @@ async function suite() {
           pick("ros-stage", "المرحلة الأولى"); const tr1 = opts("#ros-track");
           ok("المستفيدون: عند اختيار المرحلة لا تظهر إلا المسارات والمجموعات التابعة لها", tr2.join() === "مسار أ" && gr2.join() === "G2" && tr1.join() === "مسار أ,مسار ب", JSON.stringify([tr2, gr2, tr1])); }
         pick("ros-stage", ""); pick("ros-track", "");
+        { const op = App.docRender.print; let got = null; App.docRender.print = (b) => { got = b; };
+          sd.rosterMeta.columns.push({ key: "تعهد", label: "التعهد", type: "select", options: ["تم", "لم يتم"], doneValue: "تم" }, { key: "تصوير", label: "التصوير", type: "select", options: ["تم", "لم يتم"], doneValue: "تم" });
+          sd.roster.forEach((r) => { r.values["تعهد"] = r.id === "t2" ? "لم يتم" : "تم"; r.values["تصوير"] = r.id === "t1" ? "تم" : ""; });
+          App.roster.render(); document.getElementById("ros-missing").click(); App.docRender.print = op;
+          const rows = (got || []).filter((b) => b.kind === "table" && b.headers.includes("النواقص")).flatMap((b) => b.rows);
+          const t2 = rows.find((x) => x[1] === "طالب 2");
+          ok("المستفيدون: تقرير النواقص يذكر لكل طالب ما لم يُعلَّم له فقط، ويستثني المكتمل", rows.length === 3 && !!t2 && t2[2] === "التعهد، التصوير" && t2[3] === "2" && !rows.some((x) => x[1] === "طالب 1"), JSON.stringify(rows));
+          sd.rosterMeta.columns.splice(-2, 2); sd.roster.forEach((r) => { delete r.values["تعهد"]; delete r.values["تصوير"]; }); App.roster.render(); }
         App.cloud = { ready: () => true, user: () => ({ username: "yazen", name: "يزن", admin: false }), onAuth() {}, people: async () => [] };
         App.roster.render();
         const roOk = !App.roster._canEdit() && document.getElementById("ros-add").hidden && [...document.querySelectorAll("#ros-body input, #ros-body select")].every((x) => x.disabled);
