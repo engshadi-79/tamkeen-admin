@@ -66,6 +66,7 @@ function askClaude(prompt, onAbort) {
     // "" يُمرَّر حرفياً في ويندوز لأن الصدفة تُسقط الوسيط الفارغ فيُلتهم الوسيط التالي كاسم أداة
     const NONE = process.platform === "win32" ? String.fromCharCode(34, 34) : "";
     const args = ["-p", "--tools", NONE, "--no-session-persistence", "--output-format", "text"];
+    try { fs.mkdirSync(WORKDIR, { recursive: true }); } catch (e) { /* سيظهر الخطأ عند التشغيل */ }   // تنظيف ويندوز للملفات المؤقتة قد يحذف المجلد والجسر يعمل
     let child;
     try { child = spawn(CLAUDE_BIN, args, { cwd: WORKDIR, shell: process.platform === "win32", windowsHide: true, stdio: ["pipe", "pipe", "pipe"] }); }
     catch (e) { return resolve({ ok: false, code: "spawn", error: "تعذّر تشغيل Claude Code: " + e.message }); }
