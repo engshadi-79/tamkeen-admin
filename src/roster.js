@@ -688,6 +688,52 @@
     ui.download(`${m.name || "قائمة المستفيدين"} - ${ui.todayISO()}.xlsx`, new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   }
 
+  /* تقرير النواقص: صف لكل طالب فيه كل ما لم يُعلَّم له، مقسّماً حسب المسار، وفق التصفية الظاهرة */
+  function missingBlocks() {
+    const m = meta();
+    const list = filtered();
+    const yesNo = checkColumns().filter(isYesNo);
+    const nameCol = m.columns.find((c) => /اسم/.test(c.label)) || m.columns[0];
+    const tc = trackCol();
+    const lacking = list.map((r) => ({ r, miss: yesNo.filter((c) => !isDone(r, c)) })).filter((x) => x.miss.length);
+    const scope = [filter.stage && filter.stage !== "__none" ? filter.stage : "", filter.track].filter(Boolean).join(" — ");
+    const out = [
+      { kind: "title", text: "بسم الله الرحمن الرحيم" },
+      { kind: "meta", text: `التاريخ: ${ui.formatDate(ui.todayISO())}`, sizePt: 12 },
+      { kind: "para", text: "" },
+      { kind: "title", text: `تقرير النواقص${scope ? " — " + scope : ""}` },
+      { kind: "para", text: `عدد الطلبة: ${ui.fmt(list.length)} — لديهم نواقص: ${ui.fmt(lacking.length)} — مكتملون: ${ui.fmt(list.length - lacking.length)}` },
+    ];
+    if (!lacking.length) {
+      out.push({ kind: "para", text: "لا توجد نواقص: كل البنود معلَّمة." });
+    } else {
+      out.push({ kind: "bold", text: "أولاً: عدد النواقص في كل بند" }, {
+        kind: "table",
+        headers: ["البند", "لم يُعلَّم"],
+        widths: [0.75, 0.25],
+        align: [null, "center"],
+        rows: yesNo.map((c) => [c.label, ui.fmt(lacking.filter((x) => x.miss.includes(c)).length)]),
+      });
+      const groups = new Map();
+      lacking.forEach((x) => {
+        const t = tc ? String(x.r.values[tc.key] || "").trim() || "بلا مسار" : "";
+        if (!groups.has(t)) groups.set(t, []);
+        groups.get(t).push(x);
+      });
+      groups.forEach((items, t) => {
+        out.push({ kind: "para", text: "" }, { kind: "bold", text: `${t || "أسماء من لديهم نواقص"} (${ui.fmt(items.length)})` }, {
+          kind: "table",
+          headers: ["م", nameCol.label, "النواقص", "العدد"],
+          widths: [0.07, 0.35, 0.48, 0.1],
+          align: ["center", null, null, "center"],
+          rows: items.map((x, i) => [String(i + 1), String(x.r.values[nameCol.key] || ""), x.miss.map((c) => c.label).join("، "), ui.fmt(x.miss.length)]),
+        });
+      });
+    }
+    out.push({ kind: "para", text: "" }, { kind: "signature", lines: [store.get().signerTitle, store.get().signer].filter(Boolean) });
+    return out;
+  }
+
   /* تقرير على الترويسة: نسب التعليم ثم أسماء الناقصين */
   function reportBlocks() {
     const m = meta();
@@ -848,6 +894,9 @@
     $("ros-export").addEventListener("click", () => (App.rosterAudit ? App.rosterAudit.beforeExport(exportExcel) : exportExcel()));
     $("ros-report").addEventListener("click", () => App.docRender.print(reportBlocks(), `تقرير ${meta().name || "المستفيدين"} - ${ui.todayISO()}`, false));
     $("ros-report-word").addEventListener("click", () => App.docRender.exportWord(reportBlocks(), `تقرير ${meta().name || "المستفيدين"} - ${ui.todayISO()}`));
+    const missingName = () => `تقرير النواقص - ${ui.todayISO()}`;
+    $("ros-missing").addEventListener("click", () => App.docRender.print(missingBlocks(), missingName(), false));
+    $("ros-missing-word").addEventListener("click", () => App.docRender.exportWord(missingBlocks(), missingName()));
     $("ros-clear").addEventListener("click", () => {
       if (roOnly()) return;
       if (!confirm("حذف القائمة كاملة من الأداة؟ لا يمكن التراجع، وتُحذف عند بقية المستخدمين أيضاً.")) return;
