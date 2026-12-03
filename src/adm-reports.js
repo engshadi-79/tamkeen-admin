@@ -108,15 +108,17 @@
     const tables = {};
     t.sec.forEach((s) => { if (s.tbl) tables[s.tbl.id] = (s.tbl.fixed || Array.from({ length: s.tbl.rows || 3 })).map((fx) => s.tbl.heads.map((h, ci) => (s.tbl.fixed && ci === 0 ? fx : ""))); });
     if (t.id === "PR-F01") tables.t1 = fixedSkeleton();   // صفوف ثابتة في أول الجدول كل يوم
-    return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED), fixedTop: t.id === "PR-F01" ? tables.t1.length : 0 };
+    return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED), fixedTop: t.id === "PR-F01" ? tables.t1.length : 0, openDay: iso(new Date()) };
   }
   function load(id) {
     curId = id; dgFrom = dgTo = null; if (prog && prog.done) prog = null;
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY + id) || "null"); } catch (e) { v = null; }
+    /* بداية كل يوم: مسودة أمس تُحفظ في الأرشيف بتاريخها، ويفتح النموذج فارغاً بتاريخ اليوم (والقديم يُفتح من الأرشيف) */
+    if (v && v.head && (v.openDay || iso10(v.head.prep)) !== iso(new Date())) { d = v; try { archiveNow(); } catch (e) { /* */ } v = null; }
     d = v && v.head ? v : defaults(tpl());
     refreshNo(); refreshFixed();
   }
-  const saveSoon = () => { clearTimeout(timer); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); archSoon(); }, 300); };
+  const saveSoon = () => { clearTimeout(timer); if (d) d.openDay = iso(new Date()); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); archSoon(); }, 300); };
 
   /* نسبة الإنجاز تُحسب تلقائياً حين يُترك عمودها فارغاً: pct = [عمود النتيجة، البسط، المقام] */
   function pctOf(s, row) {
@@ -443,7 +445,15 @@ ${notes || "(لا ملاحظات إضافية: اعتمد على المصدر ا
 ${schemaText(t, lines)}
 ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
 - الجداول: صف لكل عنصر مذكور في الملاحظات، بلا عمود «م». الخلية التي لا تعرف قيمتها اتركها "".
-- الحقل الذي لا تتناوله الملاحظات اتركه "".${base ? "\n- ما في المصدر الأول له الأولوية: لا تحذف منه بنداً ولا رقماً، وأضف من ملاحظات المعدّ ما يكمله، وأعد جداول المصدر الأول كاملة بقيمها مع إضافة ما ورد في الملاحظات." : ""}${t.style ? "\n" + t.style : ""}`;
+- الحقل الذي لا تتناوله الملاحظات اتركه "".
+- لا تذكر في أي نص أن البيانات مأخوذة من تقارير مؤرشفة أو يومية أو أسبوعية أو من الموقع أو من نظام «منجز» أو من مصدر آلي؛ اكتب الملاحظات والفقرات كأن المعدّ كتبها بنفسه عن الواقع مباشرة.${base ? "\n- ما في المصدر الأول له الأولوية: لا تحذف منه بنداً ولا رقماً، وأضف من ملاحظات المعدّ ما يكمله، وأعد جداول المصدر الأول كاملة بقيمها مع إضافة ما ورد في الملاحظات." : ""}${t.style ? "\n" + t.style : ""}`;
+  }
+  /* لا تبقى في التقرير عبارات تكشف مصدره (تقارير مؤرشفة، الأرشيف، الموقع…): تُحذف الجمل التي تحويها من الحقول وخلايا الجداول */
+  const META_RE = /مؤرشف|الأرشيف|بيانات مجمّعة|المصدر الأول|المصدر الثاني|من الموقع|نظام «?منجز|تقرير(?:اً|ا)?\s*(?:يومي|أسبوعي)/;
+  const scrub1 = (v) => String(v == null ? "" : v).split("\n").map((ln) => (META_RE.test(ln) ? ln.split(/(?<=[.؛])\s+/).filter((x) => !META_RE.test(x)).join(" ") : ln)).filter((ln, i, a) => ln.trim() || a.length === 1).join("\n");
+  function scrubMeta() {
+    Object.keys(d.fields || {}).forEach((k) => { d.fields[k] = scrub1(d.fields[k]); });
+    Object.keys(d.tables || {}).forEach((id) => (d.tables[id] || []).forEach((r) => r.forEach((c, i) => { if (typeof c === "string" && META_RE.test(c)) r[i] = scrub1(c); })));
   }
   function applyJson(j, t, lines, base) {
     let nf = 0, nt = 0;
@@ -472,6 +482,7 @@ ${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => 
         nt++;
       });
     if (t.stat && j.stat && typeof j.stat === "object") { ensureStat(); ["intro1", "intro2", "note1", "note2"].forEach((k) => { const v = String(j.stat[k] || "").trim(); if (v) { d.stat.txt[k] = v; nf++; } }); }
+    scrubMeta();
     syncBeneficiaries();
     return { nf, nt };
   }
@@ -664,7 +675,7 @@ ${notes}`,
     archiveNow();
     curId = e.id; dgFrom = dgTo = null;
     const base = defaults(tpl()); d = JSON.parse(JSON.stringify(e.d));
-    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key; refreshNo(); refreshFixed();
+    d.head = Object.assign({}, base.head, d.head); d.fields = d.fields || {}; d.tables = Object.assign({}, base.tables, d.tables); d.sign = Object.assign({}, SIGN_FIXED); d._arch = key; d.openDay = iso(new Date()); refreshNo(); refreshFixed();
     try { localStorage.setItem(KEY + curId, JSON.stringify(d)); localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
     renderForm(); renderPreview(); renderArchive();
     return true;
@@ -689,9 +700,22 @@ ${notes}`,
     ui.toast("بدأ تقرير جديد بتاريخ " + key.split("|")[1] + " (التقرير السابق محفوظ في الأرشيف)");
   }
   /* تغيير تاريخ التقرير إلى تاريخ له تقرير محفوظ: نسأل قبل أن نخلط أو نستبدل */
+  /* تغيير تاريخ التقرير إلى تاريخ لا تقرير محفوظاً له: التقرير الحالي (إن كان معبّأً) يبقى محفوظاً بتاريخه القديم ويُفتح تقرير فارغ بالتاريخ الجديد */
+  let oldDates = null;
+  function switchToBlank(t, dt, key) {
+    const od = oldDates; oldDates = null;
+    if (!od || key === d._arch || !hasContent(t, d)) return false;
+    const fresh = defaults(t, dt); if (!t.head.some((x) => DATE_KEYS.includes(x[1]))) fresh.head.prep = dt;
+    Object.keys(od).forEach((k) => { d.head[k] = od[k]; });
+    archiveNow(); d = fresh; dgFrom = dgTo = null; refreshNo(); refreshFixed();
+    saveNow(); renderForm(); renderPreview(); renderArchive();
+    if (ui.toast) ui.toast("حُفظ التقرير السابق في الأرشيف بتاريخه، وفُتح تقرير فارغ بتاريخ " + dt);
+    return true;
+  }
   function checkDateConflict() {
     const t = tpl(), dt = dateOf(t, d.head), A = ARCH(); if (!dt) return;
-    const key = t.id + "|" + dt; if (!A[key] || key === d._arch) return;
+    const key = t.id + "|" + dt; if (!A[key] && switchToBlank(t, dt, key)) return; if (!A[key] || key === d._arch) { oldDates = null; return; }
+    oldDates = null;
     clearTimeout(timer); clearTimeout(archTimer);
     if (window.confirm("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". هل تفتحه بدل التقرير الحالي؟\n(إلغاء: يبقى تقريرك الحالي ولا يُحفظ في الأرشيف قبل تغيير تاريخه)")) { d._arch = null; openArchived(key); }
     else if (d._arch && A[d._arch]) { const old = A[d._arch].d.head || {}; ["day", "week", "month", "prep"].forEach((k) => { if (old[k] !== undefined) d.head[k] = old[k]; }); renderForm(); renderPreview(); }
@@ -861,6 +885,13 @@ ${notes}`,
     }, 400);
     try { await cc.autoGather(mode, params); return t0; } finally { clearInterval(progTimer); setBusy(false); }
   }
+  /* بقي التبويب مفتوحاً حتى يوم جديد: يُحفظ تقرير أمس ويبدأ النموذج فارغاً بتاريخ اليوم */
+  function newDayCheck() {
+    if (!d || !curId || fillBusy || (aiCtl)) return;
+    if ((d.openDay || iso10(d.head && d.head.prep)) === iso(new Date())) return;
+    archiveNow(); load(curId); renderForm(); renderPreview(); renderArchive();
+    if (ui.toast) ui.toast("يوم جديد: بدأ نموذج فارغ بتاريخ اليوم (تقرير أمس محفوظ في الأرشيف)");
+  }
   let fillBusy = false;
   async function fillFromArchive() {
     if (fillBusy) { ui.toast("الجلب جارٍ بالفعل، انتظر انتهاءه."); return; }
@@ -961,7 +992,7 @@ ${notes}`,
           const avg = (i) => { const v = nums.map((a) => numOf(a.r[i])).filter((x) => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
           const sum = (i) => nums.map((a) => numOf(a.r[i])).filter((x) => x != null).reduce((p, c) => p + c, 0);
           const parts = [];
-          if (nums.length) parts.push("خلال " + nums.length + " يوم عمل مؤرشف: متوسط الحضور " + rnd(avg(1)) + (avg(0) != null ? " من " + rnd(avg(0)) : "") + "، مجموع الغياب " + rnd(sum(2)) + "، مجموع الإجازات " + rnd(sum(3)) + ".");
+          if (nums.length) parts.push("خلال " + nums.length + " يوم عمل: متوسط الحضور " + rnd(avg(1)) + (avg(0) != null ? " من " + rnd(avg(0)) : "") + "، مجموع الغياب " + rnd(sum(2)) + "، مجموع الإجازات " + rnd(sum(3)) + ".");
           if (notes.length) parts.push(notes.join("؛ "));
           fields["0:الموارد البشرية والدوام"] = parts.join("\n");
         }
@@ -1016,13 +1047,12 @@ ${notes}`,
         const dEs = (byId && byId["AR-F01"]) || (srcId === "AR-F01" ? es : []), dItems = adminItems(dEs), dDone = dItems.filter((i) => isDone(i.status)).length;
         const abs = dEs.map((e) => numOf((tblOf(e, "t2")[0] || [])[2])).filter((x) => x != null), absSum = abs.reduce((p, c) => p + c, 0);
         const fx = (a, b, c, n) => [a, b == null ? "" : String(b), c == null ? "" : String(c), n || ""];
-        const src = "من " + weeks.length + " تقرير أسبوعي مؤرشف";
-        const tables = { t1: [
-          dItems.length ? fx("المعاملات المنجزة \"تدريب\"", dItems.length, dDone, "من " + dEs.length + " تقرير يومي مؤرشف") : fx("المعاملات المنجزة \"تدريب\"", list.length || null, list.length ? doneN : null, list.length ? src : ""),
-          fx("التكليفات المنفذة", list.length || null, list.length ? doneN : null, list.length ? src + " (منجز / الكل)" : ""),
-          fx("الاجتماعات / الزيارات", null, list.length ? cnt(/اجتماع|زيارة|لقاء|معرض/) : null, "عدّ البنود بكلمات مفتاحية — راجعه"),
-          fx("طلبات الشراء المعالجة", null, list.length ? cnt(/شراء|مشتري|توريد/) : null, "عدّ البنود بكلمات مفتاحية — راجعه"),
-          fx("حالات الغياب", null, abs.length ? absSum : null, abs.length ? "مجموع الغياب في " + abs.length + " يوماً مؤرشفاً" : ""),
+                const tables = { t1: [
+          dItems.length ? fx("المعاملات المنجزة \"تدريب\"", dItems.length, dDone, "") : fx("المعاملات المنجزة \"تدريب\"", list.length || null, list.length ? doneN : null, ""),
+          fx("التكليفات المنفذة", list.length || null, list.length ? doneN : null, ""),
+          fx("الاجتماعات / الزيارات", null, list.length ? cnt(/اجتماع|زيارة|لقاء|معرض/) : null, ""),
+          fx("طلبات الشراء المعالجة", null, list.length ? cnt(/شراء|مشتري|توريد/) : null, ""),
+          fx("حالات الغياب", null, abs.length ? absSum : null, ""),
           fx("التأخير", null, null, "")
         ] };
         const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
@@ -1062,7 +1092,7 @@ ${notes}`,
         const ind = sumRe(/أفراد: الفعلي (\d+)/), fam = sumRe(/أسر: الفعلي (\d+)/), add = (a) => a.reduce((p, c) => p + c, 0);
         const ben = [];
         if (ind.length) ben.push("أفراد: " + add(ind)); if (fam.length) ben.push("أسر: " + add(fam));
-        if (ben.length) fields["1:المستفيدون الفريدون / الأسر"] = "مجموع الأسابيع المؤرشفة — " + ben.join("، ") + " (قد يتكرر المستفيد بين الأسابيع؛ الفريدون يُحصون من الكشوف)";
+        if (ben.length) fields["1:المستفيدون الفريدون / الأسر"] = "مجموع الأسابيع — " + ben.join("، ") + " (قد يتكرر المستفيد بين الأسابيع؛ الفريدون يُحصون من الكشوف)";
         fields["2:الانحرافات والمخاطر"] = wl("1:الانحرافات وأسباب التأخير").join("\n");
         fields["2:الإجراءات التصحيحية"] = wl("1:التصحيح والدعم المطلوب").join("\n");
         const lastT2 = [...weeks].reverse().map((w) => tblOf(w, "t2").filter((r) => clean1(r[1])).map((r) => "- " + clean1(r[1]))).find((x) => x.length);
@@ -1140,8 +1170,8 @@ ${notes}`,
     load(TPLS.some((x) => x.id === last) ? last : TPLS[0].id);
     const host = $("view-admreports");
     window.addEventListener("pagehide", archiveNow);
-    window.addEventListener("focus", () => { if ($("ar-bridge-state")) bridgePing(); });
-    document.addEventListener("visibilitychange", () => { if (document.hidden) archiveNow(); });
+    window.addEventListener("focus", () => { if ($("ar-bridge-state")) bridgePing(); newDayCheck(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) archiveNow(); else newDayCheck(); });
     host.addEventListener("input", (e) => {
       const el = e.target;
       if (el.dataset.arFx) {
@@ -1156,7 +1186,7 @@ ${notes}`,
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
       if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }
       if (el.id && el.id.indexOf("ar-arc-") === 0) { arcF[el.id.slice(7)] = el.value; fillArchiveList(); return; }
-      if (el.dataset.arH) { d.head[el.dataset.arH] = el.value; if (el.dataset.arH === "no") d.head.noAuto = false; }
+      if (el.dataset.arH) { if (DATE_KEYS.includes(el.dataset.arH) && !oldDates) oldDates = { day: d.head.day, week: d.head.week, month: d.head.month }; d.head[el.dataset.arH] = el.value; if (el.dataset.arH === "no") d.head.noAuto = false; }
       else if (el.dataset.arF) d.fields[el.dataset.arF] = el.value;
       else if (el.dataset.arC) {
         const [tid, r, c] = el.dataset.arC.split("|"); d.tables[tid][+r][+c] = el.value;

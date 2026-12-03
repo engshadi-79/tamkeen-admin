@@ -1993,6 +1993,18 @@ async function suite() {
           ok("«اجلب الأرقام من المركز» يقرأ فترة شهر التقرير كاملة (1 إلى 30 نوفمبر) ويملأ التقرير الإحصائي: 248 حاضراً و75 ذكراً و173 أنثى", got.join() === "trackstat:2026-11-01:2026-11-30" && c5.T === 248 && c5.M === 75 && c5.F === 173 && s5.health[0][1] === "213" && s5.region.length === 2, got.join() + " | " + c5.T);
           document.getElementById("ar-paste").value = JSON.stringify({ fields: {}, tables: {}, stat: { intro1: "مقدمة من Claude", note2: "تعليق الجنس من Claude" } }); window.confirm = () => true; document.querySelector('[data-ar-act="cl-apply"]').click(); await wait(300);
           const tx5 = App.admStat.text(AR._state().stat, App.admStat.calc(AR._state().stat), "P"); ok("نصوص التقرير الإحصائي من Claude تحلّ محل الفقرات التلقائية، وما لم يكتبه يبقى تلقائياً", tx5.intro1 === "مقدمة من Claude" && tx5.note2 === "تعليق الجنس من Claude" && /248/.test(tx5.intro2), tx5.intro2.slice(0, 60)); }
+        { const A0 = App.store.get(), keepArc = A0.admArchive, keepDraft = localStorage.getItem("tamkeen:admrep:AR-F01"); A0.admArchive = {}; localStorage.removeItem("tamkeen:admrep:AR-F01"); const todayI = (() => { const n = new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); })();
+          const sf1 = document.getElementById("ar-tpl"); sf1.value = "AR-F01"; sf1.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const first = Object.keys(AR._state().fields)[0] || "1:" + AR.TPLS.find((x) => x.id === "AR-F01").sec[0].f[0], draft = JSON.parse(JSON.stringify(AR._state()));
+          draft.head.day = "2026-10-05"; draft.head.prep = "2026-10-05"; draft.openDay = "2026-10-05"; draft.fields[first] = "عمل أمس"; delete draft._arch;
+          localStorage.setItem("tamkeen:admrep:AR-F01", JSON.stringify(draft)); AR._load("AR-F01");
+          const nd = AR._state(), arch1 = A0.admArchive["AR-F01|2026-10-05"];
+          ok("بداية يوم جديد: مسودة أمس تُحفظ في الأرشيف بتاريخها، ويفتح النموذج فارغاً بتاريخ اليوم", nd.head.day === todayI && !JSON.stringify(nd.fields).includes("عمل أمس") && !!arch1 && String(arch1.d.fields[first]).includes("عمل أمس"), [nd.head.day, !!arch1].join());
+          document.querySelector('[data-ar-act="new"]'); AR._state().fields[first] = "عمل اليوم"; AR._state().openDay = todayI;
+          const di = document.querySelector('[data-ar-h="day"]'); di.value = "2026-09-20"; di.dispatchEvent(new Event("input", { bubbles: true })); di.dispatchEvent(new Event("change", { bubbles: true })); await wait(400);
+          const nd2 = AR._state(), arch2 = A0.admArchive["AR-F01|" + todayI];
+          ok("تغيير تاريخ التقرير إلى تاريخ قديم غير معبّأ: يفتح فارغاً، والتقرير المعبّأ يبقى في الأرشيف بتاريخه", nd2.head.day === "2026-09-20" && !JSON.stringify(nd2.fields).includes("عمل اليوم") && !!arch2 && String(arch2.d.fields[first]).includes("عمل اليوم"), [nd2.head.day, !!arch2].join());
+          A0.admArchive = keepArc; if (keepDraft) localStorage.setItem("tamkeen:admrep:AR-F01", keepDraft); else localStorage.removeItem("tamkeen:admrep:AR-F01"); AR._load("AR-F01"); }
         { const og10 = App.ai.generate, oh10 = App.ai.hasKey; App.ai.hasKey = () => true; window.confirm = () => true;
           const sy = document.getElementById("ar-tpl"); sy.value = "PR-F01"; sy.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           App.ai.generate = async (o) => { o.onText(JSON.stringify({ fields: {}, tables: {} })); return "end"; };   // ردّ بلا جدول

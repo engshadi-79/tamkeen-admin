@@ -22,7 +22,16 @@ const path = require("path");
 const VERSION = 1;
 const PORT = Number(process.env.BRIDGE_PORT) || 47831;
 const HOST = "127.0.0.1";
-const CLAUDE_BIN = process.env.CLAUDE_BIN || "claude";
+/* يجد أمر claude: من PATH إن وُجد، وإلا من أماكن التثبيت المعروفة (عملية التشغيل التلقائي مع ويندوز قد لا ترث PATH المستخدم الكامل) */
+function resolveClaude() {
+  if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN;
+  if (process.platform !== "win32") return "claude";
+  try { const r = spawnSync("where", ["claude"], { encoding: "utf8", windowsHide: true, shell: true }); if (r.status === 0 && String(r.stdout || "").trim()) return "claude"; } catch (e) { /* نجرّب الأماكن */ }
+  const E = process.env, cands = [E.APPDATA && path.join(E.APPDATA, "npm", "claude.cmd"), E.USERPROFILE && path.join(E.USERPROFILE, ".local", "bin", "claude.exe"), E.LOCALAPPDATA && path.join(E.LOCALAPPDATA, "Programs", "claude", "claude.exe"), E.ProgramFiles && path.join(E.ProgramFiles, "nodejs", "claude.cmd")].filter(Boolean);
+  const hit = cands.find((c) => { try { return fs.existsSync(c); } catch (e) { return false; } });
+  return hit ? '"' + hit + '"' : "claude";
+}
+const CLAUDE_BIN = resolveClaude();
 const MAX_BODY = 300 * 1024;
 const TIMEOUT_MS = Number(process.env.BRIDGE_TIMEOUT_MS) || 240000;
 const ALLOWED = ["https://tamkeen-admin.vercel.app", "http://localhost:4180", "http://127.0.0.1:4180"]
