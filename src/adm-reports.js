@@ -410,7 +410,17 @@
   /* جدول «المعاملات»: كل سطر من الملاحظات صف، يوضع نصه كما كُتب في عمود العمل/المعاملة ويُولَّد الباقي */
   const itemsTbl = (t) => { const s = t.sec.find((x) => x.tbl && x.tbl.items); return s ? s.tbl : null; };
   const itemLines = (notes) => {
-    const L = String(notes || "").split(/\n+/).map((x) => x.replace(/^\s*(?:[-–•*]+|\d+\s*[.)\-])\s*/, "").trim()).filter(Boolean);
+    /* كما في التقارير المعتمدة: سطر «المشروع: …» ليس عملاً، والبنود الفرعية المرقّمة تحت بند ينتهي بنقطتين تُضم إليه في صف واحد */
+    const RE = /^\s*(?:[-–•*]+|(\d+)\s*[.)\-])\s*/, raw = String(notes || "").split(/\n+/).filter((x) => x.trim() && !/^\s*المشروع\s*[:：]/.test(x)), L = [];
+    for (let i = 0; i < raw.length; i++) {
+      let line = raw[i].replace(RE, "").trim(); if (!line) continue;
+      if (RE.test(raw[i]) && /[:：]$/.test(line)) {
+        const subs = [];
+        while (i + 1 < raw.length) { const m = raw[i + 1].match(RE); if (!m || (m[1] && Number(m[1]) !== subs.length + 1)) break; subs.push(raw[++i].replace(RE, "").trim().replace(/[.،]+$/, "")); }
+        if (subs.length) line += " " + subs.join("، ") + ".";
+      }
+      L.push(line);
+    }
     if (tpl().id !== "PR-F01") return L;
     const fixed = fixedSkeleton().map((r) => r[1]), out = [];   // في الإنجاز اليومي: لا تُكرَّر الصفوف الثابتة ولا السطور المتشابهة
     L.forEach((l) => { if (fixed.some((f) => isDup(l, f, 0.6)) || out.some((o) => isDup(o, l))) return; out.push(l); });
@@ -431,6 +441,14 @@
     if (!App.ai || !App.ai.hasKey()) { aiStatus("أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات».", true); if (App.letters && App.letters.openAiSettings) App.letters.openAiSettings(); return false; }
     return true;
   }
+  /* التعلّم من التقارير المعتمدة: قواعد اليومي الإداري، وآخر تقرير محفوظ من النموذج نفسه مثالاً على الأسلوب */
+  const DAILY_RULES = "- صف واحد لكل عمل بنصّه، ولا تجعل اسم المشروع صفاً، والبنود الفرعية تبقى ضمن صف عملها.\n- ما تدل الملاحظات على أنه تم فحالته «منجز» وتُترك متابعته فارغة إن لم يبقَ ما يُتابع.\n- ملاحظات الدوام: أسماء المجازين كما وردت ثم السبب. وكل معيق ورد (ومنه الطقس وعدد المتغيبين) يُذكر.\n";
+  function approvedStyle(t) {
+    if (t.id !== "AR-F01" && t.id !== "PR-F01") return "";
+    const day = dateOf(t, d.head), last = Object.values(ARCH()).filter((e) => e.id === t.id && e.date < day).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    const ex = last ? "مثال من آخر تقرير معتمد (تعلّم منه الأسلوب وترتيب الأعمدة ومستوى التفصيل، ولا تنقل منه أي واقعة أو رقم):\n" + JSON.stringify({ fields: last.d.fields, tables: last.d.tables }).slice(0, 3500) + "\n" : "";
+    return (t.id === "AR-F01" ? DAILY_RULES : "") + ex;
+  }
   function buildRequest(t, notes, lines, base) {
     const baseTxt = base
       ? "المصدر الأول — بيانات مجمّعة تلقائياً من " + base.out.days + " تقرير مؤرشف (" + SRC_NAME[base.srcId] + "، من " + base.from + " إلى " + base.to + ") بصيغة JSON؛ هي الأساس فأبقِ أرقامها وبنودها كما هي:\n" + JSON.stringify({ fields: base.out.fields, tables: base.out.tables }).slice(0, 9000) + "\n\nالمصدر الثاني — ملاحظات المعدّ التي كتبها بيده (أضف ما فيها إلى المصدر الأول وادمجهما في تقرير واحد متسق بلا تكرار، وأعد صياغة الحقول النصية بلغة إدارية موحّدة):"
@@ -443,7 +461,7 @@ ${notes || "(لا ملاحظات إضافية: اعتمد على المصدر ا
 أعد JSON فقط بهذا الشكل: {"fields": {"<معرّف الحقل>": "النص"}, "tables": {"<معرّف الجدول>": [["قيمة العمود الأول", "..."], ...]}}
 الحقول والجداول المطلوبة:
 ${schemaText(t, lines)}${base && base.out && base.out.extra ? "\n" + base.out.extra : ""}
-${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
+${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
 - الجداول: صف لكل عنصر مذكور في الملاحظات، بلا عمود «م». الخلية التي لا تعرف قيمتها اتركها "".
 - الحقل الذي لا تتناوله الملاحظات اتركه "".
 - لا تذكر في أي نص أن البيانات مأخوذة من تقارير مؤرشفة أو يومية أو أسبوعية أو من الموقع أو من نظام «منجز» أو من مصدر آلي؛ اكتب الملاحظات والفقرات كأن المعدّ كتبها بنفسه عن الواقع مباشرة.${base ? "\n- ما في المصدر الأول له الأولوية: لا تحذف منه بنداً ولا رقماً، وأضف من ملاحظات المعدّ ما يكمله، وأعد جداول المصدر الأول كاملة بقيمها مع إضافة ما ورد في الملاحظات." : ""}${t.style ? "\n" + t.style : ""}`;
@@ -663,6 +681,7 @@ ${notes}`,
       const dt = dateOf(t, d.head); if (!dt) return;
       refreshNo(); refreshFixed();
       const A = ARCH(), key = t.id + "|" + dt;
+      if (A[key] && A[key].d && A[key].d.applied && A[key].d.applied !== d.applied) return;
       if (A[key] && key !== d._arch) { if (ui.toast) ui.toast("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". غيّر تاريخ هذا التقرير أو افتح المحفوظ من الأرشيف."); return; }
       if (d._arch && d._arch !== key && A[d._arch]) delete A[d._arch];
       const slim = JSON.parse(JSON.stringify(d)); delete slim._arch;
@@ -845,8 +864,9 @@ ${notes}`,
         const row7 = ["", FIX_TITLES.sign, "متدرب/ة", ts, String(o7[4] || ""), String(o7[5] || "")];
         const row8 = ["", FIX_TITLES.run, "مسار", String(tn.length), att ? String(have) : String(o8[4] || ""), att ? (have === tn.length ? "0" : (tn.length - have) + " لم تُقرأ") : String(o8[5] || "")];
         const extraTracks = att ? att.tracks.filter((x) => !usedTr.has(x.track)).map((tr) => ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), ps(tr), trNote(tr)]) : [];
-        const varRows = [];
-        adm.forEach((r) => { const txt = String(r[1]).trim(); if (fixedTitles.some((f) => isDup(txt, f, 0.6)) || varRows.some((v) => isDup(v[1], txt))) return; varRows.push(["", txt, "", "", "", done(r) ? "" : (String(r[3] || "").trim() ? "الحالة: " + String(r[3]).trim() : "")]); });
+        /* أعمال التقرير الإداري لا تُنقل إلى جدول الإنجاز (جدول مؤشرات بأرقام): تبقى الصفوف التي أضفتَها بنفسك بوحدة أو أرقام */
+        const fx0 = d.fixedTop || 0;
+        const varRows = old.filter((r, i) => i >= fx0 && String(r[1] || "").trim() && [2, 3, 4].some((c) => String(r[c] || "").trim()) && !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6)) && !/^تدريب مسار/.test(String(r[1]))).map((r) => r.slice());
         const t1 = trackRows.concat([row6, row7, row8], extraTracks, varRows);
         const doneLines = adm.filter(done).filter((r) => !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6))).map((r) => workLine(r[1], r[2]));
         const attTxt = att && totalPresent != null ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
@@ -854,7 +874,7 @@ ${notes}`,
         const next = g("2:أولويات اليوم التالي") || adm.map((r) => String(r[4] || "").trim()).filter(Boolean).join("\n");
         return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, totalPresent == null ? "" : String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
           fields: { "2:أبرز الإنجازات": fmtLines([attTxt].concat(doneLines).filter(Boolean).join("\n")), "2:المعيقات والإجراء المتخذ": fmtLines(block), "2:مستهدفات اليوم التالي": fmtLines(next) },
-          n: t1.length, nAdmin: varRows.length, nTracks: att ? att.tracks.length : 0, nDone: adm.filter(done).length };
+          n: t1.length, nAdmin: 0, nTracks: att ? att.tracks.length : 0, nDone: adm.filter(done).length };
       }
     }
   };
@@ -1293,5 +1313,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); }
-  App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});
