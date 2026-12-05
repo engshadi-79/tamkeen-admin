@@ -1834,8 +1834,12 @@ async function suite() {
           const missMsg = document.getElementById("ar-ai-status").textContent;
           sdI.value = dtSrc; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(300);
           const st1 = AR._state(), t1p = st1.tables.t1, fx = st1.fixedTop;
-          ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري يضع 8 صفوف ثابتة أولاً (5 مسارات + الاستبيانات والتعهد 250 + التوقيع 250 + سير التدريبات 5) ثم الأنشطة بلا تكرار، ويبلّغ إن لم يوجد شيء",
-            /لا يوجد/.test(missMsg) && fx === 8 && t1p[0][1] === "تدريب مسار التجميل النسائي" && t1p[4][1] === "تدريب مسار صناعة الاكسسوارات" && t1p[5][3] === "250" && t1p[6][3] === "250" && t1p[7][1] === "متابعة سير التدريبات في المسارات التدريبية" && t1p[7][3] === "5" && t1p[8][1] === "استلام 3 مراسلات" && t1p.filter((r) => /متابعة تعبئة/.test(r[1])).length === 1 && t1p.filter((r) => /اجتماع مع المدربين/.test(r[1])).length === 1 && /^- انقطاع الكهرباء\.$/m.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && /استلام 3 مراسلات — بديل Claude\./.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p.map((r) => r[1])));
+          ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري يضع 8 صفوف ثابتة أولاً (5 مسارات + الاستبيانات والتعهد 250 + التوقيع 250 + سير التدريبات 5) بلا نقل أعمال التقرير الإداري إلى جدول الأرقام، ويبلّغ إن لم يوجد شيء",
+            /لا يوجد/.test(missMsg) && fx === 8 && t1p[0][1] === "تدريب مسار التجميل النسائي" && t1p[4][1] === "تدريب مسار صناعة الاكسسوارات" && t1p[5][3] === "250" && t1p[6][3] === "250" && t1p[7][1] === "متابعة سير التدريبات في المسارات التدريبية" && t1p[7][3] === "5" && t1p.length === 8 && t1p.filter((r) => /متابعة تعبئة/.test(r[1])).length === 1 && /^- انقطاع الكهرباء\.$/m.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && /استلام 3 مراسلات — بديل Claude\./.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p.map((r) => r[1])));
+          { const tp = document.getElementById("ar-tpl"); tp.value = "AR-F01"; tp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+            const L = AR._itemLines(["المشروع: مشروع التمكين", "1.	إعداد التقرير الشهري.", "7-	تجهيز الحقائب، وشمل ذلك تجهيز:", "1.	حقائب الخياطة.", "2.	حقائب الحلاقة.", "8. جولة ميدانية"].join(String.fromCharCode(10)));
+            ok("ملاحظات اليومي: سطر المشروع ليس عملاً، والبنود الفرعية تُضم إلى صف عملها", L.length === 3 && L[1] === "تجهيز الحقائب، وشمل ذلك تجهيز: حقائب الخياطة، حقائب الحلاقة." && L[2] === "جولة ميدانية", JSON.stringify(L));
+            tp.value = "PR-F01"; tp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
           App.centerCmd.attForDay = oa0; App.centerCmd.autoGather = og0; App.centerCmd.missingBrief = om0; }
         { const A2 = AR._archive(); const mk = (id, date, fields, tables) => { A2[id + "|" + date] = { id, date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
           mk("AR-F01", "2026-11-23", { "2:المعيقات / المستجدات": "تأخر الأقمشة", "2:أولويات اليوم التالي": "متابعة التوريد" }, { t1: [["", "اجتماع مع المدربين", "عقد الاجتماع", "منجز", ""], ["", "استلام مواد النظافة", "تسجيل الاستلام", "قيد التنفيذ", "الجرد"]], t2: [["20", "18", "2", "1", "تأخر موظف"]] });
@@ -1911,17 +1915,17 @@ async function suite() {
           const sp2 = document.getElementById("ar-tpl"); sp2.value = "PR-F01"; sp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(600);
           const pa = AR._state(), ta = pa.tables.t1, t2a = pa.tables.t2;
-          const both = gathered.join() === "attend,impactday,prepledge" && ta.length === 10 && ta[0][1] === "تدريب مسار التجميل" && ta[0][2] === "متدرب/ة" && ta[0][3] === "10" && ta[0][4] === "9" && ta[0][5] === "الغياب: 0، بعذر: 1" && ta[1][1] === "تدريب مسار التسويق الرقمي" && ta[1][3] === "" && ta[2][1] === "تدريب مسار الخياطة" && ta[2][3] === "14" && ta[2][4] === "11" && ta[2][5] === "الغياب: 2، كشوف الحضور: 12" && ta[5][4] === "103" && ta[5][5] === "المتبقي: 22" && ta[5][3] === "250" && ta[7][3] === "5" && ta[7][4] === "2" && ta[8][1] === "تدريب مسار غير معروف" && ta[9][1] === "اجتماع مع المدربين" && t2a[0][1] === "125" && t2a[0][2] === "23" && /^- حضور المتدربين في المسارات: 23 من 125 \(غياب 2، بعذر 1\)\.$/m.test(pa.fields["2:أبرز الإنجازات"]) && document.querySelector('[data-ar-c="t2|0|1"]').dataset.arFx === "targetPeople";
+          const both = gathered.join() === "attend,impactday,prepledge" && ta.length === 9 && ta[0][1] === "تدريب مسار التجميل" && ta[0][2] === "متدرب/ة" && ta[0][3] === "10" && ta[0][4] === "9" && ta[0][5] === "الغياب: 0، بعذر: 1" && ta[1][1] === "تدريب مسار التسويق الرقمي" && ta[1][3] === "" && ta[2][1] === "تدريب مسار الخياطة" && ta[2][3] === "14" && ta[2][4] === "11" && ta[2][5] === "الغياب: 2، كشوف الحضور: 12" && ta[5][4] === "103" && ta[5][5] === "المتبقي: 22" && ta[5][3] === "250" && ta[7][3] === "5" && ta[7][4] === "2" && ta[8][1] === "تدريب مسار غير معروف" && t2a[0][1] === "125" && t2a[0][2] === "23" && /^- حضور المتدربين في المسارات: 23 من 125 \(غياب 2، بعذر 1\)\.$/m.test(pa.fields["2:أبرز الإنجازات"]) && document.querySelector('[data-ar-c="t2|0|1"]').dataset.arFx === "targetPeople";
           document.getElementById("ar-src-date").value = "2026-12-10"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(600);
           const pb = AR._state().tables.t1;
           ready = false; failGather = true; gathered = [];
           document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(600);
-          const failMsg = document.getElementById("ar-ai-status").textContent, adminKept = AR._state().tables.t1.some((r) => r[1] === "اجتماع مع المدربين");
+          const failMsg = document.getElementById("ar-ai-status").textContent, adminKept = /اجتماع مع المدربين/.test(JSON.stringify(AR._state().fields));
           failGather = true; ready = false; gathered = [];
           document.getElementById("ar-src-date").value = "1999-01-01"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(500);
           const miss = document.getElementById("ar-ai-status").textContent;
           App.centerCmd.attForDay = oa; App.centerCmd.autoGather = og; App.centerCmd.missingBrief = om; App.centerCmd.impactDay = oi;
-          ok("تقرير الإنجاز اليومي: «خذ البيانات» يجلب الحضور ثم الاستبيانات والتعهد (103 من 125، المتبقي 22) ويرتّب المسارات الثابتة أولاً ثم الأنشطة بلا تكرار، ويكمل بالإداري إن تعذّر الجلب مع تنبيه",
+          ok("تقرير الإنجاز اليومي: «خذ البيانات» يجلب الحضور ثم الاستبيانات والتعهد (103 من 125، المتبقي 22) ويرتّب المسارات الثابتة أولاً بلا أعمال إدارية في الجدول، ويكمل بالإداري إن تعذّر الجلب مع تنبيه",
             both && failMsg.indexOf("تعذّر جلب الحضور تلقائياً") >= 0 && adminKept, JSON.stringify(ta.map((r) => r.slice(1))) + " | " + failMsg);
           ok("تقرير الإنجاز اليومي: لا إداري ولا حضور ولا استبيانات لذلك اليوم → رسالة واضحة", /لا يوجد/.test(miss) && /تعذّر|لا جلسات|لا حضور/.test(miss) && pb[0][1] === "تدريب مسار التجميل", miss); }
         { const S = (track, o) => Object.assign({ track, sessions: 1, present: 0, late: 0, absent: 0, excused: 0 }, o);
@@ -2054,7 +2058,7 @@ async function suite() {
           App.centerCmd.autoGather = async (mode) => { ev.push("gather:" + mode); return true; };
           document.getElementById("ar-src-date").value = "2026-12-14"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
           const order = ev.join(), onlyFirst = ev[0] === "confirm" && ev.filter((x) => x === "confirm").length === 1;
-          const tl = AR._state().tables.t1.some((r) => r[1] === "نشاط اختباري للتحقق");
+          const tl = AR._state().fixedTop === 8;
           ev.length = 0;
           App.centerCmd.autoGather = async (mode) => { ev.push("gather:" + mode); const sx = document.getElementById("ar-tpl"); sx.value = "AR-F02"; sx.dispatchEvent(new Event("change", { bubbles: true })); await wait(50); return true; };   // يفتح المستخدم نموذجاً آخر أثناء الجلب
           document.getElementById("ar-src-date").value = "2026-12-14"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
