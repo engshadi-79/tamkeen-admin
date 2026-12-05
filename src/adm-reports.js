@@ -641,6 +641,7 @@ ${notes}`,
   const saveNow = () => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } archSoon(); };
 
   /* ===== الأرشيف: كل تقرير يُحفظ تلقائياً بنموذجه وتاريخه، ويُزامَن مع الإعدادات، فيُفتح في أي وقت ويُستعان به في تقارير أخرى ===== */
+  const tombstone = (key) => { const st = store.get(); st.admArchiveDeleted = st.admArchiveDeleted || {}; st.admArchiveDeleted[key] = Date.now(); };   // الحذف المتعمّد وحده يزيل تقريراً عند المزامنة
   const ARCH = () => { const st = store.get(); st.admArchive = st.admArchive || {}; return st.admArchive; };
   const iso10 = (x) => (/^\d{4}-\d{2}-\d{2}/.test(String(x || "")) ? String(x).slice(0, 10) : "");
   function dateOf(t, h) {
@@ -685,8 +686,10 @@ ${notes}`,
       const A = ARCH(), key = t.id + "|" + dt;
       if (A[key] && A[key].d && A[key].d.applied && A[key].d.applied !== d.applied) return;
       if (A[key] && key !== d._arch) { if (ui.toast) ui.toast("يوجد في الأرشيف تقرير «" + t.t + "» بتاريخ " + dt + ". غيّر تاريخ هذا التقرير أو افتح المحفوظ من الأرشيف."); return; }
-      if (d._arch && d._arch !== key && A[d._arch]) delete A[d._arch];
+      if (d._arch && d._arch !== key && A[d._arch]) { delete A[d._arch]; tombstone(d._arch); }
       const slim = JSON.parse(JSON.stringify(d)); delete slim._arch;
+      const body = (x) => JSON.stringify(Object.assign({}, x, { openDay: 0 }));
+      if (A[key] && body(A[key].d) === body(slim)) { d._arch = key; return; }   // لا تغيير: لا يُجدَّد وقت الحفظ فيظهر القديم أحدث
       A[key] = { id: t.id, date: dt, savedAt: Date.now(), d: slim }; d._arch = key;
       try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ }
       if (store.save) store.save();
@@ -1434,7 +1437,7 @@ ${notes}`,
       if (a === "row-del") { d.tables[b.dataset.t].splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
       if (a === "arc-open") { if (openArchived(b.dataset.k)) { ui.toast("فُتح التقرير من الأرشيف"); const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" }); } return; }
       if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
-      if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
+      if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; tombstone(b.dataset.k); if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
       if (a === "arc-digest") return addDigest();
       if (a === "new-at") return newReportAt();
       if (a === "arc-from") return fillFromArchive();
