@@ -2108,6 +2108,24 @@ async function suite() {
         ok("تصفية الأرشيف بنص التقرير", none && some, "q");
         window.confirm = () => true; document.querySelector('#ar-arc-list [data-ar-act="arc-del"][data-k="' + k1 + '"]').click(); await wait(100);
         ok("حذف تقرير من الأرشيف", !AR._archive()[k1], "del");
+          { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
+            const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
+            ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));
+            const A = AR._archive(), keep = JSON.stringify(A), oc = window.confirm; let asked = ""; window.confirm = (m) => { asked = m; return true; };
+            AR._startAt("AR-F01", "2026-11-17"); await wait(250);
+            const st = AR._state(); st.tables.t1[0] = ["", "عمل للرفع", "إجراء", "منجز", ""]; st.tables.t2[0] = ["20", "18", "", "2", "سبب"]; st.fields["2:المعيقات / المستجدات"] = "- معيق للرفع.";
+            const blob = await AR.fillDocx(), p = await C.parseDocx(await blob.arrayBuffer(), AR.TPLS);
+            ok("قراءة ملف Word المصدَّر تعيد النموذج وتاريخه وصفوفه وحقوله", p.id === "AR-F01" && p.head.day === "2026-11-17" && p.tables.t1.length === 1 && p.tables.t1[0][1] === "عمل للرفع" && p.tables.t2[0][1] === "18" && /معيق للرفع/.test(p.fields["2:المعيقات / المستجدات"]), JSON.stringify(p).slice(0, 400));
+            st.tables.t1[0][3] = "قيد التنفيذ"; document.querySelector('[data-ar-c="t1|0|1"]').dispatchEvent(new Event("input", { bubbles: true })); await wait(1800);
+            const done = await AR._upload(new File([blob], "x.docx")); await wait(300);
+            const e = A["AR-F01|2026-11-17"];
+            ok("رفع التقرير الصحيح: يعرض الفروق ثم يحفظه كما في الملف معتمداً", done && /الحالة: قيد التنفيذ ← منجز/.test(asked) && e && e.d.approved === true && e.d.tables.t1[0][3] === "منجز" && AR._state().tables.t1[0][3] === "منجز", asked.slice(0, 200) + JSON.stringify(e && e.d.tables.t1));
+            const board = document.getElementById("ar-board"), bm = document.getElementById("ar-board-month"); bm.value = "2026-11"; bm.dispatchEvent(new Event("change", { bubbles: true }));
+            const okCell = board.querySelector('.ar-st.ok[data-k="AR-F01|2026-11-17"]');
+            document.getElementById("ar-approve").click(); await wait(200);
+            ok("لوحة الحالة تميّز المعتمد، وإلغاء الاعتماد يعيده مسودة", !!okCell && !!board.querySelector('.ar-st.draft[data-k="AR-F01|2026-11-17"]') && !!board.querySelector('.ar-st.none'), board.textContent.slice(0, 200));
+            window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep));
+            const tp2 = document.getElementById("ar-tpl"); tp2.value = "PR-F01"; tp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
         try { delete App.store.get().admArchive; } catch (e) { /* */ } }
       { const sd = App.store.get(), oldRows = sd.roster, oldMeta = sd.rosterMeta, oldCloud = App.cloud, oc2 = window.confirm; window.confirm = () => true;
         const R = (n, t, g, st) => ({ id: "t" + n, values: { "اسم_الطالب": "طالب " + n, "المسار_الحالي": t, "المجموعة_الحالية": g, "المرحلة": st }, notes: [] });
