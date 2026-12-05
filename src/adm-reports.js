@@ -1169,9 +1169,9 @@ ${notes}`,
     return { tables: { t1: rows }, fields, n: rows.length, days: 1, extra };
   }
   /* تجميع بيانات الفترة من الأرشيف (تُستعمل في «خذ البيانات» وفي دمجها مع ملاحظات المعدّ عند التوليد) */
-  function rangeData(t) {
+  function rangeData(t, force) {
     const m = FROM_RANGE[t.id]; if (!m) return null;
-    const from = ($("ar-rg-from") || {}).value || dgRange(t)[0], to = ($("ar-rg-to") || {}).value || dgRange(t)[1];
+    const [from, to] = force || [($("ar-rg-from") || {}).value || dgRange(t)[0], ($("ar-rg-to") || {}).value || dgRange(t)[1]];
     const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date));
     const byId = {}; m.srcs.forEach((id) => { byId[id] = pick(id); });
     const srcId = m.srcs.find((id) => byId[id].length) || "", es = srcId ? byId[srcId] : [];
@@ -1311,6 +1311,48 @@ ${notes}`,
     const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" });
   }
 
+  /* ===== واجهة «الإدخال الواحد» (adm-day.js): كتابة تقرير في الأرشيف دون تبديل التقرير المفتوح ===== */
+  function borrow(id, doc, fn) {
+    const prev = { curId, d, dgFrom, dgTo };
+    curId = id; d = doc; dgFrom = dgTo = null;
+    const back = () => { curId = prev.curId; d = prev.d; dgFrom = prev.dgFrom; dgTo = prev.dgTo; };
+    let r; try { r = fn(); } catch (e) { back(); throw e; }
+    back(); return r;
+  }
+  const docOf = (e, key) => { const base = defaults(TPLS.find((x) => x.id === e.id)), x = JSON.parse(JSON.stringify(e.d)); x.head = Object.assign({}, base.head, x.head); x.fields = x.fields || {}; x.tables = Object.assign({}, base.tables, x.tables); x.sign = Object.assign({}, SIGN_FIXED); x._arch = key; return x; };
+  function withDoc(id, dt, fn) {
+    archiveNow(); clearTimeout(timer);
+    const t = TPLS.find((x) => x.id === id), probe = defaults(t, dt), date = dateOf(t, probe.head), key = id + "|" + date, e = ARCH()[key];
+    const doc = e ? docOf(e, key) : probe;
+    const slim = borrow(id, doc, () => { if (!e) { refreshNo(); refreshFixed(); } fn(d); d.approved = false; d.openDay = iso(new Date()); const s = JSON.parse(JSON.stringify(d)); delete s._arch; return s; });
+    ARCH()[key] = { id, date, savedAt: Date.now(), d: slim };
+    /* مسودة هذا النموذج بالتاريخ نفسه تُستبدل حتى لا تكتب لاحقاً فوق الجديد */
+    const copy = Object.assign(JSON.parse(JSON.stringify(slim)), { _arch: key });
+    try { const old = JSON.parse(localStorage.getItem(KEY + id) || "null"); if (old && old.head && dateOf(t, old.head) === date) localStorage.setItem(KEY + id, JSON.stringify(copy)); } catch (x) { /* */ }
+    if (d && curId === id && dateOf(t, d.head) === date) d = copy;
+    return JSON.parse(JSON.stringify(slim));
+  }
+  function periodBuild(id, at) {
+    const t = TPLS.find((x) => x.id === id), probe = defaults(t, at);
+    const r = borrow(id, probe, () => rangeData(t, dgRange(t)));
+    const out = r && r.out, key = id + "|" + dateOf(t, probe.head);
+    if (!out || (!out.n && !Object.values(out.fields).some(Boolean))) return { ok: false, title: t.t, key, unapproved: 0 };
+    withDoc(id, at, (doc) => {
+      Object.keys(out.tables).forEach((k) => { if (out.tables[k].length) doc.tables[k] = JSON.parse(JSON.stringify(out.tables[k])); });
+      Object.keys(out.fields).forEach((k) => { if (out.fields[k]) doc.fields[k] = out.fields[k]; });
+    });
+    return { ok: true, title: t.t, key, unapproved: r.es.filter((x) => !isApproved(x.d)).length };
+  }
+  const dailyFill = (doc, sd, dt) => { ensureFixedRows(); return FROM_ARC["PR-F01"].fill(sd, null, dt, null, null); };
+  async function fileOf(e) {
+    const prev = { curId, d };
+    curId = e.id; d = docOf(e, e.id + "|" + e.date);
+    try { const name = fileName(), job = fillDocx(); return { name, blob: await job }; } finally { curId = prev.curId; d = prev.d; }
+  }
+  const coreApi = { HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+    open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
+    warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
+
   /* ===== التصدير ===== */
   /* اسم أي ملف يُستخرج (Word وPDF والطباعة): اسم التقرير وتاريخه، وفي النهاية اسم المشروع */
   const FILE_PROJECT = "التمكين الاقتصادي";
@@ -1409,5 +1451,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); }
-  App.admReports = { init, render, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});

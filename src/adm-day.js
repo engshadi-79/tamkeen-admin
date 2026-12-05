@@ -1,0 +1,195 @@
+/* «إدخال واحد» للتقارير: اليوم يُكتب مرة فيخرج الإداري والإنجاز معاً؛ والأسبوع والشهر يُبنيان زوجاً من الأرشيف.
+   معه: متابعة البنود المفتوحة، وعدّاد الحقائب والتوريدات، وقائمة العاملين والعبارات الجاهزة، وحزمة تنزيل واحدة.
+   يكتب في الأرشيف عبر App.admReports._core، ولا يقرأ شيئاً من نظام المركز. */
+(function () {
+  const App = window.App = window.App || {};
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => App.ui.esc(String(v == null ? "" : v));
+  const core = () => App.admReports._core;
+  const iso = (x) => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+  const NL = String.fromCharCode(10);
+  const lines = (v) => String(v || "").split(NL).map((x) => x.trim()).filter(Boolean);
+  const num = (v) => Number(String(v || "").replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/[^\d.]/g, "")) || 0;
+  const DONE = /منجز|مكتمل|أنجز|انجز|^تم/;
+  const F = { block: "2:المعيقات / المستجدات", ask: "2:طلبات الدعم والقرارات", next: "2:أولويات اليوم التالي" };
+  const STATUSES = ["منجز", "قيد التنفيذ", "مؤجل"];
+  let m = null;   // نموذج الشاشة
+
+  const settings = () => core().HDR();
+  const save = () => core().save();
+  const entry = (id, dt) => core().ARCH()[id + "|" + dt];
+
+  /* ===== تعبئة الشاشة من المحفوظ، أو من بنود آخر يوم المفتوحة ===== */
+  function loadDay(dt) {
+    const e = entry("AR-F01", dt), H = settings();
+    m = { date: dt, works: [], leave: {}, total: String(H.staffTotal || ""), absent: "", off: "", reason: "", block: "", ask: "", next: "", carried: "" };
+    if (e) {
+      const d = e.d, t2 = (d.tables.t2 || [])[0] || [];
+      m.works = (d.tables.t1 || []).filter((r) => String(r[1] || "").trim()).map((r) => ({ work: r[1], action: r[2] || "", status: r[3] || "", follow: r[4] || "" }));
+      m.total = t2[0] || m.total; m.absent = t2[2] || ""; m.off = t2[3] || "";
+      const note = lines(t2[4]), names = lines(H.staff);
+      names.forEach((n) => { if (note.includes(n)) m.leave[n] = "إجازة"; });
+      m.reason = note.filter((x) => !names.includes(x)).join(NL);
+      m.block = d.fields[F.block] || ""; m.ask = d.fields[F.ask] || ""; m.next = d.fields[F.next] || "";
+    } else {
+      const prev = Object.values(core().ARCH()).filter((x) => x.id === "AR-F01" && x.date < dt).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (prev) {
+        m.works = (prev.d.tables.t1 || []).filter((r) => String(r[1] || "").trim() && !DONE.test(String(r[3] || ""))).map((r) => ({ work: r[1], action: r[2] || "", status: r[3] || "قيد التنفيذ", follow: r[4] || "", carried: true }));
+        if (m.works.length) m.carried = prev.date;
+      }
+    }
+    if (!m.works.length) m.works.push({ work: "", action: "", status: "منجز", follow: "" });
+  }
+
+  /* ===== الشاشة ===== */
+  const area = (k, label, rows) => '<label class="field"><span>' + label + '</span><textarea rows="' + (rows || 3) + '" data-day="' + k + '">' + esc(m[k]) + "</textarea></label>";
+  function render() {
+    const host = $("ar-day"); if (!host || host.hidden) return;
+    const H = settings(), names = lines(H.staff), phrases = lines(H.phrases), sup = H.supplies || [];
+    const cell = (i, k, v, ph) => '<input data-w="' + i + "|" + k + '" value="' + esc(v) + '" placeholder="' + (ph || "") + '">';
+    host.innerHTML = '<div class="ar-arc-head"><h3>📝 إدخال واحد للتقارير</h3><label class="field"><span>التاريخ</span><input type="date" id="ar-day-date" value="' + esc(m.date) + '"></label></div>'
+      + (m.carried ? '<p class="ar-checks">🔁 ظهرت البنود التي بقيت مفتوحة في تقرير ' + esc(m.carried) + ": غيّر حالتها إلى «منجز»، أو اتركها مستمرة، أو احذفها بـ ✕.</p>" : "")
+      + '<fieldset class="ar-sec"><legend>أعمال اليوم (تظهر في الإداري، والمنجز منها في أبرز إنجازات تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>العمل / المعاملة</th><th>الإجراء المتخذ</th><th>الحالة</th><th>المتابعة المطلوبة</th><th></th></tr></thead><tbody>'
+      + m.works.map((w, i) => "<tr" + (w.carried ? ' class="ar-carried"' : "") + "><td><textarea rows=\"2\" data-w=\"" + i + '|work">' + esc(w.work) + "</textarea></td><td>" + cell(i, "action", w.action, "يُترك فارغاً = نص العمل") + '</td><td><select data-w="' + i + '|status">' + [""].concat(STATUSES, STATUSES.includes(w.status) || !w.status ? [] : [w.status]).map((s) => '<option' + (s === w.status ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></td><td>" + cell(i, "follow", w.follow) + '</td><td><button type="button" class="conv-link" data-day-act="del" data-i="' + i + '">✕</button></td></tr>').join("")
+      + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="add">+ عمل</button></fieldset>'
+      + '<fieldset class="ar-sec"><legend>الدوام</legend><div class="grid-fields"><label class="field"><span>إجمالي العاملين</span><input data-day="total" inputmode="numeric" value="' + esc(m.total) + '"></label><label class="field"><span>غياب' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="absent" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.absent) + '"></label><label class="field"><span>إجازات' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="off" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.off) + '"></label></div>'
+      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
+      + area("reason", "سبب الغياب أو الإجازة", 2) + "</fieldset>"
+      + '<fieldset class="ar-sec"><legend>المستجدات (تُكتب مرة وتظهر في التقريرين)</legend>'
+      + (phrases.length ? '<div class="ar-chips">' + phrases.map((p, i) => '<button type="button" class="ar-st" data-day-act="phrase" data-i="' + i + '">+ ' + esc(p.length > 60 ? p.slice(0, 60) + "…" : p) + "</button>").join("") + "</div>" : "")
+      + area("block", "المعيقات / المستجدات (ومنها الطقس)", 4) + area("ask", "طلبات الدعم والقرارات") + area("next", "أولويات اليوم التالي") + "</fieldset>"
+      + '<fieldset class="ar-sec"><legend>📦 الحقائب والتوريدات (حدّث المنجز فقط؛ كل بند يصير صفاً في تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>البند</th><th>المطلوب</th><th>المنجز</th><th>سبب النقص</th><th>أدرجه</th><th></th></tr></thead><tbody>'
+      + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
+      + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
+      + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details>"
+      + '<div class="btn-row"><button type="button" class="btn" data-day-act="build">✅ أنشئ التقريرين اليوميين</button></div>'
+      + '<fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
+      + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset>'
+      + '<p class="ai-status" id="ar-day-status" role="status"></p>';
+  }
+  const say = (t) => { const el = $("ar-day-status"); if (el) el.textContent = t; if (App.ui.toast) App.ui.toast(t); };
+
+  /* ===== البناء ===== */
+  function dutyRow() {
+    const names = lines(settings().staff), marked = names.filter((n) => m.leave[n]);
+    const off = marked.filter((n) => m.leave[n] === "إجازة").length + num(m.off), abs = marked.filter((n) => m.leave[n] === "غياب").length + num(m.absent), total = num(m.total);
+    const note = marked.concat(lines(m.reason)).join(NL);
+    if (!total && !note) return ["", "", "", "", ""];
+    return [total ? String(total) : "", total ? String(total - off - abs) : "", abs ? String(abs) : "", off ? String(off) : "", note];
+  }
+  const supplyRows = () => (settings().supplies || []).filter((s) => s.on !== false && String(s.name || "").trim() && String(s.done || "").trim()).map((s) => {
+    const gap = num(s.need) - num(s.done);
+    return ["", s.name.trim(), "عدد", String(s.need || ""), String(s.done), gap > 0 ? "نقص " + gap + (s.why ? " " + s.why : "") : "0"];
+  });
+  function buildDay() {
+    const dt = m.date; if (!dt) return say("اختر التاريخ أولاً");
+    const works = m.works.filter((w) => String(w.work).trim());
+    if (!works.length) return say("اكتب عملاً واحداً على الأقل");
+    const olds = ["AR-F01", "PR-F01"].map((id) => entry(id, dt)).filter(Boolean);
+    if (olds.some((e) => core().isApproved(e.d)) && !window.confirm("تقرير " + dt + " معتمد. إعادة إنشائه تُحدّثه بما في هذه الشاشة وتلغي اعتماده. متابعة؟")) return;
+    settings().staffTotal = m.total;
+    const sd = core().withDoc("AR-F01", dt, (d) => {
+      d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), w.status, w.follow]);
+      d.tables.t2 = [dutyRow()];
+      d.fields[F.block] = m.block; d.fields[F.ask] = m.ask; d.fields[F.next] = m.next;
+    });
+    const names = new Set((settings().supplies || []).map((s) => String(s.name || "").trim()));
+    core().withDoc("PR-F01", dt, (d) => {
+      const before = String(d.fields["2:أبرز الإنجازات"] || ""), att = lines(before).find((x) => /حضور المتدربين/.test(x));
+      const out = core().dailyFill(d, sd, dt);
+      d.tables.t1 = out.t1.filter((r, i) => i < out.fixedTop || !names.has(String(r[1]).trim())).concat(supplyRows());
+      d.fixedTop = out.fixedTop;
+      Object.assign(d.fields, out.fields);
+      if (att) d.fields["2:أبرز الإنجازات"] = [att].concat(lines(d.fields["2:أبرز الإنجازات"]).filter((x) => x !== att)).join(NL);
+    });
+    save();
+    core().open("PR-F01|" + dt);
+    say("أُنشئ التقريران بتاريخ " + dt + ". للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.");
+  }
+  const weekStart = (dt) => { const x = new Date(dt + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return x; };
+  function range(kind, dt) {
+    if (kind === "day") return [dt, dt];
+    if (kind === "week") { const a = weekStart(dt), b = new Date(a); b.setDate(b.getDate() + 6); return [iso(a), iso(b)]; }
+    const [y, mo] = dt.split("-").map(Number);
+    return [iso(new Date(y, mo - 1, 1, 12)), iso(new Date(y, mo, 0, 12))];
+  }
+  function buildPeriod(kind) {
+    if (!m.date) return say("اختر التاريخ أولاً");
+    const ids = kind === "week" ? ["AR-F02", "PR-F02"] : ["AR-F03", "PR-F03"], at = range(kind, m.date)[0];
+    const olds = ids.map((id) => entry(id, at)).filter(Boolean);
+    if (olds.length && !window.confirm("يوجد تقرير محفوظ لهذه الفترة. تُحدَّث جداوله وحقوله من التقارير المحفوظة ويُلغى اعتماده. متابعة؟")) return;
+    const done = [], missing = [];
+    ids.forEach((id) => { const r = core().periodBuild(id, at); (r.ok ? done : missing).push(r); });
+    save();
+    if (done.length) core().open(done[0].key);
+    const unap = done.reduce((p, r) => p + r.unapproved, 0);
+    say((done.length ? "أُنشئ: " + done.map((r) => r.title).join("، ") + "." : "لم يُنشأ شيء.") + (missing.length ? " لا مصدر محفوظاً لـ: " + missing.map((r) => r.title).join("، ") + "." : "") + (unap ? " ⚠️ من المصادر " + unap + " غير معتمد." : "") + (kind === "month" && done.length ? " أرقام التقرير الإحصائي تُجلب بزرها داخل التقرير." : ""));
+  }
+  async function zip(kind) {
+    if (!window.JSZip) return say("مكتبة الضغط غير محمّلة");
+    const [a, b] = range(kind, m.date);
+    const list = Object.keys(core().ARCH()).map((k) => Object.assign({ key: k }, core().ARCH()[k])).filter((e) => e.date >= a && e.date <= b && (kind !== "day" || /F0[14]$/.test(e.id))).sort((x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id));
+    if (!list.length) return say("لا تقارير محفوظة بين " + a + " و" + b);
+    const bad = list.filter((e) => core().warnings(e).length), draft = list.filter((e) => !core().isApproved(e.d));
+    if ((bad.length || draft.length) && !window.confirm("في الحزمة " + list.length + " تقرير" + (draft.length ? "، منها " + draft.length + " غير معتمد" : "") + (bad.length ? "، و" + bad.length + " فيها أرقام متناقضة" : "") + ". هل تنزّلها كما هي؟")) return;
+    say("يجري تجهيز " + list.length + " تقريراً…");
+    try {
+      const z = new window.JSZip(), used = {};
+      for (const e of list) {
+        const f = await core().fileOf(e);
+        used[f.name] = (used[f.name] || 0) + 1;
+        z.file(f.name + (used[f.name] > 1 ? " (" + used[f.name] + ")" : "") + ".docx", await f.blob.arrayBuffer());
+      }
+      const label = kind === "day" ? a : kind === "week" ? "أسبوع " + a : "شهر " + a.slice(0, 7);
+      App.ui.download("تقارير " + label + " - التمكين الاقتصادي.zip", await z.generateAsync({ type: "blob" }));
+      say("نُزّلت الحزمة: " + list.length + " تقرير");
+    } catch (e) { console.error(e); say("تعذّر تجهيز الحزمة: " + (e.message || e)); }
+  }
+
+  /* ===== الأحداث ===== */
+  function onInput(e) {
+    const x = e.target;
+    if (x.id === "ar-day-date") return;
+    if (x.dataset.day) m[x.dataset.day] = x.value;
+    else if (x.dataset.w) { const [i, k] = x.dataset.w.split("|"); m.works[+i][k] = x.value; }
+    else if (x.dataset.staff) { m.leave[x.dataset.staff] = x.value; m.absent = num(m.absent) ? m.absent : ""; }
+    else if (x.dataset.sup) { const [i, k] = x.dataset.sup.split("|"); settings().supplies[+i][k] = k === "on" ? x.checked : x.value; save(); }
+    else if (x.dataset.set) { settings()[x.dataset.set] = x.value; save(); }
+  }
+  function onChange(e) {
+    const x = e.target;
+    if (x.id === "ar-day-date") { loadDay(x.value); return render(); }
+    onInput(e);
+    if (x.dataset.set || x.dataset.staff) {
+      if (x.dataset.staff) { const names = lines(settings().staff); if (names.some((n) => m.leave[n])) { m.absent = ""; m.off = ""; } }
+      const open = !!x.dataset.set; render(); if (open) $("ar-day").querySelector("details").open = true;
+    }
+  }
+  function onClick(e) {
+    const b = e.target.closest("button[data-day-act]"); if (!b) return;
+    const a = b.dataset.dayAct, i = +b.dataset.i, H = settings();
+    if (a === "add") m.works.push({ work: "", action: "", status: "منجز", follow: "" });
+    else if (a === "del") m.works.splice(i, 1);
+    else if (a === "phrase") { const p = lines(H.phrases)[i]; if (!lines(m.block).includes(p)) m.block = lines(m.block).concat(p).join(NL); }
+    else if (a === "sup-add") { (H.supplies = H.supplies || []).push({ name: "", need: "", done: "", why: "", on: true }); save(); }
+    else if (a === "sup-del") { if (!window.confirm("يُحذف البند من العدّاد (تبقى صفوفه في التقارير السابقة). متابعة؟")) return; H.supplies.splice(i, 1); save(); }
+    else if (a === "build") return buildDay();
+    else if (a === "week" || a === "month") return buildPeriod(a);
+    else if (a.indexOf("zip-") === 0) return zip(a.slice(4));
+    render();
+  }
+  function toggle() {
+    let host = $("ar-day");
+    if (!host) {
+      const grid = $("ar-form").parentNode;
+      host = document.createElement("div"); host.id = "ar-day"; host.className = "card ar-arc-card no-print"; host.hidden = true;
+      grid.parentNode.insertBefore(host, grid);
+      host.addEventListener("input", onInput); host.addEventListener("change", onChange); host.addEventListener("click", onClick);
+    }
+    host.hidden = !host.hidden;
+    if (!host.hidden) { loadDay((m && m.date) || iso(new Date())); render(); host.scrollIntoView({ block: "start" }); }
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#ar-day-open")) toggle(); });
+
+  App.admDay = { toggle, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
+})();

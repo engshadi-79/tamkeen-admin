@@ -2126,6 +2126,28 @@ async function suite() {
             ok("لوحة الحالة تميّز المعتمد، وإلغاء الاعتماد يعيده مسودة", !!okCell && !!board.querySelector('.ar-st.draft[data-k="AR-F01|2026-11-17"]') && !!board.querySelector('.ar-st.none'), board.textContent.slice(0, 200));
             window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep));
             const tp2 = document.getElementById("ar-tpl"); tp2.value = "PR-F01"; tp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
+          { const A = AR._core.ARCH(), keep = JSON.stringify(A), H = AR._core.HDR(), keepH = JSON.stringify(H), oc = window.confirm, od = App.ui.download; window.confirm = () => true;
+            Object.keys(A).forEach((k) => delete A[k]);
+            const row = (w, s) => ["", w, w, s, "متابعة"];
+            A["AR-F01|2026-11-15"] = { id: "AR-F01", date: "2026-11-15", savedAt: 1, d: { head: { day: "2026-11-15" }, fields: {}, tables: { t1: [row("عمل منتهٍ", "منجز"), row("توريد مفتوح", "قيد التنفيذ")] } } };
+            H.staff = ["موظفة أ", "موظف ب"].join(String.fromCharCode(10)); H.phrases = "عدم توفير بدل مواصلات"; H.supplies = [{ name: "تعبئة حقائب تجريبية", need: "100", done: "98", why: "بسبب الإرجاع", on: true }];
+            document.getElementById("ar-day-open").click(); App.admDay._load("2026-11-16"); await wait(100);
+            const q = (s) => document.querySelector("#ar-day " + s), set = (s, v) => { const el = q(s); el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+            ok("إدخال اليوم: يظهر ما بقي مفتوحاً من اليوم السابق دون المنجز", App.admDay._model().works.length === 1 && App.admDay._model().works[0].work === "توريد مفتوح", JSON.stringify(App.admDay._model().works));
+            set('[data-w="0|status"]', "منجز"); set('[data-day="total"]', "20"); set('[data-staff="موظفة أ"]', "إجازة"); set('[data-day="reason"]', "تدريب"); q('[data-day-act="phrase"]').click(); set('[data-day="next"]', "أولوية الغد");
+            q('[data-day-act="build"]').click(); await wait(500);
+            const a = A["AR-F01|2026-11-16"], p = A["PR-F01|2026-11-16"], pr = p && p.d.tables.t1[p.d.tables.t1.length - 1];
+            ok("إدخال واحد: يُنشأ الإداري والإنجاز معاً بالدوام المحسوب وصف الحقائب ونقصه والمعيقات والأولويات", !!a && !!p && a.d.tables.t2[0].slice(0, 4).join() === "20,19,,1" && /موظفة أ/.test(a.d.tables.t2[0][4]) && pr && pr.slice(1, 6).join() === "تعبئة حقائب تجريبية,عدد,100,98,نقص 2 بسبب الإرجاع" && /بدل مواصلات/.test(p.d.fields["2:المعيقات والإجراء المتخذ"]) && /أولوية الغد/.test(p.d.fields["2:مستهدفات اليوم التالي"]) && /توريد مفتوح/.test(p.d.fields["2:أبرز الإنجازات"]), JSON.stringify([a && a.d.tables.t2, pr, p && p.d.fields]));
+            await wait(1800);
+            ok("إدخال واحد: المسودة المفتوحة لا تكتب فوق ما أُنشئ", A["AR-F01|2026-11-16"].d.tables.t2[0][0] === "20" && A["PR-F01|2026-11-16"].d.tables.t1.some((r) => r[4] === "98"), "stale");
+            q('[data-day-act="week"]').click(); await wait(500);
+            ok("إدخال واحد: «أنشئ الأسبوعيين» يبني الإداري والإنجاز الأسبوعيين من المحفوظ", !!A["AR-F02|2026-11-14"] && !!A["PR-F02|2026-11-14"], Object.keys(A).join());
+            let got = null; App.ui.download = (n, b) => { got = { n, b }; }; q('[data-day-act="zip-week"]').click(); for (let i = 0; i < 80 && !got; i++) await wait(250);
+            const names = got ? Object.keys((await window.JSZip.loadAsync(await got.b.arrayBuffer())).files) : [];
+            ok("حزمة الأسبوع: ملف مضغوط واحد فيه ملف Word لكل تقرير محفوظ", !!got && /\.zip$/.test(got.n) && names.length === Object.keys(A).filter((k) => k.split("|")[1] >= "2026-11-14" && k.split("|")[1] <= "2026-11-20").length && names.length === 5 && names.every((n) => /\.docx$/.test(n)), JSON.stringify(names));
+            App.ui.download = od; window.confirm = oc; document.getElementById("ar-day-open").click();
+            Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); Object.keys(H).forEach((k) => delete H[k]); Object.assign(H, JSON.parse(keepH));
+            const tp3 = document.getElementById("ar-tpl"); tp3.value = "PR-F01"; tp3.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
         try { delete App.store.get().admArchive; } catch (e) { /* */ } }
       { const sd = App.store.get(), oldRows = sd.roster, oldMeta = sd.rosterMeta, oldCloud = App.cloud, oc2 = window.confirm; window.confirm = () => true;
         const R = (n, t, g, st) => ({ id: "t" + n, values: { "اسم_الطالب": "طالب " + n, "المسار_الحالي": t, "المجموعة_الحالية": g, "المرحلة": st }, notes: [] });
