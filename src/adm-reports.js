@@ -240,6 +240,7 @@
     return pages;
   }
   function renderPreview() {
+    paintChecks();
     const host = $("ar-preview"); if (!host) return;
     const n = paginateForm(host, formNodes());
     const pc = $("ar-pages"); if (pc) pc.textContent = App.docRender ? App.docRender.pageCountLabel(n) : n + " صفحات";
@@ -373,6 +374,7 @@
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
+      <div class="ar-checks" id="ar-checks" role="status" hidden></div>
       <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="field"><span>مستهدف صفّي الاستبيانات والتوقيع على الكشوف</span><input data-ar-fx="targetSurveys" inputmode="numeric" value="${esc(HDR().targetSurveys)}"></label><label class="cc-chk ar-mb"><input type="checkbox" data-ar-fxc="lateAsPresent" ${HDR().lateAsPresent !== "0" ? "checked" : ""}> <span>احسب المتأخر ضمن «المنجز» (الحاضرين)</span></label><label class="field ar-wide"><span>المسارات الثابتة في أول جدول الإنجاز اليومي (سطر لكل مسار بالترتيب)</span><textarea rows="5" data-ar-fx="trackOrder">${esc(HDR().trackOrder)}</textarea></label>` : ""}${t.id === "AR-F01" || t.id === "PR-F01" ? `<label class="field"><span>يبدأ ترقيم التقرير اليومي من رقم</span><input data-ar-fx="seqStart" inputmode="numeric" value="${esc(HDR().seqStart)}"></label><label class="field"><span>…ابتداءً من تاريخ</span><input type="date" data-ar-fx="seqFrom" value="${esc(HDR().seqFrom)}"></label>` : ""}${t.id === "AR-F03" ? `<label class="field ar-wide"><span>المخطط الشهري لمؤشرات الأداء (سطر لكل مؤشر بالترتيب: المعاملات، التكليفات، الاجتماعات، الشراء، الغياب، التأخير)</span><textarea rows="6" data-ar-fx="plansAR03">${esc(HDR().plansAR03)}</textarea></label>` : ""}${t.id === "PR-F03" ? `<label class="field ar-wide"><span>أعداد ملتحقي المراحل السابقة (سطر لكل مرحلة بالترتيب)</span><textarea rows="3" data-ar-fx="prPhases">${esc(HDR().prPhases)}</textarea></label><label class="field"><span>خريجو المراحل المكتملة</span><input data-ar-fx="prGrads" inputmode="numeric" value="${esc(HDR().prGrads)}"></label><label class="field"><span>المستهدف الكلي للمشروع</span><input data-ar-fx="prTotal" inputmode="numeric" value="${esc(HDR().prTotal)}"></label>` : ""}${t.id === "AR-F01" ? `<label class="field ar-wide"><span>الجملة الثابتة في «المعيقات / المستجدات» (تبقى أول سطر دائماً)</span><textarea rows="3" data-ar-fx="blockerFixed">${esc(HDR().blockerFixed)}</textarea></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' data-ar-fx="' + k + '" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"' : ""}></label>`).join("")}</div>
       ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب من نظام المركز لهذا اليوم: الحضور والغياب لكل مسار، وعدد من أكمل الاستبيان القبلي والتعهد. الصفوف الثابتة (المسارات، وتعبئة الاستبيانات والتعهد، والتوقيع على الكشوف، ومتابعة سير التدريبات) تبقى في أول الجدول كل يوم وتتغير قيمها فقط، ثم تليها أنشطة التقرير الإداري المؤرشف بلا تكرار. غذِّني بملاحظاتك واضغط «توليد التقرير» لأعيد صياغة بقية الأنشطة والفقرات.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
@@ -445,7 +447,7 @@
   const DAILY_RULES = "- صف واحد لكل عمل بنصّه، ولا تجعل اسم المشروع صفاً، والبنود الفرعية تبقى ضمن صف عملها.\n- ما تدل الملاحظات على أنه تم فحالته «منجز» وتُترك متابعته فارغة إن لم يبقَ ما يُتابع.\n- ملاحظات الدوام: أسماء المجازين كما وردت ثم السبب. وكل معيق ورد (ومنه الطقس وعدد المتغيبين) يُذكر.\n";
   function approvedStyle(t) {
     if (t.id !== "AR-F01" && t.id !== "PR-F01") return "";
-    const day = dateOf(t, d.head), last = Object.values(ARCH()).filter((e) => e.id === t.id && e.date < day).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    const day = dateOf(t, d.head), last = Object.values(ARCH()).filter((e) => e.id === t.id && e.date < day && isApproved(e.d)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     const ex = last ? "مثال من آخر تقرير معتمد (تعلّم منه الأسلوب وترتيب الأعمدة ومستوى التفصيل، ولا تنقل منه أي واقعة أو رقم):\n" + JSON.stringify({ fields: last.d.fields, tables: last.d.tables }).slice(0, 3500) + "\n" : "";
     return (t.id === "AR-F01" ? DAILY_RULES : "") + ex;
   }
@@ -1188,7 +1190,8 @@ ${notes}`,
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
-    aiStatus("أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
+    const unap = r.es.filter((e) => !isApproved(e.d)).length;
+    aiStatus((unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
   }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
@@ -1216,6 +1219,96 @@ ${notes}`,
         + "<div class=\"ar-grid-wrap\"><table class=\"ar-grid ar-arc\"><thead><tr><th>التاريخ</th><th>النموذج</th><th>ملخص</th><th></th></tr></thead><tbody id=\"ar-arc-list\"></tbody></table></div>";
     }
     fillArchiveList();
+    renderBoard();
+  }
+
+  /* ===== فحص الأرقام، والاعتماد، ورفع التقرير المصحَّح، ولوحة الحالة (الفحص والقراءة في adm-check.js) ===== */
+  const isApproved = (x) => !!x && (x.approved === true || (!!x.applied && x.approved !== false));
+  const warnings = () => (App.admCheck && d ? App.admCheck.check(tpl(), d) : []);
+  function paintChecks() {
+    const ab = $("ar-approve"); if (ab && d) { ab.textContent = isApproved(d) ? "✔ معتمد (إلغاء)" : "✔ اعتمد التقرير"; ab.classList.toggle("secondary", !isApproved(d)); }
+    const el = $("ar-checks"); if (!el) return;
+    const w = warnings(); el.hidden = !w.length;
+    el.innerHTML = w.length ? "<b>⚠️ راجع الأرقام (" + w.length + ") — لا يُغيَّر شيء من عندنا:</b><ul>" + w.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "";
+  }
+  const okToExport = () => { const w = warnings(); return !w.length || window.confirm("في التقرير أرقام متناقضة:\n\n• " + w.slice(0, 8).join("\n• ") + (w.length > 8 ? "\n… و" + (w.length - 8) + " غيرها" : "") + "\n\nهل تصدّره كما هو؟"); };
+  function toggleApprove() {
+    const t = tpl(), on = !isApproved(d);
+    if (on && !hasContent(t, d)) { ui.toast("التقرير فارغ: لا يُعتمد"); return; }
+    const w = on ? warnings() : [];
+    if (w.length && !window.confirm("في التقرير أرقام متناقضة:\n\n• " + w.slice(0, 8).join("\n• ") + "\n\nهل تعتمده كما هو؟")) return;
+    d.approved = on; saveNow(); archiveNow(); paintChecks(); renderArchive();
+    ui.toast(on ? "اعتُمد التقرير: صار مرجعاً للأسلوب في التقارير القادمة" : "أُلغي الاعتماد");
+  }
+  async function uploadCorrect(file) {
+    try {
+      const p = await App.admCheck.parseDocx(await file.arrayBuffer(), TPLS), t = TPLS.find((x) => x.id === p.id);
+      const probe = { head: p.head }, dt = dateOf(t, p.head);
+      if (!dt) throw new Error("لم أجد تاريخ التقرير في ترويسة الملف");
+      const key = t.id + "|" + dt;
+      archiveNow();
+      const old = ARCH()[key];
+      let ch = old ? App.admCheck.diff(t, old.d, p) : [];
+      const w = App.admCheck.check(t, Object.assign({}, probe, p, { stat: null }));
+      const msg = t.t + " — " + dt + "\n\n"
+        + (old ? (ch.length ? "الفروق عن المحفوظ (" + ch.length + "):\n• " + ch.slice(0, 12).join("\n• ") + (ch.length > 12 ? "\n… و" + (ch.length - 12) + " غيرها" : "") : "لا فروق عن المحفوظ.") : "لا تقرير محفوظاً بهذا التاريخ: سيُضاف.")
+        + (w.length ? "\n\nأرقام متناقضة في الملف:\n• " + w.slice(0, 6).join("\n• ") : "")
+        + "\n\nأحفظه كما في الملف وأعتمده؟";
+      if (!window.confirm(msg)) return false;
+      if (curId !== t.id) load(t.id);
+      curId = t.id;
+      const base = old ? JSON.parse(JSON.stringify(old.d)) : defaults(t, dt);
+      Object.assign(base.head, p.head); base.head.noAuto = false;
+      base.fields = Object.assign(base.fields || {}, p.fields);
+      base.tables = Object.assign(base.tables || {}, p.tables);
+      if (p.stat) base.stat = Object.assign(App.admStat.ensure(base.stat || {}, trackNames(), ""), p.stat);
+      if (t.id === "PR-F01") { const i = base.tables.t1.findIndex((r) => /^متابعة سير التدريب/.test(String(r[1] || ""))); base.fixedTop = i >= 0 ? i + 1 : base.fixedTop; }
+      base.approved = true; base.applied = String(Date.now()); delete base._arch;
+      ARCH()[key] = { id: t.id, date: dt, savedAt: Date.now(), d: base };
+      if (store.save) store.save();
+      d = JSON.parse(JSON.stringify(base)); d._arch = key;   // المفتوح هو المرفوع، فلا تكتب فوقه المسودة السابقة
+      openArchived(key);
+      ui.toast("حُفظ التقرير المصحَّح واعتُمد (" + dt + ")");
+      return true;
+    } catch (e) { console.error(e); ui.toast("تعذّرت قراءة الملف: " + (e.message || e)); aiStatus("تعذّرت قراءة الملف: " + (e.message || e), true); return false; }
+  }
+  let boardMonth = "";
+  function startAt(id, dt) {
+    archiveNow(); load(id); archiveNow();
+    const A = ARCH(), t = tpl(); d = defaults(t, dt); dgFrom = dgTo = null; refreshNo(); refreshFixed();
+    if (A[id + "|" + dateOf(t, d.head)]) return openArchived(id + "|" + dateOf(t, d.head));
+    try { localStorage.setItem(KEY + "last", curId); } catch (e) { /* */ }
+    saveNow(); renderForm(); renderPreview(); renderArchive();
+  }
+  function boardHtml() {
+    const today = iso(new Date()), mon = boardMonth || today.slice(0, 7), [y, m] = mon.split("-").map(Number), A = Object.keys(ARCH()).map((k) => Object.assign({ key: k }, ARCH()[k]));
+    const cell = (id, from, to) => {
+      const e = A.filter((x) => x.id === id && x.date >= from && x.date <= to).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (e) return '<button type="button" class="ar-st ' + (isApproved(e.d) ? "ok" : "draft") + '" data-ar-act="arc-open" data-k="' + esc(e.key) + '">' + (isApproved(e.d) ? "✔ معتمد" : "✎ مسودة") + "</button>";
+      return from > today ? '<span class="cc-note">—</span>' : '<button type="button" class="ar-st none" data-ar-act="board-new" data-id="' + id + '" data-d="' + from + '">لم يُعمل</button>';
+    };
+    const table = (title, ids, rows) => '<table class="ar-grid ar-board"><thead><tr><th>' + title + "</th><th>الإداري</th><th>الإنجاز</th></tr></thead><tbody>" + rows.map(([lb, a, b]) => '<tr><td class="ar-n">' + lb + "</td><td>" + cell(ids[0], a, b) + "</td><td>" + cell(ids[1], a, b) + "</td></tr>").join("") + "</tbody></table>";
+    const days = [], weeks = [], DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"], last = new Date(y, m, 0).getDate();
+    for (let i = 1; i <= last; i++) {
+      const x = new Date(y, m - 1, i, 12), s = iso(x);
+      if (x.getDay() !== 5 && s <= today) days.unshift([DAYS[x.getDay()] + " " + i, s, s]);   // الجمعة إجازة
+      if (x.getDay() === 6 && s <= today) { const end = new Date(x); end.setDate(end.getDate() + 6); weeks.push(["من " + i, s, iso(end)]); }
+    }
+    const mr = [[MONTHS[m - 1], mon + "-01", mon + "-31"]];
+    return '<div class="ar-arc-head"><h3>📋 حالة التقارير</h3><input type="month" id="ar-board-month" value="' + mon + '"></div><div class="ar-board-wrap">'
+      + table("اليوم", ["AR-F01", "PR-F01"], days) + "<div>" + table("الأسبوع", ["AR-F02", "PR-F02"], weeks) + table("الشهر", ["AR-F03", "PR-F03"], mr) + "</div></div>";
+  }
+  function renderBoard() {
+    const arc = $("ar-archive"); if (!arc) return;
+    let el = $("ar-board");
+    if (!el) { el = document.createElement("div"); el.id = "ar-board"; el.className = "card ar-arc-card no-print"; arc.parentNode.insertBefore(el, arc); el.addEventListener("click", onBoardClick); el.addEventListener("change", (e) => { if (e.target.id === "ar-board-month") { boardMonth = e.target.value; renderBoard(); } }); }
+    el.innerHTML = boardHtml();
+  }
+  function onBoardClick(e) {
+    const b = e.target.closest("button[data-ar-act]"); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.arAct === "arc-open") openArchived(b.dataset.k); else startAt(b.dataset.id, b.dataset.d);
+    const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" });
   }
 
   /* ===== التصدير ===== */
@@ -1277,6 +1370,7 @@ ${notes}`,
         const ni = document.querySelector('[data-ar-h="no"]'); if (ni && d) ni.value = d.head.no || "";
         saveNow(); renderPreview(); return;
       }
+      if (e.target.id === "ar-upload-file") { const file = e.target.files[0]; e.target.value = ""; if (file) uploadCorrect(file); return; }
       if (e.target.id !== "ar-tpl") return;
       archiveNow(); saveNow(); load(e.target.value); try { localStorage.setItem(KEY + "last", curId); } catch (x) { /* */ }
       renderForm(); renderPreview();
@@ -1306,12 +1400,14 @@ ${notes}`,
       if (a === "cl-copy") return copyForClaude();
       if (a === "cl-apply") return applyPasted();
       if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة (يبقى ما حُفظ منها في الأرشيف). متابعة؟")) return; archiveNow(); d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
-      if (a === "ar-word") return exportWord();
-      if (a === "ar-print") return printForm(false);
-      if (a === "ar-pdf") return printForm(true);
+      if (a === "ar-word") return okToExport() && exportWord();
+      if (a === "ar-print") return okToExport() && printForm(false);
+      if (a === "ar-pdf") return okToExport() && printForm(true);
+      if (a === "ar-approve") return toggleApprove();
+      if (a === "ar-upload") return $("ar-upload-file").click();
       if (a === "ar-copy") return ui.copyText(blocks().map((x) => x.text || (x.headers ? [x.headers.join(" | ")].concat(x.rows.map((r) => r.join(" | "))).join("\n") : "")).filter(Boolean).join("\n\n")).then(() => ui.toast("نُسخ نص التقرير"));
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); }
-  App.admReports = { init, render, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { init, render, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});
