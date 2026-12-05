@@ -1522,3 +1522,9 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .ar-st { border: 1px solid #ccc; border-radius: 8px; padding: 3px 10px; cursor: pointer; background: #fff; color: #555; font: inherit; }
 .ar-st.ok { background: #e3f4e8; border-color: #3a9b62; color: #14532d; }
 .ar-st.draft { background: #fff6dc; border-color: #e0b84b; color: #6b4e00; }
+
+#ar-day textarea { width: 100%; }
+#ar-day .ar-grid td:first-child { min-width: 260px; }
+.ar-carried td { background: #fff6dc; }
+.ar-staff, .ar-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ar-staff label { border: 1px solid #ddd; border-radius: 8px; padding: 3px 8px; }
