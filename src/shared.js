@@ -4,10 +4,32 @@
 (function (App) {
   const { store, ui } = App;
   const SNAP_KEY = "tamkeen-admin:sync2";
-  const SETTINGS_KEYS = ["registrySettings", "reportSettings", "rosterMeta", "aiSettings", "signer", "signerTitle", "fixedFields", "convDefaults", "hospitalityRows", "reportModel", "reportGuide", "admArchive", "admHeader"];
+  const SETTINGS_KEYS = ["registrySettings", "reportSettings", "rosterMeta", "aiSettings", "signer", "signerTitle", "fixedFields", "convDefaults", "hospitalityRows", "reportModel", "reportGuide", "admArchive", "admArchiveDeleted", "admHeader"];
   const COLS = ["tracks", "trackCodes", "tasks", "meetings", "customTemplates", "roster", "settings", "convTemplates", "hospitality", "sheets", "sheetRows", "letterApprovals", "reportPresets", "studentExtra", "invItems", "invMoves", "invLocs", "invCounts"];
   let syncing = false, again = false, timer = null, people = [];
   const LABELS = { tracks: "المسارات", trackCodes: "دليل ترميز المسارات والمراحل", tasks: "المهام", meetings: "المحاضر", customTemplates: "القوالب", roster: "قائمة المستفيدين", settings: "الإعدادات", convTemplates: "قوالب التحويل", hospitality: "كشف الضيافة", sheets: "جداول البيانات", sheetRows: "صفوف الجداول", letterApprovals: "طلبات اعتماد المراسلات", reportPresets: "التقارير المحفوظة", studentExtra: "بيانات الطلاب التكميلية", invItems: "أصناف الجرد", invMoves: "حركة الجرد", invLocs: "مواقع الجرد", invCounts: "عدّ الجرد اليومي" };
+  /* أرشيف التقارير كلّه إعداد واحد: لا تستبدل نسخةٌ أخرى، بل تُدمج تقريراً تقريراً (الأحدث حفظاً يفوز)،
+     ولا يختفي تقرير إلا بشاهد حذف في admArchiveDeleted. بدون هذا كان جهاز بأرشيف ناقص يمسح تقارير الجميع. */
+  function mergeArchive(server, local, dels) {
+    const out = {}, a = server || {}, b = local || {}, at = (x) => Number((x || {}).savedAt) || 0;
+    Object.keys(Object.assign({}, a, b)).forEach((k) => {
+      const e = !a[k] || (b[k] && at(b[k]) > at(a[k])) ? b[k] : a[k];
+      if (!((dels || {})[k] >= at(e))) out[k] = e;
+    });
+    return out;
+  }
+  function mergeDeleted(a, b) {
+    const out = Object.assign({}, a);
+    Object.keys(b || {}).forEach((k) => { out[k] = Math.max(out[k] || 0, b[k]); });
+    return out;
+  }
+  /* يدمج ما على الخادم في بيانات الجهاز (قبل أي رفع للأرشيف) */
+  function absorbArchive(records) {
+    const val = (id) => ((records || []).find((r) => r.id === id) || {}).value, st = store.get();
+    const dels = mergeDeleted(val("admArchiveDeleted"), st.admArchiveDeleted);
+    if (Object.keys(dels).length) st.admArchiveDeleted = dels;
+    if (val("admArchive") || st.admArchive) st.admArchive = mergeArchive(val("admArchive"), st.admArchive, dels);
+  }
   const confirmedWipe = {}; // أقسام وافق المستخدم على حذفها الجماعي من هذا الجهاز
   const blocked = {};
 
@@ -84,7 +106,14 @@
       const remote = server[name].records;
       const takeServer = () => { writeCol(name, remote); snap[name] = {}; remote.forEach((r) => { snap[name][r.id] = fingerprint(r); }); };
       if (!remote.length) { push[name] = true; return; } // الخادم فارغ: تُرفع بيانات هذا الجهاز
-      if (name === "tracks" || name === "settings") { takeServer(); return; }
+      if (name === "settings") {   // الأرشيف يُدمج: ما على الجهاز وليس على الخادم يبقى ويُرفع في الجولة نفسها
+        const mine = { admArchive: store.get().admArchive, admArchiveDeleted: store.get().admArchiveDeleted };
+        takeServer();
+        Object.assign(store.get(), JSON.parse(JSON.stringify({ admArchiveDeleted: mergeDeleted(store.get().admArchiveDeleted, mine.admArchiveDeleted) })));
+        store.get().admArchive = mergeArchive(store.get().admArchive, mine.admArchive, store.get().admArchiveDeleted);
+        return;
+      }
+      if (name === "tracks") { takeServer(); return; }
       // بقية الأقسام: تُعتمد نسخة الخادم، ويُحتفظ فقط بما أنشئ على هذا الجهاز خلال 24 ساعة
       const fresh = Date.now() - 24 * 3600 * 1000;
       const ids = new Set(remote.map((r) => r.id));
@@ -108,6 +137,12 @@
       store.reloadIfChanged();
       let snap = loadSnap();
       if (!Object.keys(snap).length) { await firstSync(); snap = loadSnap(); }
+      /* قبل رفع أرشيف تغيّر على هذا الجهاز: تُقرأ نسخة الخادم وتُدمج، فلا يمسح جهازٌ متأخر ما أضافه غيره */
+      if (readCol("settings").some((r) => /^admArchive/.test(r.id) && (snap.settings || {})[r.id] !== fingerprint(r))) {
+        const cur = await App.cloud.syncAll({ settings: { records: [], deleted: {} } }, {});
+        if (!cur.settings || !Array.isArray(cur.settings.records)) throw new Error("تعذّرت قراءة أرشيف التقارير قبل رفعه");
+        absorbArchive(cur.settings.records);
+      }
       const now = new Date().toISOString();
       const cols = {};
       const sentPrints = {};
@@ -178,6 +213,20 @@
         });
         // سجل أُضيف أثناء الطلب ولم يصل الخادم بعد
         liveNow.forEach((live, id) => { if (sent[id] === undefined && !final.some((r) => r.id === id)) { final.push(live); kept.push(id); } });
+        if (name === "settings") {
+          const rec = (list, id) => list.find((r) => r.id === id);
+          const dels = mergeDeleted((rec(records, "admArchiveDeleted") || {}).value, store.get().admArchiveDeleted);
+          ["admArchive", "admArchiveDeleted"].forEach((id) => {
+            const server = rec(records, id), live = liveNow.get(id);
+            if (!server && !live) return;
+            const value = id === "admArchive" ? mergeArchive((server || {}).value, (live || {}).value, dels) : mergeDeleted((server || {}).value, (live || {}).value);
+            const merged1 = Object.assign({}, server || live, { id, value });
+            const i = final.findIndex((r) => r.id === id);
+            if (i < 0) final.push(merged1); else final[i] = merged1;
+            const k = kept.indexOf(id); if (k >= 0) kept.splice(k, 1);
+            if (!server || fingerprint(merged1) !== fingerprint(server)) kept.push(id);   // الخادم ينقصه شيء: يُرفع في الجولة التالية
+          });
+        }
         // ما وصل من غير هذا الجهاز: يُعدّ ليُعرف هل تغيّرت الصفحة المفتوحة
         const before = new Map(readCol(name).map((r) => [r.id, fingerprint(r)]));
         let fresh = 0;
@@ -323,5 +372,5 @@
     try { localStorage.removeItem(SNAP_KEY); localStorage.removeItem(MARKS_KEY); } catch (e) { /* تخزين غير متاح */ }
   }
 
-  App.shared = { init, sync, names, loadPeople, allowWipe, collect, resetSnap, syncState, clearIncoming };
+  App.shared = { _mergeArchive: mergeArchive, init, sync, names, loadPeople, allowWipe, collect, resetSnap, syncState, clearIncoming };
 })(window.App = window.App || {});
