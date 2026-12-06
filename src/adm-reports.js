@@ -1246,15 +1246,16 @@ ${notes}`,
       await gatherWithProgress(cc, "trackstat", { from, to }, 2, "جلب الحضور والغياب من إحصائيات المسارات (" + from + " إلى " + to + ")…", 10, 80);
       const got = cc.trackStatRange(from, to); if (!got || !got.tr.length) return "لم تصل أرقام إحصائيات المسارات للفترة؛ بقيت أرقام اليوميات.";
       const lines = []; let tg = 0, ac = 0, hit = 0;
+      const per = Math.round(num0(HDR().targetSurveys) / Math.max(1, trackNames().length));   // مستهدف المسار الواحد (250 ÷ 5 مسارات = 50)
       got.tr.forEach(([name, ml, fm]) => {
         const row = (out.tables.t1 || []).find((r) => /^تدريب مسار/.test(r[1]) && (nrm(r[1]).includes(nrm(name)) || nrm(name).includes(nrm(String(r[1]).replace(/^تدريب مسار\s*/, "")))));
-        const present = num0(ml) + num0(fm);
-        if (!row) { out.tables.t1.push(["", "تدريب مسار " + name, "متدرب/ة", "", String(present), "", ""]); lines.push("- " + name + ": الحضور " + present); return; }
-        row[4] = String(present); hit++;
-        const target = num0(row[3]); tg += target; ac += present;
-        lines.push("- " + name + ": الحضور " + present + (target ? "، الغياب " + Math.max(0, target - present) + " (المستهدف " + target + ")" : ""));
+        const present = num0(ml) + num0(fm);   // طلاب حضروا مرة على الأقل في الفترة (كما تعدّهم الصفحة)
+        if (!row) { out.tables.t1.push(["", "تدريب مسار " + name, "متدرب/ة", per ? String(per) : "", String(present), "", ""]); lines.push("- " + name + ": الحضور " + present); return; }
+        if (per) row[3] = String(per);
+        row[4] = String(present); hit++; tg += per; ac += present;
+        lines.push("- " + name + ": الحضور " + present + (per ? "، الغياب " + Math.max(0, per - present) + " (المستهدف " + per + ")" : ""));
       });
-      out.fields["1:الانحرافات وأسباب التأخير"] = ["الحضور والغياب خلال الفترة من " + from + " إلى " + to + " (من إحصائيات المسارات في المركز):"].concat(lines, tg ? ["الإجمالي: الحضور " + ac + " من " + tg + "، الغياب " + Math.max(0, tg - ac) + "."] : [], out.fields["1:الانحرافات وأسباب التأخير"] ? [out.fields["1:الانحرافات وأسباب التأخير"]] : []).join("\n");
+      out.fields["1:الانحرافات وأسباب التأخير"] = ["الحضور والغياب خلال الفترة من " + from + " إلى " + to + " (من إحصائيات المسارات في المركز، عدد الطلاب الذين حضروا مرة واحدة على الأقل):"].concat(lines, tg ? ["الإجمالي: الحضور " + ac + " من " + tg + "، الغياب " + Math.max(0, tg - ac) + "."] : [], out.fields["1:الانحرافات وأسباب التأخير"] ? [out.fields["1:الانحرافات وأسباب التأخير"]] : []).join("\n");
       return "الحضور من إحصائيات المسارات في المركز لـ " + got.tr.length + " مسار" + (hit < got.tr.length ? " (منها " + (got.tr.length - hit) + " بلا مستهدف من اليوميات)" : "") + ".";
     } catch (e) { return "تعذّر جلب الحضور من المركز (" + (e && e.message ? e.message : e) + ")؛ بقيت أرقام اليوميات."; }
   }

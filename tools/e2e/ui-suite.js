@@ -2147,12 +2147,12 @@ async function suite() {
             ok("الأسبوعي: المسارات تُجمع أيامها، وصفوف الاستبيانات والتوقيع وسير التدريب من آخر يوم (صف واحد لكل منها)", t1.length === 5 && g(/كوافير/)[3] === "77" && g(/كوافير/)[4] === "66" && g(/التسويق/)[3] === "74" && g(/التسويق/)[4] === "50" && g(/استبيانات/)[3] === "250" && g(/استبيانات/)[4] === "242" && g(/التوقيع/)[3] === "250" && g(/التوقيع/)[4] === "241" && g(/سير/)[3] === "5" && g(/سير/)[4] === "5", show);
             { const cc = App.centerCmd, og = cc.autoGather, ot = cc.trackStatRange, oc = window.confirm; let ranFrom = "";
               cc.autoGather = async (mode, p) => { ranFrom = mode + ":" + p.from + ":" + p.to; return true; };
-              cc.trackStatRange = () => ({ tr: [["التجميل النسائي - كوافير", "0", "70"], ["التسويق الرقمي", "20", "30"]] }); window.confirm = () => true;
+              cc.trackStatRange = () => ({ tr: [["التجميل النسائي - كوافير", "0", "48"], ["التسويق الرقمي", "15", "24"]] }); window.confirm = () => true;
               const tpx = document.getElementById("ar-tpl"); tpx.value = "PR-F02"; tpx.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
               const fi = document.getElementById("ar-rg-from"), ti = document.getElementById("ar-rg-to"); fi.value = "2026-11-28"; ti.value = "2026-12-03";
               document.querySelector('[data-ar-act="arc-range"]').click(); await wait(900);
               const st2 = AR._state(), rw = st2.tables.t1.find((r) => /كوافير/.test(r[1])) || [], rw2 = st2.tables.t1.find((r) => /التسويق/.test(r[1])) || [], dv = st2.fields["1:الانحرافات وأسباب التأخير"] || "";
-              ok("الأسبوعي: الحضور من صفحة إحصائيات المسارات بفترة التقرير، والغياب = المستهدف − الفعلي", ranFrom === "trackstat:2026-11-28:2026-12-03" && rw[3] === "77" && rw[4] === "70" && rw2[4] === "50" && /الغياب 7 \(المستهدف 77\)/.test(dv) && /الغياب 24 \(المستهدف 74\)/.test(dv), ranFrom + " | " + rw.join(",") + " | " + dv.slice(0, 160));
+              ok("الأسبوعي: الحضور من صفحة إحصائيات المسارات بفترة التقرير، والغياب = المستهدف − الفعلي", ranFrom === "trackstat:2026-11-28:2026-12-03" && rw[3] === "50" && rw[4] === "48" && rw2[3] === "50" && rw2[4] === "39" && /الغياب 2 \(المستهدف 50\)/.test(dv) && /الغياب 11 \(المستهدف 50\)/.test(dv), ranFrom + " | " + rw.join(",") + " | " + dv.slice(0, 160));
               cc.autoGather = og; cc.trackStatRange = ot; window.confirm = oc; }
             Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); }
           { const A = AR._core.ARCH(), keep = JSON.stringify(A), row = (w, s) => ["", w, w, s, ""];
