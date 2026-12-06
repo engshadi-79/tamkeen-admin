@@ -2120,6 +2120,8 @@ async function suite() {
             const done = await AR._upload(new File([blob], "x.docx")); await wait(300);
             const e = A["AR-F01|2026-11-17"];
             ok("رفع التقرير الصحيح: يعرض الفروق ثم يحفظه كما في الملف معتمداً", done && /الحالة: قيد التنفيذ ← منجز/.test(asked) && e && e.d.approved === true && e.d.tables.t1[0][3] === "منجز" && AR._state().tables.t1[0][3] === "منجز", asked.slice(0, 200) + JSON.stringify(e && e.d.tables.t1));
+            { const tp0 = AR.TPLS.find((x) => x.id === "AR-F01"), L = (AR._core.HDR().lessons || {})["AR-F01"] || [], tx = AR._core.lessonsText(tp0);
+              ok("رفع التقرير المصحَّح يحفظ الفروق درساً ويُرسَل إلى الذكاء في التوليد التالي", L.length === 1 && L[0].date === "2026-11-17" && L[0].ch.some((x) => /قيد التنفيذ ← منجز/.test(x)) && /لا تكرر هذه الأخطاء/.test(tx) && /قيد التنفيذ ← منجز/.test(tx), JSON.stringify(L).slice(0, 160)); delete AR._core.HDR().lessons; }
             const board = document.getElementById("ar-board"), bm = document.getElementById("ar-board-month"); bm.value = "2026-11"; bm.dispatchEvent(new Event("change", { bubbles: true }));
             const okCell = board.querySelector('.ar-st.ok[data-k="AR-F01|2026-11-17"]');
             document.getElementById("ar-approve").click(); await wait(200);

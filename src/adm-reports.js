@@ -445,11 +445,23 @@
   }
   /* التعلّم من التقارير المعتمدة: قواعد اليومي الإداري، وآخر تقرير محفوظ من النموذج نفسه مثالاً على الأسلوب */
   const DAILY_RULES = "- صف واحد لكل عمل بنصّه، ولا تجعل اسم المشروع صفاً، والبنود الفرعية تبقى ضمن صف عملها.\n- ما تدل الملاحظات على أنه تم فحالته «منجز» وتُترك متابعته فارغة إن لم يبقَ ما يُتابع.\n- ملاحظات الدوام: أسماء المجازين كما وردت ثم السبب. وكل معيق ورد (ومنه الطقس وعدد المتغيبين) يُذكر.\n";
+  /* دروس التصحيح: كل ملف مصحَّح يُرفع تُحفظ فروقه عمّا ولّده الموقع، وتُرسل إلى الذكاء في كل توليد لاحق من النموذج نفسه */
+  function addLesson(t, dt, ch) {
+    if (!ch.length) return;
+    const H = HDR(); H.lessons = H.lessons || {};
+    const L = H.lessons[t.id] = (H.lessons[t.id] || []).filter((x) => x.date !== dt);
+    L.push({ date: dt, at: Date.now(), ch: ch.slice(0, 25) });
+    while (L.length > 12) L.shift();
+  }
+  function lessonsText(t) {
+    const L = ((HDR().lessons || {})[t.id] || []).slice(-6);
+    return L.length ? "تصحيحات سابقة أجراها المستخدم على ما ولّده الموقع لهذا النموذج (الصيغة: قبل ← بعد). تعلّم منها ولا تكرر هذه الأخطاء:\n" + L.map((x) => "• تقرير " + x.date + ":\n  " + x.ch.join("\n  ")).join("\n").slice(0, 3000) + "\n" : "";
+  }
   function approvedStyle(t) {
-    if (t.id !== "AR-F01" && t.id !== "PR-F01") return "";
+    if (t.id !== "AR-F01" && t.id !== "PR-F01") return lessonsText(t);
     const day = dateOf(t, d.head), last = Object.values(ARCH()).filter((e) => e.id === t.id && e.date < day && isApproved(e.d)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     const ex = last ? "مثال من آخر تقرير معتمد (تعلّم منه الأسلوب وترتيب الأعمدة ومستوى التفصيل، ولا تنقل منه أي واقعة أو رقم):\n" + JSON.stringify({ fields: last.d.fields, tables: last.d.tables }).slice(0, 3500) + "\n" : "";
-    return (t.id === "AR-F01" ? DAILY_RULES : "") + ex;
+    return (t.id === "AR-F01" ? DAILY_RULES : "") + lessonsText(t) + ex;
   }
   function buildRequest(t, notes, lines, base) {
     const baseTxt = base
@@ -1258,6 +1270,7 @@ ${notes}`,
         + (w.length ? "\n\nأرقام متناقضة في الملف:\n• " + w.slice(0, 6).join("\n• ") : "")
         + "\n\nأحفظه كما في الملف وأعتمده؟";
       if (!window.confirm(msg)) return false;
+      if (old) addLesson(t, dt, ch);
       if (curId !== t.id) load(t.id);
       curId = t.id;
       const base = old ? JSON.parse(JSON.stringify(old.d)) : defaults(t, dt);
@@ -1352,7 +1365,7 @@ ${notes}`,
     curId = e.id; d = docOf(e, e.id + "|" + e.date);
     try { const name = fileName(), job = fillDocx(); return { name, blob: await job }; } finally { curId = prev.curId; d = prev.d; }
   }
-  const coreApi = { HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { lessonsText, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 
