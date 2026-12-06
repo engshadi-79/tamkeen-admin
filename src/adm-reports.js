@@ -932,17 +932,17 @@ ${notes}`,
     if (ui.toast) ui.toast("يوم جديد: بدأ نموذج فارغ بتاريخ اليوم (تقرير أمس محفوظ في الأرشيف)");
   }
   let fillBusy = false;
-  async function fillFromArchive() {
-    if (fillBusy) { ui.toast("الجلب جارٍ بالفعل، انتظر انتهاءه."); return; }
-    fillBusy = true; try { await fillFromArchive1(); } finally { fillBusy = false; }
+  async function fillFromArchive(o) {
+    if (fillBusy) { ui.toast("الجلب جارٍ بالفعل، انتظر انتهاءه."); return false; }
+    fillBusy = true; try { return await fillFromArchive1(o || {}); } finally { fillBusy = false; }
   }
-  async function fillFromArchive1() {
+  async function fillFromArchive1(o) {
     const t = tpl(), m = FROM_ARC[t.id]; if (!m) return;
     const dt = ($("ar-src-date") || {}).value || dateOf(t, d.head);
     const e = ARCH()[m.src + "|" + dt], cc = App.centerCmd;
     // التأكيد قبل بدء الجلب وأنت أمام الشاشة (نافذة التأكيد تُلغى تلقائياً إن انتقلتَ إلى صفحة أخرى أثناء الجلب)
     const hasNow = (d.tables.t1 || []).some((r, i) => i >= (d.fixedTop || 0) && r.some((c, ci) => ci && String(c || "").trim())) || anyField(d.fields);
-    if (hasNow && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات التي تُجلب الآن. متابعة؟")) return;
+    if (hasNow && !o.quiet && !window.confirm("ستُستبدل نصوص الجدول والحقول الحالية بالبيانات التي تُجلب الآن. متابعة؟")) return false;
     prog = null; progSet(1, "يبدأ جلب بيانات " + dt + "…", 3, { ind: true });
     let att = null, brief = null; const notes = [];
     try {
@@ -993,6 +993,7 @@ ${notes}`,
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
       progEnd(true, "انتهى الجلب", parts.join(" + "));
       renderForm(); renderPreview(); aiStatus(done);
+      return done;
     } catch (x) { progEnd(false, "تعذّر الجلب", String((x && x.message) || x)); aiStatus(String((x && x.message) || x), true); }
   }
   /* «خذ البيانات من التقارير اليومية المؤرشفة»: التقريران الأسبوعيان يستمدّان من يوميّاتهما المؤرشفة في أسبوع التقرير (ما فيها فقط؛ لا اختراع) */
@@ -1373,7 +1374,7 @@ ${notes}`,
     curId = e.id; d = docOf(e, e.id + "|" + e.date);
     try { const name = fileName(), job = fillDocx(); return { name, blob: await job }; } finally { curId = prev.curId; d = prev.d; }
   }
-  const coreApi = { lessonsText, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 
