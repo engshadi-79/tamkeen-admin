@@ -2156,6 +2156,13 @@ async function suite() {
             q('[data-day-act="build"]').click(); await wait(500);
             const a = A["AR-F01|2026-11-16"], p = A["PR-F01|2026-11-16"], pr = p && p.d.tables.t1[p.d.tables.t1.length - 1];
             ok("إدخال واحد: يُنشأ الإداري والإنجاز معاً بالدوام المحسوب وصف الحقائب ونقصه والمعيقات والأولويات", !!a && !!p && a.d.tables.t2[0].slice(0, 4).join() === "20,19,,1" && /موظفة أ/.test(a.d.tables.t2[0][4]) && pr && pr.slice(1, 6).join() === "تعبئة حقائب تجريبية,عدد,100,98,نقص 2 بسبب الإرجاع" && /بدل مواصلات/.test(p.d.fields["2:المعيقات والإجراء المتخذ"]) && /أولوية الغد/.test(p.d.fields["2:مستهدفات اليوم التالي"]) && /توريد مفتوح/.test(p.d.fields["2:أبرز الإنجازات"]), JSON.stringify([a && a.d.tables.t2, pr, p && p.d.fields]));
+            { const og = App.ai.generate, oh = App.ai.hasKey, od2 = App.ui.download; let seen = "";
+              App.ai.hasKey = () => true; App.ui.download = () => {};
+              App.ai.generate = async ({ request, onText }) => { seen = request; onText(JSON.stringify({ works: [{ work: "استلام 20 كرتونة", action: "فحصها", status: "منجز", follow: "" }, { work: "متابعة التوريد", action: "", status: "قيد التنفيذ", follow: "التواصل مع المورد" }], block: "انقطاع الكهرباء", ask: "", next: "نشر الإعلان", leave: ["موظف ب"], absent: [], reason: "إجازة مرضية" })); };
+              App.admDay._load("2026-12-30"); await wait(100); set('[data-day="free"]', "استلمنا 20 كرتونة وفحصناها، والتوريد لسا، موظف ب في إجازة مرضية، انقطعت الكهرباء، غداً ننشر الإعلان"); q('[data-day-act="split"]').click(); await wait(900);
+              const a3 = A["AR-F01|2026-12-30"];
+              ok("اكتب مرة واحدة: يوزّع الذكاء الكلام على الأعمال والمعيقات والأولويات والإجازات ويُنشئ التقريرين", !!a3 && a3.d.tables.t1.length === 2 && a3.d.tables.t1[0][1] === "استلام 20 كرتونة" && a3.d.tables.t1[1][3] === "قيد التنفيذ" && /انقطاع الكهرباء/.test(a3.d.fields["2:المعيقات / المستجدات"]) && a3.d.fields["2:أولويات اليوم التالي"] === "نشر الإعلان" && /موظف ب/.test(a3.d.tables.t2[0][4]) && !!A["PR-F01|2026-12-30"] && /موظف ب، موظفة أ|موظفة أ، موظف ب/.test(seen) && /إدارية رسمية موجزة/.test(seen), JSON.stringify(a3 && a3.d.tables.t2));
+              App.ai.generate = og; App.ai.hasKey = oh; App.ui.download = od2; App.admDay._load("2026-11-16"); }
             await wait(1800);
             ok("إدخال واحد: المسودة المفتوحة لا تكتب فوق ما أُنشئ", A["AR-F01|2026-11-16"].d.tables.t2[0][0] === "20" && A["PR-F01|2026-11-16"].d.tables.t1.some((r) => r[4] === "98"), "stale");
             q('[data-day-act="week"]').click(); await wait(500);
