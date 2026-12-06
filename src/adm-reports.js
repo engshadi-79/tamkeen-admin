@@ -1003,12 +1003,20 @@ ${notes}`,
   const tblOf = (e, id) => (((e.d || {}).tables || {})[id] || []);
   const fldOf = (e, k) => clean1((((e.d || {}).fields || {})[k]) || "");
   const isDone = (st) => /منجز|مكتمل|تم/.test(String(st || ""));
-  const dedupLines = (arr) => { const seen = new Set(); return arr.filter((x) => { const k = clean1(x); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
-  /* معاملات الإداري اليومي مجمَّعة بنصها (الأحدث يغلب في الحالة والمتابعة) */
+  /* تشابه الصياغة بين يومين: نزيل التواريخ وكلمات الربط ونقارن مجموعة الكلمات (الأرقام تبقى فاصلة فلا يُدمج 97 مقصاً مع 6 مقصات) */
+  const sigOf = (x) => new Set(clean1(x).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/(ليوم|بتاريخ|يوم)?\s*\d{1,4}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{1,4})?\s*م?/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(من|إلى|الى|على|في|مع|عن|ال|التي|الذي|و)$/.test(w)).map((w) => w.replace(/^ال/, "").replace(/^و(?=\p{L}{3,})/u, "")));
+  const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n) >= 0.7; };
+  const noDate = (x) => clean1(x).replace(/\s*(ليوم|بتاريخ)?\s*\d{1,2}\s*[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{2,4}\s*م?/g, "").replace(/\s+([.،])/g, "$1");
+  const dedupLines = (arr) => { const kept = []; return arr.filter((x) => { const k = clean1(x); if (!k) return false; const sg = sigOf(k); if (kept.some((o) => similar(o, sg))) return false; kept.push(sg); return true; }); };
+  /* معاملات الإداري اليومي في الأسبوع بلا تكرار: ما تشابه نصه بين الأيام يصير بنداً واحداً (الأحدث يغلب في النص والحالة والمتابعة) */
   function adminItems(es) {
-    const map = new Map();
-    es.forEach((e) => tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => map.set(clean1(r[1]), { work: clean1(r[1]), action: clean1(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date })));
-    return [...map.values()];
+    const out = [];
+    es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
+      const it = { work: noDate(r[1]), action: noDate(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date, sig: sigOf(noDate(r[1])), days: 1 };
+      const i = out.findIndex((o) => similar(o.sig, it.sig));
+      if (i < 0) out.push(it); else { it.days = out[i].days + 1; out[i] = it; }
+    }));
+    return out.map(({ sig, ...x }) => x);
   }
   const FROM_RANGE = {
     "AR-F02": {
@@ -1016,7 +1024,7 @@ ${notes}`,
       fill(es) {
         const items = adminItems(es), tables = {}, fields = {};
         tables.t1 = items.map((i) => ["", i.work, "", "", i.status, i.follow]);
-        const dated = (key) => es.map((e) => (fldOf(e, key) ? "- [" + e.date + "] " + flat(fldOf(e, key)) : "")).filter(Boolean);
+        const dated = (key) => { const seen = []; return es.map((e) => { const v = fldOf(e, key); if (!v) return ""; const sg = sigOf(v); if (seen.some((o) => similar(o, sg))) return ""; seen.push(sg); return "- [" + e.date + "] " + flat(v); }).filter(Boolean); };
         const block = dated("2:المعيقات / المستجدات").concat(es.map((e) => (fldOf(e, "2:طلبات الدعم والقرارات") ? "- [" + e.date + "] طلب/قرار: " + flat(fldOf(e, "2:طلبات الدعم والقرارات")) : "")).filter(Boolean));
         fields["2:المعيقات والقرارات المطلوبة"] = block.join("\n");
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
