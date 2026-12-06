@@ -603,6 +603,25 @@ ${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + l
       aiStatus(e.name === "AbortError" ? "أُوقف التوليد." : (e.message === "Failed to fetch" ? "انقطع الاتصال بجسر Claude." : (e.message || String(e))), e.name !== "AbortError");
     } finally { clearInterval(tick); aiCtl = null; setBusy(false); }
   }
+  /* «اكتب يومك مرة واحدة»: يوزّع الذكاء كلام المعدّ على أعمال الإداري والمعيقات والطلبات وأولويات الغد وأسماء الغياب والإجازات (لا يخترع شيئاً) */
+  async function splitNotes(text, ctx) {
+    if (!aiReady()) throw new Error("NO_KEY");
+    const t = TPLS.find((x) => x.id === "AR-F01"), names = (ctx.names || []).join("، ") || "—";
+    const carried = (ctx.carried || []).map((w) => "• " + w.work + " (" + (w.status || "قيد التنفيذ") + ")").join("\n") || "لا شيء";
+    const request = `وزّع كلام المعدّ التالي (كتبه بلا ترتيب عن يوم عمله) على حقول التقرير الإداري اليومي وتقرير الإنجاز اليومي. أعد صياغة كل بند بلغة إدارية رسمية موجزة وسليمة (فصحى مبسّطة، جملة واضحة لكل عمل أو معيق أو أولوية) بدل نقل كلامه الدارج كما هو. استعمل ما ورد فيه فقط ولا تخترع واقعة ولا رقماً ولا اسماً، وأبقِ الأرقام والأسماء كما كُتبت.
+أعد JSON وحده بلا شرح بهذه الصيغة:
+{"works":[{"work":"نص العمل أو المعاملة","action":"الإجراء المتخذ (أو فارغ)","status":"منجز | قيد التنفيذ | مؤجل","follow":"المتابعة المطلوبة (أو فارغ)"}],"block":"المعيقات والمستجدات (ومنها الطقس وعدد المتغيبين)، سطر لكل بند","ask":"طلبات الدعم والقرارات (أو فارغ)","next":"أولويات اليوم التالي، سطر لكل بند","leave":["اسم من قائمة العاملين خرج في إجازة"],"absent":["اسم من قائمة العاملين تغيّب"],"reason":"سبب الغياب أو الإجازة وأي اسم ليس في القائمة (أو فارغ)"}
+قواعد: صف واحد لكل عمل بنصّه، والبنود الفرعية المرقّمة تُضم إلى صف عملها، ولا تجعل اسم المشروع صفاً. ما دلّ كلامه على أنه تم فحالته «منجز». لا تنقل أرقام الحضور ولا الاستبيانات (تُجلب من النظام).
+${DAILY_RULES}${lessonsText(t)}
+قائمة العاملين: ${names}
+بنود بقيت مفتوحة من آخر تقرير (أبقِها في works بحالتها إن لم يرد في كلامه ما يغيّرها، وغيّر حالتها إلى «منجز» إن ذكر أنها تمت):
+${carried}
+كلام المعدّ:
+${text}`;
+    let out = "";
+    await App.ai.generate({ request, systemPrompt: SYS, onText: (c) => { out += c; } });
+    return jsonOf(out);
+  }
   async function aiAll() {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
     const t0 = tpl(), base = baseOf(t0);
@@ -1377,7 +1396,7 @@ ${notes}`,
     curId = e.id; d = docOf(e, e.id + "|" + e.date);
     try { const name = fileName(), job = fillDocx(); return { name, blob: await job }; } finally { curId = prev.curId; d = prev.d; }
   }
-  const coreApi = { lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 

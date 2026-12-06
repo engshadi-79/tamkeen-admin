@@ -48,6 +48,9 @@
     const H = settings(), names = lines(H.staff), phrases = lines(H.phrases), sup = H.supplies || [];
     const cell = (i, k, v, ph) => '<input data-w="' + i + "|" + k + '" value="' + esc(v) + '" placeholder="' + (ph || "") + '">';
     host.innerHTML = '<div class="ar-arc-head"><h3>📝 إدخال واحد للتقارير</h3><label class="field"><span>التاريخ</span><input type="date" id="ar-day-date" value="' + esc(m.date) + '"></label></div>'
+      + '<fieldset class="ar-sec"><legend>✍️ اكتب يومك مرة واحدة</legend><textarea rows="9" data-day="free" placeholder="اكتب كل ما حدث اليوم بلا ترتيب: الأعمال والمعاملات، من غاب أو أجاز وسببه، المعيقات والطقس، وما تنوي فعله غداً…">' + esc(m.free || "") + '</textarea>'
+      + '<div class="btn-row"><button type="button" class="btn big" data-day-act="split">✨ وزّع الكلام وأنشئ التقريرين</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div></fieldset>'
+      + '<details class="ar-fixedbox" data-more="z"' + (m.moreZ ? " open" : "") + '><summary>مراجعة التوزيع أو الإدخال اليدوي (أعمال اليوم والدوام والمعيقات)</summary>'
       + (m.carried ? '<p class="ar-checks">🔁 ظهرت البنود التي بقيت مفتوحة في تقرير ' + esc(m.carried) + ": غيّر حالتها إلى «منجز»، أو اتركها مستمرة، أو احذفها بـ ✕.</p>" : "")
       + '<fieldset class="ar-sec"><legend>أعمال اليوم (تظهر في الإداري، والمنجز منها في أبرز إنجازات تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>العمل / المعاملة</th><th>الإجراء المتخذ</th><th>الحالة</th><th>المتابعة المطلوبة</th><th></th></tr></thead><tbody>'
       + m.works.map((w, i) => "<tr" + (w.carried ? ' class="ar-carried"' : "") + "><td><textarea rows=\"2\" data-w=\"" + i + '|work">' + esc(w.work) + "</textarea></td><td>" + cell(i, "action", w.action, "يُترك فارغاً = نص العمل") + '</td><td><select data-w="' + i + '|status">' + [""].concat(STATUSES, STATUSES.includes(w.status) || !w.status ? [] : [w.status]).map((s) => '<option' + (s === w.status ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></td><td>" + cell(i, "follow", w.follow) + '</td><td><button type="button" class="conv-link" data-day-act="del" data-i="' + i + '">✕</button></td></tr>').join("")
@@ -63,7 +66,7 @@
       + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
       + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details></details>"
-      + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div>'
+      + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button></div></details>'
       + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>الأسبوعي والشهري وحزمة التنزيل</summary><fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
       + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
@@ -92,6 +95,24 @@
     } else msg += " للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.";
     say(msg);
     if (m.dl !== false) return zip("day", true);
+  }
+  /* التوزيع الذكي: الكلام الحر ← حقول الشاشة ثم الإنشاء */
+  async function splitDay() {
+    const text = String(m.free || "").trim();
+    if (!text) return say("اكتب يومك في المربع أولاً");
+    const names = lines(settings().staff), carried = m.works.filter((w) => w.carried && String(w.work).trim());
+    say("يوزّع Claude كلامك على التقريرين…");
+    let j;
+    try { j = await core().splitNotes(text, { names, carried }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
+    const str = (v) => (Array.isArray(v) ? v.join(NL) : String(v == null ? "" : v)).trim();
+    const works = (Array.isArray(j.works) ? j.works : []).map((w) => ({ work: str(w.work), action: str(w.action), status: STATUSES.includes(str(w.status)) ? str(w.status) : (DONE.test(str(w.status)) ? "منجز" : "قيد التنفيذ"), follow: str(w.follow) })).filter((w) => w.work);
+    if (!works.length) return say("لم أجد في كلامك أعمالاً أوزّعها. أضف أعمال اليوم ثم أعد المحاولة.");
+    m.works = works; m.block = str(j.block); m.ask = str(j.ask); m.next = str(j.next); m.reason = str(j.reason); m.carried = "";
+    m.leave = {}; m.absent = ""; m.off = "";
+    (Array.isArray(j.leave) ? j.leave : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "إجازة"; });
+    (Array.isArray(j.absent) ? j.absent : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "غياب"; });
+    render();
+    return buildDay();
   }
   function buildDay() {
     const dt = m.date; if (!dt) return say("اختر التاريخ أولاً");
@@ -186,6 +207,7 @@
     else if (a === "sup-add") { (H.supplies = H.supplies || []).push({ name: "", need: "", done: "", why: "", on: true }); save(); }
     else if (a === "sup-del") { if (!window.confirm("يُحذف البند من العدّاد (تبقى صفوفه في التقارير السابقة). متابعة؟")) return; H.supplies.splice(i, 1); save(); }
     else if (a === "build") return buildDay();
+    else if (a === "split") return splitDay();
     else if (a === "week" || a === "month") return buildPeriod(a);
     else if (a.indexOf("zip-") === 0) return zip(a.slice(4));
     render();
