@@ -2128,6 +2128,14 @@ async function suite() {
             ok("لوحة الحالة تميّز المعتمد، وإلغاء الاعتماد يعيده مسودة", !!okCell && !!board.querySelector('.ar-st.draft[data-k="AR-F01|2026-11-17"]') && !!board.querySelector('.ar-st.none'), board.textContent.slice(0, 200));
             window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep));
             const tp2 = document.getElementById("ar-tpl"); tp2.value = "PR-F01"; tp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
+          { const A = AR._core.ARCH(), keep = JSON.stringify(A), row = (w, s) => ["", w, w, s, ""];
+            Object.keys(A).forEach((k) => delete A[k]);
+            const day = (dt, rows) => { A["AR-F01|" + dt] = { id: "AR-F01", date: dt, savedAt: 1, d: { head: { day: dt }, fields: {}, tables: { t1: rows } } }; };
+            day("2026-11-17", [row("كتابة التقرير اليومي الإداري وتقرير الإنجاز ليوم 17/11/2026م.", "منجز"), row("فحص واستلام عدد 97 مقص 8 انش", "منجز")]);
+            day("2026-11-18", [row("كتابة التقرير اليومي الإداري وتقرير الإنجاز ليوم 18/11/2026م.", "منجز"), row("فحص واستلام عدد 6 مقصات 6 انش", "منجز")]);
+            const r = AR._core.periodBuild("AR-F02", "2026-11-18"), w = A[Object.keys(A).find((k) => /^AR-F02\|/.test(k))], rows = w ? w.d.tables.t1.map((x) => x[1]) : [];
+            ok("الأسبوعي ملخّص بلا تكرار: التكليف المتشابه في أيام الأسبوع يظهر مرة واحدة، والمختلف بأرقامه يبقى", r.ok && rows.length === 3 && rows.filter((x) => /كتابة التقرير اليومي/.test(x)).length === 1 && !rows.some((x) => /17\/11|18\/11/.test(x)), JSON.stringify(rows).slice(0, 200));
+            Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); }
           { const A = AR._core.ARCH(), keep = JSON.stringify(A), H = AR._core.HDR(), keepH = JSON.stringify(H), oc = window.confirm, od = App.ui.download; window.confirm = () => true;
             Object.keys(A).forEach((k) => delete A[k]);
             const row = (w, s) => ["", w, w, s, "متابعة"];
