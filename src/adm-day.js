@@ -63,7 +63,7 @@
       + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
       + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details></details>"
-      + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div>'
+      + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div>'
       + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>الأسبوعي والشهري وحزمة التنزيل</summary><fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
       + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
@@ -82,6 +82,17 @@
     const gap = num(s.need) - num(s.done);
     return ["", s.name.trim(), "عدد", String(s.need || ""), String(s.done), gap > 0 ? "نقص " + gap + (s.why ? " " + s.why : "") : "0"];
   });
+  /* بعد الإنشاء: يجلب الحضور والاستبيانات من نظام المركز (بضغطتك هذه) ثم ينزّل الملفين */
+  async function finish(dt) {
+    let msg = "أُنشئ التقريران بتاريخ " + dt + ".";
+    if (m.gather !== false) {
+      say(msg + " يجري جلب الحضور والاستبيانات من نظام المركز…");
+      try { const r = await core().gather(); msg += r ? " " + r : " لم يكتمل جلب الحضور؛ اضغط «خذ البيانات» في تقرير الإنجاز."; } catch (e) { msg += " تعذّر جلب الحضور: " + (e.message || e); }
+      core().save();
+    } else msg += " للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.";
+    say(msg);
+    if (m.dl !== false) return zip("day", true);
+  }
   function buildDay() {
     const dt = m.date; if (!dt) return say("اختر التاريخ أولاً");
     const works = m.works.filter((w) => String(w.work).trim());
@@ -105,8 +116,7 @@
     });
     save();
     core().open("PR-F01|" + dt);
-    say("أُنشئ التقريران بتاريخ " + dt + ". للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.");
-    if (m.dl !== false) return zip("day", true);
+    return finish(dt);
   }
   const weekStart = (dt) => { const x = new Date(dt + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return x; };
   function range(kind, dt) {
