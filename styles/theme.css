@@ -1528,3 +1528,6 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .ar-carried td { background: #fff6dc; }
 .ar-staff, .ar-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .ar-staff label { border: 1px solid #ddd; border-radius: 8px; padding: 3px 8px; }
+
+.btn.big{font-size:1.05rem;padding:.7rem 1.3rem}
+.ar-dl{display:inline-flex;align-items:center;gap:6px;margin-inline-start:12px;font-size:.9rem}

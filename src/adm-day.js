@@ -52,19 +52,20 @@
       + '<fieldset class="ar-sec"><legend>أعمال اليوم (تظهر في الإداري، والمنجز منها في أبرز إنجازات تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>العمل / المعاملة</th><th>الإجراء المتخذ</th><th>الحالة</th><th>المتابعة المطلوبة</th><th></th></tr></thead><tbody>'
       + m.works.map((w, i) => "<tr" + (w.carried ? ' class="ar-carried"' : "") + "><td><textarea rows=\"2\" data-w=\"" + i + '|work">' + esc(w.work) + "</textarea></td><td>" + cell(i, "action", w.action, "يُترك فارغاً = نص العمل") + '</td><td><select data-w="' + i + '|status">' + [""].concat(STATUSES, STATUSES.includes(w.status) || !w.status ? [] : [w.status]).map((s) => '<option' + (s === w.status ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></td><td>" + cell(i, "follow", w.follow) + '</td><td><button type="button" class="conv-link" data-day-act="del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="add">+ عمل</button></fieldset>'
-      + '<fieldset class="ar-sec"><legend>الدوام</legend><div class="grid-fields"><label class="field"><span>إجمالي العاملين</span><input data-day="total" inputmode="numeric" value="' + esc(m.total) + '"></label><label class="field"><span>غياب' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="absent" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.absent) + '"></label><label class="field"><span>إجازات' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="off" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.off) + '"></label></div>'
-      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
-      + area("reason", "سبب الغياب أو الإجازة", 2) + "</fieldset>"
       + '<fieldset class="ar-sec"><legend>المستجدات (تُكتب مرة وتظهر في التقريرين)</legend>'
       + (phrases.length ? '<div class="ar-chips">' + phrases.map((p, i) => '<button type="button" class="ar-st" data-day-act="phrase" data-i="' + i + '">+ ' + esc(p.length > 60 ? p.slice(0, 60) + "…" : p) + "</button>").join("") + "</div>" : "")
       + area("block", "المعيقات / المستجدات (ومنها الطقس)", 4) + area("ask", "طلبات الدعم والقرارات") + area("next", "أولويات اليوم التالي") + "</fieldset>"
+      + '<details class="ar-fixedbox" data-more="x"' + (m.moreX ? " open" : "") + '><summary>الدوام والحقائب والقوائم (اختياري)</summary>'
+      + '<fieldset class="ar-sec"><legend>الدوام</legend><div class="grid-fields"><label class="field"><span>إجمالي العاملين</span><input data-day="total" inputmode="numeric" value="' + esc(m.total) + '"></label><label class="field"><span>غياب' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="absent" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.absent) + '"></label><label class="field"><span>إجازات' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="off" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.off) + '"></label></div>'
+      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
+      + area("reason", "سبب الغياب أو الإجازة", 2) + "</fieldset>"
       + '<fieldset class="ar-sec"><legend>📦 الحقائب والتوريدات (حدّث المنجز فقط؛ كل بند يصير صفاً في تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>البند</th><th>المطلوب</th><th>المنجز</th><th>سبب النقص</th><th>أدرجه</th><th></th></tr></thead><tbody>'
       + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
-      + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details>"
-      + '<div class="btn-row"><button type="button" class="btn" data-day-act="build">✅ أنشئ التقريرين اليوميين</button></div>'
-      + '<fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
-      + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset>'
+      + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details></details>"
+      + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div>'
+      + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>الأسبوعي والشهري وحزمة التنزيل</summary><fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
+      + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
   }
   const say = (t) => { const el = $("ar-day-status"); if (el) el.textContent = t; if (App.ui.toast) App.ui.toast(t); };
@@ -105,6 +106,7 @@
     save();
     core().open("PR-F01|" + dt);
     say("أُنشئ التقريران بتاريخ " + dt + ". للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.");
+    if (m.dl !== false) return zip("day", true);
   }
   const weekStart = (dt) => { const x = new Date(dt + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return x; };
   function range(kind, dt) {
@@ -125,13 +127,13 @@
     const unap = done.reduce((p, r) => p + r.unapproved, 0);
     say((done.length ? "أُنشئ: " + done.map((r) => r.title).join("، ") + "." : "لم يُنشأ شيء.") + (missing.length ? " لا مصدر محفوظاً لـ: " + missing.map((r) => r.title).join("، ") + "." : "") + (unap ? " ⚠️ من المصادر " + unap + " غير معتمد." : "") + (kind === "month" && done.length ? " أرقام التقرير الإحصائي تُجلب بزرها داخل التقرير." : ""));
   }
-  async function zip(kind) {
+  async function zip(kind, quiet) {
     if (!window.JSZip) return say("مكتبة الضغط غير محمّلة");
     const [a, b] = range(kind, m.date);
     const list = Object.keys(core().ARCH()).map((k) => Object.assign({ key: k }, core().ARCH()[k])).filter((e) => e.date >= a && e.date <= b && (kind !== "day" || /F0[14]$/.test(e.id))).sort((x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id));
     if (!list.length) return say("لا تقارير محفوظة بين " + a + " و" + b);
     const bad = list.filter((e) => core().warnings(e).length), draft = list.filter((e) => !core().isApproved(e.d));
-    if ((bad.length || draft.length) && !window.confirm("في الحزمة " + list.length + " تقرير" + (draft.length ? "، منها " + draft.length + " غير معتمد" : "") + (bad.length ? "، و" + bad.length + " فيها أرقام متناقضة" : "") + ". هل تنزّلها كما هي؟")) return;
+    if (!quiet && (bad.length || draft.length) && !window.confirm("في الحزمة " + list.length + " تقرير" + (draft.length ? "، منها " + draft.length + " غير معتمد" : "") + (bad.length ? "، و" + bad.length + " فيها أرقام متناقضة" : "") + ". هل تنزّلها كما هي؟")) return;
     say("يجري تجهيز " + list.length + " تقريراً…");
     try {
       const z = new window.JSZip(), used = {};
@@ -150,7 +152,7 @@
   function onInput(e) {
     const x = e.target;
     if (x.id === "ar-day-date") return;
-    if (x.dataset.day) m[x.dataset.day] = x.value;
+    if (x.dataset.day) m[x.dataset.day] = x.type === "checkbox" ? x.checked : x.value;
     else if (x.dataset.w) { const [i, k] = x.dataset.w.split("|"); m.works[+i][k] = x.value; }
     else if (x.dataset.staff) { m.leave[x.dataset.staff] = x.value; m.absent = num(m.absent) ? m.absent : ""; }
     else if (x.dataset.sup) { const [i, k] = x.dataset.sup.split("|"); settings().supplies[+i][k] = k === "on" ? x.checked : x.value; save(); }
@@ -162,7 +164,7 @@
     onInput(e);
     if (x.dataset.set || x.dataset.staff) {
       if (x.dataset.staff) { const names = lines(settings().staff); if (names.some((n) => m.leave[n])) { m.absent = ""; m.off = ""; } }
-      const open = !!x.dataset.set; render(); if (open) $("ar-day").querySelector("details").open = true;
+      const open = !!x.dataset.set; if (open) m.moreX = true; render();
     }
   }
   function onClick(e) {
@@ -184,7 +186,7 @@
       const grid = $("ar-form").parentNode;
       host = document.createElement("div"); host.id = "ar-day"; host.className = "card ar-arc-card no-print"; host.hidden = true;
       grid.parentNode.insertBefore(host, grid);
-      host.addEventListener("input", onInput); host.addEventListener("change", onChange); host.addEventListener("click", onClick);
+      host.addEventListener("toggle", (ev) => { const k = ev.target && ev.target.dataset && ev.target.dataset.more; if (k && m) m["more" + k.toUpperCase()] = ev.target.open; }, true); host.addEventListener("input", onInput); host.addEventListener("change", onChange); host.addEventListener("click", onClick);
     }
     host.hidden = !host.hidden;
     if (!host.hidden) { loadDay((m && m.date) || iso(new Date())); render(); host.scrollIntoView({ block: "start" }); }
