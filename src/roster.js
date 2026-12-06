@@ -908,5 +908,16 @@
     });
   }
 
-  App.roster = { init, render, _canEdit: canEdit, _stageCol: STAGE_KEY, _merge: mergeFromCenter };
+  /* إحصاء تعهدي التصوير وإخلاء المسؤولية لمرحلة واحدة (لتقرير الإنجاز اليومي): stage فارغة = أحدث مرحلة فيها طلبة */
+  function signStats(stage) {
+    const m = meta(), all = rows(), cols = m.columns.filter(isYesNo);
+    const photo = cols.find((c) => /تصوير/.test(c.label)), liab = cols.find((c) => /[إا]خلاء/.test(c.label));
+    if (!photo || !liab) return null;
+    const present = [...new Set(all.map((r) => String(r.values[STAGE_KEY] || "").trim()).filter(Boolean))];
+    const st = stage || STAGES_DEF.slice().reverse().find((x) => present.includes(x)) || present[present.length - 1] || "";
+    const list = st ? all.filter((r) => String(r.values[STAGE_KEY] || "").trim() === st) : all;
+    const p = list.filter((r) => isDone(r, photo)).length, l = list.filter((r) => isDone(r, liab)).length;
+    return { stage: st, n: list.length, photo: p, liab: l, both: list.filter((r) => isDone(r, photo) && isDone(r, liab)).length };
+  }
+  App.roster = { init, render, _canEdit: canEdit, signStats, _stageCol: STAGE_KEY, _merge: mergeFromCenter };
 })(window.App = window.App || {});

@@ -878,7 +878,8 @@ ${notes}`,
         const have = trackRows.filter((r, i) => att && att.tracks.some((x) => r[1] === "تدريب مسار " + x.track)).length;
         const o6 = oldOf(FIX_TITLES.pre), o7 = oldOf(FIX_TITLES.sign), o8 = oldOf(FIX_TITLES.run);
         const row6 = ["", FIX_TITLES.pre, "متدرب/ة", ts, brief ? String(brief.done) : String(o6[4] || ""), brief ? (brief.missing ? "المتبقي: " + brief.missing : "0") : String(o6[5] || "")];
-        const row7 = ["", FIX_TITLES.sign, "متدرب/ة", ts, String(o7[4] || ""), String(o7[5] || "")];
+        const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null;   // من صفحة كشف الطلبة، حسب المرحلة
+        const row7 = ["", FIX_TITLES.sign, "متدرب/ة", ts, sg ? String(sg.both) : String(o7[4] || ""), sg ? "المتبقي: " + Math.max(0, num0(ts) - sg.both) : String(o7[5] || "")];
         const row8 = ["", FIX_TITLES.run, "مسار", String(tn.length), att ? String(have) : String(o8[4] || ""), att ? (have === tn.length ? "0" : (tn.length - have) + " لم تُقرأ") : String(o8[5] || "")];
         const extraTracks = att ? att.tracks.filter((x) => !usedTr.has(x.track)).map((tr) => ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), ps(tr), trNote(tr)]) : [];
         /* أعمال التقرير الإداري لا تُنقل إلى جدول الإنجاز (جدول مؤشرات بأرقام): تبقى الصفوف التي أضفتَها بنفسك بوحدة أو أرقام */
@@ -989,6 +990,7 @@ ${notes}`,
       const parts = [];
       if (att) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + (imp ? " (الحاضرون من إحصائية المركز: " + imp.total + ")" : "") + " (" + (out.t2 && out.t2[0][2] ? out.t2[0][2] : "لم تُجلب") + " من " + String(HDR().targetPeople) + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + (att.late ? "؛ " + att.late + " متأخر " + (att.lateAsPresent === false ? "غير محسوبين" : "محسوبون حاضرين") : "") + ")");
       if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + String(HDR().targetPeople) + " (المتبقي " + brief.missing + ")");
+      { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
       progEnd(true, "انتهى الجلب", parts.join(" + "));
@@ -997,6 +999,7 @@ ${notes}`,
     } catch (x) { progEnd(false, "تعذّر الجلب", String((x && x.message) || x)); aiStatus(String((x && x.message) || x), true); }
   }
   /* «خذ البيانات من التقارير اليومية المؤرشفة»: التقريران الأسبوعيان يستمدّان من يوميّاتهما المؤرشفة في أسبوع التقرير (ما فيها فقط؛ لا اختراع) */
+  const num0 = (v) => Number(String(v == null ? "" : v).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d.]/g, "")) || 0;
   const numOf = (v) => { const x = String(v == null ? "" : v).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[^\d.]/g, ""); return x && !isNaN(Number(x)) ? Number(x) : null; };
   const rnd = (x) => String(Math.round(x * 10) / 10);
   const clean1 = (x) => String(x == null ? "" : x).replace(/\s+/g, " ").trim();
