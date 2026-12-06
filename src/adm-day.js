@@ -103,7 +103,7 @@
     const names = lines(settings().staff), carried = m.works.filter((w) => w.carried && String(w.work).trim());
     say("يوزّع Claude كلامك على التقريرين…");
     let j;
-    try { j = await core().splitNotes(text, { names, carried }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
+    try { j = await core().splitNotes(text, { names, carried, date: m.date }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
     const str = (v) => (Array.isArray(v) ? v.join(NL) : String(v == null ? "" : v)).trim();
     const works = (Array.isArray(j.works) ? j.works : []).map((w) => ({ work: str(w.work), action: str(w.action), status: STATUSES.includes(str(w.status)) ? str(w.status) : (DONE.test(str(w.status)) ? "منجز" : "قيد التنفيذ"), follow: str(w.follow) })).filter((w) => w.work);
     if (!works.length) return say("لم أجد في كلامك أعمالاً أوزّعها. أضف أعمال اليوم ثم أعد المحاولة.");
