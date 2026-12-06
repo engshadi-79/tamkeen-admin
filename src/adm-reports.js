@@ -1239,18 +1239,39 @@ ${notes}`,
   const mergeOn = (t) => !!FROM_RANGE[t.id] && d.mergeBase !== false;
   function baseOf(t) { if (!mergeOn(t)) return null; const r = rangeData(t); return r && r.out && (r.out.n || Object.values(r.out.fields).some(Boolean)) ? r : null; }
   const mergeNote = (base) => (base ? " (دُمجت بيانات " + base.out.days + " تقرير مؤرشف مع ملاحظاتك في تقرير واحد)" : "");
-  function fillFromRange() {
+  /* حضور الأسبوعي من صفحة «إحصائيات المسارات» في المركز لفترة التقرير (بضغطة المستخدم): الفعلي لكل مسار من «عدد الحضور»، والغياب = المستهدف − الفعلي */
+  async function centerAttendance(t, from, to, out) {
+    const cc = App.centerCmd; if (t.id !== "PR-F02" || !cc || !cc.autoGather || !cc.trackStatRange) return "";
+    try {
+      await gatherWithProgress(cc, "trackstat", { from, to }, 2, "جلب الحضور والغياب من إحصائيات المسارات (" + from + " إلى " + to + ")…", 10, 80);
+      const got = cc.trackStatRange(from, to); if (!got || !got.tr.length) return "لم تصل أرقام إحصائيات المسارات للفترة؛ بقيت أرقام اليوميات.";
+      const lines = []; let tg = 0, ac = 0, hit = 0;
+      got.tr.forEach(([name, ml, fm]) => {
+        const row = (out.tables.t1 || []).find((r) => /^تدريب مسار/.test(r[1]) && (nrm(r[1]).includes(nrm(name)) || nrm(name).includes(nrm(String(r[1]).replace(/^تدريب مسار\s*/, "")))));
+        const present = num0(ml) + num0(fm);
+        if (!row) { out.tables.t1.push(["", "تدريب مسار " + name, "متدرب/ة", "", String(present), "", ""]); lines.push("- " + name + ": الحضور " + present); return; }
+        row[4] = String(present); hit++;
+        const target = num0(row[3]); tg += target; ac += present;
+        lines.push("- " + name + ": الحضور " + present + (target ? "، الغياب " + Math.max(0, target - present) + " (المستهدف " + target + ")" : ""));
+      });
+      out.fields["1:الانحرافات وأسباب التأخير"] = ["الحضور والغياب خلال الفترة من " + from + " إلى " + to + " (من إحصائيات المسارات في المركز):"].concat(lines, tg ? ["الإجمالي: الحضور " + ac + " من " + tg + "، الغياب " + Math.max(0, tg - ac) + "."] : [], out.fields["1:الانحرافات وأسباب التأخير"] ? [out.fields["1:الانحرافات وأسباب التأخير"]] : []).join("\n");
+      return "الحضور من إحصائيات المسارات في المركز لـ " + got.tr.length + " مسار" + (hit < got.tr.length ? " (منها " + (got.tr.length - hit) + " بلا مستهدف من اليوميات)" : "") + ".";
+    } catch (e) { return "تعذّر جلب الحضور من المركز (" + (e && e.message ? e.message : e) + ")؛ بقيت أرقام اليوميات."; }
+  }
+  async function fillFromRange() {
     const t = tpl(), m = FROM_RANGE[t.id]; if (!m) return;
     const r = rangeData(t), from = r.from, to = r.to, srcId = r.srcId, out = r.out;
     if (!out) { aiStatus("لا توجد تقارير مؤرشفة بين " + from + " و" + to + " (المصدر: " + m.label + "). اكتبها أولاً فتُحفظ تلقائياً في الأرشيف.", true); return; }
     if (!out.n && !Object.values(out.fields).some(Boolean)) { aiStatus("التقارير المؤرشفة في هذه الفترة لا تحوي ما يُنقل.", true); return; }
     const has = anyField(d.fields) || Object.keys(out.tables).some((id) => (d.tables[id] || []).some((r2) => r2.some((c, ci) => ci && String(c || "").trim())));
     if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في التقارير المؤرشفة. متابعة؟")) return;
+    const cn = await centerAttendance(t, from, to, out);
+    if (tpl().id !== t.id) { aiStatus("تغيّر النموذج أثناء الجلب؛ أعد الضغط على «خذ البيانات».", true); return; }
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
     const unap = r.es.filter((e) => !isApproved(e.d)).length;
-    aiStatus((unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
+    aiStatus((cn ? cn + " " : "") + (unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
   }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
