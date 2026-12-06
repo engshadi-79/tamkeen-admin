@@ -2128,6 +2128,14 @@ async function suite() {
             ok("لوحة الحالة تميّز المعتمد، وإلغاء الاعتماد يعيده مسودة", !!okCell && !!board.querySelector('.ar-st.draft[data-k="AR-F01|2026-11-17"]') && !!board.querySelector('.ar-st.none'), board.textContent.slice(0, 200));
             window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep));
             const tp2 = document.getElementById("ar-tpl"); tp2.value = "PR-F01"; tp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
+          { const sd = App.store.get(), kr = JSON.stringify(sd.roster || []), km = JSON.stringify(sd.rosterMeta || null), ka = JSON.stringify(AR._core.ARCH());
+            const yn = (key, label) => ({ key, label, type: "select", options: ["تم", "لم يتم"], doneValue: "تم" });
+            sd.rosterMeta = { columns: [{ key: "اسم", label: "اسم الطالب", type: "text" }, { key: "المرحلة", label: "المرحلة", type: "stage" }, yn("ph", "تعهد التصوير"), yn("li", "تعهد اخلاء المسؤولية")], keyColumn: "اسم", name: "", importedAt: "", lastImport: null };
+            const R = (n, st, a, b) => ({ id: "t" + n, values: { "اسم": "ط" + n, "المرحلة": st, ph: a ? "تم" : "لم يتم", li: b ? "تم" : "لم يتم" } });
+            sd.roster = [R(1, "المرحلة الثانية", 1, 1), R(2, "المرحلة الثالثة", 1, 1), R(3, "المرحلة الثالثة", 1, 0), R(4, "المرحلة الثالثة", 0, 0)];
+            const st = App.roster.signStats(""), st2 = App.roster.signStats("المرحلة الثانية");
+            ok("إحصاء التعهدين من كشف الطلبة حسب المرحلة (الأحدث افتراضياً)", st && st.stage === "المرحلة الثالثة" && st.n === 3 && st.photo === 2 && st.liab === 1 && st.both === 1 && st2.n === 1 && st2.both === 1, JSON.stringify([st, st2]));
+            sd.roster = JSON.parse(kr); sd.rosterMeta = JSON.parse(km); }
           { const A = AR._core.ARCH(), keep = JSON.stringify(A), row = (w, s) => ["", w, w, s, ""];
             Object.keys(A).forEach((k) => delete A[k]);
             const day = (dt, rows) => { A["AR-F01|" + dt] = { id: "AR-F01", date: dt, savedAt: 1, d: { head: { day: dt }, fields: {}, tables: { t1: rows } } }; };
