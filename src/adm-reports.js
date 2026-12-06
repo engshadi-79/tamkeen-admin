@@ -1084,12 +1084,16 @@ ${notes}`,
         const tables = {}, fields = {};
         if (srcId === "PR-F01") {
           const acts = new Map(); let people = { "أفراد": [0, 0, false], "أسر": [0, 0, false] };
-          es.forEach((e) => {
+          /* صفوف الحالة (الاستبيانات والتعهدات والتوقيع وسير التدريب): مستهدفها ثابت ومنجزها تراكمي، فتؤخذ من آخر يوم لا مجموع الأيام */
+          const STATE = /^\s*متابعة\s+(تعبئة|التوقيع|سير)/;
+          es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => {
             tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
-              const k = clean1(r[1]), a = acts.get(k) || { name: k, unit: "", tg: null, ac: null, txt: [] };
+              const nm = clean1(r[1]), sm = nm.match(STATE), k = sm ? "حالة:" + sm[1] : nm, a = acts.get(k) || { name: nm, unit: "", tg: null, ac: null, txt: [], state: !!sm };
               if (!a.unit && clean1(r[2])) a.unit = clean1(r[2]);
-              const tg = numOf(r[3]), ac = numOf(r[4]); if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac;
-              if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); acts.set(k, a);
+              const tg = numOf(r[3]), ac = numOf(r[4]);
+              if (a.state) { a.name = nm; if (clean1(r[2])) a.unit = clean1(r[2]); if (tg != null) a.tg = tg; if (ac != null) a.ac = ac; a.txt = clean1(r[5]) ? ["[" + e.date + "] " + clean1(r[5])] : []; }
+              else { if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac; if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); }
+              acts.set(k, a);
             });
             tblOf(e, "t2").forEach((r) => { const p = people[clean1(r[0])]; if (!p) return; const tg = numOf(r[1]), ac = numOf(r[2]); if (tg != null) { p[0] += tg; p[2] = true; } if (ac != null) { p[1] += ac; p[2] = true; } });
           });
@@ -1405,7 +1409,7 @@ ${notes}`,
     curId = e.id; d = docOf(e, e.id + "|" + e.date);
     try { const name = fileName(), job = fillDocx(); return { name, blob: await job }; } finally { curId = prev.curId; d = prev.d; }
   }
-  const coreApi = { splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 
