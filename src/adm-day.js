@@ -43,7 +43,9 @@
   }
   /* دوام اليوم المسجَّل في صفحة «دوام الموظفين» هو المرجع */
   function fromStaff(dt) {
-    const SA = App.staffAtt, r = SA && SA.get(dt); if (!r) return;
+    const SA = App.staffAtt, r = SA && SA.get(dt);
+    if (!r) { if (SA && !entry("AR-F01", dt) && SA.roster().length) m.total = String(SA.roster().length); return; }
+    if (r.holiday) return;
     m.leave = {}; Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; });
     m.total = String(r.names.length); m.absent = ""; m.off = ""; m.reason = SA.reasons(dt).join(NL);
   }

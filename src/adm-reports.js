@@ -1038,9 +1038,11 @@ ${notes}`,
   const dedupLines = (arr) => { const kept = []; return arr.filter((x) => { const k = clean1(x); if (!k) return false; const sg = sigOf(k); if (kept.some((o) => similar(o, sg))) return false; kept.push(sg); return true; }); };
   /* دوام كل يوم في الفترة: المسجَّل في صفحة «دوام الموظفين» أولاً، وإلا ما في التقرير اليومي */
   function staffDaily(es, from, to) {
-    const SA = App.staffAtt, rec = SA && from ? SA.days(from, to) : [];
-    return [...new Set(es.map((e) => e.date).concat(rec))].sort().map((date) => {
-      if (!rec.includes(date)) return { e: { date }, r: tblOf(es.find((x) => x.date === date), "t2")[0] || [] };
+    const SA = App.staffAtt, rec = SA && from ? SA.days(from, to) : [], auto = SA && from ? SA.autoDays(from, to) : [];
+    return [...new Set(es.map((e) => e.date).concat(rec, auto))].sort().map((date) => {
+      const e = es.find((x) => x.date === date), own = e ? tblOf(e, "t2")[0] || [] : [];
+      /* المسجَّل في الصفحة أولاً، ثم المكتوب في التقرير، ثم الحضور الافتراضي */
+      if (!rec.includes(date) && (!auto.includes(date) || own.some((c) => String(c || "").trim()))) return { e: { date }, r: own };
       const r = SA.row(date); r[4] = r[4].split(String.fromCharCode(10)).join("، ");
       return { e: { date }, r };
     });

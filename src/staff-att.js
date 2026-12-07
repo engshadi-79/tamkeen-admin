@@ -1,5 +1,6 @@
 /* دوام الموظفين: حضور وغياب وإجازة لكل يوم. هذه الصفحة هي مصدر أسماء العاملين وأرقام دوامهم في التقارير الإدارية.
-   اليوم لا يُعدّ مسجَّلاً إلا إذا سجّلتَه (لا يُفترض حضور أحد). سجل لكل يوم يتزامن وحده فلا يمسح جهازٌ أيام غيره. */
+   الحضور هو الأصل: كل يوم عمل (عدا الجمعة) منذ SINCE حتى اليوم يُعدّ الكل فيه حاضراً، ولا يُسجَّل إلا الغياب أو الإجازة أو العطلة.
+   سجل لكل يوم يتزامن وحده فلا يمسح جهازٌ أيام غيره. */
 (function () {
   const App = window.App = window.App || {};
   const $ = (id) => document.getElementById(id);
@@ -15,9 +16,14 @@
   /* أسماء ذلك اليوم: المسجَّلة وقتها (فلا يغيّر حذفُ موظف لاحقاً تاريخَه) */
   const namesOf = (dt) => { const r = get(dt); return r ? r.names.slice() : roster(); };
 
-  function put(dt, marks, note) {
+  const SINCE = "2026-12-01";   // قبله تبقى أرقام التقارير كما كُتبت، فلا يُفترض فيه حضور
+  const isFriday = (dt) => new Date(dt + "T12:00:00").getDay() === 5;
+  const isAuto = (dt) => !get(dt) && dt >= SINCE && dt <= iso(new Date()) && !isFriday(dt) && roster().length > 0;
+  /* ما يُحتسب لليوم: المسجَّل، وإلا الكل حاضر */
+  const recOf = (dt) => get(dt) || (isAuto(dt) ? { id: dt, names: roster(), marks: {}, note: "", stamp: "auto-" + roster().join("|") } : null);
+  function put(dt, marks, note, holiday) {
     const old = get(dt), names = uniq((old ? old.names : []).concat(roster())).filter((n) => roster().includes(n) || (marks || {})[n]);
-    const rec = { id: dt, names, marks: marks || {}, note: String(note || ""), stamp: Date.now(), createdAt: (old && old.createdAt) || new Date().toISOString() };
+    const rec = { id: dt, names, marks: marks || {}, note: String(note || ""), holiday: !!holiday, stamp: Date.now(), createdAt: (old && old.createdAt) || new Date().toISOString() };
     const list = recs(), i = list.findIndex((r) => r.id === dt);
     if (i < 0) list.push(rec); else list[i] = rec;
     App.store.save();
@@ -28,19 +34,24 @@
   const count = (r, s) => r.names.filter((n) => (r.marks[n] || {}).s === s).length;
   /* صف «شؤون الموظفين والدوام»: [إجمالي العاملين، الحضور، الغياب، الإجازات، ملاحظات الدوام] */
   function row(dt) {
-    const r = get(dt); if (!r || !r.names.length) return null;
+    const r = recOf(dt); if (!r || r.holiday || !r.names.length) return null;
     const abs = count(r, "غياب"), off = count(r, "إجازة"), marked = r.names.filter((n) => (r.marks[n] || {}).s);
     const note = marked.map((n) => n + (abs && off && r.marks[n].s === "غياب" ? " (غياب)" : "")).concat(reasons(dt)).join(NL);
     return [String(r.names.length), String(r.names.length - abs - off), abs ? String(abs) : "", off ? String(off) : "", note];
   }
-  /* يضع دوام اليوم المسجَّل في التقرير مرة لكل تعديل على السجل (فيبقى ما تعدّله بيدك بعدها) */
+  /* يضع دوام اليوم في التقرير مرة لكل تعديل على السجل (فيبقى ما تعدّله بيدك بعدها).
+     الحضور الافتراضي لا يكتب فوق دوام مكتوب في التقرير */
   function apply(doc, dt) {
-    const r = get(dt), rw = row(dt);
+    const r = recOf(dt), rw = row(dt);
     if (!r || !rw || !doc || !doc.tables || doc.staffAt === r.stamp) return false;
+    if (!get(dt) && !String(doc.staffAt || "").startsWith("auto-") && ((doc.tables.t2 || [])[0] || []).some((c) => String(c || "").trim())) return false;
     doc.tables.t2 = [rw]; doc.staffAt = r.stamp;
     return true;
   }
-  const days = (from, to) => recs().filter((r) => r.id >= from && r.id <= to && r.names.length).map((r) => r.id).sort();
+  const days = (from, to) => recs().filter((r) => r.id >= from && r.id <= to && !r.holiday && r.names.length).map((r) => r.id).sort();
+  const allDates = (from, to) => { const out = []; for (let x = new Date(from + "T12:00:00"); out.length < 400 && iso(x) <= to; x.setDate(x.getDate() + 1)) out.push(iso(x)); return out; };
+  const autoDays = (from, to) => allDates(from < SINCE ? SINCE : from, to).filter(isAuto);
+  const holiday = (dt) => !!(get(dt) || {}).holiday;
 
   /* ===== الصفحة ===== */
   let date = "", month = "";
@@ -52,50 +63,73 @@
     core().withDoc("AR-F01", dt, (d) => { apply(d, dt); });
     core().save();
   }
+  const WEEK = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"];
+  const MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+  const monthEnd = (mo) => mo + "-" + String(new Date(+mo.slice(0, 4), +mo.slice(5), 0).getDate()).padStart(2, "0");
+  function calendar() {
+    const all = allDates(month + "-01", monthEnd(month)), lead = (new Date(all[0] + "T12:00:00").getDay() + 1) % 7, today = iso(new Date());
+    const cells = Array(lead).fill("<td></td>").concat(all.map((dt) => {
+      const r = get(dt), marked = r && !r.holiday ? r.names.filter((n) => (r.marks[n] || {}).s) : [];
+      const body = r && r.holiday ? '<span class="sa-chip hol">عطلة</span>'
+        : marked.length ? marked.map((n) => '<span class="sa-chip ' + (r.marks[n].s === "غياب" ? "abs" : "off") + '" title="' + esc(n + " — " + r.marks[n].s + (r.marks[n].r ? ": " + r.marks[n].r : "")) + '">' + esc(n) + (r.marks[n].r ? "<small>" + esc(r.marks[n].r) + "</small>" : "") + "</span>").join("")
+        : (r || isAuto(dt)) ? '<span class="sa-ok">✓ الكل حاضر</span>' : isFriday(dt) ? '<span class="sa-fri">الجمعة</span>' : "";
+      return '<td><button type="button" class="sa-day' + (dt === date ? " sel" : "") + (dt === today ? " today" : "") + (isFriday(dt) ? " fri" : "") + '" data-sa-day="' + dt + '"><b>' + +dt.slice(8) + "</b>" + body + "</button></td>";
+    }));
+    while (cells.length % 7) cells.push("<td></td>");
+    const rows = []; for (let i = 0; i < cells.length; i += 7) rows.push("<tr>" + cells.slice(i, i + 7).join("") + "</tr>");
+    return '<div class="card"><div class="ar-arc-head"><h3>' + MONTHS[+month.slice(5) - 1] + " " + month.slice(0, 4) + '</h3><div class="sa-nav"><button type="button" class="btn secondary small" data-sa-act="prev">السابق</button><input type="month" id="sa-month" aria-label="الشهر" value="' + esc(month) + '"><button type="button" class="btn secondary small" data-sa-act="next">التالي</button></div></div>'
+      + '<p class="cc-note">الحضور هو الأصل: اضغط أي يوم لتسجيل غياب أو إجازة وسببها.</p>'
+      + '<div class="ar-grid-wrap"><table class="sa-cal"><thead><tr>' + WEEK.map((d) => "<th>" + d + "</th>").join("") + "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div></div>";
+  }
+  function dayCard() {
+    const r = get(date), names = namesOf(date).concat(r ? roster().filter((n) => !r.names.includes(n)) : []), mk = (r && r.marks) || {};
+    const abs = names.filter((n) => (mk[n] || {}).s === "غياب").length, off = names.filter((n) => (mk[n] || {}).s === "إجازة").length;
+    const e = core().ARCH()["AR-F01|" + date], hol = holiday(date), wd = WEEK[(new Date(date + "T12:00:00").getDay() + 1) % 7];
+    $("sa-body").dataset.names = JSON.stringify(names);
+    return '<div class="card" id="sa-daycard"><div class="ar-arc-head"><h3>دوام ' + wd + " " + esc(date) + '</h3><label class="sa-hol"><input type="checkbox" id="sa-holiday"' + (hol ? " checked" : "") + "> يوم عطلة</label></div>"
+      + (e && core().isApproved(e.d) ? '<p class="sa-state no">⚠️ تقرير هذا اليوم معتمد فلا يتغيّر تلقائياً.</p>' : "")
+      + (hol ? '<p class="cc-note">يوم عطلة: لا يُحتسب في أيام العمل.</p>' : '<div class="ar-grid-wrap"><table class="ar-grid sa-grid"><thead><tr><th>#</th><th>الموظف</th><th>الحالة</th><th>سبب الغياب أو الإجازة</th></tr></thead><tbody>'
+        + names.map((n, i) => { const s = (mk[n] || {}).s || ""; return "<tr><td>" + (i + 1) + "</td><td>" + esc(n) + '</td><td><span class="sa-seg" role="group" aria-label="حالة ' + esc(n) + '">' + STATES.map(([v, l]) => '<button type="button" data-sa-n="' + i + '" data-sa-s="' + v + '" aria-pressed="' + (s === v) + '">' + l + "</button>").join("") + "</span></td><td>" + (s ? '<input data-sa-r="' + i + '" placeholder="اكتب السبب" value="' + esc((mk[n] || {}).r || "") + '">' : "") + "</td></tr>"; }).join("")
+        + "</tbody></table></div>"
+        + '<p class="sa-sum">الإجمالي <b>' + names.length + "</b> · الحضور <b>" + (names.length - abs - off) + "</b> · الغياب <b>" + abs + "</b> · الإجازات <b>" + off + "</b></p>"
+        + '<label class="field"><span>ملاحظة على دوام اليوم (اختياري)</span><textarea rows="2" id="sa-note">' + esc((r && r.note) || "") + "</textarea></label>") + "</div>";
+  }
+  function monthCard() {
+    const md = uniq(days(month + "-01", monthEnd(month)).concat(autoDays(month + "-01", monthEnd(month)))).sort();
+    const per = uniq(roster().concat(...md.map((d) => recOf(d).names))).map((n) => {
+      const on = md.map(recOf).filter((x) => x.names.includes(n)), a = on.filter((x) => (x.marks[n] || {}).s === "غياب"), o = on.filter((x) => (x.marks[n] || {}).s === "إجازة");
+      return { n, p: on.length - a.length - o.length, a: a.length, o: o.length, when: a.concat(o).sort((x, y) => x.id.localeCompare(y.id)).map((x) => +x.id.slice(8) + " " + x.marks[n].s + (x.marks[n].r ? " (" + x.marks[n].r + ")" : "")).join("، ") };
+    });
+    return '<div class="card"><h3>ملخص الشهر</h3><p class="cc-note">أيام العمل المحتسبة: ' + md.length + "</p>"
+      + (md.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sa-sum"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>الغياب</th><th>الإجازات</th><th>الأيام وأسبابها</th></tr></thead><tbody>' + per.map((x) => "<tr><td>" + esc(x.n) + "</td><td>" + x.p + "</td><td>" + x.a + "</td><td>" + x.o + "</td><td>" + esc(x.when) + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</div>";
+  }
   function render() {
     const host = $("sa-body"); if (!host || !App.admReports) return;
     date = date || iso(new Date()); month = month || date.slice(0, 7);
-    const r = get(date), names = namesOf(date).concat(r ? roster().filter((n) => !r.names.includes(n)) : []), mk = (r && r.marks) || {};
-    const abs = names.filter((n) => (mk[n] || {}).s === "غياب").length, off = names.filter((n) => (mk[n] || {}).s === "إجازة").length;
-    const e = core().ARCH()["AR-F01|" + date];
-    const md = days(month + "-01", month + "-31");
-    const per = uniq(roster().concat(...md.map((d) => get(d).names))).map((n) => {
-      const on = md.map(get).filter((x) => x.names.includes(n)), a = on.filter((x) => (x.marks[n] || {}).s === "غياب"), o = on.filter((x) => (x.marks[n] || {}).s === "إجازة");
-      return { n, p: on.length - a.length - o.length, a: a.length, o: o.length, when: a.concat(o).map((x) => x.id.slice(8) + (x.marks[n].s === "غياب" ? " غياب" : " إجازة")).sort().join("، ") };
-    });
-    host.innerHTML = (names.length ? '<div class="card"><div class="ar-arc-head"><h3>دوام يوم</h3><label class="field"><span>التاريخ</span><input type="date" id="sa-date" value="' + esc(date) + '"></label></div>'
-      + '<p class="sa-state ' + (r ? "ok" : "no") + '" id="sa-state">' + (r ? "✓ هذا اليوم مسجَّل. التقارير الإدارية تأخذ منه." : "لم يُسجَّل هذا اليوم بعد. علّم من غاب أو أجاز، أو اضغط «الكل حاضر».") + (e && core().isApproved(e.d) ? " ⚠️ تقرير هذا اليوم معتمد فلا يتغيّر تلقائياً." : "") + "</p>"
-      + '<div class="ar-grid-wrap"><table class="ar-grid sa-grid"><thead><tr><th>#</th><th>الموظف</th><th>الحالة</th><th>السبب (للغائب والمجاز)</th></tr></thead><tbody>'
-      + names.map((n, i) => { const s = (mk[n] || {}).s || ""; return "<tr><td>" + (i + 1) + "</td><td>" + esc(n) + '</td><td><span class="sa-seg" role="group" aria-label="حالة ' + esc(n) + '">' + STATES.map(([v, l]) => '<button type="button" data-sa-n="' + i + '" data-sa-s="' + v + '" aria-pressed="' + (!!r && s === v) + '">' + l + "</button>").join("") + "</span></td><td>" + (s ? '<input data-sa-r="' + i + '" value="' + esc((mk[n] || {}).r || "") + '">' : "") + "</td></tr>"; }).join("")
-      + "</tbody></table></div>"
-      + (r ? '<p class="sa-sum">الإجمالي <b>' + names.length + "</b> · الحضور <b>" + (names.length - abs - off) + "</b> · الغياب <b>" + abs + "</b> · الإجازات <b>" + off + "</b></p>" : "")
-      + '<label class="field"><span>ملاحظة على دوام اليوم (اختياري)</span><textarea rows="2" id="sa-note">' + esc((r && r.note) || "") + "</textarea></label>"
-      + '<div class="btn-row">' + (r ? '<button type="button" class="btn secondary small" data-sa-act="del">إلغاء تسجيل اليوم</button>' : '<button type="button" class="btn navy" data-sa-act="all">✓ الكل حاضر — سجّل اليوم</button>') + "</div></div>"
-      + '<div class="card"><div class="ar-arc-head"><h3>ملخص الشهر</h3><label class="field"><span>الشهر</span><input type="month" id="sa-month" value="' + esc(month) + '"></label></div><p class="cc-note">الأيام المسجَّلة: ' + md.length + "</p>"
-      + (md.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sa-sum"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>الغياب</th><th>الإجازات</th><th>أيام الغياب والإجازة</th></tr></thead><tbody>' + per.map((x) => "<tr><td>" + esc(x.n) + "</td><td>" + x.p + "</td><td>" + x.a + "</td><td>" + x.o + "</td><td>" + esc(x.when) + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</div>" : "")
+    const has = namesOf(date).length > 0 || roster().length > 0;
+    host.innerHTML = (has ? calendar() + dayCard() + monthCard() : "")
       + '<div class="card"><details class="ar-fixedbox"' + (roster().length ? "" : " open") + '><summary>أسماء الموظفين (' + roster().length + ')</summary><label class="field"><span>اسم في كل سطر</span><textarea rows="8" id="sa-names">' + esc(core().HDR().staff || "") + "</textarea></label></details></div>";
-    host.dataset.names = JSON.stringify(names);
   }
   function save(n, s, reason) {
     const r = get(date), marks = Object.assign({}, r && r.marks);
     if (n) { if (s) marks[n] = { s, r: reason != null ? reason : (marks[n] || {}).r || "" }; else delete marks[n]; }
-    put(date, marks, ($("sa-note") || {}).value);
+    put(date, marks, $("sa-note") ? $("sa-note").value : r && r.note, $("sa-holiday") && $("sa-holiday").checked);
     syncReport(date);
   }
+  const shiftMonth = (k) => { const x = new Date(+month.slice(0, 4), +month.slice(5) - 1 + k, 1, 12); month = iso(x).slice(0, 7); };
   function onClick(e) {
-    const b = e.target.closest("button[data-sa-s], button[data-sa-act]"); if (!b) return;
+    const b = e.target.closest("button[data-sa-s], button[data-sa-act], button[data-sa-day]"); if (!b) return;
     const names = JSON.parse($("sa-body").dataset.names || "[]");
-    if (b.dataset.saAct === "del") { if (!window.confirm("يُلغى تسجيل دوام " + date + " (تبقى التقارير المحفوظة كما هي). متابعة؟")) return; remove(date); }
-    else if (b.dataset.saAct === "all") save();
+    if (b.dataset.saDay) { date = b.dataset.saDay; render(); const c = $("sa-daycard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return; }
+    if (b.dataset.saAct) shiftMonth(b.dataset.saAct === "prev" ? -1 : 1);
     else save(names[+b.dataset.saN], b.dataset.saS);
     render();
   }
   function onChange(e) {
     const x = e.target, names = JSON.parse($("sa-body").dataset.names || "[]");
-    if (x.id === "sa-date") { if (x.value) date = x.value; month = date.slice(0, 7); }
-    else if (x.id === "sa-month") { if (x.value) month = x.value; }
+    if (x.id === "sa-month") { if (x.value) month = x.value; }
     else if (x.id === "sa-names") { core().HDR().staff = x.value; App.store.save(); }
-    else if (x.id === "sa-note") { if (get(date)) save(); }
+    else if (x.id === "sa-note" || x.id === "sa-holiday") save();
     else if (x.dataset.saR != null) { const n = names[+x.dataset.saR]; save(n, ((get(date) || {}).marks || {})[n].s, x.value.trim()); }
     else return;
     render();
@@ -106,5 +140,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  App.staffAtt = { render, get, put, remove, row, apply, days, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
+  App.staffAtt = { render, get, put, remove, row, apply, days, autoDays, holiday, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
 })();
