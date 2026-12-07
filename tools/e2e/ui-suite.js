@@ -2114,17 +2114,25 @@ async function suite() {
             H.staff = "أحمد\nسعاد\nليلى";
             A["AR-F01|2031-03-02"] = { id: "AR-F01", date: "2031-03-02", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, tables: { t1: [["", "عمل", "إجراء", "منجز", ""]], t2: [["", "", "", "", ""]] } } };
             document.querySelector('.nav button[data-view="staffatt"]').click(); SA._date("2031-03-02"); await wait(100);
-            const unrec = /لم يُسجَّل/.test(document.getElementById("sa-state").textContent) && SA.row("2031-03-02") === null;
+            const unrec = !!document.querySelector('.sa-day.sel[data-sa-day="2031-03-02"]') && document.querySelectorAll('.sa-day').length === 31 && SA.row("2031-03-02") === null;
             document.querySelector('[data-sa-n="1"][data-sa-s="غياب"]').click(); document.querySelector('[data-sa-n="2"][data-sa-s="إجازة"]').click();
             const rin = document.querySelector('[data-sa-r="2"]'); rin.value = "مرض"; rin.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
             const rw = SA.row("2031-03-02"), inArc = AR._archive()["AR-F01|2031-03-02"].d.tables.t2[0];
             ok("دوام الموظفين: التعليم يسجّل اليوم (3 عاملين، حاضر 1، غياب 1، إجازة 1، الأسماء والسبب) ويحدّث التقرير الإداري المحفوظ لليوم", unrec && rw.join("|") === ["3", "1", "1", "1", "سعاد (غياب)\nليلى\nمرض"].join("|") && inArc.join("|") === rw.join("|") && /الغياب 1/.test(document.querySelector(".sa-sum").textContent.replace(/\s+/g, " ")) && /سعاد/.test(document.getElementById("sa-sum").textContent), JSON.stringify([unrec, rw, inArc]));
             AR._archive()["AR-F01|2031-03-03"] = { id: "AR-F01", date: "2031-03-03", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, approved: true, tables: { t1: [["", "عمل", "", "منجز", ""]], t2: [["9", "9", "", "", ""]] } } };
-            SA._date("2031-03-03"); document.querySelector('[data-sa-act="all"]').click(); await wait(100);
+            SA._date("2031-03-03"); const rs = document.querySelector('[data-sa-n="0"][data-sa-s=""]'); rs.click(); await wait(100);
             const wk = AR._core.rangeOf("AR-F02", ["2031-03-01", "2031-03-06"]).out.fields["0:الموارد البشرية والدوام"];
             ok("دوام الموظفين: التقرير المعتمد لا يتغيّر، والأسبوعي يأخذ أيام الصفحة وأسماءها (متوسط 2 من 3، غياب 1، إجازة 1)", AR._archive()["AR-F01|2031-03-03"].d.tables.t2[0][0] === "9" && /خلال 2 يوم عمل: متوسط الحضور 2 من 3، مجموع الغياب 1، مجموع الإجازات 1/.test(wk) && /\[2031-03-02\] سعاد \(غياب\)، ليلى، مرض/.test(wk), wk);
             App.admDay.toggle(); App.admDay._load("2031-03-02"); const mm0 = App.admDay._model(); App.admDay.toggle();
             ok("دوام الموظفين: «تقرير اليوم» يقرأ الغائب والمجاز من الصفحة", mm0.leave["سعاد"] === "غياب" && mm0.leave["ليلى"] === "إجازة" && mm0.total === "3" && mm0.reason === "مرض", JSON.stringify(mm0.leave));
+            { const cell = document.querySelector('.nav button[data-view="staffatt"]'); cell.click(); App.store.get().staffDays = [];
+              const auto = SA.row("2026-12-02"), fri = SA.row("2026-12-04"), before = SA.row("2026-11-25"), fut = SA.row("2031-03-09");
+              SA._date("2026-12-02"); const dflt = document.querySelectorAll('[data-sa-s=""][aria-pressed="true"]').length;
+              document.querySelector('[data-sa-n="0"][data-sa-s="غياب"]').click(); const why = document.querySelector('[data-sa-r="0"]'); why.value = "سفر"; why.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+              const chip = document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.abs');
+              ok("التقويم: الحضور هو الافتراضي (الجمعة وما قبل كانون الأول والمستقبل بلا حساب)، والغياب يُختار بسببه ويظهر في خانة يومه", auto && auto.join("|") === "3|3|||" && fri === null && before === null && fut === null && dflt === 3 && !!chip && /أحمد/.test(chip.textContent) && /سفر/.test(chip.textContent) && SA.row("2026-12-02")[2] === "1", JSON.stringify([auto, fri, before, fut, dflt, chip && chip.textContent]));
+              const hb = document.getElementById("sa-holiday"); hb.checked = true; hb.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+              ok("التقويم: يوم العطلة لا يُحتسب", SA.row("2026-12-02") === null && !!document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.hol') && !SA.autoDays("2026-12-01", "2026-12-03").includes("2026-12-02"), String(SA.row("2026-12-02"))); }
             H.staff = keepStaff; App.store.get().staffDays = JSON.parse(keepDays); window.confirm = oc;
             const A2 = AR._archive(); Object.keys(A2).forEach((k) => delete A2[k]); Object.assign(A2, JSON.parse(keepA));
             document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
