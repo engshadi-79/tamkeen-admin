@@ -107,14 +107,16 @@
         + '<p class="sa-sum">الإجمالي <b>' + names.length + "</b> · الحضور <b>" + (names.length - abs - off) + "</b> · الغياب <b>" + abs + "</b> · الإجازات <b>" + off + "</b> · التأخير <b>" + late + "</b> (محسوب من الحضور)</p>"
         + '<label class="field"><span>ملاحظة على دوام اليوم (اختياري)</span><textarea rows="2" id="sa-note">' + esc((r && r.note) || "") + "</textarea></label>") + "</div>";
   }
+  /* «غياب — السبب»، ولا يُكرَّر النوع إن ذكره السبب */
+  const what = (mk) => { const r = String(mk.r || "").trim(); return !r ? mk.s : r.indexOf(mk.s) === 0 ? r : mk.s + " — " + r; };
   function monthCard() {
     const md = uniq(days(month + "-01", monthEnd(month)).concat(autoDays(month + "-01", monthEnd(month)))).sort();
     const per = uniq(roster().concat(...md.map((d) => recOf(d).names))).map((n) => {
       const on = md.map(recOf).filter((x) => x.names.includes(n)), a = on.filter((x) => (x.marks[n] || {}).s === "غياب"), o = on.filter((x) => (x.marks[n] || {}).s === "إجازة"), l = on.filter((x) => (x.marks[n] || {}).s === "تأخير");
-      return { n, p: on.length - a.length - o.length, a: a.length, o: o.length, l: l.length, when: a.concat(o, l).sort((x, y) => x.id.localeCompare(y.id)).map((x) => +x.id.slice(8) + " " + x.marks[n].s + (x.marks[n].r ? " (" + x.marks[n].r + ")" : "")).join("، ") };
+      return { n, p: on.length - a.length - o.length, a: a.length, o: o.length, l: l.length, when: a.concat(o, l).sort((x, y) => x.id.localeCompare(y.id)).map((x) => "يوم " + +x.id.slice(8) + "/" + +x.id.slice(5, 7) + ": " + what(x.marks[n])).join("، ") };
     });
     return '<div class="card"><h3>ملخص الشهر</h3><p class="cc-note">أيام العمل المحتسبة: ' + md.length + "</p>"
-      + (md.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sa-sum"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>الغياب</th><th>الإجازات</th><th>التأخير</th><th>الأيام وأسبابها</th></tr></thead><tbody>' + per.map((x) => "<tr><td>" + esc(x.n) + "</td><td>" + x.p + "</td><td>" + x.a + "</td><td>" + x.o + "</td><td>" + x.l + "</td><td>" + esc(x.when) + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</div>";
+      + (md.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sa-sum"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>الغياب</th><th>الإجازات</th><th>التأخير</th><th>التاريخ والسبب</th></tr></thead><tbody>' + per.map((x) => "<tr><td>" + esc(x.n) + "</td><td>" + x.p + "</td><td>" + x.a + "</td><td>" + x.o + "</td><td>" + x.l + "</td><td>" + esc(x.when) + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</div>";
   }
   function render() {
     const host = $("sa-body"); if (!host || !App.admReports) return;

@@ -2143,6 +2143,8 @@ async function suite() {
                 const tb = [...document.querySelectorAll("#ar-preview table.arf-data")].find((x) => /إجمالي العاملين/.test(x.textContent)), cells = tb ? [...tb.querySelectorAll("tbody tr:first-child td")].slice(0, 4) : [];
                 ok("ملاحظات الدوام: كل اسم وبجانبه سببه بين قوسين، وأرقام الدوام موسَّطة", nt.join("|") === "أحمد (غياب باذن)|سعاد (بدون اذن)" && cells.length === 4 && cells.every((c) => c.classList.contains("arf-c")), JSON.stringify([nt, cells.map((c) => c.className)]));
                 document.querySelector('.nav button[data-view="staffatt"]').click(); SA._date("2026-12-02"); await wait(100); }
+              { const tx = document.getElementById("sa-sum").textContent;
+                ok("ملخص الشهر يكتب التاريخ صريحاً («يوم 2/12») فلا يُقرأ رقم اليوم عدداً للغيابات", /يوم 2\/12: غياب باذن/.test(tx) && /يوم 2\/12: غياب — بدون اذن/.test(tx), tx.slice(0, 200)); }
               const hb = document.getElementById("sa-holiday"); hb.checked = true; hb.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
               ok("التقويم: يوم العطلة لا يُحتسب", SA.row("2026-12-02") === null && !!document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.hol') && !SA.autoDays("2026-12-01", "2026-12-03").includes("2026-12-02"), String(SA.row("2026-12-02"))); }
             H.staff = keepStaff; App.store.get().staffDays = JSON.parse(keepDays); window.confirm = oc;
