@@ -2110,6 +2110,24 @@ async function suite() {
         ok("تصفية الأرشيف بنص التقرير", none && some, "q");
         window.confirm = () => true; document.querySelector('#ar-arc-list [data-ar-act="arc-del"][data-k="' + k1 + '"]').click(); await wait(100);
         ok("حذف تقرير من الأرشيف", !AR._archive()[k1], "del");
+          { const SA = App.staffAtt, H = AR._core.HDR(), A = AR._archive(), keepA = JSON.stringify(A), keepStaff = H.staff, keepDays = JSON.stringify(App.store.get().staffDays || []), oc = window.confirm; window.confirm = () => true;
+            H.staff = "أحمد\nسعاد\nليلى";
+            A["AR-F01|2031-03-02"] = { id: "AR-F01", date: "2031-03-02", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, tables: { t1: [["", "عمل", "إجراء", "منجز", ""]], t2: [["", "", "", "", ""]] } } };
+            document.querySelector('.nav button[data-view="staffatt"]').click(); SA._date("2031-03-02"); await wait(100);
+            const unrec = /لم يُسجَّل/.test(document.getElementById("sa-state").textContent) && SA.row("2031-03-02") === null;
+            document.querySelector('[data-sa-n="1"][data-sa-s="غياب"]').click(); document.querySelector('[data-sa-n="2"][data-sa-s="إجازة"]').click();
+            const rin = document.querySelector('[data-sa-r="2"]'); rin.value = "مرض"; rin.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+            const rw = SA.row("2031-03-02"), inArc = AR._archive()["AR-F01|2031-03-02"].d.tables.t2[0];
+            ok("دوام الموظفين: التعليم يسجّل اليوم (3 عاملين، حاضر 1، غياب 1، إجازة 1، الأسماء والسبب) ويحدّث التقرير الإداري المحفوظ لليوم", unrec && rw.join("|") === ["3", "1", "1", "1", "سعاد (غياب)\nليلى\nمرض"].join("|") && inArc.join("|") === rw.join("|") && /الغياب 1/.test(document.querySelector(".sa-sum").textContent.replace(/\s+/g, " ")) && /سعاد/.test(document.getElementById("sa-sum").textContent), JSON.stringify([unrec, rw, inArc]));
+            AR._archive()["AR-F01|2031-03-03"] = { id: "AR-F01", date: "2031-03-03", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, approved: true, tables: { t1: [["", "عمل", "", "منجز", ""]], t2: [["9", "9", "", "", ""]] } } };
+            SA._date("2031-03-03"); document.querySelector('[data-sa-act="all"]').click(); await wait(100);
+            const wk = AR._core.rangeOf("AR-F02", ["2031-03-01", "2031-03-06"]).out.fields["0:الموارد البشرية والدوام"];
+            ok("دوام الموظفين: التقرير المعتمد لا يتغيّر، والأسبوعي يأخذ أيام الصفحة وأسماءها (متوسط 2 من 3، غياب 1، إجازة 1)", AR._archive()["AR-F01|2031-03-03"].d.tables.t2[0][0] === "9" && /خلال 2 يوم عمل: متوسط الحضور 2 من 3، مجموع الغياب 1، مجموع الإجازات 1/.test(wk) && /\[2031-03-02\] سعاد \(غياب\)، ليلى، مرض/.test(wk), wk);
+            App.admDay.toggle(); App.admDay._load("2031-03-02"); const mm0 = App.admDay._model(); App.admDay.toggle();
+            ok("دوام الموظفين: «تقرير اليوم» يقرأ الغائب والمجاز من الصفحة", mm0.leave["سعاد"] === "غياب" && mm0.leave["ليلى"] === "إجازة" && mm0.total === "3" && mm0.reason === "مرض", JSON.stringify(mm0.leave));
+            H.staff = keepStaff; App.store.get().staffDays = JSON.parse(keepDays); window.confirm = oc;
+            const A2 = AR._archive(); Object.keys(A2).forEach((k) => delete A2[k]); Object.assign(A2, JSON.parse(keepA));
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
             ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));

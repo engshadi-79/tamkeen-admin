@@ -1,7 +1,7 @@
 /* نقطة التشغيل: التنقل بين الأقسام، النسخ الاحتياطي، وربط الوحدات */
 (function (App) {
   const { store, ui } = App;
-  const VIEWS = ["dashboard", "reportsguide", "admreports", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "screen", "reports", "tasks", "history", "admin", "inventory"];
+  const VIEWS = ["dashboard", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "screen", "reports", "tasks", "history", "admin", "inventory"];
 
   /* مسار التنقّل: يُشتق من القائمة الجانبية، فيكفي بناؤه مرة واحدة لكل صفحة */
   /* «المزيد»: أزرار الترويسة الثانوية (data-more) تُنقل كما هي إلى قائمة منسدلة، فتبقى أحداثها وصلاحياتها كما كانت */
@@ -68,6 +68,7 @@
     if (view === "dashboard") App.dashboard.render();
     if (view === "reportsguide" && App.reportGuide) App.reportGuide.render();
     if (view === "admreports" && App.admReports) App.admReports.render();
+    if (view === "staffatt" && App.staffAtt) App.staffAtt.render();
     if (view === "tracks") App.tracks.render();
     if (view === "letters") App.letters.render();
     if (view === "report") App.report.render();

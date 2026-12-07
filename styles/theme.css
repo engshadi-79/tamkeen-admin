@@ -1531,3 +1531,17 @@ hr { border: 0; border-top: 1px solid var(--border); }
 
 .btn.big{font-size:1.05rem;padding:.7rem 1.3rem}
 .ar-dl{display:inline-flex;align-items:center;gap:6px;margin-inline-start:12px;font-size:.9rem}
+
+
+/* دوام الموظفين */
+#view-staffatt .card { margin-bottom: 14px; }
+.sa-grid td, .sa-grid th { text-align: start; }
+.sa-grid input { width: 100%; min-width: 140px; border: 1px solid #c9d1d9; border-radius: 6px; padding: 5px 8px; }
+.sa-seg { display: inline-flex; border: 1px solid #c9d1d9; border-radius: 8px; overflow: hidden; }
+.sa-seg button { border: 0; background: #fff; color: #333; padding: 5px 12px; cursor: pointer; font: inherit; }
+.sa-seg button + button { border-inline-start: 1px solid #c9d1d9; }
+.sa-seg button[aria-pressed="true"] { background: #1f7a4a; color: #fff; }
+.sa-seg button[data-sa-s="غياب"][aria-pressed="true"] { background: #b3261e; }
+.sa-seg button[data-sa-s="إجازة"][aria-pressed="true"] { background: #8a6100; }
+.sa-state { padding: 8px 12px; border-radius: 8px; border: 1px solid #e0b84b; background: #fff6dc; color: #6b4e00; }
+.sa-state.ok { border-color: #3a9b62; background: #e3f4e8; color: #14532d; }
