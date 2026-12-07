@@ -1326,6 +1326,34 @@ ${notes}`,
     d.approved = on; saveNow(); archiveNow(); paintChecks(); renderArchive();
     ui.toast(on ? "اعتُمد التقرير: صار مرجعاً للأسلوب في التقارير القادمة" : "أُلغي الاعتماد");
   }
+  /* رفع الإداري المصحَّح يُتبعه تقرير الإنجاز لنفس الفترة. اليومي والأسبوعي: النصوص فقط (أرقام الجدول من نظام المركز لا من الإداري).
+     الشهري: يُبنى من الإداري الشهري كما هو أصلاً. المعتمد من الإنجاز لا يُمسّ إلا بموافقتك. */
+  const PAIR = { "AR-F01": ["PR-F01", "أبرز الإنجازات والمعيقات ومستهدفات الغد؛ أرقام الجدول لا تتغيّر"], "AR-F02": ["PR-F02", "التصحيح والدعم المطلوب وأولويات الأسبوع القادم؛ أرقام الجدول لا تتغيّر"], "AR-F03": ["PR-F03", "جدوله وحقوله المبنية من الإداري الشهري"] };
+  const textLines = (v) => String(v || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  function followPair(id, dt, src) {
+    const pid = (PAIR[id] || [])[0]; if (!pid) return "";
+    const pt = TPLS.find((x) => x.id === pid), key = pid + "|" + dateOf(pt, defaults(pt, dt).head), e = ARCH()[key];
+    if (e && isApproved(e.d) && !window.confirm("«" + pt.t + "» لهذه الفترة معتمد. أعدّله ليطابق الإداري المصحَّح؟ (يُلغى اعتماده)")) return " ولم يتغيّر «" + pt.t + "» المعتمد.";
+    if (pid === "PR-F01") {
+      withDoc(pid, dt, (doc) => {
+        const att = textLines(doc.fields["2:أبرز الإنجازات"]).find((x) => /حضور المتدربين/.test(x));   // سطر الحضور من المركز يبقى أولاً
+        const out = FROM_ARC["PR-F01"].fill(src, null, dt, null);
+        Object.keys(out.fields).forEach((k) => { if (out.fields[k]) doc.fields[k] = out.fields[k]; });
+        if (att) doc.fields["2:أبرز الإنجازات"] = [att].concat(textLines(doc.fields["2:أبرز الإنجازات"]).filter((x) => x !== att)).join("\n");
+      });
+    } else if (pid === "PR-F02") {
+      if (!e && !periodBuild(pid, dt).ok) return "";
+      withDoc(pid, dt, (doc) => {
+        const f = (src && src.fields) || {}, block = String(f["2:المعيقات والقرارات المطلوبة"] || "").trim();
+        const pri = textLines(f["2:أولويات الأسبوع القادم"]).map((x) => x.replace(/^[-–•*]+/, "").trim()).filter(Boolean);
+        if (block) doc.fields["1:التصحيح والدعم المطلوب"] = block;
+        if (pri.length) doc.tables.t2 = pri.map((x) => ["", x, "", "", ""]);
+      });
+    } else if (!periodBuild(pid, dt).ok) return "";
+    if (store.save) store.save();
+    renderArchive();
+    return (e ? " وعُدّل «" : " وأُنشئ «") + pt.t + "» تبعاً له.";
+  }
   async function uploadCorrect(file) {
     try {
       const p = await App.admCheck.parseDocx(await file.arrayBuffer(), TPLS), t = TPLS.find((x) => x.id === p.id);
@@ -1339,7 +1367,7 @@ ${notes}`,
       const msg = t.t + " — " + dt + "\n\n"
         + (old ? (ch.length ? "الفروق عن المحفوظ (" + ch.length + "):\n• " + ch.slice(0, 12).join("\n• ") + (ch.length > 12 ? "\n… و" + (ch.length - 12) + " غيرها" : "") : "لا فروق عن المحفوظ.") : "لا تقرير محفوظاً بهذا التاريخ: سيُضاف.")
         + (w.length ? "\n\nأرقام متناقضة في الملف:\n• " + w.slice(0, 6).join("\n• ") : "")
-        + "\n\nأحفظه كما في الملف وأعتمده؟";
+        + "\n\nأحفظه كما في الملف وأعتمده؟" + (PAIR[t.id] ? "\n\nوبعدها يُعدَّل تقرير الإنجاز لنفس الفترة تلقائياً (" + PAIR[t.id][1] + ")." : "");
       if (!window.confirm(msg)) return false;
       if (old) addLesson(t, dt, ch);
       if (curId !== t.id) load(t.id);
@@ -1355,7 +1383,8 @@ ${notes}`,
       if (store.save) store.save();
       d = JSON.parse(JSON.stringify(base)); d._arch = key;   // المفتوح هو المرفوع، فلا تكتب فوقه المسودة السابقة
       openArchived(key);
-      ui.toast("حُفظ التقرير المصحَّح واعتُمد (" + dt + ")");
+      const also = followPair(t.id, dt, base), done = "حُفظ التقرير المصحَّح واعتُمد (" + dt + ")." + also;
+      ui.toast(done); if (also) aiStatus(done);
       return true;
     } catch (e) { console.error(e); ui.toast("تعذّرت قراءة الملف: " + (e.message || e)); aiStatus("تعذّرت قراءة الملف: " + (e.message || e), true); return false; }
   }
