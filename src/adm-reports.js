@@ -77,7 +77,7 @@
   const SIGN_FIXED = { by: "د.يوسف علي أبو جربوع", boss: "د.عصام أبو خليل", approve: "د.عصام أبو خليل" };
   /* بيانات الترويسة الثابتة (المشروع والمعدّ والقسم): تُؤخذ من الإعدادات فتظهر في كل التقارير كما هي، وتغيّرها أنت من مكان واحد */
   const isCenterCol = (h) => /^(الحالة|الوحدة|المستهدف|الفعلي|المنجز|الإنجاز %|التراكمي|العدد المستهدف|العدد الفعلي|مستهدف الشهر|فعلي الشهر|فعلي تراكمي|مستهدف كلي|تراكمي %)/.test(String(h || ""));   // أعمدة الوحدة والأرقام والحالة موسَّطة
-  const HDR_DEF = { project: "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", plansAR03: "250\n1\n2\n7\n0\n0", prPhases: "241\n249", prGrads: "490", prTotal: "1000", blockerFixed: "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.", lateAsPresent: "1", seqFrom: "2026-12-01", seqStart: "03", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
+  const HDR_DEF = { project: "مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة", by: "د.يوسف علي أبو جربوع", dept: "المقر الرئيسي", targetPeople: "125", targetSurveys: "250", plansAR03: "250\n1\n2\n7\n0\n0", prPhases: "241\n249", prGrads: "490", prTotal: "1000", blockerFixed: "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.", seqFrom: "2026-12-01", seqStart: "03", trackOrder: "التجميل النسائي\nالتسويق الرقمي\nالتطريز والخياطة\nالحلاقة الرجالية\nصناعة الاكسسوارات" };   // targetPeople: المستهدف اليومي للأفراد في تقرير الإنجاز اليومي (ثابت)
   const HDR = () => { const st = store.get(), h = (st.admHeader = st.admHeader || {}); if (h.by === "د.يوسف جربوع") h.by = "د.يوسف علي أبو جربوع";  if (h.project === "التمكين الاقتصادي للفئات الأشد ضعفا والأشخاص ذوي الإعاقة في قطاع غزة" || /PP-003/.test(h.project || "")) h.project = HDR_DEF.project;   /* ترحيل الاسم القديم المحفوظ */ if (h.plansAR03 === "40\n25\n6\n8\n≤ 5") h.plansAR03 = HDR_DEF.plansAR03; Object.keys(HDR_DEF).forEach((k) => { if (h[k] === undefined) h[k] = HDR_DEF[k]; }); return h; };
   const fixedKeys = (t) => ["project", "by"].concat(t.head.some((x) => x[1] === "dept" && /^القسم/.test(x[0])) ? ["dept"] : []);   // «الجهة/الموقع» و«الموقع/المنطقة» يبقيان حرّين: هما جهة الزيارة أو موقع النشاط
   function refreshFixed() {
@@ -375,9 +375,9 @@
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
       <div class="ar-checks" id="ar-checks" role="status" hidden></div>
-      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="field"><span>مستهدف صفّي الاستبيانات والتوقيع على الكشوف</span><input data-ar-fx="targetSurveys" inputmode="numeric" value="${esc(HDR().targetSurveys)}"></label><label class="cc-chk ar-mb"><input type="checkbox" data-ar-fxc="lateAsPresent" ${HDR().lateAsPresent !== "0" ? "checked" : ""}> <span>احسب المتأخر ضمن «المنجز» (الحاضرين)</span></label><label class="field ar-wide"><span>المسارات الثابتة في أول جدول الإنجاز اليومي (سطر لكل مسار بالترتيب)</span><textarea rows="5" data-ar-fx="trackOrder">${esc(HDR().trackOrder)}</textarea></label>` : ""}${t.id === "AR-F01" || t.id === "PR-F01" ? `<label class="field"><span>يبدأ ترقيم التقرير اليومي من رقم</span><input data-ar-fx="seqStart" inputmode="numeric" value="${esc(HDR().seqStart)}"></label><label class="field"><span>…ابتداءً من تاريخ</span><input type="date" data-ar-fx="seqFrom" value="${esc(HDR().seqFrom)}"></label>` : ""}${t.id === "AR-F03" ? `<label class="field ar-wide"><span>المخطط الشهري لمؤشرات الأداء (سطر لكل مؤشر بالترتيب: المعاملات، التكليفات، الاجتماعات، الشراء، الغياب، التأخير)</span><textarea rows="6" data-ar-fx="plansAR03">${esc(HDR().plansAR03)}</textarea></label>` : ""}${t.id === "PR-F03" ? `<label class="field ar-wide"><span>أعداد ملتحقي المراحل السابقة (سطر لكل مرحلة بالترتيب)</span><textarea rows="3" data-ar-fx="prPhases">${esc(HDR().prPhases)}</textarea></label><label class="field"><span>خريجو المراحل المكتملة</span><input data-ar-fx="prGrads" inputmode="numeric" value="${esc(HDR().prGrads)}"></label><label class="field"><span>المستهدف الكلي للمشروع</span><input data-ar-fx="prTotal" inputmode="numeric" value="${esc(HDR().prTotal)}"></label>` : ""}${t.id === "AR-F01" ? `<label class="field ar-wide"><span>الجملة الثابتة في «المعيقات / المستجدات» (تبقى أول سطر دائماً)</span><textarea rows="3" data-ar-fx="blockerFixed">${esc(HDR().blockerFixed)}</textarea></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
+      <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="field"><span>مستهدف صفّي الاستبيانات والتوقيع على الكشوف</span><input data-ar-fx="targetSurveys" inputmode="numeric" value="${esc(HDR().targetSurveys)}"></label><label class="field ar-wide"><span>المسارات الثابتة في أول جدول الإنجاز اليومي (سطر لكل مسار بالترتيب)</span><textarea rows="5" data-ar-fx="trackOrder">${esc(HDR().trackOrder)}</textarea></label>` : ""}${t.id === "AR-F01" || t.id === "PR-F01" ? `<label class="field"><span>يبدأ ترقيم التقرير اليومي من رقم</span><input data-ar-fx="seqStart" inputmode="numeric" value="${esc(HDR().seqStart)}"></label><label class="field"><span>…ابتداءً من تاريخ</span><input type="date" data-ar-fx="seqFrom" value="${esc(HDR().seqFrom)}"></label>` : ""}${t.id === "AR-F03" ? `<label class="field ar-wide"><span>المخطط الشهري لمؤشرات الأداء (سطر لكل مؤشر بالترتيب: المعاملات، التكليفات، الاجتماعات، الشراء، الغياب، التأخير)</span><textarea rows="6" data-ar-fx="plansAR03">${esc(HDR().plansAR03)}</textarea></label>` : ""}${t.id === "PR-F03" ? `<label class="field ar-wide"><span>أعداد ملتحقي المراحل السابقة (سطر لكل مرحلة بالترتيب)</span><textarea rows="3" data-ar-fx="prPhases">${esc(HDR().prPhases)}</textarea></label><label class="field"><span>خريجو المراحل المكتملة</span><input data-ar-fx="prGrads" inputmode="numeric" value="${esc(HDR().prGrads)}"></label><label class="field"><span>المستهدف الكلي للمشروع</span><input data-ar-fx="prTotal" inputmode="numeric" value="${esc(HDR().prTotal)}"></label>` : ""}${t.id === "AR-F01" ? `<label class="field ar-wide"><span>الجملة الثابتة في «المعيقات / المستجدات» (تبقى أول سطر دائماً)</span><textarea rows="3" data-ar-fx="blockerFixed">${esc(HDR().blockerFixed)}</textarea></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' data-ar-fx="' + k + '" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"' : ""}></label>`).join("")}</div>
-      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب من نظام المركز لهذا اليوم: الحضور والغياب لكل مسار، وعدد من أكمل الاستبيان القبلي والتعهد. الصفوف الثابتة (المسارات، وتعبئة الاستبيانات والتعهد، والتوقيع على الكشوف، ومتابعة سير التدريبات) تبقى في أول الجدول كل يوم وتتغير قيمها فقط، ثم تليها أنشطة التقرير الإداري المؤرشف بلا تكرار. غذِّني بملاحظاتك واضغط «توليد التقرير» لأعيد صياغة بقية الأنشطة والفقرات.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
+      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب من نظام المركز لهذا اليوم: عدد الحاضرين لكل مسار من صفحة «إحصائيات المسارات» (الغياب = المستهدف − الحاضرين)، وعدد من أكمل الاستبيان القبلي والتعهد. الصفوف الثابتة (المسارات، وتعبئة الاستبيانات والتعهد، والتوقيع على الكشوف، ومتابعة سير التدريبات) تبقى في أول الجدول كل يوم وتتغير قيمها فقط، ثم تليها أنشطة التقرير الإداري المؤرشف بلا تكرار. غذِّني بملاحظاتك واضغط «توليد التقرير» لأعيد صياغة بقية الأنشطة والفقرات.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
@@ -884,23 +884,19 @@ ${notes}`,
   const FROM_ARC = {
     "PR-F01": {
       src: "AR-F01", label: "التقرير الإداري اليومي", att: true, pledge: true,
-      fill(sd, att, dt, brief, imp) {
+      fill(sd, att, dt, brief) {
         const g = (k) => String(((sd || {}).fields || {})[k] || "").trim();
         const adm = (((sd || {}).tables || {}).t1 || []).filter((r) => String(r[1] || "").trim());
         const done = (r) => /منجز|مكتمل|تم/.test(String(r[3] || ""));
         const tn = trackNames(), tp = String(HDR().targetPeople), ts = String(HDR().targetSurveys), sk = fixedSkeleton(), fixedTitles = sk.map((r) => r[1]);
         const old = d.tables.t1 || [], oldOf = (title, th) => old.find((r) => isDup(String(r[1] || ""), title, th || 0.6)) || [];
-        const trackNote = (tr) => [tr.absent || tr.excused ? "الغياب: " + tr.absent + (tr.excused ? "، بعذر: " + tr.excused : "") : "", tr.late ? "متأخر: " + tr.late + (att.lateAsPresent === false ? " (غير محسوب)" : " (محسوب حاضراً)") : "", tr.unmarked ? "بلا حالة: " + tr.unmarked : "", tr.dup ? "صفوف مكررة: " + tr.dup : ""].filter(Boolean).join("، ") || "0";
-        // الحاضرون لكل مسار: من إحصائية المركز إن توفرت (هي المرجع)، وإلا من كشوف الحضور
-        const impOf = (tr) => (imp ? imp.tracks.find((x) => nrm(x.track).includes(nrm(tr.track)) || nrm(tr.track).includes(nrm(x.track))) : null);
-        const presOf = (tr) => { if (!imp) return null; const m = impOf(tr); return m ? m.n : tr.present; };   // بلا إحصائيات المركز لا رقم (لا نعود إلى كشوف الحضور بصمت)
-        const ps = (tr) => { const v = presOf(tr); return v == null ? "" : String(v); };
-        const trNote = (tr) => { const n = trackNote(tr), m = impOf(tr); if (!imp) return (n === "0" ? "" : n + "، ") + "الحاضرون لم يُجلبوا من إحصائيات المسارات"; return m && m.n !== tr.present ? (n === "0" ? "" : n + "، ") + "كشوف الحضور: " + tr.present : n; };
-        const totalPresent = att && imp ? att.tracks.reduce((p, tr) => p + presOf(tr), 0) : null;
+        const trNote = (tr) => (tr.absent ? "الغياب: " + tr.absent : "0");
+        // الحاضرون لكل مسار من إحصائيات المسارات وحدها (att مبني منها)؛ لا مصدر ثانٍ يُقارن به
+        const totalPresent = att ? att.tracks.reduce((p, tr) => p + tr.present, 0) : null;
         const usedTr = new Set(), matchTr = (name) => (att ? att.tracks.find((x) => !usedTr.has(x.track) && (nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track)))) : null);
         const trackRows = tn.map((name) => {
           const tr = matchTr(name); if (tr) usedTr.add(tr.track);
-          if (tr) return ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), ps(tr), trNote(tr)];
+          if (tr) return ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), String(tr.present), trNote(tr)];
           const o = oldOf("تدريب مسار " + name, 0.8); return ["", "تدريب مسار " + name, "متدرب/ة", String(o[3] || ""), String(o[4] || ""), String(o[5] || "")];   // لا بيانات لهذا المسار اليوم: نُبقي ما كان
         });
         const have = trackRows.filter((r, i) => att && att.tracks.some((x) => r[1] === "تدريب مسار " + x.track)).length;
@@ -908,24 +904,24 @@ ${notes}`,
         const row6 = ["", FIX_TITLES.pre, "متدرب/ة", ts, brief ? String(brief.done) : String(o6[4] || ""), brief ? (brief.missing ? "المتبقي: " + brief.missing : "0") : String(o6[5] || "")];
         const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null;   // من صفحة كشف الطلبة، حسب المرحلة
         const row7 = ["", FIX_TITLES.sign, "متدرب/ة", ts, sg ? String(sg.both) : String(o7[4] || ""), sg ? "المتبقي: " + Math.max(0, num0(ts) - sg.both) : String(o7[5] || "")];
-        const row8 = ["", FIX_TITLES.run, "مسار", String(tn.length), att ? String(have) : String(o8[4] || ""), att ? (have === tn.length ? "0" : (tn.length - have) + " لم تُقرأ") : String(o8[5] || "")];
-        const extraTracks = att ? att.tracks.filter((x) => !usedTr.has(x.track)).map((tr) => ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), ps(tr), trNote(tr)]) : [];
+        const row8 = ["", FIX_TITLES.run, "مسار", String(tn.length), att ? String(have) : String(o8[4] || ""), att ? (have === tn.length ? "0" : (tn.length - have) + " بلا حضور مسجَّل") : String(o8[5] || "")];
+        const extraTracks = att ? att.tracks.filter((x) => !usedTr.has(x.track)).map((tr) => ["", "تدريب مسار " + tr.track, "متدرب/ة", String(tr.expected), String(tr.present), trNote(tr)]) : [];
         /* أعمال التقرير الإداري لا تُنقل إلى جدول الإنجاز (جدول مؤشرات بأرقام): تبقى الصفوف التي أضفتَها بنفسك بوحدة أو أرقام */
         const fx0 = d.fixedTop || 0;
         const varRows = old.filter((r, i) => i >= fx0 && String(r[1] || "").trim() && [2, 3, 4].some((c) => String(r[c] || "").trim()) && !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6)) && !/^تدريب مسار/.test(String(r[1]))).map((r) => r.slice());
         const t1 = trackRows.concat([row6, row7, row8], extraTracks, varRows);
         const doneLines = adm.filter(done).filter((r) => !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6))).map((r) => workLine(r[1], r[2]));
-        const attTxt = att && totalPresent != null ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + att.absent + (att.excused ? "، بعذر " + att.excused : "") + ")" : "";
+        const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + att.absent + ")" : "";
         const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || adm.map((r) => String(r[4] || "").trim()).filter(Boolean).join("\n");
-        return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, totalPresent == null ? "" : String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
+        return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
           fields: { "2:أبرز الإنجازات": fmtLines([attTxt].concat(doneLines).filter(Boolean).join("\n")), "2:المعيقات والإجراء المتخذ": fmtLines(block), "2:مستهدفات اليوم التالي": fmtLines(next) },
           n: t1.length, nAdmin: 0, nTracks: att ? att.tracks.length : 0, nDone: adm.filter(done).length };
       }
     }
   };
   /* شريط التقدّم أثناء «خذ البيانات»: 4 مراحل مع نسبة مئوية ووقت منقضٍ؛ ويبقى «انتهى» ظاهراً بعد إعادة رسم النموذج */
-  const PROG_STEPS = ["جلب الحضور والغياب", "جلب إحصائيات المسارات", "جلب الاستبيانات والتعهدات", "بناء الجدول", "تعبئة التقرير"];
+  const PROG_STEPS = ["جلب الحضور من إحصائيات المسارات", "جلب الاستبيانات والتعهدات", "بناء الجدول", "تعبئة التقرير"];
   function progInner() {
     const p = prog; if (!p) return "";
     const el = Math.round(((p.end || Date.now()) - p.t0) / 1000), tm = Math.floor(el / 60) + ":" + String(el % 60).padStart(2, "0");
@@ -975,29 +971,25 @@ ${notes}`,
     prog = null; progSet(1, "يبدأ جلب بيانات " + dt + "…", 3, { ind: true });
     let att = null, brief = null; const notes = [];
     try {
-      // 1) الحضور والغياب للمسارات: يُجلب من نظام المركز في كل ضغطة (لا قراءات محفوظة)
-      if (m.att && cc && cc.attForDay) {
-        if (cc.autoGather) {
-          try {
-            const t0 = await gatherWithProgress(cc, "attend", { from: dt, to: dt }, 1, "جلب الحضور والغياب لـ " + dt + " من نظام المركز…", 5, 25);
-            const got = await cc.attForDay(dt, { lateAsPresent: HDR().lateAsPresent !== "0" });
-            if (got && got.at >= t0 - 1000) att = got; else notes.push(got ? "لم تصل قراءة حضور جديدة لهذا اليوم (وُجدت قراءة أقدم في الذاكرة ولم تُستعمل)." : "قُرئ الحضور لكن لا جلسات بهذا اليوم.");
-          } catch (x) { notes.push("تعذّر جلب الحضور تلقائياً من النظام: " + (x && x.message ? x.message : x)); }
-        } else notes.push("الجلب التلقائي للحضور غير متاح في هذه النسخة.");
-      }
-      // 2) إحصائية الحضور من المركز: عدد الحاضرين لكل مسار كما يحسبه المركز (المرجع لـ«المنجز»)
+      /* الحضور والغياب من مصدر واحد: صفحة «إحصائيات المسارات» في المركز (بضغطتك). الصفحة تعطي الحاضرين فقط،
+         فالمستهدف لكل مسار = المستهدف اليومي ÷ عدد المسارات، والغياب = المستهدف − الحاضرين */
       let imp = null;
-      if (att && m.att && cc && cc.autoGather && cc.impactDay) {
+      if (m.att && cc && cc.autoGather && cc.impactDay) {
         try {
-          const ti = await gatherWithProgress(cc, "impactday", { from: dt, to: dt }, 2, "جلب إحصائيات المسارات (الحضور الفعلي) من نظام المركز…", 32, 24);
+          const ti = await gatherWithProgress(cc, "impactday", { from: dt, to: dt }, 1, "جلب الحضور من إحصائيات المسارات لـ " + dt + "…", 5, 50);
           const got = cc.impactDay(dt);
-          if (got && got.at >= ti - 1000) imp = got; else notes.push("لم تصل إحصائية الحضور من المركز؛ استُعمل حضور الكشوف.");
-        } catch (x) { notes.push("تعذّر جلب إحصائية الحضور: " + (x && x.message ? x.message : x) + " — استُعمل حضور الكشوف."); }
+          if (got && got.at >= ti - 1000) imp = got; else notes.push("لم تصل إحصائية الحضور لهذا اليوم من المركز.");
+        } catch (x) { notes.push("تعذّر جلب إحصائية الحضور: " + (x && x.message ? x.message : x)); }
+      } else if (m.att) notes.push("الجلب التلقائي للحضور غير متاح في هذه النسخة.");
+      if (imp) {
+        const per = Math.round(num0(HDR().targetPeople) / Math.max(1, trackNames().length));
+        const tracks = imp.tracks.map((x) => ({ track: String(x.track).replace(/^مسار\s+/, ""), expected: per, present: x.n, absent: Math.max(0, per - x.n) }));
+        att = { tracks, absent: tracks.reduce((p, x) => p + x.absent, 0) };
       }
-      // 3) الاستبيانات القبلية والتعهدات: عدد من أكملها من المسجّلين
+      // الاستبيانات القبلية والتعهدات: عدد من أكملها من المسجّلين
       if (m.pledge && cc && cc.autoGather && cc.missingBrief) {
         try {
-          const t1 = await gatherWithProgress(cc, "prepledge", {}, 3, "جلب الاستبيانات القبلية والتعهدات من نظام المركز…", 60, 24);
+          const t1 = await gatherWithProgress(cc, "prepledge", {}, 2, "جلب الاستبيانات القبلية والتعهدات من نظام المركز…", 60, 24);
           const b = cc.missingBrief();
           if (b && b.at >= t1 - 1000) brief = b; else notes.push("لم تصل نتيجة جديدة للاستبيانات والتعهدات.");
         } catch (x) { notes.push("تعذّر جلب الاستبيانات والتعهدات: " + (x && x.message ? x.message : x)); }
@@ -1007,16 +999,16 @@ ${notes}`,
         const msg = (notes.length ? notes.join(" ") + " — " : "لا حضور لهذا اليوم. ") + "ولا يوجد «" + m.label + "» مؤرشف بتاريخ " + dt + "." + (have.length ? " المتوفر من التقارير: " + have.join("، ") + "." : "");
         progEnd(false, "لم يكتمل الجلب", msg); aiStatus(msg, true); return;
       }
-      progSet(4, "بناء جدول المسارات والأنشطة…", 88);
+      progSet(3, "بناء جدول المسارات والأنشطة…", 88);
       // تغيّر النموذج أو التقرير المفتوح أثناء الجلب (فتحتَ صفحة أخرى): لا نكتب في تقرير آخر
       if (tpl().id !== t.id) { const msg = "انتهى الجلب لكن النموذج تغيّر أثناءه؛ عُد إلى «" + t.t + "» واضغط «خذ البيانات» مرة أخرى."; progEnd(false, "تغيّر النموذج أثناء الجلب", msg); aiStatus(msg, true); return; }
       ensureFixedRows();
-      const out = m.fill(e ? e.d : null, att, dt, brief, imp);
-      progSet(5, "تعبئة التقرير…", 95);
+      const out = m.fill(e ? e.d : null, att, dt, brief);
+      progSet(4, "تعبئة التقرير…", 95);
       d.tables.t1 = out.t1; d.fixedTop = out.fixedTop; if (out.t2) d.tables.t2 = out.t2; Object.keys(out.fields).forEach((k) => { d.fields[k] = out.fields[k]; });
       saveNow();
       const parts = [];
-      if (att) parts.push(out.nTracks + " مسار من حضور وغياب " + dt + (imp ? " (الحاضرون من إحصائية المركز: " + imp.total + ")" : "") + " (" + (out.t2 && out.t2[0][2] ? out.t2[0][2] : "لم تُجلب") + " من " + String(HDR().targetPeople) + " حاضراً" + (att.unmarked ? "؛ " + att.unmarked + " بلا حالة حضور مسجّلة لم يُحسبوا" : "") + (att.late ? "؛ " + att.late + " متأخر " + (att.lateAsPresent === false ? "غير محسوبين" : "محسوبون حاضرين") : "") + ")");
+      if (att) parts.push(out.nTracks + " مسار من إحصائيات المسارات ليوم " + dt + " (" + (out.t2 ? out.t2[0][2] : "0") + " من " + String(HDR().targetPeople) + " حاضراً)");
       if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + String(HDR().targetPeople) + " (المتبقي " + brief.missing + ")");
       { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
@@ -1243,7 +1235,7 @@ ${notes}`,
   async function centerAttendance(t, from, to, out) {
     const cc = App.centerCmd; if (t.id !== "PR-F02" || !cc || !cc.autoGather || !cc.trackStatRange) return "";
     try {
-      await gatherWithProgress(cc, "trackstat", { from, to }, 2, "جلب الحضور والغياب من إحصائيات المسارات (" + from + " إلى " + to + ")…", 10, 80);
+      await gatherWithProgress(cc, "trackstat", { from, to }, 1, "جلب الحضور والغياب من إحصائيات المسارات (" + from + " إلى " + to + ")…", 10, 80);
       const got = cc.trackStatRange(from, to); if (!got || !got.tr.length) return "لم تصل أرقام إحصائيات المسارات للفترة؛ بقيت أرقام اليوميات.";
       const lines = []; let tg = 0, ac = 0, hit = 0;
       const per = Math.round(num0(HDR().targetSurveys) / Math.max(1, trackNames().length));   // مستهدف المسار الواحد (250 ÷ 5 مسارات = 50)
