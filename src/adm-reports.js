@@ -622,7 +622,7 @@ ${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + l
     const carried = (ctx.carried || []).map((w) => "• " + w.work + " (" + (w.status || "قيد التنفيذ") + ")").join("\n") || "لا شيء";
     const request = `وزّع كلام المعدّ التالي (كتبه بلا ترتيب عن يوم عمله) على حقول التقرير الإداري اليومي وتقرير الإنجاز اليومي. أعد صياغة كل بند بلغة إدارية رسمية موجزة وسليمة (فصحى مبسّطة، جملة واضحة لكل عمل أو معيق أو أولوية) بدل نقل كلامه الدارج كما هو. استعمل ما ورد فيه فقط ولا تخترع واقعة ولا رقماً ولا اسماً، وأبقِ الأرقام والأسماء كما كُتبت.
 أعد JSON وحده بلا شرح بهذه الصيغة:
-{"works":[{"work":"نص العمل أو المعاملة","action":"الإجراء المتخذ (أو فارغ)","status":"منجز | قيد التنفيذ | مؤجل","follow":"المتابعة المطلوبة (أو فارغ)"}],"block":"المعيقات والمستجدات (ومنها الطقس وعدد المتغيبين)، سطر لكل بند","ask":"طلبات الدعم والقرارات (أو فارغ)","next":"أولويات اليوم التالي، سطر لكل بند","leave":["اسم من قائمة العاملين خرج في إجازة"],"absent":["اسم من قائمة العاملين تغيّب"],"reason":"سبب الغياب أو الإجازة وأي اسم ليس في القائمة (أو فارغ)"}
+{"works":[{"work":"نص العمل أو المعاملة","action":"الإجراء المتخذ (أو فارغ)","status":"منجز | قيد التنفيذ | مؤجل","follow":"المتابعة المطلوبة (أو فارغ)"}],"block":"المعيقات والمستجدات (ومنها الطقس وعدد المتغيبين)، سطر لكل بند","ask":"طلبات الدعم والقرارات (أو فارغ)","next":"أولويات اليوم التالي، سطر لكل بند","leave":["اسم من قائمة العاملين خرج في إجازة"],"absent":["اسم من قائمة العاملين تغيّب"],"late":["اسم من قائمة العاملين حضر متأخراً"],"reason":"سبب الغياب أو الإجازة أو التأخير وأي اسم ليس في القائمة (أو فارغ)"}
 قواعد: صف واحد لكل عمل بنصّه، والبنود الفرعية المرقّمة تُضم إلى صف عملها، ولا تجعل اسم المشروع صفاً. ما دلّ كلامه على أنه تم فحالته «منجز». لا تنقل أرقام الحضور ولا الاستبيانات (تُجلب من النظام).
 ${DAILY_RULES}${lessonsText(t)}${lessonsText(TPLS.find((x) => x.id === "PR-F01"))}${exs}
 قائمة العاملين: ${names}
@@ -1017,7 +1017,9 @@ ${notes}`,
       { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
-      progEnd(true, "انتهى الجلب", parts.join(" + "));
+      /* ما لم يصل من المركز يُقال هنا بسببه، لا «انتهى الجلب» أخضر فوق جدول فارغ */
+      if (notes.length) progEnd(false, att || brief ? "اكتمل الجلب جزئياً" : "لم تصل أرقام من نظام المركز", notes.join(" "));
+      else progEnd(true, "انتهى الجلب", parts.join(" + "));
       renderForm(); renderPreview(); aiStatus(done);
       return done;
     } catch (x) { progEnd(false, "تعذّر الجلب", String((x && x.message) || x)); aiStatus(String((x && x.message) || x), true); }
@@ -1036,6 +1038,7 @@ ${notes}`,
   const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n) >= 0.7; };
   const noDate = (x) => clean1(x).replace(/\s*(ليوم|بتاريخ)?\s*\d{1,2}\s*[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{2,4}\s*م?/g, "").replace(/\s+([.،])/g, "$1");
   const dedupLines = (arr) => { const kept = []; return arr.filter((x) => { const k = clean1(x); if (!k) return false; const sg = sigOf(k); if (kept.some((o) => similar(o, sg))) return false; kept.push(sg); return true; }); };
+  const lateIn = (from, to) => (App.staffAtt && from ? App.staffAtt.lateCount(from, to) : null);
   /* دوام كل يوم في الفترة: المسجَّل في صفحة «دوام الموظفين» أولاً، وإلا ما في التقرير اليومي */
   function staffDaily(es, from, to) {
     const SA = App.staffAtt, rec = SA && from ? SA.days(from, to) : [], auto = SA && from ? SA.autoDays(from, to) : [];
@@ -1078,7 +1081,7 @@ ${notes}`,
           const avg = (i) => { const v = nums.map((a) => numOf(a.r[i])).filter((x) => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
           const sum = (i) => nums.map((a) => numOf(a.r[i])).filter((x) => x != null).reduce((p, c) => p + c, 0);
           const parts = [];
-          if (nums.length) parts.push("خلال " + nums.length + " يوم عمل: متوسط الحضور " + rnd(avg(1)) + (avg(0) != null ? " من " + rnd(avg(0)) : "") + "، مجموع الغياب " + rnd(sum(2)) + "، مجموع الإجازات " + rnd(sum(3)) + ".");
+          if (nums.length) parts.push("خلال " + nums.length + " يوم عمل: متوسط الحضور " + rnd(avg(1)) + (avg(0) != null ? " من " + rnd(avg(0)) : "") + "، مجموع الغياب " + rnd(sum(2)) + "، مجموع الإجازات " + rnd(sum(3)) + (lateIn(arguments[3], arguments[4]) ? "، مجموع التأخير " + lateIn(arguments[3], arguments[4]) : "") + ".");
           if (notes.length) parts.push(notes.join("؛ "));
           fields["0:الموارد البشرية والدوام"] = parts.join("\n");
         }
@@ -1143,7 +1146,7 @@ ${notes}`,
           fx("الاجتماعات / الزيارات", null, list.length ? cnt(/اجتماع|زيارة|لقاء|معرض/) : null, ""),
           fx("طلبات الشراء المعالجة", null, list.length ? cnt(/شراء|مشتري|توريد/) : null, ""),
           fx("حالات الغياب", null, abs.length ? absSum : null, ""),
-          fx("التأخير", null, null, "")
+          fx("التأخير", null, lateIn(from, to), "")
         ] };
         const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
         const fields = {};
