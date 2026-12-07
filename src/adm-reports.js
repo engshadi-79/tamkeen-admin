@@ -901,7 +901,7 @@ ${notes}`,
         });
         const have = trackRows.filter((r, i) => att && att.tracks.some((x) => r[1] === "تدريب مسار " + x.track)).length;
         const o6 = oldOf(FIX_TITLES.pre), o7 = oldOf(FIX_TITLES.sign), o8 = oldOf(FIX_TITLES.run);
-        const row6 = ["", FIX_TITLES.pre, "متدرب/ة", ts, brief ? String(brief.done) : String(o6[4] || ""), brief ? (brief.missing ? "المتبقي: " + brief.missing : "0") : String(o6[5] || "")];
+        const row6 = ["", FIX_TITLES.pre, "متدرب/ة", ts, brief ? String(brief.done) : String(o6[4] || ""), brief ? (brief.missing ? "المتبقي: " + brief.missing + (brief.total && brief.total !== num0(ts) ? " من " + brief.total + " مسجَّلاً" : "") : "0") : String(o6[5] || "")];
         const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null;   // من صفحة كشف الطلبة، حسب المرحلة
         const row7 = ["", FIX_TITLES.sign, "متدرب/ة", ts, sg ? String(sg.both) : String(o7[4] || ""), sg ? "المتبقي: " + Math.max(0, num0(ts) - sg.both) : String(o7[5] || "")];
         const row8 = ["", FIX_TITLES.run, "مسار", String(tn.length), att ? String(have) : String(o8[4] || ""), att ? (have === tn.length ? "0" : (tn.length - have) + " بلا حضور مسجَّل") : String(o8[5] || "")];
@@ -1009,7 +1009,7 @@ ${notes}`,
       saveNow();
       const parts = [];
       if (att) parts.push(out.nTracks + " مسار من إحصائيات المسارات ليوم " + dt + " (" + (out.t2 ? out.t2[0][2] : "0") + " من " + String(HDR().targetPeople) + " حاضراً)");
-      if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + String(HDR().targetPeople) + " (المتبقي " + brief.missing + ")");
+      if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + brief.total + " مسجَّلاً (المتبقي " + brief.missing + ")");
       { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
