@@ -2144,6 +2144,18 @@ async function suite() {
             ok("رفع التقرير الصحيح: يعرض الفروق ثم يحفظه كما في الملف معتمداً", done && /الحالة: قيد التنفيذ ← منجز/.test(asked) && e && e.d.approved === true && e.d.tables.t1[0][3] === "منجز" && AR._state().tables.t1[0][3] === "منجز", asked.slice(0, 200) + JSON.stringify(e && e.d.tables.t1));
             { const tp0 = AR.TPLS.find((x) => x.id === "AR-F01"), L = (AR._core.HDR().lessons || {})["AR-F01"] || [], tx = AR._core.lessonsText(tp0);
               ok("رفع التقرير المصحَّح يحفظ الفروق درساً ويُرسَل إلى الذكاء في التوليد التالي", L.length === 1 && L[0].date === "2026-11-17" && L[0].ch.some((x) => /قيد التنفيذ ← منجز/.test(x)) && /لا تكرر هذه الأخطاء/.test(tx) && /قيد التنفيذ ← منجز/.test(tx), JSON.stringify(L).slice(0, 160)); delete AR._core.HDR().lessons; }
+            { const pr = A["PR-F01|2026-11-17"], made = !!pr && /عمل للرفع/.test(pr.d.fields["2:أبرز الإنجازات"]) && /معيق للرفع/.test(pr.d.fields["2:المعيقات والإجراء المتخذ"]);
+              ok("رفع الإداري المصحَّح يُنشئ/يعدّل تقرير الإنجاز لليوم نفسه من إنجازاته ومعيقاته", made && /يُعدَّل تقرير الإنجاز/.test(asked), JSON.stringify(pr && pr.d.fields));
+              const att = "- حضور المتدربين في المسارات: 20 من 125 (غياب 30).";
+              pr.d.fields["2:أبرز الإنجازات"] = att + String.fromCharCode(10) + "- نص قديم."; pr.d.tables.t1[0][4] = "19"; pr.d.approved = true; pr.d.fields["2:المعيقات والإجراء المتخذ"] = "قديم";
+              const keepC = window.confirm; window.confirm = (m) => !/معتمد. أعدّله/.test(m);
+              await AR._upload(new File([blob], "x.docx")); await wait(300);
+              const untouched = A["PR-F01|2026-11-17"].d.approved === true && /قديم/.test(A["PR-F01|2026-11-17"].d.fields["2:المعيقات والإجراء المتخذ"]);
+              window.confirm = () => true; await AR._upload(new File([blob], "x.docx")); await wait(300);
+              const p2 = A["PR-F01|2026-11-17"].d, hl = p2.fields["2:أبرز الإنجازات"].split(String.fromCharCode(10));
+              window.confirm = keepC;
+              ok("الإنجاز المعتمد لا يتغيّر إلا بموافقتك، وعند تعديله يبقى سطر الحضور أولاً وأرقام الجدول كما هي", untouched && hl[0] === att && /عمل للرفع/.test(hl.join()) && !/نص قديم/.test(hl.join()) && p2.tables.t1[0][4] === "19" && /معيق للرفع/.test(p2.fields["2:المعيقات والإجراء المتخذ"]) && A["AR-F01|2026-11-17"].d.approved === true, JSON.stringify([untouched, hl, p2.tables.t1[0]]));
+              delete AR._core.HDR().lessons; }
             const board = document.getElementById("ar-board"), bm = document.getElementById("ar-board-month"); bm.value = "2026-11"; bm.dispatchEvent(new Event("change", { bubbles: true }));
             const okCell = board.querySelector('.ar-st.ok[data-k="AR-F01|2026-11-17"]');
             document.getElementById("ar-approve").click(); await wait(200);
