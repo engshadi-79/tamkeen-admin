@@ -19,7 +19,7 @@
     if (u.admin) return true;
     const list = u.views || [];
     // «أوامر نظام المركز» كانت تبويباً في صفحة التحويل؛ فصلاحيتها صلاحية صفحة التحويل نفسها (حسابات قائمة لا تفقدها)
-    return !list.length || list.includes(view === "center" ? "converter" : view === "admreports" ? "letters" : view);   // التقارير الإدارية بصلاحية المراسلات
+    return !list.length || list.includes(view === "center" ? "converter" : view === "admreports" || view === "staffatt" ? "letters" : view);   // التقارير الإدارية بصلاحية المراسلات
   };
   const firstView = () => {
     const order = ["dashboard", "registry", "roster", "letters", "report", "meetings", "tasks", "tracks", "rtl", "converter", "hospitality", "sheets", "screen", "history"];

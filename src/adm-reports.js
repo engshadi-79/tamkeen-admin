@@ -370,7 +370,10 @@
   const HEAD_TYPES = { day: "date", prep: "date" };
   function renderForm() {
     const host = $("ar-form"); if (!host) return;
-    const t = tpl(), groups = [...new Set(TPLS.map((x) => x.grp))];
+    const t = tpl();
+    /* دوام اليوم من صفحة «دوام الموظفين» (ما لم يكن التقرير معتمداً) */
+    if (t.id === "AR-F01" && App.staffAtt && d && !isApproved(d)) App.staffAtt.apply(d, dateOf(t, d.head));
+    const groups = [...new Set(TPLS.map((x) => x.grp))];
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
       <p class="ar-purpose">${esc(t.purpose)} <small>(الدورية: ${esc(t.per)})</small></p>
@@ -699,7 +702,8 @@ ${notes}`,
       if (r1.some((r, i) => (i >= fx ? r.some((c, ci) => ci && String(c || "").trim()) : (String(r[4] || "").trim() || String(r[5] || "").trim() || (i < nTr && String(r[3] || "").trim()))))) return true;
       return ((x.tables || {}).t2 || []).some((r) => String(r[2] || "").trim() || String(r[3] || "").trim());
     }
-    return t.sec.some((s) => s.tbl && ((x.tables || {})[s.tbl.id] || []).some((r) => cellsFilled(s, r)));
+    /* دوامٌ وُضع من صفحة «دوام الموظفين» وحده لا يجعل المسودة تقريراً يُؤرشف */
+    return t.sec.some((s) => s.tbl && !(t.id === "AR-F01" && x.staffAt && s.tbl.id === "t2") && ((x.tables || {})[s.tbl.id] || []).some((r) => cellsFilled(s, r)));
   };
   /* رقم التقرير المتسلسل: يلي أكبر رقم بين التقارير المؤرشفة لنفس النموذج بتاريخ أسبق (وإلا عددها + 1)، ولا يمسّ رقماً كتبتَه بيدك */
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -1032,6 +1036,15 @@ ${notes}`,
   const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n) >= 0.7; };
   const noDate = (x) => clean1(x).replace(/\s*(ليوم|بتاريخ)?\s*\d{1,2}\s*[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{2,4}\s*م?/g, "").replace(/\s+([.،])/g, "$1");
   const dedupLines = (arr) => { const kept = []; return arr.filter((x) => { const k = clean1(x); if (!k) return false; const sg = sigOf(k); if (kept.some((o) => similar(o, sg))) return false; kept.push(sg); return true; }); };
+  /* دوام كل يوم في الفترة: المسجَّل في صفحة «دوام الموظفين» أولاً، وإلا ما في التقرير اليومي */
+  function staffDaily(es, from, to) {
+    const SA = App.staffAtt, rec = SA && from ? SA.days(from, to) : [];
+    return [...new Set(es.map((e) => e.date).concat(rec))].sort().map((date) => {
+      if (!rec.includes(date)) return { e: { date }, r: tblOf(es.find((x) => x.date === date), "t2")[0] || [] };
+      const r = SA.row(date); r[4] = r[4].split(String.fromCharCode(10)).join("، ");
+      return { e: { date }, r };
+    });
+  }
   /* معاملات الإداري اليومي في الأسبوع بلا تكرار: ما تشابه نصه بين الأيام يصير بنداً واحداً (الأحدث يغلب في النص والحالة والمتابعة) */
   function adminItems(es) {
     const out = [];
@@ -1057,7 +1070,7 @@ ${notes}`,
         fields["0:المراسلات والاجتماعات"] = by(/اجتماع|مراسل|مخاطب|زيارة|لقاء|معرض|تنسيق|اتصال/);
         fields["0:المشتريات واللوجستيات"] = by(/شراء|مشتري|توريد|مواد|لوجست|أقمشة|نقل|استلام/);
         fields["0:السلامة والمرافق"] = by(/سلامة|وقاية|صيانة|مرفق|نظافة|كهرباء|مولد|حريق|السحايا|تدابير/);
-        const att = es.map((e) => ({ e, r: tblOf(e, "t2")[0] || [] })), nums = att.filter((a) => numOf(a.r[1]) != null);
+        const att = staffDaily(es, arguments[3], arguments[4]), nums = att.filter((a) => numOf(a.r[1]) != null);
         const notes = att.map((a) => (clean1(a.r[4]) ? "[" + a.e.date + "] " + clean1(a.r[4]) : "")).filter(Boolean);
         if (nums.length || notes.length) {
           const avg = (i) => { const v = nums.map((a) => numOf(a.r[i])).filter((x) => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
@@ -1114,13 +1127,13 @@ ${notes}`,
     "AR-F03": {
       srcs: ["AR-F02", "AR-F01"], label: "التقارير الإدارية الأسبوعية (وإلا اليومية)", title: "التقارير الأسبوعية المؤرشفة",
       hint: "مؤشرات الأداء (أعداد محسوبة من البنود) والمراجعة الإدارية والقرارات والأولويات",
-      fill(es, srcId, byId) {
+      fill(es, srcId, byId, from, to) {
         const weeks = srcId === "AR-F02" ? es : (() => { const p = FROM_RANGE["AR-F02"].fill(es); return [{ id: "AR-F02", date: es[0].date, d: { tables: p.tables, fields: p.fields } }]; })();
         const items = new Map();
         weeks.forEach((w) => tblOf(w, "t1").filter((r) => clean1(r[1])).forEach((r) => items.set(clean1(r[1]), { work: clean1(r[1]), status: clean1(r[4]) })));
         const list = [...items.values()], doneN = list.filter((i) => isDone(i.status)).length, cnt = (re) => list.filter((i) => re.test(i.work)).length;
         const dEs = (byId && byId["AR-F01"]) || (srcId === "AR-F01" ? es : []), dItems = adminItems(dEs), dDone = dItems.filter((i) => isDone(i.status)).length;
-        const abs = dEs.map((e) => numOf((tblOf(e, "t2")[0] || [])[2])).filter((x) => x != null), absSum = abs.reduce((p, c) => p + c, 0);
+        const abs = staffDaily(dEs, from, to).map((a) => (numOf(a.r[0]) != null ? numOf(a.r[2]) || 0 : numOf(a.r[2]))).filter((x) => x != null), absSum = abs.reduce((p, c) => p + c, 0);
         const fx = (a, b, c, n) => [a, b == null ? "" : String(b), c == null ? "" : String(c), n || ""];
                 const tables = { t1: [
           dItems.length ? fx("المعاملات المنجزة \"تدريب\"", dItems.length, dDone, "") : fx("المعاملات المنجزة \"تدريب\"", list.length || null, list.length ? doneN : null, ""),
@@ -1226,7 +1239,7 @@ ${notes}`,
     const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date));
     const byId = {}; m.srcs.forEach((id) => { byId[id] = pick(id); });
     const srcId = m.srcs.find((id) => byId[id].length) || "", es = srcId ? byId[srcId] : [];
-    return { m, from, to, es, srcId, out: es.length ? m.fill(es, srcId, byId) : null };
+    return { m, from, to, es, srcId, out: es.length ? m.fill(es, srcId, byId, from, to) : null };
   }
   const mergeOn = (t) => !!FROM_RANGE[t.id] && d.mergeBase !== false;
   function baseOf(t) { if (!mergeOn(t)) return null; const r = rangeData(t); return r && r.out && (r.out.n || Object.values(r.out.fields).some(Boolean)) ? r : null; }

@@ -39,6 +39,23 @@
       }
     }
     if (!m.works.length) m.works.push({ work: "", action: "", status: "منجز", follow: "" });
+    fromStaff(dt);
+  }
+  /* دوام اليوم المسجَّل في صفحة «دوام الموظفين» هو المرجع */
+  function fromStaff(dt) {
+    const SA = App.staffAtt, r = SA && SA.get(dt); if (!r) return;
+    m.leave = {}; Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; });
+    m.total = String(r.names.length); m.absent = ""; m.off = ""; m.reason = SA.reasons(dt).join(NL);
+  }
+  /* ويُكتب فيها ما علّمتَه هنا أو فهمه Claude من كلامك */
+  function toStaff(dt) {
+    const SA = App.staffAtt, names = lines(settings().staff);
+    /* إجمالي كتبتَه بيدك يخالف عدد الأسماء: القائمة ناقصة، فيبقى رقمك ولا يُسجَّل في الصفحة */
+    if (!SA || !names.length || num(m.absent) || num(m.off) || (m.totalTyped && num(m.total) !== names.length) || !(SA.get(dt) || num(m.total) || names.some((n) => m.leave[n]))) return null;
+    const old = (SA.get(dt) || {}).marks || {}, marks = {};
+    names.forEach((n) => { if (m.leave[n]) marks[n] = { s: m.leave[n], r: (old[n] || {}).r || "" }; });
+    const used = names.map((n) => (marks[n] || {}).r);
+    return SA.put(dt, marks, lines(m.reason).filter((x) => !used.includes(x) && !names.includes(x)).join(NL));
   }
 
   /* ===== الشاشة ===== */
@@ -60,7 +77,7 @@
       + area("block", "المعيقات / المستجدات (ومنها الطقس)", 4) + area("ask", "طلبات الدعم والقرارات") + area("next", "أولويات اليوم التالي") + "</fieldset>"
       + '<details class="ar-fixedbox" data-more="x"' + (m.moreX ? " open" : "") + '><summary>الدوام والحقائب والقوائم (اختياري)</summary>'
       + '<fieldset class="ar-sec"><legend>الدوام</legend><div class="grid-fields"><label class="field"><span>إجمالي العاملين</span><input data-day="total" inputmode="numeric" value="' + esc(m.total) + '"></label><label class="field"><span>غياب' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="absent" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.absent) + '"></label><label class="field"><span>إجازات' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="off" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.off) + '"></label></div>'
-      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
+      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في صفحة «دوام الموظفين» أو في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
       + area("reason", "سبب الغياب أو الإجازة", 2) + "</fieldset>"
       + '<fieldset class="ar-sec"><legend>📦 الحقائب والتوريدات (حدّث المنجز فقط؛ كل بند يصير صفاً في تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>البند</th><th>المطلوب</th><th>المنجز</th><th>سبب النقص</th><th>أدرجه</th><th></th></tr></thead><tbody>'
       + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
@@ -112,6 +129,8 @@
     m.leave = {}; m.absent = ""; m.off = "";
     (Array.isArray(j.leave) ? j.leave : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "إجازة"; });
     (Array.isArray(j.absent) ? j.absent : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "غياب"; });
+    const r = App.staffAtt && App.staffAtt.get(m.date);   // المسجَّل في صفحة الدوام يغلب، وكلامك يضيف إليه
+    if (r) { Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; }); m.reason = [...new Set(App.staffAtt.reasons(m.date).concat(lines(m.reason)))].join(NL); }
     render();
     return buildDay();
   }
@@ -121,10 +140,11 @@
     if (!works.length) return say("اكتب عملاً واحداً على الأقل");
     const olds = ["AR-F01", "PR-F01"].map((id) => entry(id, dt)).filter(Boolean);
     if (olds.some((e) => core().isApproved(e.d)) && !window.confirm("تقرير " + dt + " معتمد. إعادة إنشائه تُحدّثه بما في هذه الشاشة وتلغي اعتماده. متابعة؟")) return;
-    settings().staffTotal = m.total;
+    const staff = toStaff(dt);
+    settings().staffTotal = staff ? String(staff.names.length) : m.total;
     const sd = core().withDoc("AR-F01", dt, (d) => {
       d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), w.status, w.follow]);
-      d.tables.t2 = [dutyRow()];
+      if (staff) { d.tables.t2 = [App.staffAtt.row(dt)]; d.staffAt = staff.stamp; } else d.tables.t2 = [dutyRow()];
       d.fields[F.block] = m.block; d.fields[F.ask] = m.ask; d.fields[F.next] = m.next;
     });
     const names = new Set((settings().supplies || []).map((s) => String(s.name || "").trim()));
@@ -184,7 +204,7 @@
   function onInput(e) {
     const x = e.target;
     if (x.id === "ar-day-date") return;
-    if (x.dataset.day) m[x.dataset.day] = x.type === "checkbox" ? x.checked : x.value;
+    if (x.dataset.day) { m[x.dataset.day] = x.type === "checkbox" ? x.checked : x.value; if (x.dataset.day === "total") m.totalTyped = true; }
     else if (x.dataset.w) { const [i, k] = x.dataset.w.split("|"); m.works[+i][k] = x.value; }
     else if (x.dataset.staff) { m.leave[x.dataset.staff] = x.value; m.absent = num(m.absent) ? m.absent : ""; }
     else if (x.dataset.sup) { const [i, k] = x.dataset.sup.split("|"); settings().supplies[+i][k] = k === "on" ? x.checked : x.value; save(); }
