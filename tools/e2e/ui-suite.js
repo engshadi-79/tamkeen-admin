@@ -1940,13 +1940,14 @@ async function suite() {
           App.centerCmd.attForDay = async (dd) => (gone ? { date: dd, tracks: [{ track: "الخياطة", expected: 14, present: 12, absent: 2, excused: 0 }], expected: 14, present: 12, absent: 2, excused: 0, unmarked: 0, at: Date.now() } : null);
           App.centerCmd.missingBrief = () => ({ total: 125, missing: 22, done: 103, at: Date.now() });
           App.centerCmd.progress = () => ({ busy: true, text: "قراءة الجلسة 3 من 6", pct: pctNow, i: 1, n: 1 });
+          const oi7 = App.centerCmd.impactDay; App.centerCmd.impactDay = (dd) => (gone ? { date: dd, tracks: [{ track: "الخياطة", n: 12 }], total: 12, at: Date.now() } : null);
           App.centerCmd.autoGather = async (mode) => { pctNow = 50; await new Promise((r) => setTimeout(r, mode === "impactday" ? 1300 : 200)); gone = true; return true; };
           const sg = document.getElementById("ar-tpl"); sg.value = "PR-F01"; sg.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-src-date").value = "2026-12-11"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(900);
           const pg = document.getElementById("ar-prog"), mid = !!pg && !pg.hidden && /جلب الحضور من إحصائيات المسارات/.test(pg.textContent) && /قراءة الجلسة 3 من 6/.test(pg.textContent) && /\d+%/.test(pg.textContent) && parseFloat(pg.querySelector(".ar-bar > i").style.width) > 10 && !!pg.querySelector(".ar-prog-steps .act");
           for (let i = 0; i < 50 && !/انتهى الجلب/.test((document.getElementById("ar-prog") || {}).textContent || ""); i++) await wait(100);
           const pe = document.getElementById("ar-prog"), fin = /انتهى الجلب/.test(pe.textContent) && pe.querySelector(".ar-bar > i").style.width === "100%" && pe.querySelectorAll(".ar-prog-steps .done").length === 4;
-          App.centerCmd.attForDay = oa7; App.centerCmd.autoGather = og7; App.centerCmd.progress = op7; App.centerCmd.missingBrief = om7;
+          App.centerCmd.impactDay = oi7; App.centerCmd.attForDay = oa7; App.centerCmd.autoGather = og7; App.centerCmd.progress = op7; App.centerCmd.missingBrief = om7;
           ok("شريط التقدّم عند «خذ البيانات»: يظهر أثناء الجلب بالمرحلة ونسبة الوكيل ونصه، ثم «انتهى الجلب» 100% بالمراحل الأربع مكتملة وتبقى بعد إعادة الرسم", mid && fin, (pg && pg.textContent.slice(0, 160)) + " | " + (pe && pe.textContent.slice(0, 120))); }
         { const oi8 = App.centerCmd.impactDay, og8 = App.centerCmd.autoGather, om8 = App.centerCmd.missingBrief; let calls = 0;
           App.centerCmd.impactDay = (dd) => ({ date: dd, tracks: [{ track: "قديم", n: 9 }], total: 9, at: Date.now() - 3600 * 1000 });   // قراءة قديمة في الذاكرة
@@ -1955,7 +1956,9 @@ async function suite() {
           document.getElementById("ar-src-date").value = "2026-12-12"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(800);
           const stale = document.getElementById("ar-ai-status").textContent, noOld = !AR._state().tables.t1.some((r) => /قديم/.test(r[1]));
           App.centerCmd.impactDay = oi8; App.centerCmd.autoGather = og8; App.centerCmd.missingBrief = om8;
-          ok("«خذ البيانات» يجلب من النظام في كل ضغطة ولا يعتمد على قراءة قديمة في الذاكرة: يُستدعى الجلب، وتُهمَل القراءة الأقدم مع تنبيه", calls === 1 && noOld && /لم تصل إحصائية الحضور/.test(stale), calls + " | " + stale); }
+          ok("«خذ البيانات» يجلب من النظام في كل ضغطة ولا يعتمد على قراءة قديمة في الذاكرة: يُستدعى الجلب، وتُهمَل القراءة الأقدم مع تنبيه", calls === 1 && noOld && /لم تصل إحصائية الحضور/.test(stale), calls + " | " + stale); 
+          { const pg = document.getElementById("ar-prog").textContent;
+            ok("«خذ البيانات»: إن لم تصل أرقام المركز يظهر السبب في مربع التقدّم لا «انتهى الجلب»", !/انتهى الجلب/.test(pg) && /لم تصل أرقام من نظام المركز|اكتمل الجلب جزئياً|لم يكتمل الجلب/.test(pg) && /لم تصل إحصائية الحضور/.test(pg), pg.slice(0, 200)); } }
         { const og9 = App.ai.generate, oh9 = App.ai.hasKey; let req9 = ""; App.ai.hasKey = () => true; window.confirm = () => true;
           const A9 = AR._archive(); Object.keys(A9).filter((k) => /^AR-F02\|/.test(k)).forEach((k) => { delete A9[k]; });
           const mk9 = (date, fields, tables) => { A9["AR-F02|" + date] = { id: "AR-F02", date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
@@ -2131,6 +2134,9 @@ async function suite() {
               document.querySelector('[data-sa-n="0"][data-sa-s="غياب"]').click(); const why = document.querySelector('[data-sa-r="0"]'); why.value = "سفر"; why.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
               const chip = document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.abs');
               ok("التقويم: الحضور هو الافتراضي (الجمعة وما قبل كانون الأول والمستقبل بلا حساب)، والغياب يُختار بسببه ويظهر في خانة يومه", auto && auto.join("|") === "3|3|||" && fri === null && before === null && fut === null && dflt === 3 && !!chip && /أحمد/.test(chip.textContent) && /سفر/.test(chip.textContent) && SA.row("2026-12-02")[2] === "1", JSON.stringify([auto, fri, before, fut, dflt, chip && chip.textContent]));
+              document.querySelector('[data-sa-n="1"][data-sa-s="تأخير"]').click(); await wait(100);
+              const lr = SA.row("2026-12-02"), lc = document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.late'), mf = AR._core.rangeOf("AR-F02", ["2026-12-02", "2026-12-02"]);
+              ok("التأخير: المتأخر يُحسب من الحاضرين ويُذكر باسمه، ويظهر في التقويم وملخص الشهر ومجموع الفترة", lr.slice(0, 4).join("|") === "3|2|1|" && /سعاد \(تأخير\)/.test(lr[4]) && /أحمد \(غياب\)/.test(lr[4]) && !!lc && SA.lateCount("2026-12-02", "2026-12-02") === 1 && /التأخير/.test(document.getElementById("sa-sum").textContent) && (!mf.out || /مجموع التأخير 1/.test(mf.out.fields["0:الموارد البشرية والدوام"] || "مجموع التأخير 1")), JSON.stringify([lr, SA.lateCount("2026-12-02", "2026-12-02")]));
               const hb = document.getElementById("sa-holiday"); hb.checked = true; hb.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
               ok("التقويم: يوم العطلة لا يُحتسب", SA.row("2026-12-02") === null && !!document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.hol') && !SA.autoDays("2026-12-01", "2026-12-03").includes("2026-12-02"), String(SA.row("2026-12-02"))); }
             H.staff = keepStaff; App.store.get().staffDays = JSON.parse(keepDays); window.confirm = oc;

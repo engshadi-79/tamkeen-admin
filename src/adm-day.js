@@ -79,8 +79,8 @@
       + area("block", "المعيقات / المستجدات (ومنها الطقس)", 4) + area("ask", "طلبات الدعم والقرارات") + area("next", "أولويات اليوم التالي") + "</fieldset>"
       + '<details class="ar-fixedbox" data-more="x"' + (m.moreX ? " open" : "") + '><summary>الدوام والحقائب والقوائم (اختياري)</summary>'
       + '<fieldset class="ar-sec"><legend>الدوام</legend><div class="grid-fields"><label class="field"><span>إجمالي العاملين</span><input data-day="total" inputmode="numeric" value="' + esc(m.total) + '"></label><label class="field"><span>غياب' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="absent" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.absent) + '"></label><label class="field"><span>إجازات' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="off" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.off) + '"></label></div>'
-      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في صفحة «دوام الموظفين» أو في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
-      + area("reason", "سبب الغياب أو الإجازة", 2) + "</fieldset>"
+      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "تأخير", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في صفحة «دوام الموظفين» أو في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
+      + area("reason", "سبب الغياب أو الإجازة أو التأخير", 2) + "</fieldset>"
       + '<fieldset class="ar-sec"><legend>📦 الحقائب والتوريدات (حدّث المنجز فقط؛ كل بند يصير صفاً في تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>البند</th><th>المطلوب</th><th>المنجز</th><th>سبب النقص</th><th>أدرجه</th><th></th></tr></thead><tbody>'
       + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
@@ -96,7 +96,7 @@
   function dutyRow() {
     const names = lines(settings().staff), marked = names.filter((n) => m.leave[n]);
     const off = marked.filter((n) => m.leave[n] === "إجازة").length + num(m.off), abs = marked.filter((n) => m.leave[n] === "غياب").length + num(m.absent), total = num(m.total);
-    const note = marked.concat(lines(m.reason)).join(NL);
+    const note = marked.map((n) => (m.leave[n] === "تأخير" ? n + " (تأخير)" : n)).concat(lines(m.reason)).join(NL);
     if (!total && !note) return ["", "", "", "", ""];
     return [total ? String(total) : "", total ? String(total - off - abs) : "", abs ? String(abs) : "", off ? String(off) : "", note];
   }
@@ -131,6 +131,7 @@
     m.leave = {}; m.absent = ""; m.off = "";
     (Array.isArray(j.leave) ? j.leave : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "إجازة"; });
     (Array.isArray(j.absent) ? j.absent : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "غياب"; });
+    (Array.isArray(j.late) ? j.late : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k && !m.leave[k]) m.leave[k] = "تأخير"; });
     const r = App.staffAtt && App.staffAtt.get(m.date);   // المسجَّل في صفحة الدوام يغلب، وكلامك يضيف إليه
     if (r) { Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; }); m.reason = [...new Set(App.staffAtt.reasons(m.date).concat(lines(m.reason)))].join(NL); }
     render();

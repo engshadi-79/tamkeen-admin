@@ -1563,3 +1563,5 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .sa-ok { font-size: .75rem; color: #3a7d57; }
 .sa-fri { font-size: .75rem; color: #8a94a3; }
 .sa-hol { display: inline-flex; gap: 6px; align-items: center; }
+.sa-seg button[data-sa-s="تأخير"][aria-pressed="true"] { background: #1d5fa8; }
+.sa-chip.late { background: #e1edfa; color: #12467e; }
