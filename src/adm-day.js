@@ -22,7 +22,7 @@
   /* ===== تعبئة الشاشة من المحفوظ، أو من بنود آخر يوم المفتوحة ===== */
   function loadDay(dt) {
     const e = entry("AR-F01", dt), H = settings();
-    m = { date: dt, works: [], leave: {}, total: String(H.staffTotal || ""), absent: "", off: "", reason: "", block: "", ask: "", next: "", carried: "" };
+    m = { date: dt, works: [], leave: {}, why: {}, total: String(H.staffTotal || ""), absent: "", off: "", reason: "", block: "", ask: "", next: "", carried: "" };
     if (e) {
       const d = e.d, t2 = (d.tables.t2 || [])[0] || [];
       m.works = (d.tables.t1 || []).filter((r) => String(r[1] || "").trim()).map((r) => ({ work: r[1], action: r[2] || "", status: r[3] || "", follow: r[4] || "" }));
@@ -46,8 +46,8 @@
     const SA = App.staffAtt, r = SA && SA.get(dt);
     if (!r) { if (SA && !entry("AR-F01", dt) && SA.roster().length) m.total = String(SA.roster().length); return; }
     if (r.holiday) return;
-    m.leave = {}; Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; });
-    m.total = String(r.names.length); m.absent = ""; m.off = ""; m.reason = SA.reasons(dt).join(NL);
+    m.leave = {}; m.why = {}; Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; m.why[n] = r.marks[n].r || ""; });
+    m.total = String(r.names.length); m.absent = ""; m.off = ""; m.reason = r.note || "";
   }
   /* ويُكتب فيها ما علّمتَه هنا أو فهمه Claude من كلامك */
   function toStaff(dt) {
@@ -55,7 +55,7 @@
     /* إجمالي كتبتَه بيدك يخالف عدد الأسماء: القائمة ناقصة، فيبقى رقمك ولا يُسجَّل في الصفحة */
     if (!SA || !names.length || num(m.absent) || num(m.off) || (m.totalTyped && num(m.total) !== names.length) || !(SA.get(dt) || num(m.total) || names.some((n) => m.leave[n]))) return null;
     const old = (SA.get(dt) || {}).marks || {}, marks = {};
-    names.forEach((n) => { if (m.leave[n]) marks[n] = { s: m.leave[n], r: (old[n] || {}).r || "" }; });
+    names.forEach((n) => { if (m.leave[n]) marks[n] = { s: m.leave[n], r: String(m.why[n] || (old[n] || {}).r || "").trim() }; });
     const used = names.map((n) => (marks[n] || {}).r);
     return SA.put(dt, marks, lines(m.reason).filter((x) => !used.includes(x) && !names.includes(x)).join(NL));
   }
@@ -79,8 +79,8 @@
       + area("block", "المعيقات / المستجدات (ومنها الطقس)", 4) + area("ask", "طلبات الدعم والقرارات") + area("next", "أولويات اليوم التالي") + "</fieldset>"
       + '<details class="ar-fixedbox" data-more="x"' + (m.moreX ? " open" : "") + '><summary>الدوام والحقائب والقوائم (اختياري)</summary>'
       + '<fieldset class="ar-sec"><legend>الدوام</legend><div class="grid-fields"><label class="field"><span>إجمالي العاملين</span><input data-day="total" inputmode="numeric" value="' + esc(m.total) + '"></label><label class="field"><span>غياب' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="absent" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.absent) + '"></label><label class="field"><span>إجازات' + (names.length ? " (من غير المحددين بالاسم)" : "") + '</span><input data-day="off" inputmode="numeric" value="' + esc(names.some((n) => m.leave[n]) ? "" : m.off) + '"></label></div>'
-      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "تأخير", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select></label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في صفحة «دوام الموظفين» أو في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
-      + area("reason", "سبب الغياب أو الإجازة أو التأخير", 2) + "</fieldset>"
+      + (names.length ? '<div class="ar-staff">' + names.map((n) => "<label>" + esc(n) + ' <select data-staff="' + esc(n) + '">' + ["", "تأخير", "إجازة", "غياب"].map((s) => '<option value="' + s + '"' + ((m.leave[n] || "") === s ? " selected" : "") + ">" + (s || "حاضر") + "</option>").join("") + "</select>" + (m.leave[n] ? ' <input data-why="' + esc(n) + '" placeholder="السبب" value="' + esc(m.why[n] || "") + '">' : "") + "</label>").join("") + "</div>" : '<p class="cc-note">أضف أسماء العاملين في صفحة «دوام الموظفين» أو في «القوائم» أدناه فتختار المجازين بضغطة.</p>')
+      + area("reason", "ملاحظة عامة على الدوام (سبب كل شخص بجانب اسمه)", 2) + "</fieldset>"
       + '<fieldset class="ar-sec"><legend>📦 الحقائب والتوريدات (حدّث المنجز فقط؛ كل بند يصير صفاً في تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>البند</th><th>المطلوب</th><th>المنجز</th><th>سبب النقص</th><th>أدرجه</th><th></th></tr></thead><tbody>'
       + sup.map((s, i) => "<tr>" + ["name", "need", "done", "why"].map((k) => '<td><input data-sup="' + i + "|" + k + '" value="' + esc(s[k]) + '"></td>').join("") + '<td><input type="checkbox" data-sup="' + i + '|on"' + (s.on !== false ? " checked" : "") + '></td><td><button type="button" class="conv-link" data-day-act="sup-del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
@@ -96,7 +96,8 @@
   function dutyRow() {
     const names = lines(settings().staff), marked = names.filter((n) => m.leave[n]);
     const off = marked.filter((n) => m.leave[n] === "إجازة").length + num(m.off), abs = marked.filter((n) => m.leave[n] === "غياب").length + num(m.absent), total = num(m.total);
-    const note = marked.map((n) => (m.leave[n] === "تأخير" ? n + " (تأخير)" : n)).concat(lines(m.reason)).join(NL);
+    const mixed = new Set(marked.map((n) => m.leave[n])).size > 1;
+    const note = marked.map((n) => (App.staffAtt ? App.staffAtt.who(n, m.leave[n], m.why[n], mixed) : n)).concat(lines(m.reason)).join(NL);
     if (!total && !note) return ["", "", "", "", ""];
     return [total ? String(total) : "", total ? String(total - off - abs) : "", abs ? String(abs) : "", off ? String(off) : "", note];
   }
@@ -128,12 +129,13 @@
     const works = (Array.isArray(j.works) ? j.works : []).map((w) => ({ work: str(w.work), action: str(w.action), status: STATUSES.includes(str(w.status)) ? str(w.status) : (DONE.test(str(w.status)) ? "منجز" : "قيد التنفيذ"), follow: str(w.follow) })).filter((w) => w.work);
     if (!works.length) return say("لم أجد في كلامك أعمالاً أوزّعها. أضف أعمال اليوم ثم أعد المحاولة.");
     m.works = works; m.block = str(j.block); m.ask = str(j.ask); m.next = str(j.next); m.reason = str(j.reason); m.carried = "";
-    m.leave = {}; m.absent = ""; m.off = "";
+    m.leave = {}; m.why = {}; m.absent = ""; m.off = "";
+    Object.keys(j.why || {}).forEach((n) => { if (names.includes(n)) m.why[n] = str(j.why[n]); });
     (Array.isArray(j.leave) ? j.leave : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "إجازة"; });
     (Array.isArray(j.absent) ? j.absent : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "غياب"; });
     (Array.isArray(j.late) ? j.late : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k && !m.leave[k]) m.leave[k] = "تأخير"; });
     const r = App.staffAtt && App.staffAtt.get(m.date);   // المسجَّل في صفحة الدوام يغلب، وكلامك يضيف إليه
-    if (r) { Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; }); m.reason = [...new Set(App.staffAtt.reasons(m.date).concat(lines(m.reason)))].join(NL); }
+    if (r) { Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; if (r.marks[n].r) m.why[n] = r.marks[n].r; }); m.reason = [...new Set(lines(r.note).concat(lines(m.reason)))].join(NL); }
     render();
     return buildDay();
   }
@@ -147,7 +149,7 @@
     settings().staffTotal = staff ? String(staff.names.length) : m.total;
     const sd = core().withDoc("AR-F01", dt, (d) => {
       d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), w.status, w.follow]);
-      if (staff) { d.tables.t2 = [App.staffAtt.row(dt)]; d.staffAt = staff.stamp; } else d.tables.t2 = [dutyRow()];
+      if (staff) { d.tables.t2 = [App.staffAtt.row(dt)]; d.staffAt = App.staffAtt.keyOf(staff); } else d.tables.t2 = [dutyRow()];
       d.fields[F.block] = m.block; d.fields[F.ask] = m.ask; d.fields[F.next] = m.next;
     });
     const names = new Set((settings().supplies || []).map((s) => String(s.name || "").trim()));
@@ -209,6 +211,7 @@
     if (x.id === "ar-day-date") return;
     if (x.dataset.day) { m[x.dataset.day] = x.type === "checkbox" ? x.checked : x.value; if (x.dataset.day === "total") m.totalTyped = true; }
     else if (x.dataset.w) { const [i, k] = x.dataset.w.split("|"); m.works[+i][k] = x.value; }
+    else if (x.dataset.why) m.why[x.dataset.why] = x.value;
     else if (x.dataset.staff) { m.leave[x.dataset.staff] = x.value; m.absent = num(m.absent) ? m.absent : ""; }
     else if (x.dataset.sup) { const [i, k] = x.dataset.sup.split("|"); settings().supplies[+i][k] = k === "on" ? x.checked : x.value; save(); }
     else if (x.dataset.set) { settings()[x.dataset.set] = x.value; save(); }

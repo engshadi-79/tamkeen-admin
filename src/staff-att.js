@@ -32,20 +32,30 @@
   function remove(dt) { const list = recs(), i = list.findIndex((r) => r.id === dt); if (i >= 0) { list.splice(i, 1); App.store.save(); } }
   const reasons = (dt) => { const r = get(dt); return r ? uniq(r.names.map((n) => ((r.marks[n] || {}).r || "").trim()).concat(lines(r.note))) : []; };
   const count = (r, s) => r.names.filter((n) => (r.marks[n] || {}).s === s).length;
+  /* «الاسم (السبب)»: يُذكر نوع الحالة حين لا يكفي السبب وحده للتمييز (أنواع مختلفة في اليوم، أو تأخير) */
+  function who(name, s, reason, mixed) {
+    const r = String(reason || "").trim(), says = /غياب|غائب|إجاز|اجاز|تأخ|تاخ|متأخ|متاخ/.test(r);
+    const need = mixed || s === "تأخير";
+    const inside = r ? (need && !says ? s + ": " + r : r) : (need ? s : "");
+    return inside ? name + " (" + inside + ")" : name;
+  }
   /* صف «شؤون الموظفين والدوام»: [إجمالي العاملين، الحضور، الغياب، الإجازات، ملاحظات الدوام] */
   function row(dt) {
     const r = recOf(dt); if (!r || r.holiday || !r.names.length) return null;
-    const abs = count(r, "غياب"), off = count(r, "إجازة"), late = count(r, "تأخير"), marked = r.names.filter((n) => (r.marks[n] || {}).s);
-    const note = marked.map((n) => n + (r.marks[n].s === "تأخير" ? " (تأخير)" : r.marks[n].s === "غياب" && (off || late) ? " (غياب)" : "")).concat(reasons(dt)).join(NL);
+    const abs = count(r, "غياب"), off = count(r, "إجازة"), marked = r.names.filter((n) => (r.marks[n] || {}).s);
+    const mixed = uniq(marked.map((n) => r.marks[n].s)).length > 1;
+    const note = marked.map((n) => who(n, r.marks[n].s, r.marks[n].r, mixed)).concat(lines(r.note)).join(NL);
     return [String(r.names.length), String(r.names.length - abs - off), abs ? String(abs) : "", off ? String(off) : "", note];
   }
+  /* رقم صيغة الصف: يتغيّر مع تغيّر طريقة كتابته فتُحدَّث التقارير غير المعتمدة */
+  const keyOf = (r) => String(r.stamp) + "~2";
   /* يضع دوام اليوم في التقرير مرة لكل تعديل على السجل (فيبقى ما تعدّله بيدك بعدها).
      الحضور الافتراضي لا يكتب فوق دوام مكتوب في التقرير */
   function apply(doc, dt) {
     const r = recOf(dt), rw = row(dt);
-    if (!r || !rw || !doc || !doc.tables || doc.staffAt === r.stamp) return false;
+    if (!r || !rw || !doc || !doc.tables || doc.staffAt === keyOf(r)) return false;
     if (!get(dt) && !String(doc.staffAt || "").startsWith("auto-") && ((doc.tables.t2 || [])[0] || []).some((c) => String(c || "").trim())) return false;
-    doc.tables.t2 = [rw]; doc.staffAt = r.stamp;
+    doc.tables.t2 = [rw]; doc.staffAt = keyOf(r);
     return true;
   }
   const days = (from, to) => recs().filter((r) => r.id >= from && r.id <= to && !r.holiday && r.names.length).map((r) => r.id).sort();
@@ -143,5 +153,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  App.staffAtt = { render, get, put, remove, row, apply, days, autoDays, lateCount, holiday, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
+  App.staffAtt = { render, get, put, remove, row, apply, who, keyOf, days, autoDays, lateCount, holiday, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
 })();
