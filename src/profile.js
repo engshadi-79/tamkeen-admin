@@ -18,11 +18,12 @@
     if (view === "reportsguide") return true;   // دليل عمل للجميع
     if (u.admin) return true;
     const list = u.views || [];
+    if (view === "mycount") return !list.length || list.includes("mycount") || list.includes("inventory");
     // «أوامر نظام المركز» كانت تبويباً في صفحة التحويل؛ فصلاحيتها صلاحية صفحة التحويل نفسها (حسابات قائمة لا تفقدها)
     return !list.length || list.includes(view === "center" ? "converter" : view === "admreports" || view === "staffatt" ? "letters" : view);   // التقارير الإدارية بصلاحية المراسلات
   };
   const firstView = () => {
-    const order = ["dashboard", "registry", "roster", "letters", "report", "meetings", "tasks", "tracks", "rtl", "converter", "hospitality", "sheets", "screen", "history"];
+    const order = ["dashboard", "registry", "roster", "letters", "report", "meetings", "tasks", "tracks", "rtl", "converter", "hospitality", "sheets", "screen", "history", "inventory", "mycount"];
     return order.find(canView) || "dashboard";
   };
   const can = (perm) => {
