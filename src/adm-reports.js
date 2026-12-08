@@ -1460,12 +1460,14 @@ ${notes}`,
     if (+today.slice(8) >= 3 && prev + "-31" >= first) ["AR-F03", "PR-F03"].forEach((id) => need(id, prev + "-01", prev + "-31", "شهر " + +prev.slice(5)));
     return out;
   }
-  function lateCard() {
-    const view = $("view-dashboard"); if (!view) return;
-    let el = $("dash-late");
+  function lateCard(where) {
+    const view = $(where || "view-dashboard"); if (!view) return;
+    const elId = where ? "ar-late" : "dash-late";
+    let el = $(elId);
     if (!el) {
-      el = document.createElement("div"); el.id = "dash-late"; el.className = "card dash-late";
-      const head = view.querySelector(".page-header"); view.insertBefore(el, head ? head.nextSibling : view.firstChild);
+      el = document.createElement("div"); el.id = elId; el.className = "card dash-late";
+      const grid = where && view.querySelector(".letters-layout"), head = view.querySelector(".page-header");
+      view.insertBefore(el, grid || (head ? head.nextSibling : view.firstChild));   // في صفحة التقارير: تحت لوحة اليوم
       el.addEventListener("click", (e) => { const b = e.target.closest("[data-late]"); if (!b) return; const [id, dt] = b.dataset.late.split("|"); const nav = document.querySelector('.nav button[data-view="admreports"]'); if (nav) nav.click(); startAt(id, dt); });
     }
     const list = !App.profile || App.profile.canView("admreports") ? lateList() : [];
@@ -1549,7 +1551,20 @@ ${notes}`,
     curId = e.id; d = docOf(e, e.id + "|" + e.date);
     try { const name = fileName(), job = fillDocx(); return { name, blob: await job }; } finally { curId = prev.curId; d = prev.d; }
   }
-  const coreApi = { setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  /* معاينة تقرير من الأرشيف في أي حاوية دون تبديل المفتوح، واعتماد أكثر من تقرير معاً */
+  const previewInto = (key, host) => { const e = ARCH()[key]; if (e) borrow(e.id, docOf(e, key), () => paginateForm(host, formNodes())); };
+  function approveMany(keys) {
+    const es = keys.map((k) => ARCH()[k]).filter(Boolean);
+    const w = es.reduce((s, e) => s.concat(App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), []);
+    if (w.length && !window.confirm("في التقريرين ما يحتاج انتباهك:\n\n• " + w.slice(0, 8).join("\n• ") + "\n\nهل تعتمدهما كما هما؟")) return false;
+    const at = Date.now();
+    es.forEach((e) => { e.d.approved = true; e.d.applied = String(at); e.savedAt = at; });
+    if (store.save) store.save();
+    if (d && keys.includes(d._arch)) { d = docOf(ARCH()[d._arch], d._arch); try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (x) { /* */ } renderForm(); renderPreview(); }
+    renderArchive();
+    return true;
+  }
+  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 
@@ -1651,6 +1666,6 @@ ${notes}`,
       if (a === "ar-copy") return ui.copyText(blocks().map((x) => x.text || (x.headers ? [x.headers.join(" | ")].concat(x.rows.map((r) => r.join(" | "))).join("\n") : "")).filter(Boolean).join("\n\n")).then(() => ui.toast("نُسخ نص التقرير"));
     });
   }
-  function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); }
+  function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
   App.admReports = { lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});
