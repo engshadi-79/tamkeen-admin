@@ -299,7 +299,7 @@
       </div>`).join("")}</div>`;
     return `
       <div class="head"><div><h1>${esc(meta().center)}</h1><p class="lead">${esc(meta().course)}، ${dayName(t)} ${fmtD(t)}${isWork ? "" : " — ليس يوم عمل"}</p></div>
-        <div class="bar noprint"><button class="btn" data-go="count">جرد جديد</button><button class="btn secondary" data-go="moves">تسجيل حركة</button></div></div>
+        <div class="bar noprint"><button class="btn" data-go="count">جرد جديد</button><button class="btn secondary" data-go="moves">تسجيل حركة</button>${unsent(t).length ? `<button class="btn secondary" type="button" data-act="remind">📲 ذكّر المدرّبين (${unsent(t).length})</button>` : ""}</div></div>
       <div class="card"><div class="stats">
         <div><b>${items().filter((i) => i.active !== false).length}</b>صنف مسجّل</div>
         <div><b>${locs().length}</b>موقع</div>
@@ -1971,6 +1971,7 @@
       if (a === "reopen") return reopenSession();
       if (a === "close") return closeSessionDlg();
       if (a === "do-close") return closeSession();
+      if (a === "remind") { window.open("https://wa.me/?text=" + encodeURIComponent(reminderText(today())), "_blank", "noopener"); return; }
       if (a === "print") return window.print();
       if (a === "export-week") return exportWeek().catch((err) => toast(err.message));
       if (a === "export-items") return exportItems().catch((err) => toast(err.message));
@@ -2136,6 +2137,11 @@
     return { low, bad };
   }
 
+  /* المسارات التي لم ترسل جرد اليوم، ورسالة تذكير يرسلها المستخدم بنفسه من واتساب */
+  const unsent = (date) => allLocs().filter((l) => l.type === "track" && itemsOf(l.id).length).filter((l) => { const c = cnt(date, l.id); return !(c && c.done && (c.done.m || c.done.e)); }).map((l) => l.name);
+  function reminderText(date) {
+    return ["السلام عليكم،", "لم يصل بعد جرد " + dayName(date) + " " + fmtD(date) + " من:"].concat(unsent(date).map((n) => "• " + n), ["الرجاء تعبئته وإرساله من هنا:", location.origin + location.pathname + "#mycount", "شكراً لكم."]).join(String.fromCharCode(10));
+  }
   /* لتقرير اليوم: نقص الجرد لكل مسار، والمسارات التي لم ترسل. null إن لم يُستعمل الجرد في آخر أسبوعين */
   function daySummary(date) {
     const since = addDays(date, -14);
@@ -2149,5 +2155,5 @@
     });
     return { missing, short };
   }
-  App.inventory = { init, render, alerts, daySummary, renderMine: drawMine };
+  App.inventory = { init, render, alerts, daySummary, reminderText, renderMine: drawMine };
 })(window.App = window.App || {});
