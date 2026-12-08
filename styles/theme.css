@@ -1635,3 +1635,30 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .ar-both-cols .pages { max-width: 100%; }
 @media (max-width: 900px) { .ar-both-cols { grid-template-columns: minmax(0, 1fr); } }
 .ar-both-h { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 6px; color: #111; }
+/* مكتب المركز */
+#of-body { background: #0a1030; color: #e2e8f0; border-radius: 14px; padding: 12px; overflow: auto; }
+.of-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.of-top span, .of-btn { border: 1px solid #2c3a6b; border-radius: 999px; padding: 5px 14px; font-size: .88rem; background: #111a45; color: inherit; }
+.of-top b { color: #d9f99d; margin-inline-end: 4px; }
+.of-btn { margin-inline-start: auto; cursor: pointer; font-family: inherit; }
+.of-main { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; align-items: start; }
+.of-stage svg { display: block; width: 100%; height: auto; max-height: 78vh; }
+.of-desk, .of-label { cursor: pointer; }
+.of-desk .of-tile { stroke-width: 1.5; opacity: .55; }
+.of-desk:hover .of-tile, .of-desk:focus .of-tile { stroke-width: 4; opacity: 1; }
+.of-label text { text-anchor: middle; direction: rtl; font-family: inherit; }
+.of-t { fill: #fff; font-size: 19px; font-weight: 700; }
+.of-s { fill: #a5b4fc; font-size: 16px; }
+.of-st { font-size: 17px; font-weight: 700; }
+@media (min-width: 1301px) { .of-side { max-height: 78vh; overflow: auto; } }
+.of-side h3 { margin: 4px 0 8px; font-size: 1rem; color: #fff; }
+.of-side ul { list-style: none; margin: 0 0 16px; padding: 0; }
+.of-side li { border-inline-start: 3px solid #334155; background: #111a45; border-radius: 8px; margin-bottom: 6px; font-size: .85rem; }
+.of-side li button { all: unset; display: block; padding: 8px 10px; cursor: pointer; width: 100%; box-sizing: border-box; }
+.of-side li button:focus-visible { outline: 2px solid #d9f99d; }
+.of-log li { border: 0; padding: 6px 10px; }
+.of-log small { color: #a5b4fc; display: block; }
+.of-note { color: #a5b4fc; font-size: .85rem; }
+#of-body:fullscreen { border-radius: 0; }
+@media (max-width: 1300px) { .of-main { grid-template-columns: minmax(0, 1fr); } .of-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } }
+@media (max-width: 700px) { .of-stage { overflow: auto; } .of-stage svg { min-width: 640px; max-height: none; } }
