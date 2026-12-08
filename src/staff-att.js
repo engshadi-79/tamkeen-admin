@@ -132,11 +132,12 @@
       return { n, cells, p: c("✓") + c("ت"), a: c("غ"), o: c("إ"), l: c("ت") };
     }) };
   }
-  async function excel() {
+  async function excel(mo, asBlob) {
+    const mm = mo || month || iso(new Date()).slice(0, 7);
     if (!window.ExcelJS) return App.ui.toast("مكتبة Excel غير محمّلة");
-    const { dates, rows } = sheetRows(month), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("دوام " + month, { views: [{ rightToLeft: true, state: "frozen", xSplit: 2, ySplit: 3 }], pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    const { dates, rows } = sheetRows(mm), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("دوام " + mm, { views: [{ rightToLeft: true, state: "frozen", xSplit: 2, ySplit: 3 }], pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
     const head = ["#", "اسم الموظف"].concat(dates.map((d) => +d.slice(8)), ["الحضور", "الغياب", "الإجازات", "التأخير", "التوقيع"]);
-    ws.mergeCells(1, 1, 1, head.length); ws.getCell(1, 1).value = "كشف دوام الموظفين — " + MONTHS[+month.slice(5) - 1] + " " + month.slice(0, 4);
+    ws.mergeCells(1, 1, 1, head.length); ws.getCell(1, 1).value = "كشف دوام الموظفين — " + MONTHS[+mm.slice(5) - 1] + " " + mm.slice(0, 4);
     ws.mergeCells(2, 1, 2, head.length); ws.getCell(2, 1).value = "✓ حاضر · ت متأخر · غ غائب · إ إجازة · ج جمعة · ع عطلة";
     ws.addRow(head);
     rows.forEach((x, i) => ws.addRow([i + 1, x.n].concat(x.cells, [x.p, x.a, x.o, x.l, ""])));
@@ -147,7 +148,9 @@
     dates.forEach((d, i) => { ws.getColumn(3 + i).width = 3.6; });
     for (let i = 0; i < 4; i++) ws.getColumn(3 + dates.length + i).width = 8;
     ws.getColumn(head.length).width = 16;
-    App.ui.download("كشف دوام الموظفين " + month + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const name = "كشف دوام الموظفين " + mm + ".xlsx", blob = new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    if (asBlob) return { name, blob };
+    App.ui.download(name, blob);
   }
   function render() {
     const host = $("sa-body"); if (!host || !App.admReports) return;

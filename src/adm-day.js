@@ -138,7 +138,7 @@
       + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details></details>"
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button></div></details>'
       + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>الأسبوعي والشهري وحزمة التنزيل</summary><fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
-      + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
+      + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-close">📦 إقفال شهر ' + esc(closingMonth(m.date)) + '</button><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
   }
   const say = (t) => { const el = $("ar-day-status"); if (el) el.textContent = t; if (App.ui.toast) App.ui.toast(t); };
@@ -266,6 +266,30 @@
     } catch (e) { console.error(e); say("تعذّر تجهيز الحزمة: " + (e.message || e)); }
   }
 
+  /* إقفال الشهر: التقرير الإداري الشهري، وتقرير الإنجاز، وكشف الدوام. في أول عشرة أيام يُقصد الشهر السابق */
+  function closingMonth(dt) {
+    const x = new Date((dt || iso(new Date())) + "T12:00:00");
+    if (x.getDate() <= 10) x.setDate(0);
+    return iso(x).slice(0, 7);
+  }
+  async function zipClose() {
+    if (!window.JSZip) return say("مكتبة الضغط غير محمّلة");
+    const mo = closingMonth(m.date), list = ["AR-F03", "PR-F03"].map((id) => entry(id, mo + "-01")).filter(Boolean);
+    const miss = ["AR-F03", "PR-F03"].filter((id) => !entry(id, mo + "-01")).map((id) => (id === "AR-F03" ? "التقرير الإداري الشهري" : "تقرير الإنجاز الشهري"));
+    const draft = list.filter((e) => !core().isApproved(e.d)).length, warns = list.reduce((s, e) => s.concat(core().warnings(e)), []);
+    const notes = (miss.length ? ["ينقص: " + miss.join("، ")] : []).concat(draft ? [draft + " غير معتمد"] : [], warns.slice(0, 5));
+    if (notes.length && !window.confirm("ملف إقفال شهر " + mo + ":" + NL + NL + "• " + notes.join(NL + "• ") + NL + NL + "تنزيله كما هو؟")) return;
+    say("يجري تجهيز ملف إقفال شهر " + mo + "…");
+    try {
+      const z = new window.JSZip(); let n = 0;
+      for (const e of list) { const f = await core().fileOf(e); z.file(f.name + ".docx", await f.blob.arrayBuffer()); n++; }
+      if (App.staffAtt && App.staffAtt.roster().length && window.ExcelJS) { const x = await App.staffAtt.excel(mo, true); z.file(x.name, await x.blob.arrayBuffer()); n++; }
+      if (!n) return say("لا شيء يُحزم لشهر " + mo + " بعد");
+      App.ui.download("إقفال شهر " + mo + " - التمكين الاقتصادي.zip", await z.generateAsync({ type: "blob" }));
+      say("نُزّل ملف الإقفال: " + n + " ملفات" + (miss.length ? " (ينقص " + miss.join("، ") + ")" : ""));
+    } catch (e) { console.error(e); say("تعذّر تجهيز ملف الإقفال: " + (e.message || e)); }
+  }
+
   /* ===== الأحداث ===== */
   function onInput(e) {
     const x = e.target;
@@ -299,6 +323,7 @@
     else if (a === "build") return buildDay();
     else if (a === "split") return splitDay();
     else if (a === "week" || a === "month") return buildPeriod(a);
+    else if (a === "zip-close") return zipClose();
     else if (a.indexOf("zip-") === 0) return zip(a.slice(4));
     render();
   }
@@ -315,5 +340,5 @@
   }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#ar-day-open")) toggle(); });
 
-  App.admDay = { toggle, ready, pending, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
+  App.admDay = { toggle, ready, pending, closingMonth, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
 })();

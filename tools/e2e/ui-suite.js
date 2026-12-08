@@ -2236,6 +2236,26 @@ async function suite() {
               ok("بطاقة «تقارير متأخرة» في اللوحة، و«افتح» ينقل إلى التقرير نفسه", !!b && document.getElementById("view-admreports").classList.contains("active") && AR._state().head.day === yd, yd + " " + !!b); }
             const [a0, l, i, cc] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0);
             document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
+          { const A = AR._archive(), st = App.store.get(), keep = JSON.stringify([A, st.invLocs || [], st.invItems || [], st.invCounts || []]), oh = App.cloud.history, oc = window.confirm, od = App.ui.download; window.confirm = () => true;
+            const rep = (txt, at) => ({ id: "AR-F01", date: "2031-05-04", savedAt: at, d: { head: { day: "2031-05-04" }, fields: { "2:المعيقات / المستجدات": txt }, tables: { t1: [["", txt, "", "منجز", ""]] } } });
+            Object.keys(A).forEach((k) => delete A[k]); A["AR-F01|2031-05-04"] = rep("النص الخاطئ", Date.now());
+            const gone = { id: "PR-F01", date: "2031-05-03", savedAt: 5, d: { head: { day: "2031-05-03" }, fields: {}, tables: {} } };
+            App.cloud.history = async () => [{ id: 9, col: "settings", rec_id: "admArchive", who: "أنا", before: { value: { "AR-F01|2031-05-04": rep("النص الصحيح", 1000), "PR-F01|2031-05-03": gone } } }];
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(300);
+            document.querySelector('#ar-arc-list [data-ar-hist="AR-F01|2031-05-04"]').click(); await wait(150);
+            const shown = (document.getElementById("ar-hist") || {}).textContent || ""; document.querySelector('#ar-hist [data-h="restore"]').click(); await wait(200);
+            ok("استرجاع نسخة سابقة: تظهر من سجل التعديلات وتعود إلى الأرشيف", /النص الصحيح/.test(shown) && A["AR-F01|2031-05-04"].d.fields["2:المعيقات / المستجدات"] === "النص الصحيح", shown.slice(0, 80));
+            await App.admHistory.open(""); await wait(100); const del = document.getElementById("ar-hist").textContent; document.querySelector('#ar-hist [data-h="restore"]').click(); await wait(200);
+            ok("استرجاع تقرير محذوف", /2031-05-03/.test(del) && !!A["PR-F01|2031-05-03"], del.slice(0, 80));
+            st.invLocs = [{ id: "a", name: "الخياطة", type: "track" }]; st.invItems = [{ id: "x", loc: "a", name: "مقص", cat: "tool", qty: 1, active: true }]; st.invCounts = [];
+            const msg = App.inventory.reminderText("2031-05-04");
+            ok("تذكير المدرّبين: الرسالة تسمّي المسار الذي لم يرسل ومعها رابط «جردي اليوم»", msg.includes("• الخياطة") && msg.includes("#mycount"), msg);
+            A["AR-F03|2031-04-01"] = { id: "AR-F03", date: "2031-04-01", savedAt: 1, d: { approved: true, head: { month: "4 / 2031" }, fields: {}, tables: {} } };
+            let got = null; App.ui.download = (n, b) => { got = { n, size: b.size }; }; App.admDay.toggle(); App.admDay._load("2031-05-04"); await wait(100);
+            document.querySelector('#ar-day [data-day-act="zip-close"]').click(); for (let i = 0; i < 60 && !got; i++) await wait(200);
+            ok("إقفال الشهر: أول الشهر يقصد السابق، والحزمة تُنزَّل", App.admDay.closingMonth("2031-05-04") === "2031-04" && App.admDay.closingMonth("2031-05-28") === "2031-05" && got && /2031-04/.test(got.n) && got.size > 1000, JSON.stringify(got));
+            App.admDay.toggle(); App.cloud.history = oh; window.confirm = oc; App.ui.download = od;
+            const [a0, l, i, cc] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0); document.getElementById("ar-hist").hidden = true; }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
             ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));
