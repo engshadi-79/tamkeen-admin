@@ -22,7 +22,7 @@
   /* ===== تعبئة الشاشة من المحفوظ، أو من بنود آخر يوم المفتوحة ===== */
   function loadDay(dt) {
     const e = entry("AR-F01", dt), H = settings();
-    m = { date: dt, works: [], leave: {}, why: {}, total: String(H.staffTotal || ""), absent: "", off: "", reason: "", block: "", ask: "", next: "", carried: "" };
+    m = { date: dt, works: [], leave: {}, why: {}, total: String(H.staffTotal || ""), absent: "", off: "", reason: "", block: "", ask: "", next: "", carried: "", excused: String(((entry("PR-F01", dt) || {}).d || {}).excused || "") };
     if (e) {
       const d = e.d, t2 = (d.tables.t2 || [])[0] || [];
       m.works = (d.tables.t1 || []).filter((r) => String(r[1] || "").trim()).map((r) => ({ work: r[1], action: r[2] || "", status: r[3] || "", follow: r[4] || "" }));
@@ -90,7 +90,18 @@
     const warns = [a, p].filter(Boolean).reduce((s, e) => s.concat(core().warnings(e)), []);
     add((a || p) && !warns.length, "تطابق الأرقام", warns.length ? warns[0] + (warns.length > 1 ? " (و" + (warns.length - 1) + " غيرها)" : "") : "لا تقرير لفحصه");
     add(a && String((a.d.fields || {})[F.ask] || "").trim(), "طلبات الدعم والقرارات", "الحقل فارغ");
+    const inv = App.inventory && App.inventory.daySummary && App.inventory.daySummary(dt);
+    if (inv) add(!inv.missing.length, "جرد المسارات", "لم يُرسل: " + inv.missing.join("، "));
     return out;
+  }
+  /* نقص الجرد يدخل في المعيقات وطلبات الدعم دون تكرار */
+  function addInventory(dt) {
+    const inv = App.inventory && App.inventory.daySummary && App.inventory.daySummary(dt); if (!inv) return;
+    inv.short.forEach((s) => {
+      if (!String(m.block || "").includes("نقص في جرد " + s.loc)) m.block = lines(m.block).concat("نقص في جرد " + s.loc + ": " + s.items.join("، ") + ".").join(NL);
+      const ask = "تعويض النقص في جرد " + s.loc + ".";
+      if (!String(m.ask || "").includes(ask)) m.ask = lines(m.ask).concat(ask).join(NL);
+    });
   }
   const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + "</li>").join("") + "</ul></div>"; };
   function pendingHtml(dt) {
@@ -106,6 +117,7 @@
     const cell = (i, k, v, ph) => '<input data-w="' + i + "|" + k + '" value="' + esc(v) + '" placeholder="' + (ph || "") + '">';
     host.innerHTML = '<div class="ar-arc-head"><h3>📝 إدخال واحد للتقارير</h3><label class="field"><span>التاريخ</span><input type="date" id="ar-day-date" value="' + esc(m.date) + '"></label></div>'
       + readyHtml(m.date) + pendingHtml(m.date)
+      + '<label class="field ar-excused"><span>غياب المتدربين بعذر (عدد) — يظهر «(غياب …، بعذر …)»</span><input type="number" min="0" data-day="excused" value="' + esc(m.excused) + '"></label>'
       + '<fieldset class="ar-sec"><legend>✍️ اكتب يومك مرة واحدة</legend><textarea rows="9" data-day="free" placeholder="اكتب كل ما حدث اليوم بلا ترتيب: الأعمال والمعاملات، من غاب أو أجاز وسببه، المعيقات والطقس، وما تنوي فعله غداً…">' + esc(m.free || "") + '</textarea>'
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="split">✨ وزّع الكلام وأنشئ التقريرين</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div></fieldset>'
       + '<details class="ar-fixedbox" data-more="z"' + (m.moreZ ? " open" : "") + '><summary>مراجعة التوزيع أو الإدخال اليدوي (أعمال اليوم والدوام والمعيقات)</summary>'
@@ -145,6 +157,11 @@
     return ["", s.name.trim(), "عدد", String(s.need || ""), String(s.done), gap > 0 ? "نقص " + gap + (s.why ? " " + s.why : "") : "0"];
   });
   /* بعد الإنشاء: يجلب الحضور والاستبيانات من نظام المركز (بضغطتك هذه) ثم ينزّل الملفين */
+  function applyExcused(dt) {
+    if (String(m.excused) === "" || !entry("PR-F01", dt)) return;
+    core().withDoc("PR-F01", dt, (d) => core().setExcused(d, m.excused));
+    save(); core().open("PR-F01|" + dt);
+  }
   async function finish(dt) {
     let msg = "أُنشئ التقريران بتاريخ " + dt + ".";
     if (m.gather !== false) {
@@ -153,6 +170,7 @@
       core().flush();   // الحفظ في الأرشيف مؤجَّل ثانية؛ نُتمّه قبل التنزيل وإلا خرج الملف بلا ما جُلب
       core().save();
     } else msg += " للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.";
+    applyExcused(dt);
     const miss = ready(dt).filter((x) => !x.ok).map((x) => x.label);
     if (miss.length) msg += " ⚠️ ينقصه: " + miss.join("، ") + ".";
     render(); say(msg);
@@ -185,6 +203,7 @@
     const works = m.works.filter((w) => String(w.work).trim());
     if (!works.length) return say("اكتب عملاً واحداً على الأقل");
     if (!String(m.ask || "").trim()) m.ask = asksFrom(dt).join(NL);
+    addInventory(dt);
     const olds = ["AR-F01", "PR-F01"].map((id) => entry(id, dt)).filter(Boolean);
     if (olds.some((e) => core().isApproved(e.d)) && !window.confirm("تقرير " + dt + " معتمد. إعادة إنشائه تُحدّثه بما في هذه الشاشة وتلغي اعتماده. متابعة؟")) return;
     const staff = toStaff(dt);
@@ -262,6 +281,7 @@
     const x = e.target;
     if (x.id === "ar-day-date") { loadDay(x.value); return render(); }
     onInput(e);
+    if (x.dataset.day === "excused") { const p = entry("PR-F01", m.date); if (p && !core().isApproved(p.d)) { applyExcused(m.date); render(); } else if (p) say("تقرير الإنجاز معتمد: يُطبَّق العدد عند إعادة إنشائه."); return; }
     if (x.dataset.set || x.dataset.staff) {
       if (x.dataset.staff) { const names = lines(settings().staff); if (names.some((n) => m.leave[n])) { m.absent = ""; m.off = ""; } }
       const open = !!x.dataset.set; if (open) m.moreX = true; render();

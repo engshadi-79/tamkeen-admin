@@ -2136,5 +2136,18 @@
     return { low, bad };
   }
 
-  App.inventory = { init, render, alerts, renderMine: drawMine };
+  /* لتقرير اليوم: نقص الجرد لكل مسار، والمسارات التي لم ترسل. null إن لم يُستعمل الجرد في آخر أسبوعين */
+  function daySummary(date) {
+    const since = addDays(date, -14);
+    if (!counts().some((c) => c.date >= since && c.date <= date && Object.values(c.done || {}).some(Boolean))) return null;
+    const missing = allLocs().filter((l) => l.type === "track" && itemsOf(l.id).length).filter((l) => { const c = cnt(date, l.id); return !(c && c.done && (c.done.m || c.done.e)); }).map((l) => l.name);
+    const short = [];
+    allLocs().forEach((l) => {
+      const list = [];
+      itemsOf(l.id).forEach((i) => { if (isUse(i)) return; const a = actualInfo(date, l.id, i); if (a && a.s === "short") list.push(i.name + " (" + fmtN(r3(a.x - a.v)) + ")"); });
+      if (list.length) short.push({ loc: l.name, items: list });
+    });
+    return { missing, short };
+  }
+  App.inventory = { init, render, alerts, daySummary, renderMine: drawMine };
 })(window.App = window.App || {});

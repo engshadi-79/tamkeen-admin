@@ -2208,6 +2208,34 @@ async function suite() {
           ok("جردي اليوم: المدرّب يعلّم «كامل» ويكتب الناقص والاستهلاك ثم يرسل، والنقص يبقى للمشرف", cards === 3 && ses && c[ses].i1 === 10 && c[ses].i2 === 3 && c.use.i3 === 2 && st.invItems[1].qty === 4 && st.invItems[2].inUse === 3 && /ناقص 1/.test(bad) && !!q(".mc-sent") && !q('[data-mc="send"]'), JSON.stringify([cards, c, bad]));
           const [l, i, cc, m] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; st.invMoves = m;
           document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
+          { const SA = App.staffAtt, st = App.store.get(), A = AR._archive(), H = AR._core.HDR(), keep = JSON.stringify([A, st.invLocs || [], st.invItems || [], st.invCounts || []]);
+            const tp = (id) => AR.TPLS.find((x) => x.id === id), per = (d) => App.admCheck.check(tp("AR-F03"), d).filter((x) => /^الفترة/.test(x));
+            const bad = per({ head: { month: "12 / 2026", prep: "2026-12-02" }, tables: {}, fields: {} }), st2 = per({ head: { month: "11 / 2026", prep: "2026-12-02" }, tables: {}, fields: {}, stat: { from: "2026-12-01", to: "2026-12-31", txt: { intro1: "من 01-12-2026" }, tr: [], health: [], marital: [], income: [], region: [] } }), good = per({ head: { month: "11 / 2026", prep: "2026-12-02" }, tables: {}, fields: {} });
+            ok("فحص الفترة: شهر لم ينتهِ، وتحليل إحصائي من شهر آخر، يُنبَّه عليهما", bad.length === 1 && st2.length === 2 && !good.length, JSON.stringify([bad, st2, good]));
+            const low = (n) => App.admCheck.check(tp("PR-F01"), { tables: { t1: [], t2: [["أفراد", "125", n, ""]] }, fields: {} }).filter((x) => /أقل من 70%/.test(x)).length;
+            ok("تنبيه الحضور المنخفض (30 من 125) ولا تنبيه لـ115", low("30") === 1 && low("115") === 0, "");
+            const doc = { fields: { a: "- حضور المتدربين في المسارات: 116 من 125 (غياب 9).\nسطر" } }; AR._core.setExcused(doc, "3"); const e1 = doc.fields.a; AR._core.setExcused(doc, "0");
+            ok("الغياب بعذر: «(غياب 6، بعذر 3)» ويعود «(غياب 9)» عند تصفيره", e1.includes("(غياب 6، بعذر 3)") && doc.fields.a.includes("(غياب 9)"), e1);
+            st.invLocs = [{ id: "a", name: "الخياطة", type: "track" }, { id: "b", name: "الحلاقة", type: "track" }];
+            st.invItems = [{ id: "x", loc: "a", name: "مقص", cat: "tool", qty: 10, active: true }, { id: "y", loc: "b", name: "ماكينة", cat: "machine", qty: 2, active: true }];
+            st.invCounts = [{ id: "2031-04-02|a", date: "2031-04-02", loc: "a", m: { x: 8 }, e: {}, x: { m: { x: 10 }, e: {} }, n: {}, done: { m: 1 }, use: {} }];
+            const sm = App.inventory.daySummary("2031-04-02"), rd = App.admDay.ready("2031-04-02").find((x) => x.label === "جرد المسارات");
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); App.admDay.toggle(); App.admDay._load("2031-04-02"); const mm = App.admDay._model(); mm.works = [{ work: "متابعة التدريب", action: "", status: "منجز", follow: "" }]; mm.gather = false; mm.dl = false; mm.excused = "";
+            document.querySelector('#ar-day [data-day-act="build"]').click(); await wait(500);
+            const rep = A["AR-F01|2031-04-02"], bl = rep ? JSON.stringify(rep.d.fields) : "";
+            ok("الجرد في تقرير اليوم: النقص في المعيقات والطلبات، والمسار الذي لم يرسل يظهر في الجاهزية", sm.missing.join() === "الحلاقة" && rd && !rd.ok && /نقص في جرد الخياطة: مقص \(2\)/.test(bl) && /تعويض النقص في جرد الخياطة/.test(bl), JSON.stringify([sm, bl.slice(0, 200)]));
+            App.admDay.toggle();
+            Object.keys(A).forEach((k) => delete A[k]);
+            A["AR-F01|2031-04-01"] = { id: "AR-F01", date: "2031-04-01", savedAt: 1, d: { approved: true, head: {}, fields: {}, tables: {} } };
+            const lt = AR._core.lateList("2031-04-03"), has = (id, dt) => lt.some((x) => x.id === id && x.date === dt);
+            ok("التقارير المتأخرة: يوم بلا تقرير يظهر، والمعتمد لا يظهر", has("PR-F01", "2031-04-01") && !has("AR-F01", "2031-04-01") && has("AR-F01", "2031-04-02") && !has("AR-F01", "2031-04-03"), JSON.stringify(lt.slice(0, 6)));
+            document.querySelector('.nav button[data-view="dashboard"]').click(); await wait(250);
+            { const y = new Date(); y.setDate(y.getDate() - (y.getDay() === 6 ? 2 : 1)); const yd = y.getFullYear() + "-" + String(y.getMonth() + 1).padStart(2, "0") + "-" + String(y.getDate()).padStart(2, "0");
+              Object.keys(A).forEach((k) => delete A[k]); A["AR-F01|" + yd] = { id: "AR-F01", date: yd, savedAt: 1, d: { approved: false, head: { day: yd }, fields: {}, tables: {} } };
+              App.admReports.lateCard(); const b = document.querySelector('#dash-late [data-late="AR-F01|' + yd + '"]'); if (b) b.click(); await wait(400);
+              ok("بطاقة «تقارير متأخرة» في اللوحة، و«افتح» ينقل إلى التقرير نفسه", !!b && document.getElementById("view-admreports").classList.contains("active") && AR._state().head.day === yd, yd + " " + !!b); }
+            const [a0, l, i, cc] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0);
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
             ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));
