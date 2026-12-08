@@ -14,7 +14,7 @@
   const canView = (view) => {
     const u = user();
     if (!u) return true;
-    if (view === "admin") return !!u.admin;
+    if (view === "admin" || view === "office") return !!u.admin;
     if (view === "reportsguide") return true;   // دليل عمل للجميع
     if (u.admin) return true;
     const list = u.views || [];

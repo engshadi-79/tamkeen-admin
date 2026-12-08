@@ -504,7 +504,7 @@ ${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + l
       Object.keys(base.out.fields).forEach((k) => { if (base.out.fields[k]) d.fields[k] = base.out.fields[k]; });
     }
       Object.keys(j.fields || {}).forEach((k) => { if (t.sec.some((s, si) => s.f && s.f.some((lb) => fkey(si, lb) === k))) { const v = String(j.fields[k] || "").trim(); if (v || !base) d.fields[k] = v; if (v) nf++; } });
-      if (t.id === "AR-F01") d.fields[BLOCK_KEY] = withFixedLine(d.fields[BLOCK_KEY]);
+      if (t.id === "AR-F01") d.fields[BLOCK_KEY] = withFixedLine(dropEcho(d.fields[BLOCK_KEY]));
       if (LINE_KEYS[t.id]) LINE_KEYS[t.id].forEach((k) => { if (d.fields[k]) d.fields[k] = fmtLines(d.fields[k]); });   // شرطة أول كل سطر ونقطة آخره وبلا تكرار
       t.sec.forEach((s) => {
         if (!s.tbl) return;
@@ -639,7 +639,9 @@ ${carried}${waiting}
 ${text}`;
     let out = "";
     await App.ai.generate({ request, systemPrompt: SYS, onText: (c) => { out += c; } });
-    return jsonOf(out);
+    const j = jsonOf(out);
+    if (j && j.block) j.block = dropEcho(Array.isArray(j.block) ? j.block.join("\n") : j.block);
+    return j;
   }
   async function aiAll() {
     const notes = ($("ar-notes") || {}).value.trim(); d.notes = notes;
@@ -852,6 +854,12 @@ ${notes}`,
     return [fx].concat(rest).join("\n");
   }
   function stripFixedLine(v) { const fx = String(HDR().blockerFixed || "").trim(); return String(v == null ? "" : v).split(/\n+/).map((x) => x.trim()).filter((l) => l && bulletless(l) !== bulletless(fx) && !isDup(l, fx, 0.8)).join("\n"); }
+  /* ما يولّده الذكاء قد يعيد الجملة الثابتة بصياغة أخرى: يُسقَط من النص المولَّد وحده، ولا يُمسّ ما تكتبه بيدك */
+  function dropEcho(v) {
+    const fx = String(HDR().blockerFixed || "").trim(); if (!fx) return String(v == null ? "" : v);
+    return String(v == null ? "" : v).split(/\n+/).map((x) => x.trim()).filter((l) => l && (bulletless(l) === bulletless(fx) || !isDup(l, fx, 0.4))).join("\n");
+  }
+  const hasFixed = (v) => { const fx = bulletless(HDR().blockerFixed); return !!fx && String(v || "").split(fx).length > 1; };
   const anyField = (f) => Object.entries(f || {}).some(([k, v]) => String(tpl().id === "AR-F01" && k === BLOCK_KEY ? stripFixedLine(v) : v || "").trim());
   const fieldOut = (t, k, v) => (t.id === "AR-F01" && k === BLOCK_KEY ? withFixedLine(v) : LINE_KEYS[t.id] && LINE_KEYS[t.id].includes(k) ? fmtLines(v) : String(v == null ? "" : v));
   const trackNames = () => String(HDR().trackOrder || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
@@ -941,7 +949,7 @@ ${notes}`,
         const t1 = trackRows.concat([row6, row7, row8], extraTracks, varRows);
         const doneLines = adm.filter(done).filter((r) => !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6))).map((r) => workLine(r[1], r[2]));
         const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + (att.fromRoster ? Math.max(0, num0(tp) - totalPresent) : att.absent) + ")" : "";
-        const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
+        const bl = g("2:المعيقات / المستجدات"), block = [hasFixed(bl) ? dropEcho(bl) : bl, g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || adm.map((r) => String(r[4] || "").trim()).filter(Boolean).join("\n");
         return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
           fields: { "2:أبرز الإنجازات": fmtLines([attTxt].concat(doneLines).filter(Boolean).join("\n")), "2:المعيقات والإجراء المتخذ": fmtLines(block), "2:مستهدفات اليوم التالي": fmtLines(next) },

@@ -2155,5 +2155,5 @@
     });
     return { missing, short };
   }
-  App.inventory = { init, render, alerts, daySummary, reminderText, renderMine: drawMine };
+  App.inventory = { init, render, alerts, daySummary, reminderText, renderMine: drawMine, openCount: (loc) => go("count", { loc, date: today() }) };
 })(window.App = window.App || {});

@@ -2273,6 +2273,26 @@ async function suite() {
             const both = document.querySelectorAll("#ar-both [data-pv] .lh-page").length; document.querySelector('#ar-both [data-both="approve"]').click(); await wait(200);
             ok("معاينة التقريرين معاً واعتمادهما بضغطة", both >= 2 && A["AR-F01|2031-06-02"].d.approved && A["PR-F01|2031-06-02"].d.approved && document.getElementById("ar-both").hidden, String(both));
             window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); App.admTabs.go("edit"); await wait(200); }
+          { const A = AR._archive(), H = AR._core.HDR(), st = App.store.get(), keep = JSON.stringify([A, st.invLocs || [], st.invItems || [], st.invCounts || [], st.staffDays || []]), ks = H.staff, kt = H.trackOrder, today = App.ui.todayISO();
+            H.staff = "أحمد علي\nسعاد حسن"; H.trackOrder = "مسار الخياطة\nمسار الحلاقة"; st.invLocs = [{ id: "a", name: "الخياطة", type: "track" }]; st.invItems = [{ id: "x", loc: "a", name: "مقص", cat: "tool", qty: 1, active: true }]; st.invCounts = []; st.staffDays = [];
+            const friday = new Date(today + "T12:00:00").getDay() === 5; App.staffAtt.put(today, { "سعاد حسن": { s: "غياب", r: "مرض" } }, "");
+            A["PR-F01|2026-12-01"] = { id: "PR-F01", date: "2026-12-01", savedAt: Date.now(), d: { head: {}, fields: {}, tables: { t1: [["", "تدريب مسار الخياطة", "متدرب/ة", "26", "10", ""]] } } };
+            document.querySelector('.nav button[data-view="office"]').click(); await wait(250);
+            const its = App.office._items(), svg = document.querySelector("#of-body svg"), tx = svg.textContent;
+            ok("مكتب المركز: مكتب لكل مسار وعامل ولك، بحالتهم من البيانات", its.length === 5 && its[0].status === "لم يرسل الجرد" && its[0].low && /حضور 10\/26/.test(its[0].sub) && its[1].status === "بلا أصناف جرد" && (friday || its[3].status === "غائب") && its[4].kind === "boss" && svg.querySelectorAll(".of-desk").length === 5 && /مكتبك/.test(tx), JSON.stringify(its.map((x) => [x.title, x.status, x.sub])));
+            svg.querySelector('.of-desk[data-of="2"]').dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(250);
+            const toStaff = document.getElementById("view-staffatt").classList.contains("active");
+            document.querySelector('.nav button[data-view="office"]').click(); await wait(200); document.querySelector('#of-body .of-desk[data-of="4"]').dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(300);
+            ok("مكتب المركز: الضغط على عامل يفتح الدوام، وعلى مكتبك يفتح «اليوم»", toStaff && document.getElementById("view-admreports").classList.contains("active") && App.admTabs.current() === "today", String(toStaff));
+            const ou = App.cloud.user, or = App.cloud.ready; App.cloud.ready = () => true; App.cloud.user = () => ({ name: "مدرّب", admin: false, views: [] }); const no = App.profile.canView("office"); App.cloud.user = ou; App.cloud.ready = or;
+            ok("مكتب المركز للمدير وحده", no === false, String(no));
+            H.staff = ks; H.trackOrder = kt; const [a0, l, i, cc, sd] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; st.staffDays = sd; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0); App.admTabs.go("edit"); await wait(150); }
+          { const H = AR._core.HDR(), kf = H.blockerFixed, og = App.ai.generate, oh = App.ai.hasKey; App.ai.hasKey = () => true;
+            H.blockerFixed = "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.";
+            App.ai.generate = async (o) => { o.onText(JSON.stringify({ works: [], block: ["تأثر انتظام العملية التدريبية نتيجة منخفض جوي عميق، مما أدى إلى تغيب عدد من المتدربين.", "عدم توفر بدل مواصلات للمتدربين والمتدربات أسهم في تراجع مستوى الالتزام والانتظام لدى بعضهم وتحدّ من قدرتهم على الحضور بانتظام."] })); };
+            let j = null, err = ""; try { j = await AR._core.splitNotes("مطر ولا مواصلات", { names: [], carried: [], date: "2031-07-01" }); } catch (e) { err = e.message; }
+            ok("لا تتكرر الجملة الثابتة بصياغة أخرى مما يولّده الذكاء، ويبقى غيرها", !!j && /منخفض جوي/.test(j.block) && !/عدم توفر بدل مواصلات/.test(j.block), err || (j && j.block));
+            H.blockerFixed = kf; App.ai.generate = og; App.ai.hasKey = oh; }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
             ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));
