@@ -2113,6 +2113,11 @@ async function suite() {
           const only = [...document.querySelectorAll('#ar-arc-list [data-ar-act="arc-open"]')].map((x) => x.dataset.k), sel = tabs().find((x) => x.getAttribute("aria-selected") === "true").dataset.id;
           tabs()[0].click();
           ok("أرشيف التقارير: تبويب لكل نوع بعدده، والضغط يعرض نوعه وحده، و«الكل» يعيد الجميع", tabs().length === AR.TPLS.length + 1 && sel === id && only.length === n && only.every((k) => k.startsWith(id + "|")) && document.querySelectorAll('#ar-arc-list [data-ar-act="arc-open"]').length === total, JSON.stringify([id, n, only.length, total])); }
+        { const A = AR._archive(), k = "AR-F03|2030-11-01"; A[k] = { id: "AR-F03", date: "2030-11-01", savedAt: Date.now(), d: { head: { prep: "2030-12-02", month: "11 / 2030" }, fields: {}, tables: {} } };
+          document.querySelector('#ar-arc-tabs [data-id="AR-F03"]').click();
+          const tr = document.querySelector('#ar-arc-list [data-ar-act="arc-open"][data-k="' + k + '"]').closest("tr"), cells = [...tr.cells].map((x) => x.textContent);
+          delete A[k]; document.querySelector('#ar-arc-tabs [data-id=""]').click();
+          ok("أرشيف التقارير: الشهري يظهر بتاريخ إعداده ويومه مع ذكر شهره", cells[0] === "الاثنين" && cells[1] === "2030-12-02شهر 11/2030", cells.slice(0, 2).join("|")); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
