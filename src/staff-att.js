@@ -115,8 +115,39 @@
       const on = md.map(recOf).filter((x) => x.names.includes(n)), a = on.filter((x) => (x.marks[n] || {}).s === "غياب"), o = on.filter((x) => (x.marks[n] || {}).s === "إجازة"), l = on.filter((x) => (x.marks[n] || {}).s === "تأخير");
       return { n, p: on.length - a.length - o.length, a: a.length, o: o.length, l: l.length, when: a.concat(o, l).sort((x, y) => x.id.localeCompare(y.id)).map((x) => "يوم " + +x.id.slice(8) + "/" + +x.id.slice(5, 7) + ": " + what(x.marks[n])).join("، ") };
     });
-    return '<div class="card"><h3>ملخص الشهر</h3><p class="cc-note">أيام العمل المحتسبة: ' + md.length + "</p>"
-      + (md.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sa-sum"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>الغياب</th><th>الإجازات</th><th>التأخير</th><th>التاريخ والسبب</th></tr></thead><tbody>' + per.map((x) => "<tr><td>" + esc(x.n) + "</td><td>" + x.p + "</td><td>" + x.a + "</td><td>" + x.o + "</td><td>" + x.l + "</td><td>" + esc(x.when) + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</div>";
+    const H = core().HDR(), la = +H.absLimit || 3, ll = +H.lateLimit || 3;
+    const alerts = per.filter((x) => x.a >= la || x.l >= ll).map((x) => x.n + ": " + [x.a >= la ? x.a + " غياب" : "", x.l >= ll ? x.l + " تأخير" : ""].filter(Boolean).join(" و"));
+    return '<div class="card"><div class="ar-arc-head"><h3>ملخص الشهر</h3><button type="button" class="btn secondary small" data-sa-act="xlsx">⬇️ كشف الشهر (Excel)</button></div><p class="cc-note">أيام العمل المحتسبة: ' + md.length + "</p>"
+      + (alerts.length ? '<div class="sa-state no" id="sa-alerts">⚠️ تكرّر هذا الشهر: ' + esc(alerts.join("، ")) + "</div>" : "")
+      + '<div class="sa-limits"><label>نبّهني عند <input type="number" min="1" id="sa-abs-limit" value="' + la + '"> غياب</label><label>أو <input type="number" min="1" id="sa-late-limit" value="' + ll + '"> تأخير</label></div>'
+      + (md.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sa-sum"><thead><tr><th>الموظف</th><th>أيام الحضور</th><th>الغياب</th><th>الإجازات</th><th>التأخير</th><th>التاريخ والسبب</th></tr></thead><tbody>' + per.map((x) => "<tr" + (x.a >= la || x.l >= ll ? ' class="sa-warn"' : "") + "><td>" + esc(x.n) + "</td><td>" + x.p + "</td><td>" + x.a + "</td><td>" + x.o + "</td><td>" + x.l + "</td><td>" + esc(x.when) + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</div>";
+  }
+  /* كشف دوام الشهر للطباعة: الموظفون × الأيام، ثم المجاميع وخانة التوقيع */
+  const SYM = { "": "✓", "غياب": "غ", "إجازة": "إ", "تأخير": "ت" };
+  function sheetRows(mo) {
+    const all = allDates(mo + "-01", monthEnd(mo)), names = uniq(roster().concat(...all.map((d) => (get(d) || {}).names || [])));
+    return { dates: all, rows: names.map((n) => {
+      const cells = all.map((dt) => { const r = recOf(dt); if (r && r.holiday) return "ع"; if (isFriday(dt)) return "ج"; return r && r.names.includes(n) ? SYM[(r.marks[n] || {}).s || ""] : ""; });
+      const c = (s) => cells.filter((x) => x === s).length;
+      return { n, cells, p: c("✓") + c("ت"), a: c("غ"), o: c("إ"), l: c("ت") };
+    }) };
+  }
+  async function excel() {
+    if (!window.ExcelJS) return App.ui.toast("مكتبة Excel غير محمّلة");
+    const { dates, rows } = sheetRows(month), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("دوام " + month, { views: [{ rightToLeft: true, state: "frozen", xSplit: 2, ySplit: 3 }], pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    const head = ["#", "اسم الموظف"].concat(dates.map((d) => +d.slice(8)), ["الحضور", "الغياب", "الإجازات", "التأخير", "التوقيع"]);
+    ws.mergeCells(1, 1, 1, head.length); ws.getCell(1, 1).value = "كشف دوام الموظفين — " + MONTHS[+month.slice(5) - 1] + " " + month.slice(0, 4);
+    ws.mergeCells(2, 1, 2, head.length); ws.getCell(2, 1).value = "✓ حاضر · ت متأخر · غ غائب · إ إجازة · ج جمعة · ع عطلة";
+    ws.addRow(head);
+    rows.forEach((x, i) => ws.addRow([i + 1, x.n].concat(x.cells, [x.p, x.a, x.o, x.l, ""])));
+    const thin = { style: "thin" };
+    ws.eachRow((r, i) => r.eachCell({ includeEmpty: true }, (c) => { c.alignment = { horizontal: "center", vertical: "middle", readingOrder: "rtl" }; if (i >= 3) c.border = { top: thin, left: thin, bottom: thin, right: thin }; }));
+    ws.getCell(1, 1).font = { bold: true, size: 14 }; ws.getRow(3).font = { bold: true };
+    ws.getColumn(1).width = 4; ws.getColumn(2).width = 30; ws.getColumn(2).alignment = { horizontal: "right" };
+    dates.forEach((d, i) => { ws.getColumn(3 + i).width = 3.6; });
+    for (let i = 0; i < 4; i++) ws.getColumn(3 + dates.length + i).width = 8;
+    ws.getColumn(head.length).width = 16;
+    App.ui.download("كشف دوام الموظفين " + month + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   }
   function render() {
     const host = $("sa-body"); if (!host || !App.admReports) return;
@@ -136,6 +167,7 @@
     const b = e.target.closest("button[data-sa-s], button[data-sa-act], button[data-sa-day]"); if (!b) return;
     const names = JSON.parse($("sa-body").dataset.names || "[]");
     if (b.dataset.saDay) { date = b.dataset.saDay; render(); const c = $("sa-daycard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return; }
+    if (b.dataset.saAct === "xlsx") return excel();
     if (b.dataset.saAct) shiftMonth(b.dataset.saAct === "prev" ? -1 : 1);
     else save(names[+b.dataset.saN], b.dataset.saS);
     render();
@@ -143,6 +175,7 @@
   function onChange(e) {
     const x = e.target, names = JSON.parse($("sa-body").dataset.names || "[]");
     if (x.id === "sa-month") { if (x.value) month = x.value; }
+    else if (x.id === "sa-abs-limit" || x.id === "sa-late-limit") { core().HDR()[x.id === "sa-abs-limit" ? "absLimit" : "lateLimit"] = String(Math.max(1, +x.value || 3)); App.store.save(); }
     else if (x.id === "sa-names") { core().HDR().staff = x.value; App.store.save(); }
     else if (x.id === "sa-note" || x.id === "sa-holiday") save();
     else if (x.dataset.saR != null) { const n = names[+x.dataset.saR]; save(n, ((get(date) || {}).marks || {})[n].s, x.value.trim()); }
@@ -155,5 +188,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  App.staffAtt = { render, get, put, remove, row, apply, who, keyOf, days, autoDays, lateCount, holiday, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
+  App.staffAtt = { render, sheetRows, excel, get, put, remove, row, apply, who, keyOf, days, autoDays, lateCount, holiday, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
 })();

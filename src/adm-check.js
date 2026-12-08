@@ -26,7 +26,7 @@
       });
       if (tracks && whole) {
         const p = T("t2")[0] || [], a = num(p[1]), b = num(p[2]);
-        if (a != null && a !== tg) out.push("المستفيدون: العدد المستهدف " + a + "، ومجموع مستهدف المسارات " + tg);
+        if (a != null && a !== tg && !d.rosterTargets) out.push("المستفيدون: العدد المستهدف " + a + "، ومجموع مستهدف المسارات " + tg);
         if (b != null && b !== dn) out.push("المستفيدون: العدد الفعلي " + b + "، ومجموع المنجز في المسارات " + dn);
         const m = LAT(Object.values(d.fields || {}).join("\n")).match(/(\d+)\s*من\s*(\d+)\s*\(\s*غياب\s*(\d+)(?:\s*[،,]\s*بعذر\s*(\d+))?/);
         if (m) {

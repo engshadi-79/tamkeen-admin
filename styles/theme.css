@@ -1565,3 +1565,13 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .sa-hol { display: inline-flex; gap: 6px; align-items: center; }
 .sa-seg button[data-sa-s="تأخير"][aria-pressed="true"] { background: #1d5fa8; }
 .sa-chip.late { background: #e1edfa; color: #12467e; }
+.ar-ready { border: 1px solid #e0b84b; background: #fff6dc; border-radius: 10px; padding: 10px 14px; margin: 8px 0; }
+.ar-ready.ok { border-color: #3a9b62; background: #e3f4e8; }
+.ar-ready ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .9rem; }
+.ar-ready li.ok { color: #14532d; }
+.ar-ready li.no { color: #8c1d18; }
+.ar-pend { list-style: none; margin: 0; padding: 0; }
+.ar-pend li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #eee; }
+.sa-warn td { background: #fbe4e2; }
+.sa-limits { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 10px; font-size: .9rem; }
+.sa-limits input { width: 64px; border: 1px solid #c9d1d9; border-radius: 6px; padding: 3px 6px; }
