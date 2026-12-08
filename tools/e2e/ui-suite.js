@@ -2284,6 +2284,14 @@ async function suite() {
             const toStaff = document.getElementById("view-staffatt").classList.contains("active");
             document.querySelector('.nav button[data-view="office"]').click(); await wait(200); document.querySelector('#of-body .of-desk[data-of="4"]').dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(300);
             ok("مكتب المركز: الضغط على عامل يفتح الدوام، وعلى مكتبك يفتح «اليوم»", toStaff && document.getElementById("view-admreports").classList.contains("active") && App.admTabs.current() === "today", String(toStaff));
+            { const kt0 = st.tracks, kp = H.officePeople; delete H.officePeople; st.tracks = [{ id: "q", name: "مسار الخياطة", trainer1: "أحمد علي محمود", trainer2: "" }];
+              document.querySelector('.nav button[data-view="office"]').click(); await wait(200);
+              const p1 = App.office._items(), seat = !!document.querySelector('#of-body [data-seat="2"]');
+              ok("مكتب المركز: مدرّب المسار يقف أمام سبورته، والإداري على مكتب", p1[2].place === "الخياطة" && !seat && p1[3].place === "" && !!document.querySelector("#of-body .of-point"), JSON.stringify([p1[2].place, seat, p1[3].place]));
+              document.querySelector('#of-body [data-of-look="0"]').click(); await wait(100);
+              const sel = document.querySelector('#of-body [data-of-place="0"]'); sel.value = "admin"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
+              ok("مكتب المركز: تغيير شكل الشخص ومكانه يُحفظ", H.officePeople["أحمد علي"].look === "m" && H.officePeople["أحمد علي"].place === "admin" && App.office._items()[2].place === "" && !!document.querySelector('#of-body [data-seat="2"]'), JSON.stringify(H.officePeople));
+              st.tracks = kt0; H.officePeople = kp; }
             const ou = App.cloud.user, or = App.cloud.ready; App.cloud.ready = () => true; App.cloud.user = () => ({ name: "مدرّب", admin: false, views: [] }); const no = App.profile.canView("office"); App.cloud.user = ou; App.cloud.ready = or;
             ok("مكتب المركز للمدير وحده", no === false, String(no));
             H.staff = ks; H.trackOrder = kt; const [a0, l, i, cc, sd] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; st.staffDays = sd; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0); App.admTabs.go("edit"); await wait(150); }
