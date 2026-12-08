@@ -1575,3 +1575,8 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .sa-warn td { background: #fbe4e2; }
 .sa-limits { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 10px; font-size: .9rem; }
 .sa-limits input { width: 64px; border: 1px solid #c9d1d9; border-radius: 6px; padding: 3px 6px; }
+.ar-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.ar-tab { border: 1px solid #c9d1d9; background: transparent; color: inherit; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .88rem; cursor: pointer; }
+.ar-tab b { margin-inline-start: 4px; font-size: .78rem; opacity: .75; }
+.ar-tab[aria-selected="true"] { background: #0f766e; border-color: #0f766e; color: #fff; }
+.ar-tab.empty:not([aria-selected="true"]) { opacity: .55; }

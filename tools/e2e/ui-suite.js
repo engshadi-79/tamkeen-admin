@@ -2108,6 +2108,11 @@ async function suite() {
           App.ai.generate = og9; App.ai.hasKey = oh9;
           ok("توليد الذكاء في الإنجاز اليومي: تبقى الصفوف الثابتة الثمانية أولاً وتليها أنشطة ملاحظاتك (بلا ما يكرّر الثابت) بوحدتها وأرقامها، والفقرات بشرطة ونقطة وبلا تكرار، والطلب يشرح الوحدة والمستهدف والمنجز", keep && fmt && /الوحدة \| المستهدف \| المنجز \| الفرق/.test(req) && !/متابعة سير التدريبات/.test(req.split("المعاملات بالترتيب")[1] || ""), JSON.stringify(t1.map((r) => r.slice(1, 4))) + " | " + JSON.stringify(st.fields["2:أبرز الإنجازات"])); }
         ok("أرشيف التقارير: عمود اليوم يسبق التاريخ", [...document.querySelectorAll(".ar-arc thead th")].map((x) => x.textContent).slice(0, 2).join("|") === "اليوم|التاريخ" && /^(الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)$/.test((document.querySelector("#ar-arc-list tr td") || {}).textContent || ""), "day");
+        { const tabs = () => [...document.querySelectorAll("#ar-arc-tabs .ar-tab")], total = document.querySelectorAll('#ar-arc-list [data-ar-act="arc-open"]').length;
+          const pick = tabs().find((x) => x.dataset.id && +x.querySelector("b").textContent > 0), id = pick.dataset.id, n = +pick.querySelector("b").textContent; pick.click();
+          const only = [...document.querySelectorAll('#ar-arc-list [data-ar-act="arc-open"]')].map((x) => x.dataset.k), sel = tabs().find((x) => x.getAttribute("aria-selected") === "true").dataset.id;
+          tabs()[0].click();
+          ok("أرشيف التقارير: تبويب لكل نوع بعدده، والضغط يعرض نوعه وحده، و«الكل» يعيد الجميع", tabs().length === AR.TPLS.length + 1 && sel === id && only.length === n && only.every((k) => k.startsWith(id + "|")) && document.querySelectorAll('#ar-arc-list [data-ar-act="arc-open"]').length === total, JSON.stringify([id, n, only.length, total])); }
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));

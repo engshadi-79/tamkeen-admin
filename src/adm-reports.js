@@ -1319,7 +1319,13 @@ ${notes}`,
     const body = $("ar-arc-list"); if (!body) return;
     const A = ARCH(), q = arcF.q.trim();
     const all = Object.keys(A).map((k) => Object.assign({ key: k }, A[k]));
-    const rows = all.filter((e) => (!arcF.id || e.id === arcF.id) && (!arcF.from || e.date >= arcF.from) && (!arcF.to || e.date <= arcF.to) && (!q || JSON.stringify([e.d.notes, e.d.fields, e.d.tables]).includes(q)))
+    const hit = all.filter((e) => (!arcF.from || e.date >= arcF.from) && (!arcF.to || e.date <= arcF.to) && (!q || JSON.stringify([e.d.notes, e.d.fields, e.d.tables]).includes(q)));
+    const tabs = $("ar-arc-tabs");   // تبويب لكل نوع تقرير، وعدده بحسب التاريخ والبحث
+    if (tabs) tabs.innerHTML = [["", "الكل"]].concat(TPLS.map((x) => [x.id, x.t.replace("للمشروع", "").replace(/^تقرير /, "").replace(/^التقرير /, "").trim()])).map(([id, label]) => {
+      const n = id ? hit.filter((e) => e.id === id).length : hit.length;
+      return '<button type="button" role="tab" class="ar-tab' + (n ? "" : " empty") + '" aria-selected="' + (arcF.id === id) + '" data-ar-act="arc-tab" data-id="' + id + '">' + esc(label) + " <b>" + n + "</b></button>";
+    }).join("");
+    const rows = hit.filter((e) => !arcF.id || e.id === arcF.id)
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     const cnt = $("ar-arc-count"); if (cnt) cnt.textContent = rows.length === all.length ? all.length + " تقرير" : rows.length + " من " + all.length;
     body.innerHTML = rows.length ? rows.slice(0, 300).map((e) => { const tt = TPLS.find((x) => x.id === e.id);
@@ -1331,8 +1337,8 @@ ${notes}`,
     if (!$("ar-arc-list")) {
       host.innerHTML = "<div class=\"ar-arc-head\"><h3>🗂️ أرشيف التقارير</h3><span id=\"ar-arc-count\" class=\"cc-note\"></span></div>"
         + "<p class=\"cc-note\">يُحفظ كل تقرير تكتب فيه تلقائياً بنموذجه وتاريخه ويظهر هنا على كل جهاز. افتحه في أي وقت لتعديله أو تصديره، أو استعن به في تقرير آخر من زر «📚 أضف ملخصها إلى الملاحظات».</p>"
-        + "<div class=\"grid-fields\"><label class=\"field\"><span>النموذج</span><select id=\"ar-arc-id\"><option value=\"\">كل النماذج</option>" + TPLS.map((x) => "<option value=\"" + x.id + "\">" + esc(x.t) + " — " + esc(x.code) + "</option>").join("") + "</select></label>"
-        + "<label class=\"field\"><span>من تاريخ</span><input type=\"date\" id=\"ar-arc-from\"></label><label class=\"field\"><span>إلى تاريخ</span><input type=\"date\" id=\"ar-arc-to\"></label><label class=\"field\"><span>بحث في النص</span><input id=\"ar-arc-q\" placeholder=\"كلمة من التقرير\"></label></div>"
+        + "<div class=\"ar-tabs\" id=\"ar-arc-tabs\" role=\"tablist\"></div>"
+        + "<div class=\"grid-fields\"><label class=\"field\"><span>من تاريخ</span><input type=\"date\" id=\"ar-arc-from\"></label><label class=\"field\"><span>إلى تاريخ</span><input type=\"date\" id=\"ar-arc-to\"></label><label class=\"field\"><span>بحث في النص</span><input id=\"ar-arc-q\" placeholder=\"كلمة من التقرير\"></label></div>"
         + "<div class=\"ar-grid-wrap\"><table class=\"ar-grid ar-arc\"><thead><tr><th>اليوم</th><th>التاريخ</th><th>النموذج</th><th>ملخص</th><th></th></tr></thead><tbody id=\"ar-arc-list\"></tbody></table></div>";
     }
     fillArchiveList();
@@ -1582,6 +1588,7 @@ ${notes}`,
       if (a === "arc-open") { if (openArchived(b.dataset.k)) { ui.toast("فُتح التقرير من الأرشيف"); const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" }); } return; }
       if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
       if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; tombstone(b.dataset.k); if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
+      if (a === "arc-tab") { arcF.id = b.dataset.id; return fillArchiveList(); }
       if (a === "arc-digest") return addDigest();
       if (a === "new-at") return newReportAt();
       if (a === "arc-from") return fillFromArchive();
