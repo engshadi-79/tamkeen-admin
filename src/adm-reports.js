@@ -1315,21 +1315,23 @@ ${notes}`,
     const dd = entryDigest(e).split("\n").slice(1).join(" ").replace(/^- /, "");
     return dd.length > 110 ? dd.slice(0, 110) + "…" : dd;
   }
+  /* الشهري يُعرف في الأرشيف بتاريخ إعداده (مفتاحه أول الشهر) */
+  const shownDate = (e) => (/-F03$/.test(e.id) && iso10(((e.d || {}).head || {}).prep)) || e.date;
   function fillArchiveList() {
     const body = $("ar-arc-list"); if (!body) return;
     const A = ARCH(), q = arcF.q.trim();
     const all = Object.keys(A).map((k) => Object.assign({ key: k }, A[k]));
-    const hit = all.filter((e) => (!arcF.from || e.date >= arcF.from) && (!arcF.to || e.date <= arcF.to) && (!q || JSON.stringify([e.d.notes, e.d.fields, e.d.tables]).includes(q)));
+    const hit = all.filter((e) => (!arcF.from || shownDate(e) >= arcF.from) && (!arcF.to || shownDate(e) <= arcF.to) && (!q || JSON.stringify([e.d.notes, e.d.fields, e.d.tables]).includes(q)));
     const tabs = $("ar-arc-tabs");   // تبويب لكل نوع تقرير، وعدده بحسب التاريخ والبحث
     if (tabs) tabs.innerHTML = [["", "الكل"]].concat(TPLS.map((x) => [x.id, x.t.replace("للمشروع", "").replace(/^تقرير /, "").replace(/^التقرير /, "").trim()])).map(([id, label]) => {
       const n = id ? hit.filter((e) => e.id === id).length : hit.length;
       return '<button type="button" role="tab" class="ar-tab' + (n ? "" : " empty") + '" aria-selected="' + (arcF.id === id) + '" data-ar-act="arc-tab" data-id="' + id + '">' + esc(label) + " <b>" + n + "</b></button>";
     }).join("");
     const rows = hit.filter((e) => !arcF.id || e.id === arcF.id)
-      .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+      .sort((a, b) => shownDate(b).localeCompare(shownDate(a)) || a.id.localeCompare(b.id));
     const cnt = $("ar-arc-count"); if (cnt) cnt.textContent = rows.length === all.length ? all.length + " تقرير" : rows.length + " من " + all.length;
     body.innerHTML = rows.length ? rows.slice(0, 300).map((e) => { const tt = TPLS.find((x) => x.id === e.id);
-      return "<tr><td class=\"ar-n\">" + esc(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][new Date(e.date + "T12:00:00").getDay()] || "") + "</td><td class=\"ar-n\">" + esc(e.date) + "</td><td>" + esc(tt ? tt.t : e.id) + "</td><td class=\"ar-arc-sn\">" + esc(arcSnippet(e)) + "</td><td class=\"ar-arc-act\"><button type=\"button\" class=\"btn secondary small\" data-ar-act=\"arc-open\" data-k=\"" + esc(e.key) + "\">فتح</button> <button type=\"button\" class=\"btn secondary small\" data-ar-act=\"arc-word\" data-k=\"" + esc(e.key) + "\">Word</button> <button type=\"button\" class=\"conv-link\" data-ar-act=\"arc-del\" data-k=\"" + esc(e.key) + "\" title=\"احذف من الأرشيف\">✕</button></td></tr>"; }).join("")
+      return "<tr><td class=\"ar-n\">" + esc(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][new Date(shownDate(e) + "T12:00:00").getDay()] || "") + "</td><td class=\"ar-n\">" + esc(shownDate(e)) + (/-F03$/.test(e.id) ? "<br><small>شهر " + +e.date.slice(5, 7) + "/" + e.date.slice(0, 4) + "</small>" : "") + "</td><td>" + esc(tt ? tt.t : e.id) + "</td><td class=\"ar-arc-sn\">" + esc(arcSnippet(e)) + "</td><td class=\"ar-arc-act\"><button type=\"button\" class=\"btn secondary small\" data-ar-act=\"arc-open\" data-k=\"" + esc(e.key) + "\">فتح</button> <button type=\"button\" class=\"btn secondary small\" data-ar-act=\"arc-word\" data-k=\"" + esc(e.key) + "\">Word</button> <button type=\"button\" class=\"conv-link\" data-ar-act=\"arc-del\" data-k=\"" + esc(e.key) + "\" title=\"احذف من الأرشيف\">✕</button></td></tr>"; }).join("")
       : "<tr><td colspan=\"5\" class=\"cc-note\">" + (all.length ? "لا نتائج بهذه التصفية." : "لا تقارير مؤرشفة بعد: يُحفظ كل تقرير تكتب فيه تلقائياً بتاريخه.") + "</td></tr>";
   }
   function renderArchive() {
