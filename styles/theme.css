@@ -1580,3 +1580,31 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .ar-tab b { margin-inline-start: 4px; font-size: .78rem; opacity: .75; }
 .ar-tab[aria-selected="true"] { background: #0f766e; border-color: #0f766e; color: #fff; }
 .ar-tab.empty:not([aria-selected="true"]) { opacity: .55; }
+/* جردي اليوم: بطاقات كبيرة للمس */
+#mc-body { max-width: 640px; margin: 0 auto; padding-bottom: 90px; }
+.mc-top h3 { margin: 4px 0 8px; }
+.mc-day { color: var(--muted); font-size: .9rem; }
+.mc-seg, .mc-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.mc-seg button, .mc-btn { min-height: 48px; border: 1px solid #c9d1d9; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.mc-seg button.on { background: #0f766e; border-color: #0f766e; color: #fff; }
+.mc-btn.yes.on { background: #15803d; border-color: #15803d; color: #fff; }
+.mc-btn.no.on, .mc-btn.on:not(.yes) { background: #b45309; border-color: #b45309; color: #fff; }
+.mc-meter { height: 10px; background: rgba(127,127,127,.2); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+.mc-meter i { display: block; height: 100%; background: #15803d; }
+.mc-count { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mc-group { margin: 16px 4px 6px; color: var(--muted); }
+.mc-card { border: 1px solid #d5dbe1; border-inline-start: 5px solid #c9d1d9; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.mc-card.done { border-inline-start-color: #15803d; }
+.mc-card.bad { border-inline-start-color: #b91c1c; }
+.mc-h { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.mc-h b { display: block; font-size: 1.08rem; }
+.mc-h small { color: var(--muted); }
+.mc-h small strong { font-size: 1.15rem; color: #0f766e; }
+.mc-q { margin: 8px 0 4px; font-size: .9rem; }
+.mc-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; margin: 6px 0; }
+.mc-step button, .mc-step input { min-height: 50px; border: 1px solid #c9d1d9; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 1.4rem; text-align: center; min-width: 0; }
+.mc-link { border: 0; background: none; color: #0f766e; font: inherit; font-size: .88rem; cursor: pointer; padding: 6px 0; text-align: start; }
+.mc-sent { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mc-send { position: sticky; bottom: 10px; z-index: 5; }
+.mc-send .btn { width: 100%; min-height: 54px; font-size: 1.1rem; justify-content: center; }
+body:has(#view-mycount.active) #wa-fab { display: none !important; }

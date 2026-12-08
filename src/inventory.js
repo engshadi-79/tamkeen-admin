@@ -549,6 +549,7 @@
     if (el && it) el.outerHTML = rowHTML(it);
     refreshSections();
     drawProgress();
+    if (mineActive()) drawMine();
   }
 
   /* عدّادات المجموعات تُحسب عند الرسم، فكانت تبقى قديمة بعد كل إدخال.
@@ -1778,12 +1779,101 @@
     toast(`الاستيراد: ${added} صنفاً جديداً و${updated} محدَّثاً${newLocs ? ` و${newLocs} موقعاً جديداً` : ""}${skipped ? ` و${skipped} صفاً متجاوَزاً` : ""}${keptQty ? ` — وأُبقيت كمية ${keptQty} صنفاً كما هي لأن الملف جاء بخانة فارغة` : ""}`);
   }
 
+  /* ===== «جردي اليوم»: صفحة المدرّب على الجوال — مساره وحده، وزرّان لكل أداة، ثم إرسال =====
+     تستعمل منطق الجرد نفسه (الأرقام والحركات في مكان واحد). النقص يبقى فرقاً مفتوحاً يقرّره المشرف. */
+  const mine = { loc: "", ses: new Date().getHours() < 12 ? "m" : "e", todo: false, open: new Set() };
+  try { mine.loc = localStorage.getItem("tamkeen.mycount.loc") || ""; } catch (e) { /* */ }
+  const mineHost = () => document.getElementById("mc-body");
+  const mineActive = () => { const v = document.getElementById("view-mycount"); return !!(v && v.classList.contains("active")); };
+  function mineSync() {
+    const ls = locs().filter((l) => itemsOf(l.id).length);
+    if (!ls.some((l) => l.id === mine.loc)) mine.loc = (ls[0] || {}).id || "";
+    Object.assign(u, { loc: mine.loc, ses: mine.ses, date: today() });
+    return ls;
+  }
+  const mineCounted = (i) => (isUse(i) ? usedOn(u.date, u.loc, i.id) != null : rowState(i).v != null);
+  const stepper = (val, label) => `<div class="mc-step"><button type="button" data-mc="bump" data-d="-1" aria-label="إنقاص">−</button><input type="number" inputmode="decimal" min="0" step="any" value="${val}" placeholder="؟" aria-label="${esc(label)}" data-mcval><button type="button" data-mc="bump" data-d="1" aria-label="زيادة">+</button></div>`;
+  function mineCard(item, closed) {
+    const c = cnt(u.date, u.loc), note = (c && c.n[item.id]) || "";
+    const head = (sub, tag) => `<div class="mc-h"><div><b>${esc(item.name)}</b><small>${sub}</small></div>${tag}</div>`;
+    const noteBtn = `<button type="button" class="mc-link" data-mc="note">${note ? "📝 " + esc(note) : "＋ ملاحظة"}</button>`;
+    const wrap = (cls, body) => `<article class="mc-card ${cls}" data-id="${item.id}">${body}${closed ? "" : noteBtn}</article>`;
+    if (isUse(item)) {
+      const ul = useLevel(item), used = usedOn(u.date, u.loc, item.id);
+      const tag = used == null ? "" : `<span class="pill ok">${used ? "استهلاك " + fmtN(used / ul.factor) + " " + esc(ul.name) : "بلا استهلاك"}</span>`;
+      return wrap(used == null ? "" : "done", head(`مادة · قيد الاستخدام ${esc(qtyParts(item, inUseOf(item)))} · في المخزون ${esc(qtyParts(item, item.qty))}`, tag)
+        + (closed ? "" : `<p class="mc-q">كم استهلكتم اليوم؟ (${esc(ul.name)})</p>${stepper(used == null ? "" : fmtIn(used / ul.factor), "استهلاك " + item.name)}
+          <div class="mc-btns"><button type="button" class="mc-btn ${used === 0 ? "on" : ""}" data-mc="nouse">لم نستهلك</button><button type="button" class="mc-btn" data-mc="issue">أخرِج من المخزن</button></div>`));
+    }
+    const r = rowState(item);
+    const tag = r.s === "ok" ? '<span class="pill ok">✓ كامل</span>' : r.s === "short" ? `<span class="pill short">ناقص ${fmtN(r.x - r.v)}</span>`
+      : r.s === "over" ? `<span class="pill over">زيادة ${fmtN(r.v - r.x)}</span>` : r.s === "nobase" ? `<span class="pill nobase">العدد ${fmtN(r.v)}</span>` : "";
+    const typing = r.x == null || mine.open.has(item.id) || r.s === "short" || r.s === "over";
+    return wrap(r.v == null ? "" : r.s === "short" ? "bad" : "done", head(r.x == null ? "لا عدد مسجَّلاً بعد: اكتب ما وجدت" : `المطلوب <strong>${fmtN(r.x)}</strong> ${esc(item.unit || "")}`, tag)
+      + (closed ? "" : (r.x == null ? "" : `<div class="mc-btns"><button type="button" class="mc-btn yes ${r.s === "ok" ? "on" : ""}" data-mc="same">✓ موجود كامل</button><button type="button" class="mc-btn no ${typing ? "on" : ""}" data-mc="diff">ناقص / مختلف</button></div>`)
+        + (typing ? `<p class="mc-q">كم وجدت؟</p>${stepper(r.v == null ? "" : fmtIn(r.v), "العدد " + item.name)}` : "")));
+  }
+  function drawMine() {
+    const host = mineHost(); if (!host) return;
+    ensureLocs();
+    const ls = mineSync();
+    if (!ls.length) { host.innerHTML = '<div class="card empty">لا أصناف في مسارك بعد. اطلب من المشرف إضافتها من «جرد المسارات».</div>'; return; }
+    const its = itemsOf(u.loc), p = progress(u.date, u.loc, u.ses), closed = !!p.done, left = its.filter((i) => !mineCounted(i));
+    const list = mine.todo && !closed ? left : its;
+    const groups = new Map();
+    list.forEach((i) => { const k = i.group || CATS[i.cat] || "أخرى"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
+    host.innerHTML = `<div class="mc-top card">
+        <div class="mc-day">${dayName(u.date)} ${fmtD(u.date)}</div>
+        ${ls.length > 1 ? `<label class="field"><span>المسار</span><select data-mcloc>${ls.map((l) => `<option value="${l.id}" ${l.id === u.loc ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>` : `<h3>${esc(ls[0].name)}</h3>`}
+        <div class="mc-seg">${Object.keys(SES).map((k) => `<button type="button" class="${u.ses === k ? "on" : ""}" data-mc="ses" data-s="${k}">جرد ${SES[k]}</button>`).join("")}</div>
+        <div class="mc-meter"><i style="width:${p.total ? Math.round((its.length - left.length) / its.length * 100) : 0}%"></i></div>
+        <div class="mc-count">أنجزت <b>${its.length - left.length}</b> من <b>${its.length}</b>${p.short ? ` · <span class="pill short">${p.short} ناقص</span>` : ""}
+          ${closed || !left.length ? "" : `<button type="button" class="mc-link" data-mc="todo">${mine.todo ? "اعرض الكل" : "اعرض المتبقي فقط"}</button>`}</div>
+      </div>
+      ${closed ? `<div class="mc-sent card">✅ أُرسل جرد ${SES[u.ses]} الساعة ${fmtT(p.done)}.<button type="button" class="btn secondary" data-mc="reopen">تعديل</button></div>` : ""}
+      ${[...groups].map(([k, g]) => `<h4 class="mc-group">${esc(k)}</h4>${g.map((i) => mineCard(i, closed)).join("")}`).join("")}
+      ${closed ? "" : `<div class="mc-send"><button type="button" class="btn navy" data-mc="send">${left.length ? "إرسال الجرد (بقي " + left.length + ")" : "✓ أرسل الجرد"}</button></div>`}`;
+  }
+  function mineSend() {
+    const its = itemsOf(u.loc), left = its.filter((i) => !mineCounted(i)), shorts = its.filter((i) => !isUse(i) && rowState(i).s === "short");
+    const names = (a) => a.slice(0, 8).map((i) => esc(i.name)).join("، ") + (a.length > 8 ? " …" : "");
+    ask("إرسال جرد " + SES[u.ses],
+      `${left.length ? `<div class="note-box" style="color:var(--short)">لم تُنجز <b>${left.length}</b>: ${names(left)}</div>` : "<p>أنجزت كل الأصناف.</p>"}
+       ${shorts.length ? `<p>الناقص (<b>${shorts.length}</b>): ${names(shorts)}. يصل إلى المشرف ليقرّر.</p>` : ""}`,
+      "أرسل", () => { const c = cnt(u.date, u.loc, true); c.done[u.ses] = Date.now(); save(); render(); toast("أُرسل الجرد، شكراً لك"); window.scrollTo(0, 0); });
+  }
+  function initMine() {
+    const root = document.getElementById("view-mycount"); if (!root) return;
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mc]"); if (!b) return;
+      mineSync();
+      const a = b.dataset.mc, id = (b.closest("[data-id]") || { dataset: {} }).dataset.id;
+      if (a === "ses") { mine.ses = b.dataset.s; mine.open.clear(); return drawMine(); }
+      if (a === "todo") { mine.todo = !mine.todo; return drawMine(); }
+      if (a === "same") { mine.open.delete(id); return setVal(id, rowState(itemById(id)).x); }
+      if (a === "diff") { mine.open.add(id); return drawMine(); }
+      if (a === "bump") return isUse(itemById(id)) ? bumpUse(id, +b.dataset.d) : bump(id, +b.dataset.d);
+      if (a === "nouse") return setUse(id, 0);
+      if (a === "issue") return issueDlg(id);
+      if (a === "note") return noteDlg(id);
+      if (a === "reopen") return reopenSession();
+      if (a === "send") return mineSend();
+    });
+    root.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.matches("[data-mcloc]")) { mine.loc = t.value; mine.open.clear(); try { localStorage.setItem("tamkeen.mycount.loc", mine.loc); } catch (x) { /* */ } return drawMine(); }
+      if (t.matches("[data-mcval]")) { mineSync(); const id = t.closest("[data-id]").dataset.id; return isUse(itemById(id)) ? setUse(id, t.value) : setVal(id, t.value); }
+    });
+    root.addEventListener("focusin", (e) => { if (e.target.matches("[data-mcval]")) setTimeout(() => { try { e.target.select(); } catch (x) { /* */ } }, 0); });
+  }
+
   /* ===== الرسم والأحداث ===== */
   function render() {
     // إعادة الرسم تُؤجَّل ما دامت نافذة مفتوحة (معاينة استيراد أو إغلاق جلسة)
     const back = document.getElementById("inv-modal");
     if (back && back.classList.contains("open")) return;
     ensureLocs();
+    if (mineActive()) drawMine();
     const nav = document.getElementById("inv-nav");
     if (!nav) return;
     nav.innerHTML = NAV.map(([k, t]) => `<button type="button" class="${u.view === k ? "on" : ""}" data-view="${k}"><span class="material-symbols-outlined">${NAVI[k]}</span>${t}</button>`).join("");
@@ -1823,6 +1913,7 @@
   }
 
   function init() {
+    initMine();
     const root = document.getElementById("view-inventory");
     if (!root) return;
     if (!document.getElementById("inv-main") || !document.getElementById("inv-nav")) { staleShell(root); return; }
@@ -2045,5 +2136,5 @@
     return { low, bad };
   }
 
-  App.inventory = { init, render, alerts };
+  App.inventory = { init, render, alerts, renderMine: drawMine };
 })(window.App = window.App || {});

@@ -2193,6 +2193,21 @@ async function suite() {
             H.staff = keep.staff; H.closedItems = keep.closed; H.rosterStage = keep.stage; H.absLimit = ""; st.staffDays = JSON.parse(keep.days); st.roster = keep.roster; st.rosterMeta = keep.meta;
             Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep.a));
             document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
+        { const st = App.store.get(), keep = JSON.stringify([st.invLocs || [], st.invItems || [], st.invCounts || [], st.invMoves || []]);
+          st.invLocs = [{ id: "lt", name: "الخياطة", type: "track" }];
+          st.invItems = [{ id: "i1", loc: "lt", name: "مقص", cat: "tool", qty: 10, active: true }, { id: "i2", loc: "lt", name: "مكنة", cat: "machine", qty: 4, active: true }, { id: "i3", loc: "lt", name: "خيوط", cat: "material", qty: 20, inUse: 5, unit: "بكرة", active: true }];
+          st.invCounts = []; st.invMoves = [];
+          document.querySelector('.nav button[data-view="mycount"]').click(); await wait(150);
+          const q = (s) => document.querySelector("#mc-body " + s), cards = document.querySelectorAll("#mc-body .mc-card").length;
+          q('[data-id="i1"] [data-mc="same"]').click(); await wait(50);
+          q('[data-id="i2"] [data-mc="diff"]').click(); const inp = q('[data-id="i2"] [data-mcval]'); inp.value = "3"; inp.dispatchEvent(new Event("change", { bubbles: true })); await wait(50);
+          const use = q('[data-id="i3"] [data-mcval]'); use.value = "2"; use.dispatchEvent(new Event("change", { bubbles: true })); await wait(50);
+          const bad = (q('[data-id="i2"] .pill.short') || {}).textContent || "";
+          q('[data-mc="send"]').click(); await wait(100); document.querySelector('#inv-modal [data-act="ask-yes"]').click(); await wait(150);
+          const c = st.invCounts[0] || {}, ses = c.done && Object.keys(c.done)[0];
+          ok("جردي اليوم: المدرّب يعلّم «كامل» ويكتب الناقص والاستهلاك ثم يرسل، والنقص يبقى للمشرف", cards === 3 && ses && c[ses].i1 === 10 && c[ses].i2 === 3 && c.use.i3 === 2 && st.invItems[1].qty === 4 && st.invItems[2].inUse === 3 && /ناقص 1/.test(bad) && !!q(".mc-sent") && !q('[data-mc="send"]'), JSON.stringify([cards, c, bad]));
+          const [l, i, cc, m] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; st.invMoves = m;
+          document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
             ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));
