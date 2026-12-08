@@ -1751,6 +1751,7 @@ async function suite() {
     }
     {   // التقارير الإدارية: نماذج KSACH العشرة، والمعاينة على الترويسة، ونسبة الإنجاز التلقائية، والكتابة بالذكاء الاصطناعي
       const AR = App.admReports;
+      App.admTabs.go("edit");   // الاختبارات التالية تقيس المعاينة، فتحتاج تبويب التحرير
       ok("التقارير الإدارية: عشرة نماذج (4 إدارية و6 إنجاز) ولكلٍّ كتل مستند بالعنوان والاعتماد", AR.TPLS.length === 10 && AR.TPLS.filter((t) => /^AR/.test(t.id)).length === 4 && AR.TPLS.every((t) => { AR._load(t.id); const bl = AR.blocks(); return bl[0].text === t.t && bl.some((x) => x.kind === "table" && x.headers[0] === "معدّ التقرير"); }), "tpls");
       const wk = AR.TPLS.find((x) => x.id === "PR-F02").sec[0];
       ok("نسبة الإنجاز تُحسب حين تُترك فارغة (15 من 20 = 75%)، و«لا ينطبق» إن كان المستهدف صفراً، وما كتبتَه يبقى", AR._pct(wk, ["", "حصص", "حصة", "20", "15", "", ""])[5] === "75%" && AR._pct(wk, ["", "x", "", "0", "5", "", ""])[5] === "لا ينطبق" && AR._pct(wk, ["", "x", "", "20", "15", "80%", ""])[5] === "80%", JSON.stringify(AR._pct(wk, ["", "حصص", "حصة", "20", "15", "", ""])));
@@ -2256,6 +2257,22 @@ async function suite() {
             ok("إقفال الشهر: أول الشهر يقصد السابق، والحزمة تُنزَّل", App.admDay.closingMonth("2031-05-04") === "2031-04" && App.admDay.closingMonth("2031-05-28") === "2031-05" && got && /2031-04/.test(got.n) && got.size > 1000, JSON.stringify(got));
             App.admDay.toggle(); App.cloud.history = oh; window.confirm = oc; App.ui.download = od;
             const [a0, l, i, cc] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0); document.getElementById("ar-hist").hidden = true; }
+          { const A = AR._archive(), keep = JSON.stringify(A), oc = window.confirm; window.confirm = () => true;
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(300);
+            const v = document.getElementById("view-admreports"), vis = (s) => { const e = v.querySelector(s); return !!e && getComputedStyle(e).display !== "none"; };
+            App.admTabs.go("today"); await wait(100); const t1 = vis("#ar-day") && !vis(".letters-layout") && !vis("#ar-archive");
+            App.admTabs.go("archive"); await wait(100); const t3 = !vis("#ar-day") && !vis(".letters-layout") && vis("#ar-archive");
+            App.admTabs.go("edit"); await wait(150); const t2 = vis(".letters-layout") && !vis("#ar-day") && !vis("#ar-archive") && document.querySelectorAll("#ar-preview .lh-page").length > 0;
+            ok("تبويبات الصفحة: اليوم، التحرير، الأرشيف؛ كلٌّ يعرض ما يخصه", t1 && t2 && t3 && document.querySelectorAll("#ar-tabs-nav button").length === 3, JSON.stringify([t1, t2, t3]));
+            const mk = (id, date, fields) => { A[id + "|" + date] = { id, date, savedAt: 1, d: { head: { day: date }, fields, tables: { t1: [["", "عمل", "", "منجز", ""]], t2: [] } } }; };
+            mk("AR-F01", "2031-06-02", {}); mk("PR-F01", "2031-06-02", {});
+            App.admTabs.go("today"); App.admDay._load("2031-06-02"); await wait(100);
+            const fx = document.querySelector('#ar-day [data-fix="طلبات الدعم والقرارات"]'); if (fx) fx.click(); await wait(300);
+            ok("إصلاح بضغطة: «اكتبها» تفتح تقرير اليوم في التحرير على حقل الطلبات", !!fx && App.admTabs.current() === "edit" && AR._state().head.day === "2031-06-02" && /طلبات/.test((document.activeElement.closest("label") || document.activeElement).textContent + (document.activeElement.dataset.arF || "")), document.activeElement.tagName + " " + (document.activeElement.dataset.arF || ""));
+            App.admTabs.go("today"); App.admDay._load("2031-06-02"); await wait(100); document.querySelector("#ar-day [data-both-open]").click(); await wait(300);
+            const both = document.querySelectorAll("#ar-both [data-pv] .lh-page").length; document.querySelector('#ar-both [data-both="approve"]').click(); await wait(200);
+            ok("معاينة التقريرين معاً واعتمادهما بضغطة", both >= 2 && A["AR-F01|2031-06-02"].d.approved && A["PR-F01|2031-06-02"].d.approved && document.getElementById("ar-both").hidden, String(both));
+            window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); App.admTabs.go("edit"); await wait(200); }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });
             ok("فحص الأرقام: المتبقي والغياب ومجموع المستهدف المتناقضة تُذكر، والصحيحة لا", bad.length === 4 && bad.some((x) => /المتبقي المكتوب 16/.test(x)) && bad.some((x) => /العدد المستهدف 50.*51/.test(x)) && !bad.some((x) => /حقائب/.test(x)), JSON.stringify(bad));

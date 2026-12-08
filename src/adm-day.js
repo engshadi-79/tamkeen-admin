@@ -103,7 +103,8 @@
       if (!String(m.ask || "").includes(ask)) m.ask = lines(m.ask).concat(ask).join(NL);
     });
   }
-  const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + "</li>").join("") + "</ul></div>"; };
+  const FIX = { "دوام الموظفين": "افتح الدوام", "التقرير الإداري": "اكتب يومك", "حضور المسارات": "اجلب الآن", "الاستبيانات والتعهدات": "اجلب الآن", "تطابق الأرقام": "صحّح", "طلبات الدعم والقرارات": "اكتبها", "جرد المسارات": "ذكّرهم" };
+  const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + (!x.ok && FIX[x.label] ? ' <button type="button" class="ar-fix" data-fix="' + esc(x.label) + '">' + FIX[x.label] + "</button>" : "") + "</li>").join("") + '</ul><button type="button" class="btn secondary small" data-both-open>👁 معاينة التقريرين واعتمادهما</button></div>'; };
   function pendingHtml(dt) {
     const l = pending(dt); if (!l.length) return "";
     return '<details class="ar-fixedbox" data-more="p"' + (m.moreP ? " open" : "") + "><summary>📌 بنود معلّقة (" + l.length + ')</summary><p class="cc-note">ما يحتاج جهة أخرى منها يدخل في «طلبات الدعم» حتى تغلقه.</p><ul class="ar-pend">' + l.map((i) => "<li><span>" + esc(i.work.split(":")[0]) + " <small>— " + (i.age ? "منذ " + i.age + " يوم" : "من اليوم") + " · " + esc(i.status) + '</small></span><button type="button" class="conv-link" data-day-act="close" data-w0="' + esc(i.work) + '">أُغلق ✕</button></li>').join("") + "</ul></details>";
@@ -335,7 +336,7 @@
       grid.parentNode.insertBefore(host, grid);
       host.addEventListener("toggle", (ev) => { const k = ev.target && ev.target.dataset && ev.target.dataset.more; if (k && m) m["more" + k.toUpperCase()] = ev.target.open; }, true); host.addEventListener("input", onInput); host.addEventListener("change", onChange); host.addEventListener("click", onClick);
     }
-    host.hidden = !host.hidden;
+    host.hidden = App.admTabs ? false : !host.hidden;   // مع التبويبات: ظهور اللوحة بالتبويب لا بالزر
     if (!host.hidden) { loadDay((m && m.date) || iso(new Date())); render(); host.scrollIntoView({ block: "start" }); }
   }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#ar-day-open")) toggle(); });

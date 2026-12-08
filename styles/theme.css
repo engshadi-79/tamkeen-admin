@@ -1613,3 +1613,25 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .dash-late h3 { margin: 0 0 6px; }
 .dash-late ul { list-style: none; margin: 0; padding: 0; }
 .dash-late li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+/* تبويبات صفحة التقارير */
+.ar-viewtabs { display: flex; gap: 4px; border-bottom: 2px solid rgba(127,127,127,.25); margin: 0 0 14px; }
+.ar-viewtabs button { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; padding: 10px 18px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.ar-viewtabs button[aria-selected="true"] { color: #0f766e; border-bottom-color: #0f766e; }
+@media screen {
+  #view-admreports[data-artab="today"] :is(.letters-layout, #ar-board, #ar-archive, #ar-hist) { display: none; }
+  #view-admreports[data-artab="edit"] :is(#ar-day, #ar-late, #ar-board, #ar-archive, #ar-hist) { display: none; }
+  #view-admreports[data-artab="archive"] :is(#ar-day, #ar-late, .letters-layout) { display: none; }
+  #view-admreports.has-artabs #ar-day-open { display: none; }
+  #view-admreports.has-artabs:not([data-artab="edit"]) .page-head .btn-row { display: none; }
+}
+.ar-fix { border: 1px solid currentColor; background: none; color: inherit; border-radius: 999px; font: inherit; font-size: .8rem; padding: 1px 10px; cursor: pointer; }
+.ar-ready > .btn { margin-top: 8px; }
+.ar-both { position: fixed; inset: 0; z-index: 1200; background: rgba(15,23,42,.6); overflow: auto; padding: 16px; }
+.ar-both[hidden] { display: none; }
+.ar-both-box { background: #eef2f5; border-radius: 12px; max-width: 1500px; margin: 0 auto; padding: 0 14px 14px; }
+.ar-both-bar { position: sticky; top: -16px; z-index: 2; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; background: #eef2f5; padding: 12px 0; color: #111; }
+.ar-both-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.ar-both-cols > div { min-width: 0; }
+.ar-both-cols .pages { max-width: 100%; }
+@media (max-width: 900px) { .ar-both-cols { grid-template-columns: minmax(0, 1fr); } }
+.ar-both-h { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 6px; color: #111; }
