@@ -940,7 +940,7 @@ ${notes}`,
         const varRows = old.filter((r, i) => i >= fx0 && String(r[1] || "").trim() && [2, 3, 4].some((c) => String(r[c] || "").trim()) && !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6)) && !/^تدريب مسار/.test(String(r[1]))).map((r) => r.slice());
         const t1 = trackRows.concat([row6, row7, row8], extraTracks, varRows);
         const doneLines = adm.filter(done).filter((r) => !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6))).map((r) => workLine(r[1], r[2]));
-        const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + att.absent + ")" : "";
+        const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + (att.fromRoster ? Math.max(0, num0(tp) - totalPresent) : att.absent) + ")" : "";
         const block = [g("2:المعيقات / المستجدات"), g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || adm.map((r) => String(r[4] || "").trim()).filter(Boolean).join("\n");
         return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,

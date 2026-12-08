@@ -2158,6 +2158,9 @@ async function suite() {
             const g1 = AR._core.rosterTargets("2026-12-08"), g2 = AR._core.rosterTargets("2026-12-07");
             ok("مستهدف المسار من كشف الطلبة بحسب مجموعة اليوم (الثلاثاء المجموعة الأولى 24، والاثنين الثانية 26)", g1[0].n === 24 && g2[0].n === 26, JSON.stringify([g1, g2]));
             H.staff = "أحمد\nسعاد\nليلى"; H.closedItems = [];
+            { const tp = AR.TPLS.find((x) => x.id === "PR-F01"), d = { rosterTargets: true, fields: { x: "حضور المتدربين في المسارات: 115 من 125 (غياب 6، بعذر 4)" }, tables: { t1: [["", "مسار", "متدرب/ة", "128", "115", ""]], t2: [["أفراد", "125", "115", ""]] } };
+              const w = App.admCheck.check(tp, d).filter((x) => /أبرز|المستفيدون/.test(x));
+              ok("مستهدف المسارات من الكشف (128) لا يُعدّ تناقضاً مع سطر «من 125» المعتمد", !w.length, w.join(" | ")); }
             const A = AR._archive(); Object.keys(A).forEach((k) => delete A[k]);
             const rep = (date, status) => { A["AR-F01|" + date] = { id: "AR-F01", date, savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, tables: { t1: [["", "شراء البشاكير لمسار الحلاقة", "متابعة", status, ""]], t2: [["", "", "", "", ""]] } } }; };
             rep("2031-03-02", "قيد التنفيذ"); rep("2031-03-05", "قيد التنفيذ");
