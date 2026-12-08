@@ -417,6 +417,7 @@
     document.getElementById("stats").innerHTML = statCards(trackList, s, pending, overdue);
     centreCards(pending, overdue);
     todayCard(overdue);
+    if (App.admReports && App.admReports.lateCard) App.admReports.lateCard();
 
     const alerts = [];
     trackList.filter((t) => Number(t.attendancePct) < ATTENDANCE_THRESHOLD).forEach((t) => {

@@ -6,9 +6,33 @@
   const num = (v) => { const s = LAT(v).replace(/[%٪,\s]/g, ""); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
   const norm = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").replace(/[:：]\s*$/, "").trim();
 
+  /* فترة الشهري: «الشهر / السنة» مع تاريخ الإعداد، وفترة التحليل الإحصائي ونصّه مع الشهر */
+  function periodCheck(d, out) {
+    const h = d.head || {}, mm = LAT(h.month || "").match(/(\d{1,2})\s*\/\s*(\d{4})/); if (!mm) return;
+    const key = mm[2] + "-" + mm[1].padStart(2, "0"), label = +mm[1] + "/" + mm[2], pm = LAT(h.prep || "").match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (pm) {
+      const pk = pm[1] + "-" + pm[2].padStart(2, "0");
+      if (key > pk) out.push("الفترة: «الشهر / السنة» " + label + " بعد تاريخ الإعداد " + pm[0]);
+      else if (key === pk && +pm[3] < 20) out.push("الفترة: «الشهر / السنة» " + label + " وتاريخ الإعداد " + pm[0] + " والشهر لم ينتهِ؛ أليس المقصود الشهر السابق؟");
+    }
+    const st = d.stat; if (!st) return;
+    if ([st.from, st.to].some((x) => x && String(x).slice(0, 7) !== key)) out.push("الفترة: التحليل الإحصائي من " + (st.from || "؟") + " إلى " + (st.to || "؟") + "، والتقرير لشهر " + label);
+    const said = String((st.txt || {}).intro1 || "").match(/\d{2}-\d{2}-\d{4}/g) || [];
+    const wrong = said.find((x) => x.slice(6) + "-" + x.slice(3, 5) !== key);
+    if (wrong) out.push("الفترة: نص التحليل الإحصائي يذكر " + wrong + "، والتقرير لشهر " + label);
+  }
+  /* حضور أقل من الحدّ (من «البيانات الثابتة»): غالباً لم يكتمل تسجيله في نظام المركز وقت الجلب */
+  function lowCheck(d, out) {
+    const p = ((d.tables || {}).t2 || [])[0] || [], a = num(p[1]), b = num(p[2]);
+    const core = App.admReports && App.admReports._core, min = +((core && core.HDR().attMin) || 70);
+    if (a && b != null && String(p[2]).trim() !== "" && (b / a) * 100 < min) out.push("تنبيه: الحضور " + b + " من " + a + " (" + Math.round((b / a) * 100) + "%) أقل من " + min + "%؛ تأكد أن التسجيل اكتمل في نظام المركز");
+  }
+
   /* ===== الفحص ===== */
   function check(t, d) {
     const out = [], T = (id) => ((d.tables || {})[id] || []);
+    if (/-F03$/.test(t.id)) periodCheck(d, out);
+    if (t.id === "PR-F01") lowCheck(d, out);
     if (t.id === "PR-F01") {
       let tg = 0, dn = 0, tracks = 0, whole = true;
       T("t1").forEach((r, i) => {
