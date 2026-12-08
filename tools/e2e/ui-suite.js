@@ -2107,6 +2107,7 @@ async function suite() {
           const fmt = st.fields["2:أبرز الإنجازات"] === "- إعداد إعلان المعرض." && st.fields["2:مستهدفات اليوم التالي"] === "- نشر الإعلان.";
           App.ai.generate = og9; App.ai.hasKey = oh9;
           ok("توليد الذكاء في الإنجاز اليومي: تبقى الصفوف الثابتة الثمانية أولاً وتليها أنشطة ملاحظاتك (بلا ما يكرّر الثابت) بوحدتها وأرقامها، والفقرات بشرطة ونقطة وبلا تكرار، والطلب يشرح الوحدة والمستهدف والمنجز", keep && fmt && /الوحدة \| المستهدف \| المنجز \| الفرق/.test(req) && !/متابعة سير التدريبات/.test(req.split("المعاملات بالترتيب")[1] || ""), JSON.stringify(t1.map((r) => r.slice(1, 4))) + " | " + JSON.stringify(st.fields["2:أبرز الإنجازات"])); }
+        ok("أرشيف التقارير: عمود اليوم يسبق التاريخ", [...document.querySelectorAll(".ar-arc thead th")].map((x) => x.textContent).slice(0, 2).join("|") === "اليوم|التاريخ" && /^(الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)$/.test((document.querySelector("#ar-arc-list tr td") || {}).textContent || ""), "day");
         const qi = document.getElementById("ar-arc-q"); qi.value = "كلمة غير موجودة"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const none = !document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = "انقطاع الكهرباء"; qi.dispatchEvent(new Event("input", { bubbles: true }));
         const some = !!document.querySelector('#ar-arc-list [data-ar-act="arc-open"]'); qi.value = ""; qi.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2149,6 +2150,35 @@ async function suite() {
               ok("التقويم: يوم العطلة لا يُحتسب", SA.row("2026-12-02") === null && !!document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.hol') && !SA.autoDays("2026-12-01", "2026-12-03").includes("2026-12-02"), String(SA.row("2026-12-02"))); }
             H.staff = keepStaff; App.store.get().staffDays = JSON.parse(keepDays); window.confirm = oc;
             const A2 = AR._archive(); Object.keys(A2).forEach((k) => delete A2[k]); Object.assign(A2, JSON.parse(keepA));
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
+          { const SA = App.staffAtt, H = AR._core.HDR(), st = App.store.get(), keep = { a: JSON.stringify(AR._archive()), staff: H.staff, days: JSON.stringify(st.staffDays || []), roster: st.roster, meta: st.rosterMeta, closed: H.closedItems, stage: H.rosterStage };
+            const mk = (track, group, n) => Array.from({ length: n }, (x, i) => ({ id: track + group + i, values: { m: track, g: group, s: "الثالثة" } }));
+            st.rosterMeta = { columns: [{ key: "m", label: "المسار_الحالي" }, { key: "g", label: "المجموعة_الحالية" }, { key: "s", label: "المرحلة" }] };
+            st.roster = mk("التسويق الرقمي", "G1", 24).concat(mk("التسويق الرقمي", "G2", 26)); H.rosterStage = "";
+            const g1 = AR._core.rosterTargets("2026-12-08"), g2 = AR._core.rosterTargets("2026-12-07");
+            ok("مستهدف المسار من كشف الطلبة بحسب مجموعة اليوم (الثلاثاء المجموعة الأولى 24، والاثنين الثانية 26)", g1[0].n === 24 && g2[0].n === 26, JSON.stringify([g1, g2]));
+            H.staff = "أحمد\nسعاد\nليلى"; H.closedItems = [];
+            const A = AR._archive(); Object.keys(A).forEach((k) => delete A[k]);
+            const rep = (date, status) => { A["AR-F01|" + date] = { id: "AR-F01", date, savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, tables: { t1: [["", "شراء البشاكير لمسار الحلاقة", "متابعة", status, ""]], t2: [["", "", "", "", ""]] } } }; };
+            rep("2031-03-02", "قيد التنفيذ"); rep("2031-03-05", "قيد التنفيذ");
+            const pd = App.admDay.pending("2031-03-05"), rd = App.admDay.ready("2031-03-05"), bad = rd.filter((x) => !x.ok).map((x) => x.label);
+            ok("البنود المعلّقة: يُعرف عمر البند من أول ظهوره", pd.length === 1 && pd[0].age === 3, JSON.stringify(pd));
+            ok("جاهزية التقرير: تذكر ما ينقصه (أرقام المسارات والاستبيانات والطلبات)", ["حضور المسارات", "الاستبيانات والتعهدات", "طلبات الدعم والقرارات"].every((x) => bad.includes(x)) && !bad.includes("التقرير الإداري"), bad.join("|"));
+            document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); App.admDay.toggle(); App.admDay._load("2031-03-05"); await wait(100);
+            const shown = !!document.getElementById("ar-ready") && /منذ 3 يوم/.test((document.querySelector(".ar-pend") || {}).textContent || "");
+            const cb = document.querySelector('[data-day-act="close"]'); if (cb) cb.click(); await wait(100);
+            ok("لوحة «تقرير اليوم» تعرض الجاهزية والمعلّقات، و«أُغلق» يزيل البند", shown && !App.admDay.pending("2031-03-05").length, String(shown));
+            App.admDay.toggle();
+            st.staffDays = []; H.absLimit = "2"; H.lateLimit = "";
+            SA.put("2026-12-01", { "أحمد": { s: "غياب" } }, ""); SA.put("2026-12-02", { "أحمد": { s: "غياب" }, "سعاد": { s: "تأخير" } }, "");
+            document.querySelector('.nav button[data-view="staffatt"]').click(); SA._date("2026-12-02"); await wait(100);
+            const al = (document.getElementById("sa-alerts") || {}).textContent || "";
+            ok("تنبيه الغياب المتكرر عند الحدّ المختار", /أحمد: 2 غياب/.test(al) && !/سعاد/.test(al) && document.querySelectorAll(".sa-warn").length === 1, al);
+            const sh = SA.sheetRows("2026-12"), ah = sh.rows.find((x) => x.n === "أحمد"), sd = sh.rows.find((x) => x.n === "سعاد");
+            let got = null; const od = App.ui.download; App.ui.download = (n, b) => { got = { n, size: b.size }; }; await SA.excel(); App.ui.download = od;
+            ok("كشف دوام الشهر: رمز لكل يوم ومجاميع، ويُنزَّل Excel", sh.dates.length === 31 && ah.cells[0] === "غ" && ah.cells[3] === "ج" && ah.a === 2 && sd.l === 1 && got && /xlsx$/.test(got.n) && got.size > 3000, JSON.stringify([ah, got]));
+            H.staff = keep.staff; H.closedItems = keep.closed; H.rosterStage = keep.stage; H.absLimit = ""; st.staffDays = JSON.parse(keep.days); st.roster = keep.roster; st.rosterMeta = keep.meta;
+            Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep.a));
             document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); }
           { const C = App.admCheck, tp = AR.TPLS.find((x) => x.id === "PR-F01"), row = (n, a, b, note) => ["", n, "متدرب/ة", a, b, note];
             const bad = C.check(tp, { tables: { t1: [row("تدريب مسار أ", "26", "19", "الغياب: 7"), row("تدريب مسار ب", "25", "23", "الغياب: 1"), row("استبيانات", "250", "242", "المتبقي: 16"), row("حقائب", "100", "98", "نقص عدد 2 حقيبة")], t2: [["أفراد", "50", "42", ""]] }, fields: { x: "- حضور المتدربين: 42 من 50 (غياب 5، بعذر 4)." } });

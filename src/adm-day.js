@@ -60,6 +60,44 @@
     return SA.put(dt, marks, lines(m.reason).filter((x) => !used.includes(x) && !names.includes(x)).join(NL));
   }
 
+  /* ===== البنود المعلّقة عبر الأيام: ما لم يُنجز ومنذ متى ===== */
+  const DAY = 86400000, daysBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / DAY);
+  function pending(dt) {
+    const es = Object.values(core().ARCH()).filter((x) => x.id === "AR-F01" && x.date <= dt && daysBetween(x.date, dt) <= 30).sort((a, b) => a.date.localeCompare(b.date)), items = [];
+    es.forEach((e) => ((e.d.tables || {}).t1 || []).forEach((r) => {
+      const work = String(r[1] || "").trim(); if (!work) return;
+      let it = items.find((x) => core().similar(x.work, work));
+      if (!it) { it = { first: e.date }; items.push(it); }
+      Object.assign(it, { work, status: String(r[3] || "").trim(), follow: String(r[4] || "").trim(), last: e.date });
+    }));
+    const closed = settings().closedItems || [];
+    return items.filter((i) => i.status && !DONE.test(i.status) && !/تمت/.test(i.status) && daysBetween(i.last, dt) <= 7 && !closed.some((c) => core().similar(c, i.work)))
+      .map((i) => Object.assign(i, { age: daysBetween(i.first, dt) })).sort((a, b) => b.age - a.age);
+  }
+  const NEEDS = /شراء|توريد|توفير|نشر|اعتماد|تصميم|استلام|رابط/;
+  const askOf = (i) => "الإسراع في " + i.work.split(":")[0].replace(/^(متابعة|التنسيق ل|التنسيق مع)\s+/, "").replace(/[.\s]+$/, "") + ".";
+  const asksFrom = (dt) => pending(dt).filter((i) => i.age >= 1 && NEEDS.test(i.work)).map(askOf);
+
+  /* ===== جاهزية تقرير اليوم: ما ينقصه قبل تنزيله ===== */
+  function ready(dt) {
+    const out = [], add = (ok, label, why) => out.push({ ok: !!ok, label, why: ok ? "" : why });
+    const SA = App.staffAtt, a = entry("AR-F01", dt), p = entry("PR-F01", dt);
+    if (SA) add(SA.row(dt) || SA.holiday(dt) || (a && String((((a.d.tables || {}).t2 || [])[0] || [])[0] || "")), "دوام الموظفين", SA.roster().length ? "لم يُحتسب لهذا اليوم (جمعة أو يوم لم يأتِ)" : "أدخل أسماء الموظفين في صفحة «دوام الموظفين»");
+    add(a, "التقرير الإداري", "لم يُنشأ بعد");
+    const t1 = p ? (p.d.tables || {}).t1 || [] : [], nTr = Math.max(0, ((p && p.d.fixedTop) || 0) - 3), got = t1.slice(0, nTr).filter((r) => String(r[4] || "").trim()).length;
+    add(p && nTr && got === nTr, "حضور المسارات", (nTr ? got + " من " + nTr + " مسارات" : "لا أرقام") + " — اضغط «خذ البيانات» وأنت داخل نظام المركز");
+    add(p && String(((t1[nTr] || [])[4]) || "").trim(), "الاستبيانات والتعهدات", "لم تُجلب");
+    const warns = [a, p].filter(Boolean).reduce((s, e) => s.concat(core().warnings(e)), []);
+    add((a || p) && !warns.length, "تطابق الأرقام", warns.length ? warns[0] + (warns.length > 1 ? " (و" + (warns.length - 1) + " غيرها)" : "") : "لا تقرير لفحصه");
+    add(a && String((a.d.fields || {})[F.ask] || "").trim(), "طلبات الدعم والقرارات", "الحقل فارغ");
+    return out;
+  }
+  const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + "</li>").join("") + "</ul></div>"; };
+  function pendingHtml(dt) {
+    const l = pending(dt); if (!l.length) return "";
+    return '<details class="ar-fixedbox" data-more="p"' + (m.moreP ? " open" : "") + "><summary>📌 بنود معلّقة (" + l.length + ')</summary><p class="cc-note">ما يحتاج جهة أخرى منها يدخل في «طلبات الدعم» حتى تغلقه.</p><ul class="ar-pend">' + l.map((i) => "<li><span>" + esc(i.work.split(":")[0]) + " <small>— " + (i.age ? "منذ " + i.age + " يوم" : "من اليوم") + " · " + esc(i.status) + '</small></span><button type="button" class="conv-link" data-day-act="close" data-w0="' + esc(i.work) + '">أُغلق ✕</button></li>').join("") + "</ul></details>";
+  }
+
   /* ===== الشاشة ===== */
   const area = (k, label, rows) => '<label class="field"><span>' + label + '</span><textarea rows="' + (rows || 3) + '" data-day="' + k + '">' + esc(m[k]) + "</textarea></label>";
   function render() {
@@ -67,6 +105,7 @@
     const H = settings(), names = lines(H.staff), phrases = lines(H.phrases), sup = H.supplies || [];
     const cell = (i, k, v, ph) => '<input data-w="' + i + "|" + k + '" value="' + esc(v) + '" placeholder="' + (ph || "") + '">';
     host.innerHTML = '<div class="ar-arc-head"><h3>📝 إدخال واحد للتقارير</h3><label class="field"><span>التاريخ</span><input type="date" id="ar-day-date" value="' + esc(m.date) + '"></label></div>'
+      + readyHtml(m.date) + pendingHtml(m.date)
       + '<fieldset class="ar-sec"><legend>✍️ اكتب يومك مرة واحدة</legend><textarea rows="9" data-day="free" placeholder="اكتب كل ما حدث اليوم بلا ترتيب: الأعمال والمعاملات، من غاب أو أجاز وسببه، المعيقات والطقس، وما تنوي فعله غداً…">' + esc(m.free || "") + '</textarea>'
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="split">✨ وزّع الكلام وأنشئ التقريرين</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div></fieldset>'
       + '<details class="ar-fixedbox" data-more="z"' + (m.moreZ ? " open" : "") + '><summary>مراجعة التوزيع أو الإدخال اليدوي (أعمال اليوم والدوام والمعيقات)</summary>'
@@ -114,8 +153,10 @@
       core().flush();   // الحفظ في الأرشيف مؤجَّل ثانية؛ نُتمّه قبل التنزيل وإلا خرج الملف بلا ما جُلب
       core().save();
     } else msg += " للحضور والاستبيانات اضغط «خذ البيانات» في تقرير الإنجاز.";
-    say(msg);
-    if (m.dl !== false) return zip("day", true);
+    const miss = ready(dt).filter((x) => !x.ok).map((x) => x.label);
+    if (miss.length) msg += " ⚠️ ينقصه: " + miss.join("، ") + ".";
+    render(); say(msg);
+    if (m.dl !== false) { await zip("day", true); if (miss.length) say(msg); }
   }
   /* التوزيع الذكي: الكلام الحر ← حقول الشاشة ثم الإنشاء */
   async function splitDay() {
@@ -124,7 +165,7 @@
     const names = lines(settings().staff), carried = m.works.filter((w) => w.carried && String(w.work).trim());
     say("يوزّع Claude كلامك على التقريرين…");
     let j;
-    try { j = await core().splitNotes(text, { names, carried, date: m.date }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
+    try { j = await core().splitNotes(text, { names, carried, date: m.date, pending: pending(m.date).filter((i) => i.age >= 1).map((i) => i.work.split(":")[0] + " (منذ " + i.age + " يوم)") }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
     const str = (v) => (Array.isArray(v) ? v.join(NL) : String(v == null ? "" : v)).trim();
     const works = (Array.isArray(j.works) ? j.works : []).map((w) => ({ work: str(w.work), action: str(w.action), status: STATUSES.includes(str(w.status)) ? str(w.status) : (DONE.test(str(w.status)) ? "منجز" : "قيد التنفيذ"), follow: str(w.follow) })).filter((w) => w.work);
     if (!works.length) return say("لم أجد في كلامك أعمالاً أوزّعها. أضف أعمال اليوم ثم أعد المحاولة.");
@@ -143,6 +184,7 @@
     const dt = m.date; if (!dt) return say("اختر التاريخ أولاً");
     const works = m.works.filter((w) => String(w.work).trim());
     if (!works.length) return say("اكتب عملاً واحداً على الأقل");
+    if (!String(m.ask || "").trim()) m.ask = asksFrom(dt).join(NL);
     const olds = ["AR-F01", "PR-F01"].map((id) => entry(id, dt)).filter(Boolean);
     if (olds.some((e) => core().isApproved(e.d)) && !window.confirm("تقرير " + dt + " معتمد. إعادة إنشائه تُحدّثه بما في هذه الشاشة وتلغي اعتماده. متابعة؟")) return;
     const staff = toStaff(dt);
@@ -233,6 +275,7 @@
     else if (a === "phrase") { const p = lines(H.phrases)[i]; if (!lines(m.block).includes(p)) m.block = lines(m.block).concat(p).join(NL); }
     else if (a === "sup-add") { (H.supplies = H.supplies || []).push({ name: "", need: "", done: "", why: "", on: true }); save(); }
     else if (a === "sup-del") { if (!window.confirm("يُحذف البند من العدّاد (تبقى صفوفه في التقارير السابقة). متابعة؟")) return; H.supplies.splice(i, 1); save(); }
+    else if (a === "close") { (H.closedItems = H.closedItems || []).push(b.dataset.w0); if (H.closedItems.length > 100) H.closedItems.shift(); save(); m.moreP = true; }
     else if (a === "build") return buildDay();
     else if (a === "split") return splitDay();
     else if (a === "week" || a === "month") return buildPeriod(a);
@@ -252,5 +295,5 @@
   }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#ar-day-open")) toggle(); });
 
-  App.admDay = { toggle, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
+  App.admDay = { toggle, ready, pending, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
 })();
