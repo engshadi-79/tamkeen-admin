@@ -2919,11 +2919,15 @@
   /* ===== كشف تعهد استلام الحقيبة: ديباجة + جدول توقيع على الترويسة، بترقيم الأوراق (5-1) (5-2) ===== */
   const PLEDGE_KEY = "tamkeen:pledge-opts", HEAR_KEY = "tamkeen:pledge-hearing";
   const hearKey = (s) => digits(s.id) || clean(s.name);
+  /* تحديد السمعيين يُحفظ في مخزن التطبيق (يتزامن مع السحابة ويبقى بعد تحديث بيانات الطلاب) ونسخة احتياطية على الجهاز */
+  const hearStore = () => { const st = (App.store && App.store.get && App.store.get()) || {}; return st.pledgeHearing || (st.pledgeHearing = {}); };
+  const hearGet = () => Object.assign({}, lsGet(HEAR_KEY, {}), hearStore());
+  const hearSet = (k, v) => { const m = lsGet(HEAR_KEY, {}); m[k] = v; lsSet(HEAR_KEY, m); hearStore()[k] = v; if (App.store && App.store.save) App.store.save(); };
   const pledgeOpts = () => Object.assign({}, App.pledgeSheet.DEFAULTS, lsGet(PLEDGE_KEY, {}));
   const pledgeSave = () => lsSet(PLEDGE_KEY, state.pledge.opts);
   function pledgeStudents() {
     const c = state.pledge; if (state.enrich && (c.students || []).some((s) => !s.health)) pledgeFillGender();   // من الذاكرة فقط، بلا جلب من النظام
-    const hm = lsGet(HEAR_KEY, {}); (c.students || []).forEach((s) => { const v = hm[hearKey(s)]; if (typeof v === "boolean") s.hearing = v; else delete s.hearing; });   // تحديدك لكل طالب (يُحفظ على جهازك)
+    const hm = hearGet(); (c.students || []).forEach((s) => { const v = hm[hearKey(s)]; if (typeof v === "boolean") s.hearing = v; else delete s.hearing; });   // تحديدك لكل طالب (يُحفظ على جهازك)
     return c.students || [];
   }
   /* جنس كل طالب في الكشف: من ملف التصدير في الذاكرة (بالهوية) إن لم يكن معروفاً */
@@ -5504,7 +5508,7 @@
       }
       if (t.dataset.mon) { const k = t.dataset.mon; if (k === "thr") state.att.thr = Number(t.value) || 3; else if (k === "month") { state.monthly.month = t.value; state.monthly.out = null; } else state.monthly[k] = !!t.checked; return render(); }
       if (t.dataset.pledge === "status") { state.pledge.status = t.value; state.pledge.students = null; return render(); }
-      if (t.dataset.hear != null) { const hm = lsGet(HEAR_KEY, {}); hm[t.dataset.hear] = !!t.checked; lsSet(HEAR_KEY, hm); return render(); }
+      if (t.dataset.hear != null) { hearSet(t.dataset.hear, !!t.checked); return render(); }
       if (t.dataset.pl) {
         const k = t.dataset.pl, o = state.pledge.opts;
         o[k] = t.type === "checkbox" ? !!t.checked : t.value; pledgeSave();
