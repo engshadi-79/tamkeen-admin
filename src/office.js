@@ -78,7 +78,7 @@
   }
 
   /* ===== الرسم ===== */
-  const SLOT = 300, WIDE = SLOT * 5, HALL = 385, DESK = 250;
+  const SLOT = 300, WIDE = SLOT * 5, HALL = 385, DESK = 280;
   const SKIN = "#f1c9a5", HAIR = "#3b2a20";
   const rect = (x, y, w, h, r, fill, extra) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + fill + '"' + (extra || "") + "/>";
   const dot = (x, y, r, fill, extra) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"' + (extra || "") + "/>";
@@ -86,6 +86,26 @@
   const line = (d, stroke, w, extra) => '<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"' + (extra || "") + "/>";
   const text = (x, y, cls, s, extra) => '<text x="' + x + '" y="' + y + '" class="' + cls + '"' + (extra || "") + ">" + esc(s) + "</text>";
   const delay = (i, step) => ' style="animation-delay:-' + ((i * step) % 5).toFixed(2) + 's"';
+
+  /* غرفة بلا جدار أمامي (مقطع جانبي): جدار خلفي وأرضية وزوايا */
+  const WALLS = [["#4b5f9e", "#6b4f3a"], ["#3f7f8c", "#6a5239"], ["#7a5f9a", "#5f4a3a"], ["#4f8a6a", "#6e553b"], ["#9a7a4f", "#5b4636"]];
+  function room(x, y, w, h, floorY, k, win) {
+    const [wall, floor] = WALLS[k % WALLS.length], l = x - w / 2, r = x + w / 2, b = y + h;
+    let s = rect(l, y, w, h, 14, wall, ' stroke="#0b1230" stroke-width="6"')
+      + path("M" + l + " " + floorY + " H" + r + " V" + (b - 10) + " q0 10 -10 10 H" + (l + 10) + " q-10 0 -10 -10 z", floor)
+      + rect(l, floorY - 7, w, 9, 0, "#00000040");
+    for (let i = 1; i < 6; i++) s += line("M" + (l + i * w / 6) + " " + floorY + " L" + (x + (i - 3) * w / 4.2) + " " + b, "#00000030", 2);
+    s += line("M" + l + " " + (floorY + (b - floorY) * 0.5) + " H" + r, "#00000022", 2);
+    if (win) {
+      const wx = l + 18;
+      s += rect(wx, y + 22, 64, 58, 5, "#bfe3ff", ' stroke="#e2e8f0" stroke-width="5"') + line("M" + (wx + 32) + " " + (y + 22) + " v58 M" + wx + " " + (y + 51) + " h64", "#e2e8f0", 4)
+        + path("M" + (wx + 6) + " " + (y + 76) + " l20 -34 l10 0 z", "#ffffff", ' opacity=".35"');
+    }
+    s += dot(r - 40, y + 46, 17, "#f8fafc", ' stroke="#94a3b8" stroke-width="4"') + line("M" + (r - 40) + " " + (y + 46) + " v-10 M" + (r - 40) + " " + (y + 46) + " l8 5", "#334155", 3)
+      + line("M" + x + " " + y + " v18", "#cbd5e1", 3) + path("M" + (x - 16) + " " + (y + 30) + " q16 -22 32 0 z", "#fde68a")
+      + path("M" + (x - 16) + " " + (y + 30) + " L" + (x - 70) + " " + floorY + " H" + (x + 70) + " L" + (x + 16) + " " + (y + 30) + " z", "#fff7c2", ' opacity=".10"');
+    return s;
+  }
 
   /* الرأس: مركزه (x,y) */
   function head(look, x, y, shirt, i) {
@@ -124,7 +144,7 @@
   /* قاعة مسار: سبورة وأمامها المدرّبون */
   function hall(t, ti, x, y, trainers) {
     const st = '<tspan fill="' + COLOR[t.tone] + '">● </tspan>';
-    let s = rect(x - 143, y + 4, 286, HALL - 14, 18, "#17234f", ' stroke="#2c3a6b"')
+    let s = room(x, y + 4, 288, HALL - 14, y + 262, ti + 1, false)
       + '<g class="of-desk" data-of="' + ti + '" tabindex="0" role="button" aria-label="' + esc(t.title + "، " + t.status) + '">'
       + rect(x - 130, y + 16, 260, 138, 10, "#f8fafc", ' class="of-tile" stroke="' + (t.low ? COLOR.bad : "#94a3b8") + '" stroke-width="6"')
       + rect(x - 90, y + 156, 180, 9, 4, "#94a3b8") + rect(x - 60, y + 151, 30, 6, 3, "#ef4444") + rect(x - 20, y + 151, 30, 6, 3, "#2563eb")
@@ -144,8 +164,9 @@
     return '<g class="of-desk" data-of="' + i + '" tabindex="0" role="button" aria-label="' + esc(p.title + "، " + p.status) + '">'
       + '<ellipse class="of-tile" cx="' + x + '" cy="' + (y + 1) + '" rx="44" ry="9" fill="#0b1437" stroke="' + COLOR[p.tone] + '"/>'
       + (p.away ? path("M" + (x - 30) + " " + (y - 50) + " v-34 q0 -20 22 -22 a24 24 0 1 1 16 0 q22 2 22 22 v34 z", "none", ' stroke="#64748b" stroke-width="3" stroke-dasharray="6 6"') : standing(p, x, y, i, point))
-      + text(x, y + 28, "of-n", cut(p.title, 17))
-      + text(x, y + 48, "of-st", "● " + p.status, ' style="fill:' + COLOR[p.tone] + '"') + "</g>";
+      + rect(x - 62, y + 14, 124, 42, 9, "#0b1437", ' opacity=".72"')
+      + text(x, y + 33, "of-n", cut(p.title, 17))
+      + text(x, y + 50, "of-st", "● " + p.status, ' style="fill:' + COLOR[p.tone] + '"') + "</g>";
   }
 
   /* مكتب إداري: جالس خلف مكتبه، واسمه على واجهة المكتب */
@@ -156,11 +177,12 @@
       : '<g class="of-seat" data-seat="' + i + '"><g class="of-breathe"' + delay(i, 0.8) + ">" + torso(x, y + 84, 64, p.shirt) + head(p.look, x, y + 60, p.shirt, i) + "</g></g>";
     const hand = (side) => '<g class="of-type"' + delay(i * 2 + (side > 0 ? 1 : 0), 0.23) + ">" + line("M" + (x + side * 30) + " " + (y + 108) + " q" + side * 14 + " 22 " + -side * 10 + " 34", p.shirt, 12) + dot(x + side * 18, y + 142, 7, SKIN) + "</g>";
     return '<g class="of-desk" data-of="' + i + '" tabindex="0" role="button" aria-label="' + esc(p.title + "، " + p.status) + '">'
+      + room(x, y + 8, 292, 228, y + 150, i, true)
       + chair + body
       + rect(x - 128, y + 144, 256, 14, 6, boss ? "#d4af37" : "#c99a6b")
       + (p.away ? "" : '<g class="of-seat" data-seat="' + i + '">' + hand(-1) + hand(1) + "</g>" + rect(x - 26, y + 141, 52, 6, 3, "#334155"))
       + rect(x + 58, y + 92, 62, 44, 6, "#0f172a") + rect(x + 63, y + 97, 52, 34, 3, COLOR[p.tone], ' class="of-screen" opacity=".5"' + delay(i, 0.6)) + rect(x + 84, y + 136, 10, 9, 2, "#0f172a")
-      + rect(x - 112, y + 126, 20, 18, 4, "#e2e8f0") + line("M" + (x - 106) + " " + (y + 120) + " q4 -6 0 -12", "#cbd5e1", 2.5, ' class="of-steam"' + delay(i, 0.9))
+      + rect(x - 112, y + 126, 20, 18, 4, "#f8fafc") + line("M" + (x - 106) + " " + (y + 120) + " q4 -6 0 -12", "#cbd5e1", 2.5, ' class="of-steam"' + delay(i, 0.9))
       + rect(x - 120, y + 158, 240, 66, 10, boss ? "#3a3115" : "#243263", ' class="of-tile" stroke="' + COLOR[p.tone] + '"')
       + text(x, y + 187, "of-dn", cut(p.title, 20))
       + text(x, y + 212, "of-st", "● " + p.status + (p.sub ? " — " + cut(p.sub, 14) : ""), ' style="fill:' + COLOR[p.tone] + '"')
@@ -180,6 +202,7 @@
       y += Math.ceil(tracks.length / 5) * HALL + 8;
     }
     title("الإدارة");
+    s += rect(0, y - 6, WIDE, Math.ceil((1 + staff.filter((p) => !p.place).length) / 5) * DESK + 6, 16, "#141d45");
     const admins = [boss].concat(staff.filter((p) => !p.place));
     seats = [];
     admins.forEach((p, k) => {
@@ -207,8 +230,8 @@
       + '<g class="of-say" opacity="0">' + rect(-46, -196, 92, 36, 14, "#fff") + path("M-8 -160 l8 12 l8 -12 z", "#fff") + text(0, -172, "of-talk", ["صباح الخير", "للتوقيع", "تفضّل", "تمّت"][Math.floor(Math.random() * 4)]) + "</g>";
     layer.appendChild(g); hide("hidden");
     const at = (x, y) => "translate(" + x + "px," + y + "px)";
-    const home = [a.x - 138, a.y + 226], dest = [b.x + 140, b.y + 226];
-    const route = [home, [home[0], a.y + 240], [dest[0], a.y + 240], dest];
+    const home = [a.x - 138, a.y + 258], dest = [b.x + 140, b.y + 258];
+    const route = [home, [home[0], a.y + 262], [dest[0], b.y + 262], dest];
     const len = (r) => r.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - r[k][0], p[1] - r[k][1]), 0) || 1;
     const walk = (r) => { let d = 0; const total = len(r); return r.map((p, k) => { if (k) d += Math.hypot(p[0] - r[k - 1][0], p[1] - r[k - 1][1]); return { transform: at(p[0], p[1]), offset: d / total }; }); };
     const time = Math.max(2200, Math.min(6000, len(route) * 5));
