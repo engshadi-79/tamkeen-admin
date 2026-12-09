@@ -19,7 +19,7 @@
     chairNames: false,       // اسم الطالب تحت رقم كرسيه
     chairTags: false,        // المسار والجنس بخط صغير تحت الرقم
     chairLogos: true,        // شعار المركز السعودي (يمين) وتمكين (يسار) أعلى كل بطاقة
-    disabledLast: true,      // أسماء ذوي الإعاقة في آخر كشف كل مسار (بعد الباقين، وأبجدياً بينهم)
+    disabledLast: true,      // ذوو الإعاقة في آخر كشف كل مسار: غير السمعية ثم السمعية في الآخر (أبجدياً داخل كل فئة)
     chairCol: true,          // عمود «رقم الكرسي» قبل التوقيع في كشف التوقيع (نفس أرقام البطاقات)
   };
   /* «ذكر/أنثى» بأي صيغة ← ذكور / إناث / غير محدد */
@@ -43,7 +43,10 @@
   /* ترتيب أبجدي عربي يتجاهل «ال» والهمزات (نفس منطق ترتيب المحوّل) */
   const sortKey = (n) => clean(n).replace(/^ال/, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْ]/g, "");
   const isDis = (s) => { const t = clean(s && s.health); return !!t && /[إا]عاق|disab/i.test(t) && !/^(بدون|لا\s*يوجد|سليم)/.test(t); };
-  const healthText = (s) => (isDis(s) ? "ذو إعاقة" : clean(s && s.health) ? "سليم" : "غير معروف");
+  /* إعاقة سمعية: بتحديدك (s.hearing صح/خطأ)، وإلا من نص الحالة الصحية إن ذكر «سمع» */
+  const isHear = (s) => isDis(s) && (s.hearing === true || (s.hearing == null && /سمع|صمم|deaf|hearing/i.test(clean(s.health))));
+  const rank = (s) => (isHear(s) ? 2 : isDis(s) ? 1 : 0);
+  const healthText = (s) => (isHear(s) ? "ذو إعاقة سمعية" : isDis(s) ? "ذو إعاقة" : clean(s && s.health) ? "سليم" : "غير معروف");
   const byName = (a, b) => sortKey(a.name).localeCompare(sortKey(b.name), "ar");
 
   /* students: [{name,id,stage,group,course}] ← كتل المستند. options تُدمَج فوق DEFAULTS.
@@ -97,7 +100,7 @@
     const SEP = "\u0001", keyOf = o.genderSplit ? (s) => keyOf0(s) + SEP + sexOf(s.gender) : keyOf0;
     list.forEach((s) => { const k = keyOf(s); (groups.get(k) || groups.set(k, []).get(k)).push(s); });
     const keys = [...groups.keys()].sort((a, b) => { const [ab, as] = a.split(SEP), [bb, bs] = b.split(SEP); return ab.localeCompare(bb, "ar", { numeric: true }) || SEX_ORDER.indexOf(as) - SEX_ORDER.indexOf(bs); });
-    return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => (isDis(a) ? 1 : 0) - (isDis(b) ? 1 : 0) || byName(a, b) : byName) }; });
+    return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => rank(a) - rank(b) || byName(a, b) : byName) }; });
   }
   function build(students, options, mode) {
     const ann = mode === "announcer", hl = mode === "health";
@@ -168,5 +171,5 @@
     arrange(students, options).forEach((g) => g.rows.forEach((s) => out.push({ n: n++, name: clean(s.name), id: clean(s.id), group: clean(s.group), stage: clean(s.stage), track: g.base && g.base !== "—" ? g.base : clean(s.track), sex: g.sex || (s.gender ? sexOf(s.gender) : "") })));
     return out;
   }
-  App.pledgeSheet = { healthText, isDis, DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };
+  App.pledgeSheet = { healthText, isHear, isDis, DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };
 })(window.App = window.App || {});
