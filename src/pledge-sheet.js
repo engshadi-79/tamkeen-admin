@@ -18,6 +18,7 @@
     chairNames: false,       // اسم الطالب تحت رقم كرسيه
     chairTags: false,        // المسار والجنس بخط صغير تحت الرقم
     chairLogos: true,        // شعار المركز السعودي (يمين) وتمكين (يسار) أعلى كل بطاقة
+    disabledLast: true,      // أسماء ذوي الإعاقة في آخر كشف كل مسار (بعد الباقين، وأبجدياً بينهم)
     chairCol: true,          // عمود «رقم الكرسي» قبل التوقيع في كشف التوقيع (نفس أرقام البطاقات)
   };
   /* «ذكر/أنثى» بأي صيغة ← ذكور / إناث / غير محدد */
@@ -38,6 +39,7 @@
 
   /* ترتيب أبجدي عربي يتجاهل «ال» والهمزات (نفس منطق ترتيب المحوّل) */
   const sortKey = (n) => clean(n).replace(/^ال/, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْ]/g, "");
+  const isDis = (s) => { const t = clean(s && s.health); return !!t && /[إا]عاق|disab/i.test(t) && !/^(بدون|لا\s*يوجد|سليم)/.test(t); };
   const byName = (a, b) => sortKey(a.name).localeCompare(sortKey(b.name), "ar");
 
   /* students: [{name,id,stage,group,course}] ← كتل المستند. options تُدمَج فوق DEFAULTS.
@@ -91,7 +93,7 @@
     const SEP = "\u0001", keyOf = o.genderSplit ? (s) => keyOf0(s) + SEP + sexOf(s.gender) : keyOf0;
     list.forEach((s) => { const k = keyOf(s); (groups.get(k) || groups.set(k, []).get(k)).push(s); });
     const keys = [...groups.keys()].sort((a, b) => { const [ab, as] = a.split(SEP), [bb, bs] = b.split(SEP); return ab.localeCompare(bb, "ar", { numeric: true }) || SEX_ORDER.indexOf(as) - SEX_ORDER.indexOf(bs); });
-    return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(byName) }; });
+    return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => (isDis(a) ? 1 : 0) - (isDis(b) ? 1 : 0) || byName(a, b) : byName) }; });
   }
   function build(students, options, mode) {
     const ann = mode === "announcer";
@@ -159,5 +161,5 @@
     arrange(students, options).forEach((g) => g.rows.forEach((s) => out.push({ n: n++, name: clean(s.name), id: clean(s.id), group: clean(s.group), stage: clean(s.stage), track: g.base && g.base !== "—" ? g.base : clean(s.track), sex: g.sex || (s.gender ? sexOf(s.gender) : "") })));
     return out;
   }
-  App.pledgeSheet = { DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };
+  App.pledgeSheet = { isDis, DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };
 })(window.App = window.App || {});

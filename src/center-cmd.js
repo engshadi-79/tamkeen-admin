@@ -2921,12 +2921,13 @@
   const pledgeOpts = () => Object.assign({}, App.pledgeSheet.DEFAULTS, lsGet(PLEDGE_KEY, {}));
   const pledgeSave = () => lsSet(PLEDGE_KEY, state.pledge.opts);
   function pledgeStudents() {
-    const c = state.pledge; return c.students || [];
+    const c = state.pledge; if (state.enrich && (c.students || []).some((s) => !s.health)) pledgeFillGender();   // من الذاكرة فقط، بلا جلب من النظام
+    return c.students || [];
   }
   /* جنس كل طالب في الكشف: من ملف التصدير في الذاكرة (بالهوية) إن لم يكن معروفاً */
   function pledgeFillGender() {
     let n = 0;
-    (state.pledge.students || []).forEach((s) => { if (!s.gender) { const e = enrichOf(digits(s.id), ""); if (e && e.sex) { s.gender = e.sex; n++; } } });
+    (state.pledge.students || []).forEach((s) => { const e = enrichOf(digits(s.id), ""); if (!e) return; if (!s.gender && e.sex) { s.gender = e.sex; n++; } if (!s.health) s.health = enrichVal(e, "health_status"); });
     return n;
   }
   const pledgeUnknownSex = () => (state.pledge.students || []).filter((s) => App.pledgeSheet.sexOf(s.gender) === "غير محدد").length;
@@ -3000,6 +3001,7 @@
           <label class="cc-chk"><input type="checkbox" data-pl="autoFit" ${o.autoFit ? "checked" : ""}> <span>عدد الصفوف يلائم الصفحة تلقائياً</span></label>
           <label class="cc-field"><span>حالة الطالب</span><select data-pledge="status">${(filterField("status").options || []).map((x) => `<option value="${esc(x.v)}" ${String(c.status) === String(x.v) ? "selected" : ""}>${esc(x.t)}</option>`).join("")}</select></label>
           <label class="cc-chk"><input type="checkbox" data-pl="repeatPreamble" ${o.repeatPreamble ? "checked" : ""}> <span>كرّر الديباجة في أعلى كل ورقة</span></label>
+          <label class="cc-chk"><input type="checkbox" data-pl="disabledLast" ${o.disabledLast ? "checked" : ""}> <span>أسماء ذوي الإعاقة في آخر كشف كل مسار${n ? " (" + ui.fmt(c.students.filter(App.pledgeSheet.isDis).length) + " طالباً معروفاً)" : ""}</span></label>
           <label class="cc-chk"><input type="checkbox" data-pl="genderSplit" ${o.genderSplit ? "checked" : ""}> <span>كشف للذكور وكشف للإناث في كل مسار</span></label>
           <label class="cc-field"><span>تقسيم الأوراق</span><select data-pl="split"><option value="track"${sel("track", o.split)}>بحسب المسار (كل المراحل والمجموعات معاً)</option><option value="group"${sel("group", o.split)}>بحسب المجموعة</option><option value="none"${sel("none", o.split)}>كشف واحد للجميع</option></select></label>
         </div>
@@ -3008,6 +3010,7 @@
         <p class="cc-note">أو اختر <b>المرحلة</b> (والمسار والمجموعة) من شريط «النطاق» ثم اضغط «اجلب الطلاب من المركز».</p>
         ${n ? `<p class="cc-alert ok">${ui.fmt(n)} طالباً (${esc(c.source)}) ← ${ui.fmt(built.pages)} ${built.pages === 1 ? "ورقة" : "ورقة/أوراق"}.${o.genderSplit ? " ذكور " + ui.fmt(built.bySex["ذكور"] || 0) + " · إناث " + ui.fmt(built.bySex["إناث"] || 0) + (built.bySex["غير محدد"] ? " · غير محدد " + ui.fmt(built.bySex["غير محدد"]) : "") : ""}</p>` : ""}
         ${n && o.genderSplit && pledgeUnknownSex() ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف جنس <b>${ui.fmt(pledgeUnknownSex())}</b> طالباً فوُضعوا في ورقة «جنس غير محدد». الجنس يأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الجنس» في ملف Excel الذي ترفعه.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الجنس من النظام</button></p>` : ""}
+        ${n && o.disabledLast && !c.students.some((x) => x.health) ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف الحالة الصحية لأي طالب، فلن يُفرز ذوو الإعاقة في آخر الكشف. تأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الحالة الصحية» في ملف Excel الذي ترفعه. الجلب بضغطتك فقط.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الحالة الصحية من النظام</button></p>` : ""}
         <fieldset class="cc-fs cc-wide cc-chairs"><legend>🪑 أرقام الكراسي للاحتفال</legend>
           <p class="cc-note">ورقة A4 مقسّمة إلى أربعة أرباع، في كل ربع رقم كبير، بخطوط قصّ متقطّعة. الأرقام متسلسلة <b>بترتيب الكشوف نفسه</b> (المسار${o.genderSplit ? " ثم الذكور والإناث" : ""} ثم الاسم أبجدياً)، فرقم كرسي كل طالب هو ترتيبه في الكشف.</p>
           <div class="cc-row"><label class="cc-field" style="min-width:0"><span>ابدأ الترقيم من</span><input type="number" min="1" data-pl="chairStart" value="${esc(o.chairStart || 1)}" style="width:7em"></label>
@@ -3053,10 +3056,10 @@
   async function pledgeFromFile(f) {
     const wb = await App.centerXl.readWorkbook(f);
     if (!wb.sheets.length) throw new Error("الملف فارغ.");
-    const sh = wb.sheets[0], m = App.centerXl.detect(sh.heads, sh.rows), iS = sh.heads.findIndex((h) => /مرحلة|stage/i.test(h)), iT = sh.heads.findIndex((h) => /^(ال)?مسار|track/i.test(h)), iG = sh.heads.findIndex((h) => /^(ال)?جنس$|gender|sex/i.test(clean(h)));
+    const sh = wb.sheets[0], m = App.centerXl.detect(sh.heads, sh.rows), iS = sh.heads.findIndex((h) => /مرحلة|stage/i.test(h)), iT = sh.heads.findIndex((h) => /^(ال)?مسار|track/i.test(h)), iG = sh.heads.findIndex((h) => /^(ال)?جنس$|gender|sex/i.test(clean(h))), iH = sh.heads.findIndex((h) => /صح|إعاق|اعاق|health/i.test(clean(h)));
     if (m.name < 0) throw new Error("لم أجد عمود الاسم في الملف.");
     const get = (r, i) => (i >= 0 ? clean(r[i]) : "");
-    state.pledge.students = sh.rows.map((r) => { const g = get(r, m.group); return { name: get(r, m.name), id: get(r, m.id), group: g, course: "", track: get(r, iT), gender: get(r, iG), stage: get(r, iS) || stageFromGroup(g) || "" }; }).filter((s) => s.name);
+    state.pledge.students = sh.rows.map((r) => { const g = get(r, m.group); return { name: get(r, m.name), id: get(r, m.id), group: g, course: "", track: get(r, iT), gender: get(r, iG), health: get(r, iH), stage: get(r, iS) || stageFromGroup(g) || "" }; }).filter((s) => s.name);
     state.pledge.source = "ملف " + f.name;
   }
   async function pledgeOutput(kind, mode) {
