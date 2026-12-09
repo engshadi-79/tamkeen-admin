@@ -908,6 +908,8 @@ async function suite() {
     const built = App.pledgeSheet.build(c.state.pledge.students, c.state.pledge.opts);
     const mt = built.blocks.filter((x) => x.kind === "pagenum").map((x) => x.text).join();
     ok("ترقيم الورقتين (2-1) و(2-2) حسب عدد الأوراق", mt === "(2-1),(2-2)", mt);
+    { const dd = [{ name: "أحمد", track: "م", health: "سليم" }, { name: "باسل", track: "م", health: "ذوي إعاقة" }, { name: "جمال", track: "م", health: "" }, { name: "ألاء", track: "م", health: "إعاقة حركية" }], ar = App.pledgeSheet.arrange(dd, {})[0].rows.map((x) => x.name).join(), off = App.pledgeSheet.arrange(dd, { disabledLast: false })[0].rows.map((x) => x.name).join();
+      ok("كشف التعهد: ذوو الإعاقة في آخر كشف المسار (وبالترتيب الأبجدي بينهم)", ar === "أحمد,جمال,ألاء,باسل" && off === "أحمد,ألاء,باسل,جمال", ar + " | " + off); }
     const tb = built.blocks.filter((x) => x.kind === "table");
     ok("الترتيب الأبجدي والمرحلة من الدورة/المجموعة", tb[0].rows[0][1] === "أحمد علي" && tb[0].rows.length === 15 && tb[1].rows.length === 5, tb[0].rows[0]);
     // الطباعة على الترويسة: لا تفيض الورقة (ورقتان مطبوعتان بالضبط)
