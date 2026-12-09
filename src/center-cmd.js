@@ -2970,7 +2970,7 @@
     const o = Object.assign({}, state.pledge.opts, { measure: pledgeMeasure });
     // عدد الصفوف في الورقة واحد للنسختين، فتتطابق الأسماء في كل صفحة وعدد الصفحات والترقيم
     if (o.autoFit) { state.pledge.fit = pledgeFitRows(o); o.perPage = state.pledge.fit; }
-    if (mode === "health") return App.pledgeSheet.build(st, Object.assign({}, o, { perPage: 15 }), "health");   // بلا ديباجة فيتّسع أكثر من كشف التوقيع
+    if (mode === "health") return App.pledgeSheet.build(st, o, "health");   // عدد الصفوف في الورقة نفسه، فتتطابق الأسماء في كل ورقة مع الكشوف الأخرى
     if (mode !== "announcer") return App.pledgeSheet.build(st, o);
     // نسخة المذيع: نصغّر خط الجدول إن لزم حتى تتّسع الصفوف نفسها في صفحة واحدة لكل ورقة
     const host = document.createElement("div");
