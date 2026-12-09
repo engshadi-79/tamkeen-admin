@@ -180,14 +180,14 @@
       : '<g class="of-seat" data-seat="' + i + '"><g class="of-breathe"' + delay(i, 0.8) + ">" + torso(x, y + 84, 64, p.shirt) + head(p.look, x, y + 60, p.shirt, i) + "</g></g>";
     const hand = (side) => '<g class="of-type"' + delay(i * 2 + (side > 0 ? 1 : 0), 0.23) + ">" + line("M" + (x + side * 30) + " " + (y + 108) + " q" + side * 14 + " 22 " + -side * 10 + " 34", p.shirt, 12) + dot(x + side * 18, y + 142, 7, SKIN) + "</g>";
     return '<g class="of-desk" data-of="' + i + '" tabindex="0" role="button" aria-label="' + esc(p.title + "، " + p.status) + '">'
-      + room(x, y + 8, 292, 228, y + 150, i, true)
+      + room(x, y + 8, 256, 228, y + 150, i, true)
       + chair + body
-      + rect(x - 128, y + 144, 256, 14, 6, boss ? "#d4af37" : "#c99a6b")
+      + rect(x - 112, y + 144, 224, 14, 6, boss ? "#d4af37" : "#c99a6b")
       + (p.away ? "" : '<g class="of-seat" data-seat="' + i + '">' + hand(-1) + hand(1) + "</g>" + rect(x - 26, y + 141, 52, 6, 3, "#334155"))
-      + rect(x + 58, y + 92, 62, 44, 6, "#0f172a") + rect(x + 63, y + 97, 52, 34, 3, COLOR[p.tone], ' class="of-screen" opacity=".5"' + delay(i, 0.6)) + rect(x + 84, y + 136, 10, 9, 2, "#0f172a")
-      + rect(x - 112, y + 126, 20, 18, 4, "#f8fafc") + line("M" + (x - 106) + " " + (y + 120) + " q4 -6 0 -12", "#cbd5e1", 2.5, ' class="of-steam"' + delay(i, 0.9))
-      + rect(x - 120, y + 158, 240, 66, 10, boss ? "#3a3115" : "#243263", ' class="of-tile" stroke="' + COLOR[p.tone] + '"')
-      + text(x, y + 187, "of-dn", cut(p.title, 20))
+      + rect(x + 52, y + 92, 58, 44, 6, "#0f172a") + rect(x + 57, y + 97, 48, 34, 3, COLOR[p.tone], ' class="of-screen" opacity=".5"' + delay(i, 0.6)) + rect(x + 76, y + 136, 10, 9, 2, "#0f172a")
+      + rect(x - 100, y + 126, 20, 18, 4, "#f8fafc") + line("M" + (x - 94) + " " + (y + 120) + " q4 -6 0 -12", "#cbd5e1", 2.5, ' class="of-steam"' + delay(i, 0.9))
+      + rect(x - 108, y + 158, 216, 66, 10, boss ? "#3a3115" : "#243263", ' class="of-tile" stroke="' + COLOR[p.tone] + '"')
+      + text(x, y + 187, "of-dn", cut(p.title, 17))
       + text(x, y + 212, "of-st", "● " + p.status + (p.sub ? " — " + cut(p.sub, 14) : ""), ' style="fill:' + COLOR[p.tone] + '"')
       + "</g>";
   }
@@ -247,8 +247,8 @@
   let seatsIso = [];
   function hqScene(tracks, staff, boss, zones) {
     items = tracks.concat(staff, [boss]);
-    const idx = new Map(items.map((x, i) => [x, i])), admins = staff.filter((p) => !p.place), cooks = staff.filter((p) => p.place === KITCHEN), recep = staff.filter((p) => p.place === RECEPTION), shooters = staff.filter((p) => p.place === STUDIO), nCl = Math.ceil(admins.length / 4), rowsA = Math.ceil(nCl / 2), rowsT = Math.ceil(Math.max(tracks.length, 1) / 2);
-    const W = 19.2, H = 190, D = Math.max(shooters.length ? 17.8 : 13.5, 5.8 + rowsA * 3.4 + 1.2, 7 + rowsT * 3.6 + 0.6), ents = [];
+    const idx = new Map(items.map((x, i) => [x, i])), admins = staff.filter((p) => !p.place), cooks = staff.filter((p) => p.place === KITCHEN), recep = staff.filter((p) => p.place === RECEPTION), shooters = staff.filter((p) => p.place === STUDIO), rowsA = Math.ceil(admins.length / 3), rowsT = Math.ceil(Math.max(tracks.length, 1) / 2);
+    const W = 19.2, H = 190, D = Math.max(shooters.length ? 17.8 : 13.5, 5.8 + rowsA * 3.1 + 0.9, 7 + rowsT * 3.6 + 0.6), ents = [];
     const put = (depth, svg) => ents.push([depth, svg]);
     seatsIso = [];
     /* الأرضية والجدران */
@@ -325,21 +325,15 @@
     }
     // الإداريون: عنقودا مكاتب
     const deskUnit = (x, y, w, tone) => ibox(x, y, w, 1, 4, WHITE, 30) + ibox(x + 0.04, y + 0.04, 0.08, 0.9, 30, STEEL) + ibox(x + w - 0.12, y + 0.04, 0.08, 0.9, 30, STEEL) + ibox(x + w - 0.75, y + 0.1, 0.6, 0.8, 30, ["#e6ebf4", "#c8d0df", "#b0bacd"]);
-    for (let c = 0; c < nCl; c++) {
-      const x0 = 6.3 + (c % 2) * 3.3, y0 = 5.8 + Math.floor(c / 2) * 3.4; let g = "";
-      [0, 1].forEach((row) => {
-        const yd = y0 + row * 1.7, py = yd - 0.35;
-        [0, 1].forEach((col) => {
-          const p = admins[c * 4 + row * 2 + col], px = x0 + 0.75 + col * 1.5; if (!p) return;
-          g += chairAt(px, py);
-          if (p.away) g += "";
-          else { g += hit(p, idx.get(p), sitFig(p, idx.get(p), px, py + 0.1, 84)); seatsIso.push({ i: idx.get(p), x: px, y: py, p }); }
-        });
-        g += deskUnit(x0, yd, 3.0);
-        [0, 1].forEach((col) => { const p = admins[c * 4 + row * 2 + col]; if (!p) return; const mx = x0 + 1.2 + col * 1.5; g += ibox(mx, yd + 0.3, 0.14, 0.6, 24, DARK, 34) + ipoly([[mx + 0.14, yd + 0.4, 40], [mx + 0.14, yd + 0.8, 40], [mx + 0.14, yd + 0.8, 54], [mx + 0.14, yd + 0.4, 54]], COLOR[p.tone], ' class="of-screen" opacity=".7"' + delay(c * 4 + row * 2 + col, 0.6)); });
-      });
-      put(x0 + y0 + 3.0, g);
-    }
+    admins.forEach((p, k) => {
+      const ox = 6.0 + (k % 3) * 2.4, oy = 5.8 + Math.floor(k / 3) * 3.1, yd = oy + 1.0, px = ox + 0.95, py = yd - 0.35, i = idx.get(p), last = k % 3 === 2 || k === admins.length - 1;
+      let g = ipoly([[ox - 0.05, oy - 0.3, 0], [ox + 1.95, oy - 0.3, 0], [ox + 1.95, oy + 2.3, 0], [ox - 0.05, oy + 2.3, 0]], COLOR[p.tone], ' opacity=".14" stroke="' + COLOR[p.tone] + '" stroke-width="2"') + chairAt(px, py);
+      if (!p.away) { g += hit(p, i, sitFig(p, i, px, py + 0.1, 84)); seatsIso.push({ i, x: px, y: py, p }); }
+      g += deskUnit(ox + 0.1, yd, 1.7) + ibox(ox + 1.4, yd + 0.3, 0.14, 0.6, 24, DARK, 34) + ipoly([[ox + 1.54, yd + 0.4, 40], [ox + 1.54, yd + 0.8, 40], [ox + 1.54, yd + 0.8, 54], [ox + 1.54, yd + 0.4, 54]], COLOR[p.tone], ' class="of-screen" opacity=".7"' + delay(k, 0.6));
+      put(ox + oy + 2.0, g);
+      put(ox + oy - 0.3, glassX(ox - 0.05, oy - 0.3, oy + 2.3) + glassY(oy - 0.3, ox - 0.05, ox + 1.95));
+      if (last) put(ox + 1.95 + oy + 2.3, glassX(ox + 1.95, oy - 0.3, oy + 2.3));
+    });
     // قاعات التدريب: سبورة والمدرّبون أمامها
     tracks.forEach((t, k) => {
       const bx = 14.9 + (k % 2) * 2.8, by = 7.2 + Math.floor(k / 2) * 3.6, ti = idx.get(t), tr = staff.filter((p) => p.place === t.title);
@@ -359,7 +353,7 @@
     // أسماء الإداريين فوق رؤوسهم
     let names = names0;
     seatsIso.forEach((q) => { const [cx, cy] = ip(q.x, q.y + 0.1, 84); names += hit(q.p, q.i, pill(cx, cy - 70, firstName(q.p) + (q.p.tone === "ok" ? "" : " · " + q.p.status), q.p.tone)); });
-    admins.filter((p) => p.away).forEach((p) => { const k = admins.indexOf(p), c = Math.floor(k / 4), x0 = 6.3 + (c % 2) * 3.3, y0 = 5.8 + Math.floor(c / 2) * 3.4, row = Math.floor((k % 4) / 2), col = k % 2, [cx, cy] = ip(x0 + 0.75 + col * 1.5, y0 + row * 1.7 - 0.35, 60); names += hit(p, idx.get(p), pill(cx, cy - 18, firstName(p) + " · " + p.status, p.tone)); });
+    admins.filter((p) => p.away).forEach((p) => { const k = admins.indexOf(p), [cx, cy] = ip(6.0 + (k % 3) * 2.4 + 0.95, 5.8 + Math.floor(k / 3) * 3.1 + 0.65, 60); names += hit(p, idx.get(p), pill(cx, cy - 18, firstName(p) + " · " + p.status, p.tone)); });
     names += hit(boss, idx.get(boss), pill(ip(2.7, 10.45, 0)[0], ip(2.7, 10.45, 84)[1] - 70, boss.title + (boss.presence === "حاضر" ? "" : " · " + boss.presence), boss.away ? "bad" : boss.tone));
     /* الزجاج الفاصل */
     put(14.2, glassX(5, 9.2, D - 0.2) + glassY(9.2, 0, 5)); put(9.2, glassX(5, 4.2, 9.2) + glassY(4.2, 0, 5));
@@ -403,7 +397,7 @@
     const at = (x, y) => "translate(" + x + "px," + y + "px)";
     let route;
     if (iso) {
-      const aisles = [5.8, 9.45, 13.1], mid = (a.x + b.x) / 2, aisle = aisles.reduce((m, v) => (Math.abs(v - mid) < Math.abs(m - mid) ? v : m), aisles[0]);
+      const aisles = [5.6, 8.2, 10.6, 13.0], mid = (a.x + b.x) / 2, aisle = aisles.reduce((m, v) => (Math.abs(v - mid) < Math.abs(m - mid) ? v : m), aisles[0]);
       route = [[a.x, a.y + 0.7], [aisle, a.y + 0.7], [aisle, b.y + 0.7], [b.x + 0.2, b.y + 0.7]].map((q) => ip(q[0], q[1], 0));
     } else {
       const home = [a.x - 138, a.y + 258], dest = [b.x + 140, b.y + 258];
