@@ -67,7 +67,15 @@
 
   /* ===== الصفحة ===== */
   let date = "", month = "";
-  const STATES = [["", "حاضر"], ["تأخير", "متأخر"], ["غياب", "غائب"], ["إجازة", "إجازة"]];
+  /* حالات جاهزة بضغطة بدل كتابة الملاحظة: تُسجَّل النوع (غياب/إجازة) وسببه الجاهز، فتظهر في التقرير نصاً */
+  const PRESETS = [["غياب", "غياب بعذر", "غياب بعذر"], ["غياب", "غياب بدون عذر", "غياب بدون عذر"], ["إجازة", "إجازة مهارات حياتية", "إجازة (مهارات حياتية)"], ["إجازة", "إجازة مرضية", "إجازة مرضية"]];
+  const presetOf = (mk) => PRESETS.findIndex(([st, r]) => mk && mk.s === st && String(mk.r || "").indexOf(r) === 0);
+  function stateBtns(n, i, mk) {
+    const s = mk.s || "", pi = presetOf(mk), btn = (v, l, on, extra) => '<button type="button" data-sa-n="' + i + '" data-sa-s="' + v + '"' + (extra || "") + ' aria-pressed="' + on + '">' + l + "</button>";
+    return btn("", "حاضر", s === "") + btn("تأخير", "متأخر", s === "تأخير")
+      + PRESETS.map(([st, r, l], k) => btn(st, l, pi === k, ' data-sa-p="' + k + '"')).join("")
+      + ((s === "غياب" || s === "إجازة") && pi < 0 ? btn(s, s === "غياب" ? "غائب" : "إجازة", true) : "");
+  }
   const CHIP = { "غياب": "abs", "إجازة": "off", "تأخير": "late" };
   /* تقرير اليوم الإداري المحفوظ وغير المعتمد يتبع السجل فوراً */
   function syncReport(dt) {
@@ -102,7 +110,7 @@
     return '<div class="card" id="sa-daycard"><div class="ar-arc-head"><h3>دوام ' + wd + " " + esc(date) + '</h3><label class="sa-hol"><input type="checkbox" id="sa-holiday"' + (hol ? " checked" : "") + "> يوم عطلة</label></div>"
       + (e && core().isApproved(e.d) ? '<p class="sa-state no">⚠️ تقرير هذا اليوم معتمد فلا يتغيّر تلقائياً.</p>' : "")
       + (hol ? '<p class="cc-note">يوم عطلة: لا يُحتسب في أيام العمل.</p>' : '<div class="ar-grid-wrap"><table class="ar-grid sa-grid"><thead><tr><th>#</th><th>الموظف</th><th>الحالة</th><th>السبب</th></tr></thead><tbody>'
-        + names.map((n, i) => { const s = (mk[n] || {}).s || ""; return "<tr><td>" + (i + 1) + "</td><td>" + esc(n) + '</td><td><span class="sa-seg" role="group" aria-label="حالة ' + esc(n) + '">' + STATES.map(([v, l]) => '<button type="button" data-sa-n="' + i + '" data-sa-s="' + v + '" aria-pressed="' + (s === v) + '">' + l + "</button>").join("") + "</span></td><td>" + (s ? '<input data-sa-r="' + i + '" placeholder="اكتب السبب" value="' + esc((mk[n] || {}).r || "") + '">' : "") + "</td></tr>"; }).join("")
+        + names.map((n, i) => { const s = (mk[n] || {}).s || ""; return "<tr><td>" + (i + 1) + "</td><td>" + esc(n) + '</td><td><span class="sa-seg" role="group" aria-label="حالة ' + esc(n) + '">' + stateBtns(n, i, mk[n] || {}) + "</span></td><td>" + (s ? '<input data-sa-r="' + i + '" placeholder="تفصيل أو سبب (اختياري)" value="' + esc((mk[n] || {}).r || "") + '">' : "") + "</td></tr>"; }).join("")
         + "</tbody></table></div>"
         + '<p class="sa-sum">الإجمالي <b>' + names.length + "</b> · الحضور <b>" + (names.length - abs - off) + "</b> · الغياب <b>" + abs + "</b> · الإجازات <b>" + off + "</b> · التأخير <b>" + late + "</b> (محسوب من الحضور)</p>"
         + '<label class="field"><span>ملاحظة على دوام اليوم (اختياري)</span><textarea rows="2" id="sa-note">' + esc((r && r.note) || "") + "</textarea></label>") + "</div>";
@@ -161,7 +169,7 @@
   }
   function save(n, s, reason) {
     const r = get(date), marks = Object.assign({}, r && r.marks);
-    if (n) { if (s) marks[n] = { s, r: reason != null ? reason : (marks[n] || {}).r || "" }; else delete marks[n]; }
+    if (n) { if (s) { const prev = marks[n]; marks[n] = { s, r: reason != null ? reason : (prev && prev.s === s ? prev.r || "" : "") }; } else delete marks[n]; }
     put(date, marks, $("sa-note") ? $("sa-note").value : r && r.note, $("sa-holiday") && $("sa-holiday").checked);
     syncReport(date);
   }
@@ -172,7 +180,7 @@
     if (b.dataset.saDay) { date = b.dataset.saDay; render(); const c = $("sa-daycard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return; }
     if (b.dataset.saAct === "xlsx") return excel();
     if (b.dataset.saAct) shiftMonth(b.dataset.saAct === "prev" ? -1 : 1);
-    else save(names[+b.dataset.saN], b.dataset.saS);
+    else { const pr = b.dataset.saP != null ? PRESETS[+b.dataset.saP] : null; save(names[+b.dataset.saN], b.dataset.saS, pr ? pr[1] : null); }
     render();
   }
   function onChange(e) {
