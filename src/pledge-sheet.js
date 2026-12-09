@@ -6,7 +6,7 @@
     title: "تعهد استلام الحقيبة التدريبية",
     healthTitle: "كشف الوضع الصحي للمتدربين",   // عنوان كشف الوضع الصحي
     announcerTitle: "كشف أسماء الخريجين",   // عنوان نسخة المذيع
-    announcerSizePt: 14,                    // خط جدول نسخة المذيع (يصغَّر تلقائياً إن لزم ليتّسع نفس عدد صفوف كشف التوقيع)
+    announcerSizePt: 24,                    // خط جدول نسخة المذيع (يصغَّر تلقائياً إن لزم ليتّسع نفس عدد صفوف كشف التوقيع)
     preamble: "أقرّ أنا المتدرب/ـة الموقِّع/ـة أدناه بأنني استلمتُ الحقيبة التدريبية الخاصة بي كاملةً وبحالة سليمة، وأتعهّد باستعمالها في مشروعي الخاص، وبعدم بيعها أو التنازل عنها أو التصرف فيها بأي صورة لأي جهة أو شخص، وأتحمّل كامل المسؤولية عن مخالفة ذلك.",
     prefixMode: "count",     // count: (عدد أوراق المجموعة-الرقم) | all: (عدد كل الأوراق-الرقم) | fixed: رقم يكتبه المستخدم | none: (الرقم) فقط
     prefix: "1",
@@ -143,7 +143,7 @@
           kind: "table", headers: H_HEADERS, widths: H_WIDTHS, align: H_ALIGN, rowHeightTw: 480, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage), healthText(s)]),
         } : ann ? {
-          kind: "table", headers: A_HEADERS, widths: A_WIDTHS, align: A_ALIGN, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)), rowHeightTw: Math.round((Number(o.announcerSizePt) || 14) * 30), sizePt: Number(o.announcerSizePt) || 14,
+          kind: "table", headers: A_HEADERS, widths: A_WIDTHS, align: A_ALIGN, colStyle: [null, { bold: true }, null], fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)), rowHeightTw: Math.round((Number(o.announcerSizePt) || 14) * 30), sizePt: Number(o.announcerSizePt) || 14,
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.stage)]),
         } : {
           kind: "table", headers: signHeads, widths: signWidths, align: chairCol ? C_ALIGN : ALIGN, rowHeightTw: 480, colStyle, widthPt: signWidthPt || undefined, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),

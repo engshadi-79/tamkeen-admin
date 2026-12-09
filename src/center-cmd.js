@@ -2984,7 +2984,7 @@
     document.body.appendChild(host);
     let res = null;
     try {
-      for (const size of [Number(o.announcerSizePt) || 14, 13, 12, 11, 10]) {
+      for (const size of [24, 22, 20, 18, 16, 14, 13, 12, 11, 10]) {   // أكبر خط تتّسع به صفوف الورقة نفسها (الأسماء كبيرة وواضحة للمذيع)
         res = App.pledgeSheet.build(st, Object.assign({}, o, { announcerSizePt: size }), "announcer");
         if (App.docRender.paginate(host, res.blocks) === res.pages) break;
       }
