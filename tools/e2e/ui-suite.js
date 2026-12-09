@@ -909,6 +909,7 @@ async function suite() {
     const mt = built.blocks.filter((x) => x.kind === "pagenum").map((x) => x.text).join();
     ok("ترقيم الورقتين (2-1) و(2-2) حسب عدد الأوراق", mt === "(2-1),(2-2)", mt);
     { const dd = [{ name: "أحمد", track: "م", health: "سليم" }, { name: "باسل", track: "م", health: "ذوي إعاقة" }, { name: "جمال", track: "م", health: "" }, { name: "ألاء", track: "م", health: "إعاقة حركية" }], ar = App.pledgeSheet.arrange(dd, {})[0].rows.map((x) => x.name).join(), off = App.pledgeSheet.arrange(dd, { disabledLast: false })[0].rows.map((x) => x.name).join();
+      { const hb = App.pledgeSheet.build(dd, { perPage: 15 }, "health").blocks.filter((x) => x.kind === "table")[0]; ok("كشف الوضع الصحي: عمود الوضع الصحي بالترتيب نفسه", hb.headers[4] === "الوضع الصحي" && hb.rows.map((r) => r[1] + ":" + r[4]).join() === "أحمد:سليم,جمال:غير معروف,ألاء:ذو إعاقة,باسل:ذو إعاقة", JSON.stringify(hb.rows)); }
       ok("كشف التعهد: ذوو الإعاقة في آخر كشف المسار (وبالترتيب الأبجدي بينهم)", ar === "أحمد,جمال,ألاء,باسل" && off === "أحمد,ألاء,باسل,جمال", ar + " | " + off); }
     const tb = built.blocks.filter((x) => x.kind === "table");
     ok("الترتيب الأبجدي والمرحلة من الدورة/المجموعة", tb[0].rows[0][1] === "أحمد علي" && tb[0].rows.length === 15 && tb[1].rows.length === 5, tb[0].rows[0]);
