@@ -1697,7 +1697,7 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .of-views button { all: unset; cursor: pointer; padding: 5px 14px; font-size: .88rem; background: #111a45; color: inherit; }
 .of-views button.on { background: #2563eb; color: #fff; font-weight: 700; }
 .of-views button:focus-visible { outline: 2px solid #d9f99d; }
-.of-pn { fill: #fff; font-size: 21px; font-weight: 700; }
+.of-pn { fill: #fff; font-size: 30px; font-weight: 700; }
 .of-sign { fill: #fde68a; font-size: 27px; font-weight: 800; }
 .of-sign2 { font-size: 17px; font-weight: 700; }
 .of-neon { fill: #67e8f9; font-size: 22px; font-weight: 800; text-anchor: middle; }
