@@ -2970,6 +2970,7 @@
     const o = Object.assign({}, state.pledge.opts, { measure: pledgeMeasure });
     // عدد الصفوف في الورقة واحد للنسختين، فتتطابق الأسماء في كل صفحة وعدد الصفحات والترقيم
     if (o.autoFit) { state.pledge.fit = pledgeFitRows(o); o.perPage = state.pledge.fit; }
+    if (mode === "health") return App.pledgeSheet.build(st, Object.assign({}, o, { perPage: 15 }), "health");   // بلا ديباجة فيتّسع أكثر من كشف التوقيع
     if (mode !== "announcer") return App.pledgeSheet.build(st, o);
     // نسخة المذيع: نصغّر خط الجدول إن لزم حتى تتّسع الصفوف نفسها في صفحة واحدة لكل ورقة
     const host = document.createElement("div");
@@ -3027,6 +3028,8 @@
       <footer class="cc-actions"><div class="cc-sum"><b>${ui.fmt(estimateReads("run-pledge"))} أمر قراءة</b><span>${esc(scopeSummaryText())}</span></div>
         <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
           <button type="button" class="btn secondary" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "اجلب الطلاب من المركز"}</button>
+          <button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — Word</button>
+          <button type="button" class="btn secondary" data-cc="pledge-health-print" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — طباعة</button>
           <button type="button" class="btn secondary" data-cc="pledge-ann-word" ${n ? "" : "disabled"} title="الترتيب نفسه بجدول (م، الاسم، المرحلة) بخط أكبر ليقرأه المذيع">نسخة المذيع — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-ann-print" ${n ? "" : "disabled"} title="الترتيب نفسه بجدول (م، الاسم، المرحلة) بخط أكبر ليقرأه المذيع">نسخة المذيع — طباعة</button>
           <button type="button" class="btn secondary" data-cc="pledge-word" ${n ? "" : "disabled"}>تنزيل Word</button>
@@ -3064,7 +3067,7 @@
   }
   async function pledgeOutput(kind, mode) {
     const b = pledgeBlocks(mode); if (!b) return;
-    const title = mode === "announcer" ? (state.pledge.opts.announcerTitle || "كشف أسماء الخريجين") : (state.pledge.opts.title || "تعهد استلام الحقيبة");
+    const title = mode === "health" ? (state.pledge.opts.healthTitle || "كشف الوضع الصحي للمتدربين") : mode === "announcer" ? (state.pledge.opts.announcerTitle || "كشف أسماء الخريجين") : (state.pledge.opts.title || "تعهد استلام الحقيبة");
     if (kind === "print") return App.docRender.print(b.blocks, title, false);
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ }
     App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + " " + ui.todayISO()));
@@ -5223,6 +5226,8 @@
         } else if (act === "run-pledge") { return runPledge();
         } else if (act === "pledge-print") { return pledgeOutput("print");
         } else if (act === "pledge-word") { return pledgeOutput("word");
+        } else if (act === "pledge-health-print") { return pledgeOutput("print", "health");
+        } else if (act === "pledge-health-word") { return pledgeOutput("word", "health");
         } else if (act === "pledge-ann-print") { return pledgeOutput("print", "announcer");
         } else if (act === "pledge-ann-word") { return pledgeOutput("word", "announcer");
         } else if (act === "pledge-reset") { state.pledge.opts.preamble = App.pledgeSheet.DEFAULTS.preamble; state.pledge.opts.title = App.pledgeSheet.DEFAULTS.title; pledgeSave(); return render();

@@ -4,6 +4,7 @@
 (function (App) {
   const DEFAULTS = {
     title: "تعهد استلام الحقيبة التدريبية",
+    healthTitle: "كشف الوضع الصحي للمتدربين",   // عنوان كشف الوضع الصحي
     announcerTitle: "كشف أسماء الخريجين",   // عنوان نسخة المذيع
     announcerSizePt: 14,                    // خط جدول نسخة المذيع (يصغَّر تلقائياً إن لزم ليتّسع نفس عدد صفوف كشف التوقيع)
     preamble: "أقرّ أنا المتدرب/ـة الموقِّع/ـة أدناه بأنني استلمتُ الحقيبة التدريبية الخاصة بي كاملةً وبحالة سليمة، وأتعهّد باستعمالها في مشروعي الخاص، وبعدم بيعها أو التنازل عنها أو التصرف فيها بأي صورة لأي جهة أو شخص، وأتحمّل كامل المسؤولية عن مخالفة ذلك.",
@@ -35,11 +36,14 @@
   const C_WIDTHS = [0.05, 0.38, 0.15, 0.15, 0.07, 0.20];
   const C_ALIGN = ["center", "left", "center", "center", "center", "center"];
   // نسخة المذيع: الترتيب نفسه، بجدول (م، الاسم، المرحلة) بخط أكبر ليُقرأ على المنصة
+  // كشف الوضع الصحي: الترتيب نفسه، بعمود «الوضع الصحي» بدل التوقيع
+  const H_HEADERS = ["م", "الاسم", "رقم الهوية", "المرحلة", "الوضع الصحي"], H_WIDTHS = [0.07, 0.40, 0.18, 0.17, 0.18], H_ALIGN = ["center", "left", "center", "center", "center"];
   const A_HEADERS = ["م", "الاسم", "المرحلة"], A_WIDTHS = [0.1, 0.62, 0.28], A_ALIGN = ["center", "left", "center"];
 
   /* ترتيب أبجدي عربي يتجاهل «ال» والهمزات (نفس منطق ترتيب المحوّل) */
   const sortKey = (n) => clean(n).replace(/^ال/, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْ]/g, "");
   const isDis = (s) => { const t = clean(s && s.health); return !!t && /[إا]عاق|disab/i.test(t) && !/^(بدون|لا\s*يوجد|سليم)/.test(t); };
+  const healthText = (s) => (isDis(s) ? "ذو إعاقة" : clean(s && s.health) ? "سليم" : "غير معروف");
   const byName = (a, b) => sortKey(a.name).localeCompare(sortKey(b.name), "ar");
 
   /* students: [{name,id,stage,group,course}] ← كتل المستند. options تُدمَج فوق DEFAULTS.
@@ -96,7 +100,7 @@
     return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => (isDis(a) ? 1 : 0) - (isDis(b) ? 1 : 0) || byName(a, b) : byName) }; });
   }
   function build(students, options, mode) {
-    const ann = mode === "announcer";
+    const ann = mode === "announcer", hl = mode === "health";
     const o = Object.assign({}, DEFAULTS, options || {});
     const perPage = Math.max(5, Math.min(40, Math.round(Number(o.perPage)) || DEFAULTS.perPage));
     const list = students.filter((s) => clean(s.name));
@@ -104,7 +108,7 @@
     const bySex = {}; if (o.genderSplit) list.forEach((s) => { const x = sexOf(s.gender); bySex[x] = (bySex[x] || 0) + 1; });
 
     // رقم الكرسي: عدّاد متصل عبر كل المجموعات بترتيب الطباعة نفسه (يطابق بطاقات الكراسي chairs())
-    const chairCol = !ann && !!o.chairCol;
+    const chairCol = !ann && !hl && !!o.chairCol;
     let seatNext = Math.max(1, Math.round(Number(o.chairStart)) || 1);
     // كشف التوقيع: رقم الكرسي غامق بحجم 16، وعرض الأعمدة حسب أطول نص فيها (واحد لكل الأوراق ليتطابق شكلها)
     const signHeads = chairCol ? C_HEADERS : HEADERS;
@@ -112,7 +116,7 @@
     let signWidths = chairCol ? C_WIDTHS : WIDTHS;
     // جدول كشف التوقيع يمتد في الهامش الأيسر بمقدار SIGN_EXTEND ليأخذ التوقيع مساحته حتى حافة الورقة تقريباً
     const signWidthPt = !ann && o.fitCols !== false ? TABLE_PT + (o.signExtend == null ? SIGN_EXTEND : Number(o.signExtend) || 0) : 0;
-    if (!ann && o.fitCols !== false) {
+    if (!ann && !hl && o.fitCols !== false) {
       const all = []; let sx = seatNext;
       arrange(list, o).forEach((g) => g.rows.forEach((s, i) => all.push([String(i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(sx++)] : [], [""]))));
       if (all.length) signWidths = fitWidths(signHeads, all, { measure: o.measure, colStyle, sigBoost: o.sigBoost, widthPt: signWidthPt });
@@ -124,14 +128,17 @@
         if (sheets.length > 0) blocks.push({ kind: "pagebreak" });
         const meta = { kind: "pagenum", text: "" };   // رقم الورقة: أسفل الصفحة في الوسط، يُضاف بعد الجدول
         sheets.push({ meta, k: ci + 1, gTotal: chunks.length });
-        blocks.push({ kind: "title", text: clean(ann ? o.announcerTitle : o.title) });
+        blocks.push({ kind: "title", text: clean(ann ? o.announcerTitle : hl ? o.healthTitle : o.title) });
         // اسم المسار في الوسط تحت العنوان؛ وعند التقسيم بالمجموعة يُذكر اسمها (بلا اسم المدرب) تحته
         const trackName = o.split === "track" ? (gk !== "—" ? gk : "") : clean(chunk[0] && chunk[0].track);
         if (trackName) blocks.push({ kind: "title", text: trackName, sizePt: 13 });
         if (o.split === "group" && gk && gk !== "—") blocks.push({ kind: "title", text: "المجموعة: " + gk, sizePt: 12 });
         if (o.genderSplit && gSex) blocks.push({ kind: "title", text: SEX_TITLE[gSex] || gSex, sizePt: 12 });
-        if (!ann && (ci === 0 || o.repeatPreamble)) blocks.push({ kind: "para", text: clean(o.preamble) });
-        blocks.push(ann ? {
+        if (!ann && !hl && (ci === 0 || o.repeatPreamble)) blocks.push({ kind: "para", text: clean(o.preamble) });
+        blocks.push(hl ? {
+          kind: "table", headers: H_HEADERS, widths: H_WIDTHS, align: H_ALIGN, rowHeightTw: 480,
+          rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage), healthText(s)]),
+        } : ann ? {
           kind: "table", headers: A_HEADERS, widths: A_WIDTHS, align: A_ALIGN, rowHeightTw: Math.round((Number(o.announcerSizePt) || 14) * 30), sizePt: Number(o.announcerSizePt) || 14,
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.stage)]),
         } : {
@@ -161,5 +168,5 @@
     arrange(students, options).forEach((g) => g.rows.forEach((s) => out.push({ n: n++, name: clean(s.name), id: clean(s.id), group: clean(s.group), stage: clean(s.stage), track: g.base && g.base !== "—" ? g.base : clean(s.track), sex: g.sex || (s.gender ? sexOf(s.gender) : "") })));
     return out;
   }
-  App.pledgeSheet = { isDis, DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };
+  App.pledgeSheet = { healthText, isDis, DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };
 })(window.App = window.App || {});
