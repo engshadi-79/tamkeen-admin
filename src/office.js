@@ -216,26 +216,173 @@
 
   /* ===== الحركة بين الموظفين: يقوم أحدهم بورقة إلى زميله ثم يعود ===== */
   const calm = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* ===== منظور المقر: مقر الشركة بمنظور متساوي القياس (جدارا الخلف وحجرات زجاجية ومكاتب) ===== */
+  const IA = 64, IB = 32;
+  const ip = (x, y, z) => [(x - y) * IA, (x + y) * IB - (z || 0)];
+  const ipt = (q) => { const p = ip(q[0], q[1], q[2]); return p[0].toFixed(1) + "," + p[1].toFixed(1); };
+  const ipoly = (pts, fill, extra) => '<polygon points="' + pts.map(ipt).join(" ") + '" fill="' + fill + '"' + (extra || "") + "/>";
+  const iline = (a, b, stroke, w, extra) => '<line x1="' + ip(a[0], a[1], a[2])[0].toFixed(1) + '" y1="' + ip(a[0], a[1], a[2])[1].toFixed(1) + '" x2="' + ip(b[0], b[1], b[2])[0].toFixed(1) + '" y2="' + ip(b[0], b[1], b[2])[1].toFixed(1) + '" stroke="' + stroke + '" stroke-width="' + w + '" stroke-linecap="round"' + (extra || "") + "/>";
+  const WOOD = ["#c9955f", "#a87648", "#8f6139"], WHITE = ["#f5f7fb", "#d3dae7", "#b9c3d6"], DARK = ["#3b445a", "#262d3e", "#1c2231"], BEIGE = ["#e8d5b0", "#cdb88f", "#b8a27a"], STEEL = ["#9aa7bd", "#7b889e", "#657287"], SOFA = ["#7d8fb3", "#62759b", "#52638a"];
+  function ibox(x, y, w, d, h, c, z0) {
+    z0 = z0 || 0; const z1 = z0 + h, st = ' stroke="#00000030" stroke-width="1"';
+    return ipoly([[x, y + d, z1], [x + w, y + d, z1], [x + w, y + d, z0], [x, y + d, z0]], c[1], st)
+      + ipoly([[x + w, y, z1], [x + w, y + d, z1], [x + w, y + d, z0], [x + w, y, z0]], c[2], st)
+      + ipoly([[x, y, z1], [x + w, y, z1], [x + w, y + d, z1], [x, y + d, z1]], c[0], st);
+  }
+  const plant = (x, y, k) => { const [cx, cy] = ip(x, y, 0); return '<g transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ") scale(" + (k || 1) + ')"><path d="M-13 0 l4 -24 h18 l4 24 z" fill="#b8734a"/><ellipse cx="0" cy="-52" rx="27" ry="31" fill="#3f8a4a"/><ellipse cx="-15" cy="-42" rx="16" ry="23" fill="#4aa058"/><ellipse cx="15" cy="-44" rx="15" ry="25" fill="#357a40"/></g>'; };
+  const chairAt = (x, y) => ibox(x - 0.3, y - 0.3, 0.6, 0.6, 7, DARK, 20) + ibox(x - 0.3, y - 0.3, 0.6, 0.1, 30, DARK, 24) + ibox(x - 0.07, y - 0.07, 0.14, 0.14, 20, STEEL);
+  const glassX = (x, y1, y2, z) => ipoly([[x, y1, 0], [x, y2, 0], [x, y2, z || 150], [x, y1, z || 150]], "#bfe8f5", ' opacity=".2" stroke="#2a3550" stroke-width="3"') + iline([x, y1, z || 150], [x, y2, z || 150], "#2a3550", 5) + iline([x, y1, 0], [x, y1, z || 150], "#2a3550", 4) + iline([x, y2, 0], [x, y2, z || 150], "#2a3550", 4);
+  const glassY = (y, x1, x2, z) => ipoly([[x1, y, 0], [x2, y, 0], [x2, y, z || 150], [x1, y, z || 150]], "#bfe8f5", ' opacity=".2" stroke="#2a3550" stroke-width="3"') + iline([x1, y, z || 150], [x2, y, z || 150], "#2a3550", 5) + iline([x1, y, 0], [x1, y, z || 150], "#2a3550", 4) + iline([x2, y, 0], [x2, y, z || 150], "#2a3550", 4);
+  const sitFig = (p, i, x, y, z) => { const [cx, cy] = ip(x, y, z); return '<g data-seat="' + i + '" transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ') scale(.8)"><g class="of-breathe"' + delay(i, 0.8) + ">" + torso(0, 0, 60, p.shirt) + head(p.look, 0, -26, p.shirt, i) + "</g></g>"; };
+  const standFig = (p, i, x, y, point) => { const [cx, cy] = ip(x, y, 0); return '<g transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ') scale(.8)">' + standing(p, 0, 0, i, point) + "</g>"; };
+  const pill = (x, y, s, tone) => { const w = Math.max(70, String(s).length * 12.5 + 34); return '<g class="of-nm"><rect x="' + (x - w / 2).toFixed(1) + '" y="' + (y - 21) + '" width="' + w + '" height="31" rx="15.5" fill="#0b1437" opacity=".9" stroke="' + COLOR[tone] + '" stroke-width="2"/><text x="' + x.toFixed(1) + '" y="' + (y + 2) + '" class="of-pn">' + esc(s) + "</text></g>"; };
+  const firstName = (p) => String(p.title).split(" ")[0];
+  const hit = (it, i, inner) => '<g class="of-desk" data-of="' + i + '" tabindex="0" role="button" aria-label="' + esc(it.title + "، " + it.status) + '">' + inner + "</g>";
+  const skewY = (x, y, z) => { const [cx, cy] = ip(x, y, z); return "matrix(1 .5 0 1 " + cx.toFixed(1) + " " + cy.toFixed(1) + ")"; };   // نص على جدار y=ثابت
+  const skewX = (x, y, z) => { const [cx, cy] = ip(x, y, z); return "matrix(1 -.5 0 1 " + cx.toFixed(1) + " " + cy.toFixed(1) + ")"; };   // نص على جدار x=ثابت
+
+  let seatsIso = [];
+  function hqScene(tracks, staff, boss, zones) {
+    items = tracks.concat(staff, [boss]);
+    const idx = new Map(items.map((x, i) => [x, i])), admins = staff.filter((p) => !p.place), nCl = Math.ceil(admins.length / 4), rowsA = Math.ceil(nCl / 2), rowsT = Math.ceil(Math.max(tracks.length, 1) / 2);
+    const W = 19, H = 190, D = Math.max(13.5, 5.8 + rowsA * 3.4 + 1.2, 7 + rowsT * 3.6 + 0.6), ents = [];
+    const put = (depth, svg) => ents.push([depth, svg]);
+    seatsIso = [];
+    /* الأرضية والجدران */
+    let s = ipoly([[0, 0, 0], [W, 0, 0], [W, D, 0], [0, D, 0]], "#cf9d68", ' stroke="#8a5f3a" stroke-width="2"')
+      + ipoly([[0, D, 0], [W, D, 0], [W, D, -26], [0, D, -26]], "#8f6139") + ipoly([[W, 0, 0], [W, D, 0], [W, D, -26], [W, 0, -26]], "#6f4a2c");
+    for (let y = 1; y < D; y++) s += iline([0, y, 0], [W, y, 0], "#00000014", 1.5);
+    for (let x = 2; x < W; x += 2) s += iline([x, 0, 0], [x, D, 0], "#0000000d", 1.5);
+    s += ipoly([[0, 0, 0], [0, D, 0], [0, D, H], [0, 0, H]], "#e9e3d7") + ipoly([[0, 0, 0], [W, 0, 0], [W, 0, H], [0, 0, H]], "#f4efe5", ' stroke="#00000018"')
+      + ipoly([[0, 0, H], [0, D, H], [-0.25, D, H], [-0.25, 0, H]], "#bdb6a6") + ipoly([[0, 0, H], [W, 0, H], [W, -0.25, H], [0, -0.25, H]], "#cfc8b8")
+      + iline([0, 0, 0], [0, D, 0], "#00000026", 8) + iline([0, 0, 0], [W, 0, 0], "#00000026", 8);
+    /* نوافذ */
+    const winX = (y1, y2) => ipoly([[0, y1, 70], [0, y2, 70], [0, y2, 165], [0, y1, 165]], "#a9d6ef", ' stroke="#f1f5f9" stroke-width="5"') + iline([0, (y1 + y2) / 2, 70], [0, (y1 + y2) / 2, 165], "#f1f5f9", 4) + iline([0, y1, 118], [0, y2, 118], "#f1f5f9", 4);
+    const winY = (x1, x2) => ipoly([[x1, 0, 70], [x2, 0, 70], [x2, 0, 165], [x1, 0, 165]], "#a9d6ef", ' stroke="#f1f5f9" stroke-width="5"') + iline([(x1 + x2) / 2, 0, 70], [(x1 + x2) / 2, 0, 165], "#f1f5f9", 4) + iline([x1, 0, 118], [x2, 0, 118], "#f1f5f9", 4);
+    s += winX(0.6, 3.4) + winX(4.6, 6.0) + winX(6.4, 8.3) + winY(0.8, 4.6) + winY(6.2, 9.2) + winY(9.4, 10.8);
+    /* أرضيات المناطق */
+    s += ipoly([[13, 0, 0], [W, 0, 0], [W, 5, 0], [13, 5, 0]], "#1f2940") + ipoly([[13, 0, 0], [W, 0, 0], [W, 0, H], [13, 0, H]], "#17203a")
+      + ipoly([[5.5, 0, 0], [11, 0, 0], [11, 4.5, 0], [5.5, 4.5, 0]], "#ebe6da");
+    for (let k = 1; k < 5; k++) s += iline([5.5 + k, 0, 0], [5.5 + k, 4.5, 0], "#00000010", 1.5);
+    s += ipoly([[0.7, 0.7, 0], [4.8, 0.7, 0], [4.8, 3.5, 0], [0.7, 3.5, 0]], "#8aa6c0", ' opacity=".7"') + ipoly([[0.5, 4.6, 0], [4.8, 4.6, 0], [4.8, 8.6, 0], [0.5, 8.6, 0]], "#7686a6", ' opacity=".55"')
+      + ipoly([[0.6, 9.5, 0], [4.8, 9.5, 0], [4.8, 13.6, 0], [0.6, 13.6, 0]], "#a89c88", ' opacity=".8"');
+    /* لوحات الجدار: شاشة الاجتماعات، لافتة المدير، لوحة المراقبة */
+    s += ipoly([[0, 5.3, 66], [0, 7.5, 66], [0, 7.5, 150], [0, 5.3, 150]], "#16213b", ' stroke="#0b1226" stroke-width="4"');
+    [[5.55, 5.9, 38], [5.95, 6.3, 62], [6.35, 6.7, 48], [6.75, 7.1, 78]].forEach((b) => { s += ipoly([[0, b[0], 74], [0, b[1], 74], [0, b[1], 74 + b[2]], [0, b[0], 74 + b[2]]], "#38bdf8", ' opacity=".85"'); });
+    s += ipoly([[0, 10.2, 100], [0, 13.2, 100], [0, 13.2, 162], [0, 10.2, 162]], "#2a2312", ' stroke="#d4af37" stroke-width="4"')
+      + '<g transform="' + skewX(0, 13.2, 162) + '"><text x="96" y="30" class="of-sign">' + esc(boss.title) + '</text><text x="96" y="52" class="of-sign2" style="fill:' + COLOR[boss.tone] + '">' + esc(boss.status) + "</text></g>"
+      + ipoly([[14.2, 0, 82], [17.8, 0, 82], [17.8, 0, 152], [14.2, 0, 152]], "#0d1830", ' stroke="#38bdf8" stroke-width="2"')
+      + '<polyline class="of-led" fill="none" stroke="#22d3ee" stroke-width="3" points="' + [[14.4, 100], [15, 124], [15.6, 108], [16.2, 138], [16.8, 118], [17.6, 140]].map((q) => ipt([q[0], 0, q[1]])).join(" ") + '"/>'
+      + '<g transform="' + skewY(13.3, 0, 186) + '"><text x="180" y="-2" class="of-neon">أوامر نظام المركز</text></g>';
+    /* المناطق: أثاث ثابت */
+    // صالة الاستقبال (الوارد والصادر)
+    put(2.3, ibox(0.8, 0.9, 1.2, 1.2, 28, BEIGE) + ibox(0.8, 0.9, 1.2, 0.3, 54, BEIGE));
+    put(4.2, ibox(3.2, 1.0, 1.2, 1.2, 28, BEIGE) + ibox(3.2, 1.0, 1.2, 0.3, 54, BEIGE));
+    put(5.2, ibox(1.9, 2.3, 1.1, 1.1, 22, WHITE) + plant(1.7, 2.9, 0.8));
+    put(2.2, plant(4.9, 0.7, 1.1)); put(5.5, plant(0.8, 3.7, 1));
+    // قاعة الاجتماعات
+    [1.9, 2.9, 3.9].forEach((x) => { put(x + 5.2, chairAt(x, 5.0)); });
+    put(7.2, ibox(1.3, 5.4, 3.2, 2, 28, WOOD) + ibox(1.9, 5.8, 0.4, 0.3, 4, WHITE, 28) + ibox(3.2, 6.2, 0.4, 0.3, 4, WHITE, 28));
+    [1.9, 2.9, 3.9].forEach((x) => { put(x + 8.1, chairAt(x, 8.0)); });
+    // المطبخ والضيافة
+    put(5.5, ibox(5.7, 0.05, 3.6, 0.9, 36, WOOD) + ibox(5.7, 0.05, 3.6, 0.9, 3, WHITE, 36) + ibox(5.7, 0.05, 3.2, 0.45, 36, WOOD, 104) + ibox(7.0, 0.25, 0.45, 0.45, 20, DARK, 39));
+    put(10.3, ibox(9.7, 0.05, 1.0, 1.0, 118, STEEL));
+    put(11.6, ibox(7.2, 2.3, 1.8, 1.1, 28, WOOD)); [[7.6, 2.0], [8.6, 2.0], [7.6, 3.8], [8.6, 3.8]].forEach((q) => put(q[0] + q[1] + 0.3, chairAt(q[0], q[1])));
+    put(16.2, ibox(5.5, 4.4, 5.5, 0.15, 40, WHITE) + plant(10.8, 4.7, 0.9));
+    // غرفة المراقبة (أوامر نظام المركز)
+    for (let k = 0; k < 5; k++) { const x = 13.4 + k * 1.1; put(x + 1.2, ibox(x, 0.1, 0.95, 1.0, 132, DARK) + [30, 60, 90, 112].map((z, q) => ipoly([[x + 0.12, 1.1, z], [x + 0.83, 1.1, z], [x + 0.83, 1.1, z + 8], [x + 0.12, 1.1, z + 8]], q % 2 ? "#22d3ee" : "#4ade80", ' class="of-led"' + delay(k + q, 0.5))).join("")); }
+    put(20, ibox(14.8, 2.6, 3.4, 1.2, 34, ["#d9e0ec", "#b7c1d3", "#a2adc2"]) + ibox(15.3, 2.8, 0.14, 0.9, 26, DARK, 34) + ibox(16.8, 2.8, 0.14, 0.9, 26, DARK, 34) + ipoly([[15.44, 2.9, 40], [15.44, 3.6, 40], [15.44, 3.6, 56], [15.44, 2.9, 56]], "#22d3ee", ' class="of-screen" opacity=".7"'));
+    put(22.5, chairAt(16.2, 4.4)); put(19, plant(18.5, 4.4, 1));
+    // المدير
+    put(12, chairAt(2.7, 10.4) + sitFig(boss, idx.get(boss), 2.7, 10.45, 84).replace('data-seat="' + idx.get(boss) + '"', ""));
+    put(13.2, ibox(1.3, 11.0, 2.8, 1.3, 34, WOOD) + ibox(3.3, 11.15, 0.14, 0.8, 26, DARK, 34) + ipoly([[3.44, 11.25, 40], [3.44, 11.9, 40], [3.44, 11.9, 56], [3.44, 11.25, 56]], COLOR[boss.tone], ' class="of-screen" opacity=".7"'));
+    put(15, ibox(3.4, 12.6, 1.0, 1.0, 26, ["#b98a64", "#9c7352", "#876243"]) + ibox(3.4, 12.6, 1.0, 0.25, 46, ["#b98a64", "#9c7352", "#876243"])); put(13.3, plant(0.8, 13.0, 1.1)); put(14, plant(4.6, 9.8, 0.9));
+    // الإداريون: عنقودا مكاتب
+    const deskUnit = (x, y, w, tone) => ibox(x, y, w, 1, 4, WHITE, 30) + ibox(x + 0.04, y + 0.04, 0.08, 0.9, 30, STEEL) + ibox(x + w - 0.12, y + 0.04, 0.08, 0.9, 30, STEEL) + ibox(x + w - 0.75, y + 0.1, 0.6, 0.8, 30, ["#e6ebf4", "#c8d0df", "#b0bacd"]);
+    for (let c = 0; c < nCl; c++) {
+      const x0 = 6.3 + (c % 2) * 3.3, y0 = 5.8 + Math.floor(c / 2) * 3.4; let g = "";
+      [0, 1].forEach((row) => {
+        const yd = y0 + row * 1.7, py = yd - 0.35;
+        [0, 1].forEach((col) => {
+          const p = admins[c * 4 + row * 2 + col], px = x0 + 0.75 + col * 1.5; if (!p) return;
+          g += chairAt(px, py);
+          if (p.away) g += "";
+          else { g += hit(p, idx.get(p), sitFig(p, idx.get(p), px, py + 0.1, 84)); seatsIso.push({ i: idx.get(p), x: px, y: py, p }); }
+        });
+        g += deskUnit(x0, yd, 3.0);
+        [0, 1].forEach((col) => { const p = admins[c * 4 + row * 2 + col]; if (!p) return; const mx = x0 + 1.2 + col * 1.5; g += ibox(mx, yd + 0.3, 0.14, 0.6, 24, DARK, 34) + ipoly([[mx + 0.14, yd + 0.4, 40], [mx + 0.14, yd + 0.8, 40], [mx + 0.14, yd + 0.8, 54], [mx + 0.14, yd + 0.4, 54]], COLOR[p.tone], ' class="of-screen" opacity=".7"' + delay(c * 4 + row * 2 + col, 0.6)); });
+      });
+      put(x0 + y0 + 3.0, g);
+    }
+    // قاعات التدريب: سبورة والمدرّبون أمامها
+    tracks.forEach((t, k) => {
+      const bx = 15.0 + (k % 2) * 2.95, by = 7.2 + Math.floor(k / 2) * 3.6, ti = idx.get(t), tr = staff.filter((p) => p.place === t.title);
+      let g = ipoly([[bx - 1.3, by - 0.2, 0], [bx + 1.3, by - 0.2, 0], [bx + 1.3, by + 2.0, 0], [bx - 1.3, by + 2.0, 0]], COLOR[t.tone], ' opacity=".18" stroke="' + COLOR[t.tone] + '" stroke-width="2"')
+        + iline([bx - 0.85, by, 0], [bx - 0.85, by, 84], "#64748b", 5) + iline([bx + 0.85, by, 0], [bx + 0.85, by, 84], "#64748b", 5)
+        + ipoly([[bx - 1.05, by, 178], [bx + 1.05, by, 178], [bx + 1.05, by, 84], [bx - 1.05, by, 84]], "#f8fafc", ' stroke="' + (t.low ? COLOR.bad : "#94a3b8") + '" stroke-width="5"')
+        + '<g transform="' + skewY(bx - 1.05, by, 178) + '"><text x="67" y="26" class="of-bd1">' + esc(cut(t.title, 15)) + '</text><text x="67" y="50" class="of-bd2"' + (t.low ? ' style="fill:#dc2626"' : "") + ">" + esc(cut(t.sub, 17)) + '</text><text x="67" y="75" class="of-bd3" style="fill:' + (t.tone === "ok" ? "#15803d" : t.tone === "wait" ? "#b45309" : "#475569") + '">● ' + esc(cut(t.status, 14)) + "</text></g>";
+      g = hit(t, ti, g);
+      const n = Math.min(tr.length, 3);
+      tr.slice(0, 3).forEach((p, q) => { const x = bx + ((n - 1) / 2 - q) * 0.9, y = by + 1.2, i = idx.get(p); g += hit(p, i, (p.away ? '<ellipse cx="' + ip(x, y, 0)[0].toFixed(1) + '" cy="' + ip(x, y, 0)[1].toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, q === 0)) + pill(ip(x, y, 0)[0], ip(x, y, 0)[1] + (p.away ? -16 : -150), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)); });
+      if (!tr.length) g += '<text x="' + ip(bx, by + 1.2, 0)[0].toFixed(1) + '" y="' + ip(bx, by + 1.2, 0)[1].toFixed(1) + '" class="of-none">لا مدرّب مسجَّل</text>';
+      put(bx + by + 0.9, g);
+    });
+    // أسماء الإداريين فوق رؤوسهم
+    let names = "";
+    seatsIso.forEach((q) => { const [cx, cy] = ip(q.x, q.y + 0.1, 84); names += hit(q.p, q.i, pill(cx, cy - 70, firstName(q.p) + (q.p.tone === "ok" ? "" : " · " + q.p.status), q.p.tone)); });
+    admins.filter((p) => p.away).forEach((p) => { const k = admins.indexOf(p), c = Math.floor(k / 4), x0 = 6.3 + (c % 2) * 3.3, y0 = 5.8 + Math.floor(c / 2) * 3.4, row = Math.floor((k % 4) / 2), col = k % 2, [cx, cy] = ip(x0 + 0.75 + col * 1.5, y0 + row * 1.7 - 0.35, 60); names += hit(p, idx.get(p), pill(cx, cy - 18, firstName(p) + " · " + p.status, p.tone)); });
+    names += hit(boss, idx.get(boss), pill(ip(2.7, 10.45, 0)[0], ip(2.7, 10.45, 84)[1] - 70, "مكتبك", boss.tone));
+    /* الزجاج الفاصل */
+    put(14.2, glassX(5, 9.2, D - 0.2) + glassY(9.2, 0, 5)); put(9.2, glassX(5, 4.2, 9.2) + glassY(4.2, 0, 5));
+    put(5.6, ibox(5.45, 0, 0.1, 1.2, 150, WHITE) + ibox(5.45, 2.8, 0.1, 1.7, 150, WHITE) + ibox(5.45, 1.2, 0.1, 1.6, 30, WHITE, 120));
+    put(25.2, glassX(13, 0, 5) + glassY(5, 13, 14.4) + glassY(5, 15.6, W));
+    ents.sort((a, b) => a[0] - b[0]); s += ents.map((e) => e[1]).join("") + names;
+    /* بطاقات المناطق (قابلة للضغط) */
+    const lab = (key, title, sub, tx, unused, lx, ly) => {
+      const w = Math.max(title.length * 21, sub.length * 15) + 56, [x1, y1] = ip(tx[0], tx[1], tx[2]);
+      return '<g class="of-zone" data-oz="' + key + '" tabindex="0" role="button" aria-label="' + esc(title + "، " + sub) + '"><path d="M' + lx + " " + ly + " L" + x1.toFixed(1) + " " + y1.toFixed(1) + '" class="of-lead"/><circle cx="' + x1.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="7" fill="#7dd3fc"/>'
+        + '<rect x="' + (lx - w / 2) + '" y="' + (ly - 38) + '" width="' + w + '" height="84" rx="14" class="of-zbox"/><text x="' + lx + '" y="' + (ly - 4) + '" class="of-zt">' + esc(title) + '</text><text x="' + lx + '" y="' + (ly + 28) + '" class="of-zs">' + esc(sub) + "</text></g>";
+    };
+    const L = ip(0, D, 0), R = ip(W, 0, 0), B = ip(W, D, 0);
+    const labels = [
+      lab("conf", "قاعة الاجتماعات", zones.conf, [2.5, 6.5, 70], 0, ip(0, 6.5, 0)[0] - 330, ip(0, 6.5, 0)[1] - 190),
+      lab("exec", "مكتب المدير", zones.exec, [1.6, 12.2, 110], 0, L[0] - 130, L[1] - 130),
+      lab("lounge", "الاستقبال والوارد والصادر", zones.lounge, [2.4, 2.2, 40], 0, 0, -H - 90),
+      lab("kitchen", "الضيافة والمطبخ", zones.kitchen, [8, 1.5, 70], 0, ip(8, 0, 0)[0] + 150, -H + 30),
+      lab("tech", "غرفة أوامر نظام المركز", zones.tech, [17, 3, 80], 0, R[0] + 120, R[1] - 330),
+      lab("work", "مكاتب الإداريين", zones.work, [9, 10, 0], 0, ip(5, D, 0)[0] - 240, ip(5, D, 0)[1] + 40),
+      lab("train", "قاعات التدريب", zones.train, [17, 11, 0], 0, B[0] + 300, B[1] - 40)
+    ];
+    const vb = [L[0] - 330, -H - 170, R[0] - L[0] + 700, B[1] + H + 250];
+    return '<svg width="100%" viewBox="' + vb.map((v) => Math.round(v)).join(" ") + '" role="group" aria-label="مقر المركز">' + s + '<g class="of-walkers"></g>' + labels.join("") + "</svg>";
+  }
+
   function visit() {
-    const root = $("view-office"), svg = document.querySelector("#of-body .of-stage svg");
-    if (!svg || !root.classList.contains("active") || document.hidden || calm() || seats.length < 2) return false;
-    const layer = svg.querySelector(".of-walkers"); if (!layer || layer.childElementCount > 1 || !layer.animate) return false;
+    const root = $("view-office"), svg = document.querySelector("#of-body .of-stage > svg"), iso = view === "hq", pool = iso ? seatsIso : seats;
+    if (!svg || !root.classList.contains("active") || document.hidden || calm() || pool.length < 2) return false;
+    const layer = svg.querySelector(".of-walkers"); if (!layer || layer.querySelectorAll(".of-walker").length > 1 || !layer.animate) return false;
     const busy = [...layer.children].map((g) => +g.dataset.from);
-    const free = seats.filter((q) => !busy.includes(q.i)); if (free.length < 2) return false;
+    const free = pool.filter((q) => !busy.includes(q.i)); if (free.length < 2) return false;
     const a = free[Math.floor(Math.random() * free.length)], rest = free.filter((q) => q !== a), b = rest[Math.floor(Math.random() * rest.length)];
     const hide = (v) => svg.querySelectorAll('[data-seat="' + a.i + '"]').forEach((el) => { el.style.visibility = v; });
-    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), k = iso ? 0.8 : 1, word = ["صباح الخير", "للتوقيع", "تفضّل", "تمّت"][Math.floor(Math.random() * 4)];
     g.dataset.from = a.i; g.setAttribute("class", "of-walker");
-    g.innerHTML = standing(a.p, 0, 0, a.i, false) + '<g class="of-paper">' + rect(34, -66, 24, 30, 3, "#fff", ' stroke="#94a3b8"') + line("M39 -58 h14 M39 -51 h14 M39 -44 h9", "#94a3b8", 2) + "</g>"
-      + '<g class="of-say" opacity="0">' + rect(-46, -196, 92, 36, 14, "#fff") + path("M-8 -160 l8 12 l8 -12 z", "#fff") + text(0, -172, "of-talk", ["صباح الخير", "للتوقيع", "تفضّل", "تمّت"][Math.floor(Math.random() * 4)]) + "</g>";
+    g.innerHTML = '<g transform="scale(' + k + ')">' + standing(a.p, 0, 0, a.i, false) + '<g class="of-paper">' + rect(34, -66, 24, 30, 3, "#fff", ' stroke="#94a3b8"') + line("M39 -58 h14 M39 -51 h14 M39 -44 h9", "#94a3b8", 2) + "</g></g>"
+      + '<g class="of-say" opacity="0">' + rect(-46, -196 * k - 6, 92, 36, 14, "#fff") + path("M-8 " + (-160 * k - 6) + " l8 12 l8 -12 z", "#fff") + text(0, -172 * k - 6, "of-talk", word) + "</g>";
     layer.appendChild(g); hide("hidden");
     const at = (x, y) => "translate(" + x + "px," + y + "px)";
-    const home = [a.x - 138, a.y + 258], dest = [b.x + 140, b.y + 258];
-    const route = [home, [home[0], a.y + 262], [dest[0], b.y + 262], dest];
-    const len = (r) => r.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - r[k][0], p[1] - r[k][1]), 0) || 1;
-    const walk = (r) => { let d = 0; const total = len(r); return r.map((p, k) => { if (k) d += Math.hypot(p[0] - r[k - 1][0], p[1] - r[k - 1][1]); return { transform: at(p[0], p[1]), offset: d / total }; }); };
-    const time = Math.max(2200, Math.min(6000, len(route) * 5));
-    g.style.transform = at(home[0], home[1]);
+    let route;
+    if (iso) {
+      const aisles = [5.8, 9.45, 13.1], mid = (a.x + b.x) / 2, aisle = aisles.reduce((m, v) => (Math.abs(v - mid) < Math.abs(m - mid) ? v : m), aisles[0]);
+      route = [[a.x, a.y + 0.7], [aisle, a.y + 0.7], [aisle, b.y + 0.7], [b.x + 0.2, b.y + 0.7]].map((q) => ip(q[0], q[1], 0));
+    } else {
+      const home = [a.x - 138, a.y + 258], dest = [b.x + 140, b.y + 258];
+      route = [home, [home[0], a.y + 262], [dest[0], b.y + 262], dest];
+    }
+    const len = (r) => r.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - r[i][0], p[1] - r[i][1]), 0) || 1;
+    const walk = (r) => { let d = 0; const total = len(r); return r.map((p, i) => { if (i) d += Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]); return { transform: at(p[0], p[1]), offset: d / total }; }); };
+    const time = Math.max(2200, Math.min(7000, len(route) * (iso ? 9 : 5)));
+    g.style.transform = at(route[0][0], route[0][1]);
     const go = g.animate(walk(route), { duration: time, fill: "forwards", easing: "ease-in-out" });
     go.onfinish = () => {
       const say = g.querySelector(".of-say"); say.setAttribute("opacity", "1"); g.classList.add("of-stop"); g.querySelector(".of-paper").style.visibility = "hidden";
@@ -247,9 +394,26 @@
     };
     return true;
   }
+  /* فقاعات حوار عابرة فوق رؤوس الجالسين */
+  function chat() {
+    const root = $("view-office"), svg = document.querySelector("#of-body .of-stage > svg");
+    if (view !== "hq" || !svg || !root.classList.contains("active") || document.hidden || calm() || !seatsIso.length) return;
+    const layer = svg.querySelector(".of-walkers"), q = seatsIso[Math.floor(Math.random() * seatsIso.length)]; if (!layer) return;
+    const [cx, cy] = ip(q.x, q.y, 78), g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "of-bubble");
+    g.innerHTML = rect(cx + 16, cy - 74, 50, 30, 14, "#fff") + path("M" + (cx + 22) + " " + (cy - 46) + " l-4 12 l14 -12 z", "#fff") + text(cx + 41, cy - 53, "of-talk", ["…", "💬", "👍", "✔"][Math.floor(Math.random() * 4)]);
+    layer.appendChild(g); setTimeout(() => g.remove(), 2300);
+  }
 
   /* ===== شكل كل شخص ومكانه ===== */
-  let editing = false;
+  let editing = false, view = (function () { try { return localStorage.getItem("ofView") === "rooms" ? "rooms" : "hq"; } catch (e) { return "hq"; } })();
+  const setView = (v) => { view = v === "rooms" ? "rooms" : "hq"; try { localStorage.setItem("ofView", view); } catch (e) { /* */ } render(); };
+  function zonesOf(todo, staff, tracks) {
+    const st = App.store.get(), today = App.ui.todayISO(), admins = staff.filter((x) => !x.place), here = admins.filter((x) => !x.away).length;
+    const meet = (st.meetings || []).filter((m) => m && m.date).map((m) => String(m.date)).sort().pop(), withInv = tracks.filter((t) => t.tone !== "idle"), sent = withInv.filter((t) => t.tone === "ok").length;
+    const reg = (st.registry || []).filter((r) => !r.deletedAt && String(r.date || r.fileDate || "").slice(0, 10) === today).length;
+    return { exec: todo.length ? todo.length + " بانتظارك" : "كل شيء تمام", conf: meet ? "آخر محضر " + +meet.slice(8, 10) + "/" + +meet.slice(5, 7) : "لا محاضر بعد", lounge: reg ? "قيود اليوم: " + reg : "لا قيود اليوم", kitchen: "كشف توزيع الضيافة", tech: "أوامر نظام المركز", work: "حاضرون " + here + "/" + admins.length, train: withInv.length ? "أرسلت الجرد " + sent + "/" + withInv.length : "قاعات المسارات" };
+  }
   function editor(tracks, staff) {
     if (!staff.length) return "";
     const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(label) + "</option>";
@@ -273,8 +437,8 @@
     const chip = (label0, value) => "<span><b>" + value + "</b> " + label0 + "</span>";
     const when = (at) => new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
     host.innerHTML = '<div class="of-top">' + chip("العاملون الحاضرون", here + "/" + staff.length) + chip("مسارات أرسلت الجرد", sent + "/" + withInv.length) + chip("تقارير متأخرة", core().lateList().length) + chip("بانتظارك", todo.length)
-      + '<button type="button" class="of-btn" data-of-act="full">⛶ ملء الشاشة</button></div>'
-      + '<div class="of-main"><div class="of-stage">' + scene(tracks, staff, boss) + (staff.length ? "" : '<p class="of-note">أضف أسماء العاملين من صفحة «دوام الموظفين» ليظهروا هنا.</p>') + editor(tracks, staff) + "</div>"
+      + '<span class="of-views"><button type="button" data-of-view="hq"' + (view === "hq" ? ' class="on"' : "") + '>🏢 المقر</button><button type="button" data-of-view="rooms"' + (view === "rooms" ? ' class="on"' : "") + '>🚪 الغرف</button></span><button type="button" class="of-btn" data-of-act="full">⛶ ملء الشاشة</button></div>'
+      + '<div class="of-main"><div class="of-stage">' + (view === "hq" ? hqScene(tracks, staff, boss, zonesOf(todo, staff, tracks)) : scene(tracks, staff, boss)) + (staff.length ? "" : '<p class="of-note">أضف أسماء العاملين من صفحة «دوام الموظفين» ليظهروا هنا.</p>') + editor(tracks, staff) + "</div>"
       + '<aside class="of-side"><div><h3>بانتظارك</h3>' + (todo.length ? "<ul>" + todo.map((x, i) => '<li style="border-color:' + COLOR[x.tone] + '"><button type="button" data-of-todo="' + i + '">' + esc(x.text) + "</button></li>").join("") + "</ul>" : '<p class="of-note">لا شيء الآن 👌</p>')
       + "</div><div><h3>آخر ما حدث</h3>" + (log.length ? '<ul class="of-log">' + log.map((x) => "<li><small>" + esc(when(x.at)) + "</small> " + esc(x.text) + "</li>").join("") + "</ul>" : '<p class="of-note">لا حركة بعد.</p>') + "</div></aside></div>";
     host._todo = todo; host._staff = staff;
@@ -289,6 +453,11 @@
     if (it.loc) { nav("inventory"); return App.inventory.openCount(it.loc); }
     nav("inventory");
   }
+  function openZone(k) {
+    const go = { conf: "meetings", lounge: "registry", kitchen: "hospitality", tech: "center", work: "staffatt", train: "inventory" };
+    if (k === "exec") { nav("admreports"); return App.admTabs.go("today"); }
+    if (go[k]) nav(go[k]);
+  }
   function openTodo(x) {
     if (!x) return;
     if (x.go === "inventory") return nav("inventory");
@@ -299,6 +468,8 @@
   function init() {
     const root = $("view-office"); if (!root) return;
     root.addEventListener("click", (e) => {
+      const vw = e.target.closest("[data-of-view]"); if (vw) return setView(vw.dataset.ofView);
+      const oz = e.target.closest("[data-oz]"); if (oz) return openZone(oz.dataset.oz);
       const lk = e.target.closest("[data-of-look]");
       if (lk) { const p = $("of-body")._staff[+lk.dataset.ofLook], n = LOOKS.findIndex((l) => l[0] === p.look); return setPerson(p.full, { look: LOOKS[(n + 1) % LOOKS.length][0] }); }
       const d = e.target.closest("[data-of]"); if (d) return openDesk(items[+d.dataset.of]);
@@ -306,10 +477,10 @@
       if (e.target.closest('[data-of-act="full"]')) { const el = $("of-body"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); }
     });
     root.addEventListener("change", (e) => { const pl = e.target.closest("[data-of-place]"); if (pl) setPerson($("of-body")._staff[+pl.dataset.ofPlace].full, { place: pl.value }); });
-    root.addEventListener("keydown", (e) => { const d = e.target.closest && e.target.closest("[data-of]"); if (d && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDesk(items[+d.dataset.of]); } });
+    root.addEventListener("keydown", (e) => { const t = e.target.closest && e.target.closest("[data-of],[data-oz]"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (t.dataset.oz) openZone(t.dataset.oz); else openDesk(items[+t.dataset.of]); } });
     setInterval(() => { if (root.classList.contains("active") && !document.hidden && !editing && !root.querySelector(".of-walker")) render(); }, 60000);   // يلتقط ما وصل بالمزامنة
-    setInterval(visit, 4500);
+    setInterval(visit, 4500); setInterval(chat, 2600);
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();
-  App.office = { render, _items: () => items, _visit: visit };
+  App.office = { render, _items: () => items, _visit: visit, setView, _view: () => view };
 })();

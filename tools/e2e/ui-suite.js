@@ -2279,7 +2279,7 @@ async function suite() {
             A["PR-F01|2026-12-01"] = { id: "PR-F01", date: "2026-12-01", savedAt: Date.now(), d: { head: {}, fields: {}, tables: { t1: [["", "تدريب مسار الخياطة", "متدرب/ة", "26", "10", ""]] } } };
             document.querySelector('.nav button[data-view="office"]').click(); await wait(250);
             const its = App.office._items(), svg = document.querySelector("#of-body svg"), tx = svg.textContent;
-            ok("مكتب المركز: مكتب لكل مسار وعامل ولك، بحالتهم من البيانات", its.length === 5 && its[0].status === "لم يرسل الجرد" && its[0].low && /حضور 10\/26/.test(its[0].sub) && its[1].status === "بلا أصناف جرد" && (friday || its[3].status === "غائب") && its[4].kind === "boss" && svg.querySelectorAll(".of-desk").length === 5 && /مكتبك/.test(tx), JSON.stringify(its.map((x) => [x.title, x.status, x.sub])));
+            ok("مكتب المركز: مكتب لكل مسار وعامل ولك، بحالتهم من البيانات", its.length === 5 && its[0].status === "لم يرسل الجرد" && its[0].low && /حضور 10\/26/.test(its[0].sub) && its[1].status === "بلا أصناف جرد" && (friday || its[3].status === "غائب") && its[4].kind === "boss" && new Set([...svg.querySelectorAll(".of-desk")].map((e) => e.dataset.of)).size === 5 && /مكتبك/.test(tx), JSON.stringify(its.map((x) => [x.title, x.status, x.sub])));
             svg.querySelector('.of-desk[data-of="2"]').dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(250);
             const toStaff = document.getElementById("view-staffatt").classList.contains("active");
             document.querySelector('.nav button[data-view="office"]').click(); await wait(200); document.querySelector('#of-body .of-desk[data-of="4"]').dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(300);
