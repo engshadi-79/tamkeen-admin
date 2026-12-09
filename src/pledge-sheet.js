@@ -46,6 +46,7 @@
   /* إعاقة سمعية: بتحديدك (s.hearing صح/خطأ)، وإلا من نص الحالة الصحية إن ذكر «سمع» */
   const isHear = (s) => isDis(s) && (s.hearing === true || (s.hearing == null && /سمع|صمم|deaf|hearing/i.test(clean(s.health))));
   const rank = (s) => (isHear(s) ? 2 : isDis(s) ? 1 : 0);
+  const HEAR_FILL = "FFF2CC";   // تعبئة صفراء خفيفة لاسم الطالب ذي الإعاقة السمعية
   const healthText = (s) => (isHear(s) ? "ذو إعاقة سمعية" : isDis(s) ? "ذو إعاقة" : clean(s && s.health) ? "سليم" : "غير معروف");
   const byName = (a, b) => sortKey(a.name).localeCompare(sortKey(b.name), "ar");
 
@@ -139,13 +140,13 @@
         if (o.genderSplit && gSex) blocks.push({ kind: "title", text: SEX_TITLE[gSex] || gSex, sizePt: 12 });
         if (!ann && !hl && (ci === 0 || o.repeatPreamble)) blocks.push({ kind: "para", text: clean(o.preamble) });
         blocks.push(hl ? {
-          kind: "table", headers: H_HEADERS, widths: H_WIDTHS, align: H_ALIGN, rowHeightTw: 480,
+          kind: "table", headers: H_HEADERS, widths: H_WIDTHS, align: H_ALIGN, rowHeightTw: 480, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage), healthText(s)]),
         } : ann ? {
-          kind: "table", headers: A_HEADERS, widths: A_WIDTHS, align: A_ALIGN, rowHeightTw: Math.round((Number(o.announcerSizePt) || 14) * 30), sizePt: Number(o.announcerSizePt) || 14,
+          kind: "table", headers: A_HEADERS, widths: A_WIDTHS, align: A_ALIGN, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)), rowHeightTw: Math.round((Number(o.announcerSizePt) || 14) * 30), sizePt: Number(o.announcerSizePt) || 14,
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.stage)]),
         } : {
-          kind: "table", headers: signHeads, widths: signWidths, align: chairCol ? C_ALIGN : ALIGN, rowHeightTw: 480, colStyle, widthPt: signWidthPt || undefined,
+          kind: "table", headers: signHeads, widths: signWidths, align: chairCol ? C_ALIGN : ALIGN, rowHeightTw: 480, colStyle, widthPt: signWidthPt || undefined, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(seat + ci * perPage + i)] : [], [""])),
         });
         blocks.push(meta);

@@ -27,12 +27,14 @@
     return table;
   }
 
-  function rowEl(cells, b) {
+  function rowEl(cells, b, ri) {
     const tr = document.createElement("tr");
     if (b.rowHeightTw) tr.style.height = cqw(b.rowHeightTw / 20);
     cells.forEach((c, i) => {
       const td = document.createElement("td");
       td.textContent = c == null ? "" : String(c);
+      const fl = b.fills && b.fills[ri] && b.fills[ri][i];   // تعبئة خفيفة لخلية بعينها (مثل اسم الطالب المعلَّم)
+      if (fl) { td.style.background = "#" + fl; td.style.setProperty("-webkit-print-color-adjust", "exact"); td.style.setProperty("print-color-adjust", "exact"); }
       if (b.align && b.align[i] === "center") td.style.textAlign = "center";
       const st = b.colStyle && b.colStyle[i];   // تنسيق عمود بعينه (غامق/حجم)
       if (st && st.bold) td.style.fontWeight = "700";
@@ -130,8 +132,8 @@
           body = newPage(container);
           body.appendChild(table); allowWide(body, b);
         }
-        b.rows.forEach((cells) => {
-          const tr = rowEl(cells, b);
+        b.rows.forEach((cells, ri) => {
+          const tr = rowEl(cells, b, ri);
           table.tBodies[0].appendChild(tr);
           if (overflows(body) && table.tBodies[0].rows.length > 1) {
             tr.remove();
