@@ -119,12 +119,12 @@
     const border = ["top", "left", "bottom", "right", "insideH", "insideV"]
       .map((s) => `<w:${s} w:val="single" w:sz="6" w:space="0" w:color="7F8C9D"/>`).join("");
     const cs = (i, header) => (!header && block.colStyle && block.colStyle[i]) || null;   // تنسيق عمود بعينه (غامق/حجم) في صفوف الجسم
-    const cell = (text, i, header) =>
-      `<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="DFF4F4"/>' : ""}<w:vAlign w:val="center"/></w:tcPr>` +
+    const cell = (text, i, header, ri) =>
+      `<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/>${header ? '<w:shd w:val="clear" w:color="auto" w:fill="DFF4F4"/>' : (block.fills && block.fills[ri] && block.fills[ri][i] ? `<w:shd w:val="clear" w:color="auto" w:fill="${block.fills[ri][i]}"/>` : "")}<w:vAlign w:val="center"/></w:tcPr>` +
       cellPara(text == null ? "" : String(text), header || (block.align && block.align[i] === "center") ? "center" : "left", header || !!(cs(i, header) && cs(i, header).bold), cs(i, header) && cs(i, header).sizePt ? Math.round(cs(i, header).sizePt * 2) : block.sizePt ? Math.round(block.sizePt * 2) : 0, cs(i, header) && cs(i, header).sizePt ? Math.round(cs(i, header).sizePt * 20 * 1.15) : 0) + `</w:tc>`;
     const headerRow = `<w:tr><w:trPr><w:tblHeader/></w:trPr>${block.headers.map((h, i) => cell(h, i, true)).join("")}</w:tr>`;
     const rowH = block.rowHeightTw ? `<w:trHeight w:val="${Math.round(block.rowHeightTw)}" w:hRule="atLeast"/>` : "";   // ارتفاع أدنى للصف (مثلاً خانة توقيع)
-    const rows = block.rows.map((r) => `<w:tr><w:trPr><w:cantSplit/>${rowH}</w:trPr>${r.map((c, i) => cell(c, i, false)).join("")}</w:tr>`).join("");
+    const rows = block.rows.map((r, ri) => `<w:tr><w:trPr><w:cantSplit/>${rowH}</w:trPr>${r.map((c, i) => cell(c, i, false, ri)).join("")}</w:tr>`).join("");
     return `<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="${TW}" w:type="dxa"/>${TW > TEXT_WIDTH_TWIPS ? '<w:jc w:val="center"/>' : ""}<w:tblBorders>${border}</w:tblBorders>` +
       `<w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0"/></w:tblPr>` +
       `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${headerRow}${rows}</w:tbl>` +
