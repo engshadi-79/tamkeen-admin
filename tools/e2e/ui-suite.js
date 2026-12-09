@@ -2291,6 +2291,10 @@ async function suite() {
               document.querySelector('#of-body [data-of-look="0"]').click(); await wait(100);
               const sel = document.querySelector('#of-body [data-of-place="0"]'); sel.value = "admin"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
               ok("مكتب المركز: تغيير شكل الشخص ومكانه يُحفظ", H.officePeople["أحمد علي"].look === "m" && H.officePeople["أحمد علي"].place === "admin" && App.office._items()[2].place === "" && !!document.querySelector('#of-body [data-seat="2"]'), JSON.stringify(H.officePeople));
+              const sk = document.querySelector('#of-body [data-of-place="0"]'); sk.value = "@kitchen"; sk.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
+              ok("مكتب المركز: عاملو الضيافة يقفون في المطبخ لا على مكتب", App.office._items()[2].place === "@kitchen" && !document.querySelector('#of-body [data-seat="2"]') && /في المطبخ/.test(document.querySelector('#of-body [data-oz="kitchen"]').textContent), JSON.stringify(App.office._items()[2].place));
+              H.officePeople["أحمد علي"].place = "@boss"; H.officePeople["سعاد حسن"] = { place: "@studio" }; document.querySelector('.nav button[data-view="office"]').click(); await wait(200);
+              ok("مكتب المركز: المدير في مكتبه والمصوّر في الاستوديو", App.office._items().length === 4 && App.office._items()[3].kind === "boss" && App.office._items()[3].title === "أحمد علي" && !!document.querySelector('#of-body [data-oz="studio"]') && /المصوّر/.test(document.querySelector('#of-body [data-oz="studio"]').textContent), JSON.stringify(App.office._items().map((x) => x.title)));
               st.tracks = kt0; H.officePeople = kp; }
             const ou = App.cloud.user, or = App.cloud.ready; App.cloud.ready = () => true; App.cloud.user = () => ({ name: "مدرّب", admin: false, views: [] }); const no = App.profile.canView("office"); App.cloud.user = ou; App.cloud.ready = or;
             ok("مكتب المركز للمدير وحده", no === false, String(no));
