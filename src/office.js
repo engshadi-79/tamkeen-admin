@@ -125,12 +125,12 @@
       front = path("M" + (x - 27) + " " + (y - 2) + " q-2 -31 27 -31 q29 0 27 31 q-8 -17 -27 -17 t-27 17 z", "#6b4a34");
     }
     const hood = look === "w" ? path("M" + (x - 29) + " " + (y - 2) + " a29 31 0 0 1 58 0 q-8 -20 -29 -20 t-29 20 z", shirt, ' style="filter:brightness(.72)"') : "";
-    return back + dot(x, y, 25, SKIN) + front + hood
-      + '<g class="of-eye"' + delay(i, 1.37) + ">" + dot(x - 9, y + 1, 3.4, "#22232b") + dot(x + 9, y + 1, 3.4, "#22232b") + "</g>"
+    return back + dot(x, y, 25, SKIN, ' stroke="#00000038" stroke-width="2"') + front + hood
+      + '<g class="of-eye"' + delay(i, 1.37) + ">" + dot(x - 9, y + 1, 4.3, "#1b1c24") + dot(x + 9, y + 1, 4.3, "#1b1c24") + "</g>"
       + line("M" + (x - 8) + " " + (y + 11) + " q8 7 16 0", look === "mb" ? "#f1c9a5" : "#8a4b3c", 2.6)
       + dot(x - 16, y + 9, 3.5, "#ef9a9a", ' opacity=".55"') + dot(x + 16, y + 9, 3.5, "#ef9a9a", ' opacity=".55"');
   }
-  const torso = (x, y, h, shirt) => path("M" + (x - 34) + " " + (y + h) + " v" + (-h + 24) + " q0 -24 26 -24 h16 q26 0 26 24 v" + (h - 24) + " z", shirt)
+  const torso = (x, y, h, shirt) => path("M" + (x - 34) + " " + (y + h) + " v" + (-h + 24) + " q0 -24 26 -24 h16 q26 0 26 24 v" + (h - 24) + " z", shirt, ' stroke="#00000040" stroke-width="2"')
     + path("M" + (x - 9) + " " + y + " l9 13 l9 -13 z", "#fff", ' opacity=".85"');
 
   /* واقف: قدماه عند (x,y) */
@@ -236,8 +236,8 @@
   const chairAt = (x, y) => ibox(x - 0.3, y - 0.3, 0.6, 0.6, 7, DARK, 20) + ibox(x - 0.3, y - 0.3, 0.6, 0.1, 30, DARK, 24) + ibox(x - 0.07, y - 0.07, 0.14, 0.14, 20, STEEL);
   const glassX = (x, y1, y2, z) => ipoly([[x, y1, 0], [x, y2, 0], [x, y2, z || 150], [x, y1, z || 150]], "#bfe8f5", ' opacity=".2" stroke="#2a3550" stroke-width="3"') + iline([x, y1, z || 150], [x, y2, z || 150], "#2a3550", 5) + iline([x, y1, 0], [x, y1, z || 150], "#2a3550", 4) + iline([x, y2, 0], [x, y2, z || 150], "#2a3550", 4);
   const glassY = (y, x1, x2, z) => ipoly([[x1, y, 0], [x2, y, 0], [x2, y, z || 150], [x1, y, z || 150]], "#bfe8f5", ' opacity=".2" stroke="#2a3550" stroke-width="3"') + iline([x1, y, z || 150], [x2, y, z || 150], "#2a3550", 5) + iline([x1, y, 0], [x1, y, z || 150], "#2a3550", 4) + iline([x2, y, 0], [x2, y, z || 150], "#2a3550", 4);
-  const sitFig = (p, i, x, y, z) => { const [cx, cy] = ip(x, y, z); return '<g data-seat="' + i + '" transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ') scale(.8)"><g class="of-breathe"' + delay(i, 0.8) + ">" + torso(0, 0, 60, p.shirt) + head(p.look, 0, -26, p.shirt, i) + "</g></g>"; };
-  const standFig = (p, i, x, y, point) => { const [cx, cy] = ip(x, y, 0); return '<g transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ') scale(.8)">' + standing(p, 0, 0, i, point) + "</g>"; };
+  const sitFig = (p, i, x, y, z) => { const [cx, cy] = ip(x, y, z); return '<g data-seat="' + i + '" transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ') scale(1.1)"><g class="of-breathe"' + delay(i, 0.8) + ">" + torso(0, 0, 60, p.shirt) + head(p.look, 0, -26, p.shirt, i) + "</g></g>"; };
+  const standFig = (p, i, x, y, point) => { const [cx, cy] = ip(x, y, 0); return '<g transform="translate(' + cx.toFixed(1) + " " + cy.toFixed(1) + ') scale(1.1)">' + standing(p, 0, 0, i, point) + "</g>"; };
   const pill = (x, y, s, tone) => { const w = Math.max(70, String(s).length * 12.5 + 34); return '<g class="of-nm"><rect x="' + (x - w / 2).toFixed(1) + '" y="' + (y - 21) + '" width="' + w + '" height="31" rx="15.5" fill="#0b1437" opacity=".9" stroke="' + COLOR[tone] + '" stroke-width="2"/><text x="' + x.toFixed(1) + '" y="' + (y + 2) + '" class="of-pn">' + esc(s) + "</text></g>"; };
   const firstName = (p) => String(p.title).split(" ")[0];
   const hit = (it, i, inner) => '<g class="of-desk" data-of="' + i + '" tabindex="0" role="button" aria-label="' + esc(it.title + "، " + it.status) + '">' + inner + "</g>";
@@ -284,8 +284,8 @@
     if (recep.length) {
       recep.slice(0, 2).forEach((p, q) => {
         const x = 1.5 + q * 1.5, y = 2.5, i = idx.get(p);
-        put(x + y + 0.1, chairAt(x, y) + (p.away ? "" : hit(p, i, sitFig(p, i, x, y + 0.1, 84))));
-        names0 += hit(p, i, pill(ip(x, y + 0.1, 84)[0], ip(x, y + 0.1, 84)[1] - 70, firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone));
+        put(x + y + 0.1, chairAt(x, y) + (p.away ? "" : hit(p, i, sitFig(p, i, x, y + 0.1, 100))));
+        names0 += hit(p, i, pill(ip(x, y + 0.1, 100)[0], ip(x, y + 0.1, 100)[1] - 88, firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone));
       });
       put(7, ibox(0.7, 2.9, 3.2, 0.9, 34, WOOD) + ibox(0.7, 2.9, 3.2, 0.9, 4, WHITE, 34) + ibox(3.0, 3.0, 0.14, 0.6, 22, DARK, 38));
     } else put(5.2, ibox(1.9, 2.3, 1.1, 1.1, 22, WHITE) + ibox(0.8, 0.9, 1.2, 1.2, 28, BEIGE) + ibox(0.8, 0.9, 1.2, 0.3, 54, BEIGE) + plant(1.7, 2.9, 0.8));
@@ -299,7 +299,7 @@
     put(10.3, ibox(9.7, 0.05, 1.0, 1.0, 118, STEEL));
     cooks.slice(0, 4).forEach((p, q) => {
       const x = 6.4 + q * 1.15, y = 1.7, i = idx.get(p), [cx, cy] = ip(x, y, 0);
-      put(x + y + 0.9, hit(p, i, (p.away ? '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, false)) + pill(cx, cy + (p.away ? -16 : -150), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)));
+      put(x + y + 0.9, hit(p, i, (p.away ? '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, false)) + pill(cx, cy + (p.away ? -16 : -190), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)));
     });
     put(11.6, ibox(7.2, 2.3, 1.8, 1.1, 28, WOOD)); [[7.6, 2.0], [8.6, 2.0], [7.6, 3.8], [8.6, 3.8]].forEach((q) => put(q[0] + q[1] + 0.3, chairAt(q[0], q[1])));
     put(16.2, ibox(5.5, 4.4, 5.5, 0.15, 40, WHITE) + plant(10.8, 4.7, 0.9));
@@ -308,7 +308,7 @@
     put(20, ibox(14.8, 2.6, 3.4, 1.2, 34, ["#d9e0ec", "#b7c1d3", "#a2adc2"]) + ibox(15.3, 2.8, 0.14, 0.9, 26, DARK, 34) + ibox(16.8, 2.8, 0.14, 0.9, 26, DARK, 34) + ipoly([[15.44, 2.9, 40], [15.44, 3.6, 40], [15.44, 3.6, 56], [15.44, 2.9, 56]], "#22d3ee", ' class="of-screen" opacity=".7"'));
     put(22.5, chairAt(16.2, 4.4)); put(19, plant(18.5, 4.4, 1));
     // المدير
-    put(12, chairAt(2.7, 10.4) + (boss.away ? "" : sitFig(boss, idx.get(boss), 2.7, 10.45, 84).replace('data-seat="' + idx.get(boss) + '"', "")));
+    put(12, chairAt(2.7, 10.4) + (boss.away ? "" : sitFig(boss, idx.get(boss), 2.7, 10.45, 100).replace('data-seat="' + idx.get(boss) + '"', "")));
     put(13.2, ibox(1.3, 11.0, 2.8, 1.3, 34, WOOD) + ibox(3.3, 11.15, 0.14, 0.8, 26, DARK, 34) + ipoly([[3.44, 11.25, 40], [3.44, 11.9, 40], [3.44, 11.9, 56], [3.44, 11.25, 56]], COLOR[boss.tone], ' class="of-screen" opacity=".7"'));
     put(15, ibox(3.4, 12.6, 1.0, 1.0, 26, ["#b98a64", "#9c7352", "#876243"]) + ibox(3.4, 12.6, 1.0, 0.25, 46, ["#b98a64", "#9c7352", "#876243"])); put(13.3, plant(0.8, 13.0, 1.1)); put(14, plant(4.6, 9.8, 0.9));
     if (shooters.length) {
@@ -319,7 +319,7 @@
       put(20.6, iline([3.1, 16.7, 72], [2.8, 17.0, 0], "#334155", 4) + iline([3.1, 16.7, 72], [3.4, 17.0, 0], "#334155", 4) + iline([3.1, 16.7, 72], [3.1, 16.4, 0], "#334155", 4) + ibox(2.95, 16.55, 0.5, 0.35, 20, DARK, 72));
       shooters.slice(0, 2).forEach((p, q) => {
         const x = 1.6 + q * 1.3, y = 16.4, i = idx.get(p), [cx, cy] = ip(x, y, 0);
-        put(x + y + 0.6, hit(p, i, (p.away ? '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, false)) + pill(cx, cy + (p.away ? -16 : -150), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)));
+        put(x + y + 0.6, hit(p, i, (p.away ? '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, false)) + pill(cx, cy + (p.away ? -16 : -190), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)));
       });
       put(15, glassY(13.8, 0, 5));
     }
@@ -328,7 +328,7 @@
     admins.forEach((p, k) => {
       const ox = 6.0 + (k % 3) * 2.4, oy = 5.8 + Math.floor(k / 3) * 3.1, yd = oy + 1.0, px = ox + 0.95, py = yd - 0.35, i = idx.get(p), last = k % 3 === 2 || k === admins.length - 1;
       let g = ipoly([[ox - 0.05, oy - 0.3, 0], [ox + 1.95, oy - 0.3, 0], [ox + 1.95, oy + 2.3, 0], [ox - 0.05, oy + 2.3, 0]], COLOR[p.tone], ' opacity=".14" stroke="' + COLOR[p.tone] + '" stroke-width="2"') + chairAt(px, py);
-      if (!p.away) { g += hit(p, i, sitFig(p, i, px, py + 0.1, 84)); seatsIso.push({ i, x: px, y: py, p }); }
+      if (!p.away) { g += hit(p, i, sitFig(p, i, px, py + 0.1, 100)); seatsIso.push({ i, x: px, y: py, p }); }
       g += deskUnit(ox + 0.1, yd, 1.7) + ibox(ox + 1.4, yd + 0.3, 0.14, 0.6, 24, DARK, 34) + ipoly([[ox + 1.54, yd + 0.4, 40], [ox + 1.54, yd + 0.8, 40], [ox + 1.54, yd + 0.8, 54], [ox + 1.54, yd + 0.4, 54]], COLOR[p.tone], ' class="of-screen" opacity=".7"' + delay(k, 0.6));
       put(ox + oy + 2.0, g);
       put(ox + oy - 0.3, glassX(ox - 0.05, oy - 0.3, oy + 2.3) + glassY(oy - 0.3, ox - 0.05, ox + 1.95));
@@ -339,12 +339,12 @@
       const bx = 14.9 + (k % 2) * 2.8, by = 7.2 + Math.floor(k / 2) * 3.6, ti = idx.get(t), tr = staff.filter((p) => p.place === t.title);
       let g = ipoly([[bx - 1.35, by - 0.4, 0], [bx + 1.35, by - 0.4, 0], [bx + 1.35, by + 2.5, 0], [bx - 1.35, by + 2.5, 0]], "#cbd5e1", ' opacity=".35"')
         + ipoly([[bx - 1.35, by - 0.4, 0], [bx + 1.35, by - 0.4, 0], [bx + 1.35, by + 2.5, 0], [bx - 1.35, by + 2.5, 0]], COLOR[t.tone], ' opacity=".16" stroke="' + COLOR[t.tone] + '" stroke-width="3"')
-        + iline([bx - 0.85, by, 0], [bx - 0.85, by, 84], "#64748b", 5) + iline([bx + 0.85, by, 0], [bx + 0.85, by, 84], "#64748b", 5)
-        + ipoly([[bx - 1.05, by, 178], [bx + 1.05, by, 178], [bx + 1.05, by, 84], [bx - 1.05, by, 84]], "#f8fafc", ' stroke="' + (t.low ? COLOR.bad : "#94a3b8") + '" stroke-width="5"')
-        + '<g transform="' + skewY(bx - 1.05, by, 178) + '"><text x="67" y="26" class="of-bd1">' + esc(cut(t.title, 15)) + '</text><text x="67" y="50" class="of-bd2"' + (t.low ? ' style="fill:#dc2626"' : "") + ">" + esc(cut(t.sub, 17)) + '</text><text x="67" y="75" class="of-bd3" style="fill:' + (t.tone === "ok" ? "#15803d" : t.tone === "wait" ? "#b45309" : "#475569") + '">● ' + esc(cut(t.status, 14)) + "</text></g>";
+        + iline([bx - 0.85, by, 0], [bx - 0.85, by, 110], "#64748b", 5) + iline([bx + 0.85, by, 0], [bx + 0.85, by, 110], "#64748b", 5)
+        + ipoly([[bx - 1.05, by, 200], [bx + 1.05, by, 200], [bx + 1.05, by, 110], [bx - 1.05, by, 110]], "#f8fafc", ' stroke="' + (t.low ? COLOR.bad : "#94a3b8") + '" stroke-width="5"')
+        + '<g transform="' + skewY(bx - 1.05, by, 200) + '"><text x="67" y="26" class="of-bd1">' + esc(cut(t.title, 15)) + '</text><text x="67" y="50" class="of-bd2"' + (t.low ? ' style="fill:#dc2626"' : "") + ">" + esc(cut(t.sub, 17)) + '</text><text x="67" y="75" class="of-bd3" style="fill:' + (t.tone === "ok" ? "#15803d" : t.tone === "wait" ? "#b45309" : "#475569") + '">● ' + esc(cut(t.status, 14)) + "</text></g>";
       g = hit(t, ti, g);
       const n = Math.min(tr.length, 3);
-      tr.slice(0, 3).forEach((p, q) => { const x = bx + ((n - 1) / 2 - q) * 0.9, y = by + 1.2, i = idx.get(p); g += hit(p, i, (p.away ? '<ellipse cx="' + ip(x, y, 0)[0].toFixed(1) + '" cy="' + ip(x, y, 0)[1].toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, q === 0)) + pill(ip(x, y, 0)[0], ip(x, y, 0)[1] + (p.away ? -16 : -150), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)); });
+      tr.slice(0, 3).forEach((p, q) => { const x = bx + ((n - 1) / 2 - q) * 0.9, y = by + 1.65, i = idx.get(p); g += hit(p, i, (p.away ? '<ellipse cx="' + ip(x, y, 0)[0].toFixed(1) + '" cy="' + ip(x, y, 0)[1].toFixed(1) + '" rx="22" ry="9" fill="none" stroke="#64748b" stroke-dasharray="4 4"/>' : standFig(p, i, x, y, q === 0)) + pill(ip(x, y, 0)[0], ip(x, y, 0)[1] + (p.away ? -16 : -190), firstName(p) + (p.tone === "ok" ? "" : " · " + p.status), p.tone)); });
       if (!tr.length) g += '<text x="' + ip(bx, by + 1.2, 0)[0].toFixed(1) + '" y="' + ip(bx, by + 1.2, 0)[1].toFixed(1) + '" class="of-none">لا مدرّب مسجَّل</text>';
       put(bx + by + 0.9, g);
       put(bx - 1.35 + by - 0.4, glassX(bx - 1.35, by - 0.4, by + 2.5) + glassY(by - 0.4, bx - 1.35, bx + 1.35));
@@ -352,9 +352,9 @@
     });
     // أسماء الإداريين فوق رؤوسهم
     let names = names0;
-    seatsIso.forEach((q) => { const [cx, cy] = ip(q.x, q.y + 0.1, 84); names += hit(q.p, q.i, pill(cx, cy - 70, firstName(q.p) + (q.p.tone === "ok" ? "" : " · " + q.p.status), q.p.tone)); });
+    seatsIso.forEach((q) => { const [cx, cy] = ip(q.x, q.y + 0.1, 100); names += hit(q.p, q.i, pill(cx, cy - 88, firstName(q.p) + (q.p.tone === "ok" ? "" : " · " + q.p.status), q.p.tone)); });
     admins.filter((p) => p.away).forEach((p) => { const k = admins.indexOf(p), [cx, cy] = ip(6.0 + (k % 3) * 2.4 + 0.95, 5.8 + Math.floor(k / 3) * 3.1 + 0.65, 60); names += hit(p, idx.get(p), pill(cx, cy - 18, firstName(p) + " · " + p.status, p.tone)); });
-    names += hit(boss, idx.get(boss), pill(ip(2.7, 10.45, 0)[0], ip(2.7, 10.45, 84)[1] - 70, boss.title + (boss.presence === "حاضر" ? "" : " · " + boss.presence), boss.away ? "bad" : boss.tone));
+    names += hit(boss, idx.get(boss), pill(ip(2.7, 10.45, 0)[0], ip(2.7, 10.45, 100)[1] - 88, boss.title + (boss.presence === "حاضر" ? "" : " · " + boss.presence), boss.away ? "bad" : boss.tone));
     /* الزجاج الفاصل */
     put(14.2, glassX(5, 9.2, D - 0.2) + glassY(9.2, 0, 5)); put(9.2, glassX(5, 4.2, 9.2) + glassY(4.2, 0, 5));
     put(5.6, ibox(5.45, 0, 0.1, 1.2, 150, WHITE) + ibox(5.45, 2.8, 0.1, 1.7, 150, WHITE) + ibox(5.45, 1.2, 0.1, 1.6, 30, WHITE, 120));
@@ -389,7 +389,7 @@
     const free = pool.filter((q) => !busy.includes(q.i)); if (free.length < 2) return false;
     const a = free[Math.floor(Math.random() * free.length)], rest = free.filter((q) => q !== a), b = rest[Math.floor(Math.random() * rest.length)];
     const hide = (v) => svg.querySelectorAll('[data-seat="' + a.i + '"]').forEach((el) => { el.style.visibility = v; });
-    const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), k = iso ? 0.8 : 1, word = ["صباح الخير", "للتوقيع", "تفضّل", "تمّت"][Math.floor(Math.random() * 4)];
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g"), k = iso ? 1.1 : 1, word = ["صباح الخير", "للتوقيع", "تفضّل", "تمّت"][Math.floor(Math.random() * 4)];
     g.dataset.from = a.i; g.setAttribute("class", "of-walker");
     g.innerHTML = '<g transform="scale(' + k + ')">' + standing(a.p, 0, 0, a.i, false) + '<g class="of-paper">' + rect(34, -66, 24, 30, 3, "#fff", ' stroke="#94a3b8"') + line("M39 -58 h14 M39 -51 h14 M39 -44 h9", "#94a3b8", 2) + "</g></g>"
       + '<g class="of-say" opacity="0">' + rect(-46, -196 * k - 6, 92, 36, 14, "#fff") + path("M-8 " + (-160 * k - 6) + " l8 12 l8 -12 z", "#fff") + text(0, -172 * k - 6, "of-talk", word) + "</g>";
@@ -423,9 +423,9 @@
     const root = $("view-office"), svg = document.querySelector("#of-body .of-stage > svg");
     if (view !== "hq" || !svg || !root.classList.contains("active") || document.hidden || calm() || !seatsIso.length) return;
     const layer = svg.querySelector(".of-walkers"), q = seatsIso[Math.floor(Math.random() * seatsIso.length)]; if (!layer) return;
-    const [cx, cy] = ip(q.x, q.y, 78), g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const [cx, cy] = ip(q.x, q.y, 100), g = document.createElementNS("http://www.w3.org/2000/svg", "g");
     g.setAttribute("class", "of-bubble");
-    g.innerHTML = rect(cx + 16, cy - 74, 50, 30, 14, "#fff") + path("M" + (cx + 22) + " " + (cy - 46) + " l-4 12 l14 -12 z", "#fff") + text(cx + 41, cy - 53, "of-talk", ["…", "💬", "👍", "✔"][Math.floor(Math.random() * 4)]);
+    g.innerHTML = rect(cx + 20, cy - 108, 50, 30, 14, "#fff") + path("M" + (cx + 26) + " " + (cy - 80) + " l-4 12 l14 -12 z", "#fff") + text(cx + 45, cy - 87, "of-talk", ["…", "💬", "👍", "✔"][Math.floor(Math.random() * 4)]);
     layer.appendChild(g); setTimeout(() => g.remove(), 2300);
   }
 
