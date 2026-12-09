@@ -2917,11 +2917,13 @@
   }
 
   /* ===== كشف تعهد استلام الحقيبة: ديباجة + جدول توقيع على الترويسة، بترقيم الأوراق (5-1) (5-2) ===== */
-  const PLEDGE_KEY = "tamkeen:pledge-opts";
+  const PLEDGE_KEY = "tamkeen:pledge-opts", HEAR_KEY = "tamkeen:pledge-hearing";
+  const hearKey = (s) => digits(s.id) || clean(s.name);
   const pledgeOpts = () => Object.assign({}, App.pledgeSheet.DEFAULTS, lsGet(PLEDGE_KEY, {}));
   const pledgeSave = () => lsSet(PLEDGE_KEY, state.pledge.opts);
   function pledgeStudents() {
     const c = state.pledge; if (state.enrich && (c.students || []).some((s) => !s.health)) pledgeFillGender();   // من الذاكرة فقط، بلا جلب من النظام
+    const hm = lsGet(HEAR_KEY, {}); (c.students || []).forEach((s) => { const v = hm[hearKey(s)]; if (typeof v === "boolean") s.hearing = v; else delete s.hearing; });   // تحديدك لكل طالب (يُحفظ على جهازك)
     return c.students || [];
   }
   /* جنس كل طالب في الكشف: من ملف التصدير في الذاكرة (بالهوية) إن لم يكن معروفاً */
@@ -3011,6 +3013,7 @@
         <p class="cc-note">أو اختر <b>المرحلة</b> (والمسار والمجموعة) من شريط «النطاق» ثم اضغط «اجلب الطلاب من المركز».</p>
         ${n ? `<p class="cc-alert ok">${ui.fmt(n)} طالباً (${esc(c.source)}) ← ${ui.fmt(built.pages)} ${built.pages === 1 ? "ورقة" : "ورقة/أوراق"}.${o.genderSplit ? " ذكور " + ui.fmt(built.bySex["ذكور"] || 0) + " · إناث " + ui.fmt(built.bySex["إناث"] || 0) + (built.bySex["غير محدد"] ? " · غير محدد " + ui.fmt(built.bySex["غير محدد"]) : "") : ""}</p>` : ""}
         ${n && o.genderSplit && pledgeUnknownSex() ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف جنس <b>${ui.fmt(pledgeUnknownSex())}</b> طالباً فوُضعوا في ورقة «جنس غير محدد». الجنس يأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الجنس» في ملف Excel الذي ترفعه.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الجنس من النظام</button></p>` : ""}
+        ${n && o.disabledLast ? pledgeHearBox(c.students) : ""}
         ${n && o.disabledLast && !c.students.some((x) => x.health) ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف الحالة الصحية لأي طالب، فلن يُفرز ذوو الإعاقة في آخر الكشف. تأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الحالة الصحية» في ملف Excel الذي ترفعه. الجلب بضغطتك فقط.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الحالة الصحية من النظام</button></p>` : ""}
         <fieldset class="cc-fs cc-wide cc-chairs"><legend>🪑 أرقام الكراسي للاحتفال</legend>
           <p class="cc-note">ورقة A4 مقسّمة إلى أربعة أرباع، في كل ربع رقم كبير، بخطوط قصّ متقطّعة. الأرقام متسلسلة <b>بترتيب الكشوف نفسه</b> (المسار${o.genderSplit ? " ثم الذكور والإناث" : ""} ثم الاسم أبجدياً)، فرقم كرسي كل طالب هو ترتيبه في الكشف.</p>
@@ -3028,6 +3031,7 @@
       <footer class="cc-actions"><div class="cc-sum"><b>${ui.fmt(estimateReads("run-pledge"))} أمر قراءة</b><span>${esc(scopeSummaryText())}</span></div>
         <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
           <button type="button" class="btn secondary" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "اجلب الطلاب من المركز"}</button>
+          <button type="button" class="btn navy" data-cc="pledge-all-word" ${n ? "" : "disabled"} title="كشف التوقيع ونسخة المذيع وكشف الوضع الصحي لكل المسارات، بالترتيب نفسه (السمعيون في آخر كل مسار)">كل الكشوف دفعة واحدة — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-print" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — طباعة</button>
           <button type="button" class="btn secondary" data-cc="pledge-ann-word" ${n ? "" : "disabled"} title="الترتيب نفسه بجدول (م، الاسم، المرحلة) بخط أكبر ليقرأه المذيع">نسخة المذيع — Word</button>
@@ -3065,6 +3069,16 @@
     state.pledge.students = sh.rows.map((r) => { const g = get(r, m.group); return { name: get(r, m.name), id: get(r, m.id), group: g, course: "", track: get(r, iT), gender: get(r, iG), health: get(r, iH), stage: get(r, iS) || stageFromGroup(g) || "" }; }).filter((s) => s.name);
     state.pledge.source = "ملف " + f.name;
   }
+  /* جدول ذوي الإعاقة: الحالة الصحية وبجانبها خانة «إعاقة سمعية؟» (تُحفظ بالطالب) */
+  function pledgeHearBox(students) {
+    const dis = students.filter(App.pledgeSheet.isDis).sort((a, b) => clean(a.track).localeCompare(clean(b.track), "ar") || clean(a.name).localeCompare(clean(b.name), "ar"));
+    if (!dis.length) return "";
+    const nh = dis.filter(App.pledgeSheet.isHear).length;
+    return `<details class="cc-help cc-wide" open><summary><b>♿ ذوو الإعاقة (${ui.fmt(dis.length)}) — حدّد من إعاقته سمعية (${ui.fmt(nh)})</b></summary>
+      <p class="cc-note">يُطبع غير السمعيين من ذوي الإعاقة قبل السمعيين، والسمعيون في آخر الأسماء في كل مسار، في كل الكشوف.</p>
+      <div class="cc-tbl-wrap"><table class="cc-tbl"><thead><tr><th>الاسم</th><th>المسار</th><th>الحالة الصحية</th><th>إعاقة سمعية؟</th></tr></thead><tbody>${dis.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.track || "")}</td><td>${esc(s.health)}</td><td><input type="checkbox" data-hear="${esc(hearKey(s))}" ${App.pledgeSheet.isHear(s) ? "checked" : ""} aria-label="إعاقة سمعية: ${esc(s.name)}"></td></tr>`).join("")}</tbody></table></div></details>`;
+  }
+  async function pledgeAll(kind) { for (const m of [undefined, "announcer", "health"]) await pledgeOutput(kind, m); }
   async function pledgeOutput(kind, mode) {
     const b = pledgeBlocks(mode); if (!b) return;
     const title = mode === "health" ? (state.pledge.opts.healthTitle || "كشف الوضع الصحي للمتدربين") : mode === "announcer" ? (state.pledge.opts.announcerTitle || "كشف أسماء الخريجين") : (state.pledge.opts.title || "تعهد استلام الحقيبة");
@@ -5226,6 +5240,7 @@
         } else if (act === "run-pledge") { return runPledge();
         } else if (act === "pledge-print") { return pledgeOutput("print");
         } else if (act === "pledge-word") { return pledgeOutput("word");
+        } else if (act === "pledge-all-word") { return pledgeAll("word");
         } else if (act === "pledge-health-print") { return pledgeOutput("print", "health");
         } else if (act === "pledge-health-word") { return pledgeOutput("word", "health");
         } else if (act === "pledge-ann-print") { return pledgeOutput("print", "announcer");
@@ -5489,6 +5504,7 @@
       }
       if (t.dataset.mon) { const k = t.dataset.mon; if (k === "thr") state.att.thr = Number(t.value) || 3; else if (k === "month") { state.monthly.month = t.value; state.monthly.out = null; } else state.monthly[k] = !!t.checked; return render(); }
       if (t.dataset.pledge === "status") { state.pledge.status = t.value; state.pledge.students = null; return render(); }
+      if (t.dataset.hear != null) { const hm = lsGet(HEAR_KEY, {}); hm[t.dataset.hear] = !!t.checked; lsSet(HEAR_KEY, hm); return render(); }
       if (t.dataset.pl) {
         const k = t.dataset.pl, o = state.pledge.opts;
         o[k] = t.type === "checkbox" ? !!t.checked : t.value; pledgeSave();
