@@ -68,12 +68,20 @@
   /* ===== الصفحة ===== */
   let date = "", month = "";
   /* حالات جاهزة بضغطة بدل كتابة الملاحظة: تُسجَّل النوع (غياب/إجازة) وسببه الجاهز، فتظهر في التقرير نصاً */
-  const PRESETS = [["غياب", "غياب بعذر", "غياب بعذر"], ["غياب", "غياب بدون عذر", "غياب بدون عذر"], ["إجازة", "إجازة مهارات حياتية", "إجازة (مهارات حياتية)"], ["إجازة", "إجازة مرضية", "إجازة مرضية"], ["إجازة", "إجازة بعذر", "إجازة بعذر"]];
-  const presetOf = (mk) => PRESETS.findIndex(([st, r]) => mk && mk.s === st && String(mk.r || "").indexOf(r) === 0);
+  const DEF_STATES = [["غياب", "غياب بعذر"], ["غياب", "غياب بدون عذر"], ["إجازة", "إجازة مهارات حياتية", "إجازة (مهارات حياتية)"], ["إجازة", "إجازة مرضية"], ["إجازة", "إجازة بعذر"]];
+  /* أزرار الحالات يحدّدها المستخدم (تُحفظ مع الإعدادات): s النوع المحتسب، r النص الذي يظهر في التقرير */
+  const presets = () => { const l = core().HDR().attStates; return Array.isArray(l) ? l : DEF_STATES.map(([s, r, t]) => (t ? { s, r, t } : { s, r })); };
+  const setPresets = (l) => { core().HDR().attStates = l; App.store.save(); };
+  const presetOf = (mk) => { const r = String((mk && mk.r) || ""); let best = -1, len = 0; presets().forEach((p, k) => { if (mk && mk.s === p.s && p.r && r.indexOf(p.r) === 0 && p.r.length > len) { best = k; len = p.r.length; } }); return best; };
+  let statesOpen = false;
+  const TYPES = [["غياب", "يُحتسب غياباً"], ["إجازة", "يُحتسب إجازة"], ["تأخير", "تأخير (حاضر)"]];
+  const statesBox = () => '<div class="card"><details class="ar-fixedbox" id="sa-states"' + (statesOpen ? " open" : "") + '><summary>أزرار الحالات (' + presets().length + ')</summary><p class="cc-note">حدّد الأزرار التي تظهر أمام كل موظف. اسم الزر هو ما يُكتب في التقرير، والنوع يحدّد كيف يُحتسب. «حاضر» و«متأخر» ثابتان.</p>'
+    + presets().map((p, k) => '<div class="sa-st-row"><input data-st-name="' + k + '" aria-label="اسم الزر" value="' + esc(p.t || p.r) + '"><select data-st-type="' + k + '" aria-label="نوع الحالة">' + TYPES.map(([v, l]) => '<option value="' + v + '"' + (p.s === v ? " selected" : "") + ">" + l + "</option>").join("") + '</select><button type="button" class="btn secondary small" data-st-del="' + k + '">حذف</button></div>').join("")
+    + '<div class="sa-st-row"><input id="sa-st-new" placeholder="حالة جديدة، مثل: إجازة طارئة" aria-label="اسم الحالة الجديدة"><select id="sa-st-newtype" aria-label="نوع الحالة الجديدة">' + TYPES.map(([v, l]) => '<option value="' + v + '"' + (v === "إجازة" ? " selected" : "") + ">" + l + "</option>").join("") + '</select><button type="button" class="btn navy small" data-st-add="1">إضافة زر</button></div></details></div>';
   function stateBtns(n, i, mk) {
     const s = mk.s || "", pi = presetOf(mk), btn = (v, l, on, extra) => '<button type="button" data-sa-n="' + i + '" data-sa-s="' + v + '"' + (extra || "") + ' aria-pressed="' + on + '">' + l + "</button>";
     return btn("", "حاضر", s === "") + btn("تأخير", "متأخر", s === "تأخير")
-      + PRESETS.map(([st, r, l], k) => btn(st, l, pi === k, ' data-sa-p="' + k + '"')).join("")
+      + presets().map((p, k) => btn(esc(p.s), esc(p.t || p.r), pi === k, ' data-sa-p="' + k + '"')).join("")
       + ((s === "غياب" || s === "إجازة") && pi < 0 ? btn(s, s === "غياب" ? "غائب" : "إجازة", true) : "");
   }
   const CHIP = { "غياب": "abs", "إجازة": "off", "تأخير": "late" };
@@ -164,7 +172,7 @@
     const host = $("sa-body"); if (!host || !App.admReports) return;
     date = date || iso(new Date()); month = month || date.slice(0, 7);
     const has = namesOf(date).length > 0 || roster().length > 0;
-    host.innerHTML = (has ? calendar() + dayCard() + monthCard() : "")
+    host.innerHTML = (has ? calendar() + dayCard() + monthCard() : "") + statesBox()
       + '<div class="card"><details class="ar-fixedbox"' + (roster().length ? "" : " open") + '><summary>أسماء الموظفين (' + roster().length + ')</summary><label class="field"><span>اسم في كل سطر</span><textarea rows="8" id="sa-names">' + esc(core().HDR().staff || "") + "</textarea></label></details></div>";
   }
   function save(n, s, reason) {
@@ -175,17 +183,25 @@
   }
   const shiftMonth = (k) => { const x = new Date(+month.slice(0, 4), +month.slice(5) - 1 + k, 1, 12); month = iso(x).slice(0, 7); };
   function onClick(e) {
-    const b = e.target.closest("button[data-sa-s], button[data-sa-act], button[data-sa-day]"); if (!b) return;
+    const b = e.target.closest("button[data-sa-s], button[data-sa-act], button[data-sa-day], button[data-st-del], button[data-st-add], #sa-states > summary"); if (!b) return;
+    if (b.tagName === "SUMMARY") { statesOpen = !b.parentNode.open; return; }
+    if (b.dataset.stDel != null) { const l = presets().slice(); l.splice(+b.dataset.stDel, 1); statesOpen = true; setPresets(l); return render(); }
+    if (b.dataset.stAdd) { const r = $("sa-st-new").value.trim(); if (!r) return $("sa-st-new").focus(); statesOpen = true; setPresets(presets().concat({ s: $("sa-st-newtype").value, r })); return render(); }
     const names = JSON.parse($("sa-body").dataset.names || "[]");
     if (b.dataset.saDay) { date = b.dataset.saDay; render(); const c = $("sa-daycard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return; }
     if (b.dataset.saAct === "xlsx") return excel();
     if (b.dataset.saAct) shiftMonth(b.dataset.saAct === "prev" ? -1 : 1);
-    else { const pr = b.dataset.saP != null ? PRESETS[+b.dataset.saP] : null; save(names[+b.dataset.saN], b.dataset.saS, pr ? pr[1] : null); }
+    else { const pr = b.dataset.saP != null ? presets()[+b.dataset.saP] : null; save(names[+b.dataset.saN], b.dataset.saS, pr ? pr.r : null); }
     render();
   }
   function onChange(e) {
     const x = e.target, names = JSON.parse($("sa-body").dataset.names || "[]");
-    if (x.id === "sa-month") { if (x.value) month = x.value; }
+    if (x.id === "sa-st-new" || x.id === "sa-st-newtype") return;
+    if (x.dataset.stName != null || x.dataset.stType != null) {
+      const k = +(x.dataset.stName != null ? x.dataset.stName : x.dataset.stType), l = presets().map((p) => Object.assign({}, p)); if (!l[k]) return;
+      if (x.dataset.stType != null) l[k].s = x.value; else { const r = x.value.trim(); if (!r) return render(); l[k] = { s: l[k].s, r }; }
+      statesOpen = true; setPresets(l);
+    } else if (x.id === "sa-month") { if (x.value) month = x.value; }
     else if (x.id === "sa-abs-limit" || x.id === "sa-late-limit") { core().HDR()[x.id === "sa-abs-limit" ? "absLimit" : "lateLimit"] = String(Math.max(1, +x.value || 3)); App.store.save(); }
     else if (x.id === "sa-names") { core().HDR().staff = x.value; App.store.save(); }
     else if (x.id === "sa-note" || x.id === "sa-holiday") save();
