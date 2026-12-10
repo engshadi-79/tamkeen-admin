@@ -1719,3 +1719,8 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .sa-st-row { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; align-items: center; }
 .sa-st-row input { flex: 1 1 220px; }
 .sa-seg { flex-wrap: wrap; }
+.brief-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.brief-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 12px; border: 1px solid #8883; border-inline-start: 5px solid #94a3b8; border-radius: 10px; }
+.brief-row.ok { border-inline-start-color: #1f9d55; } .brief-row.warn { border-inline-start-color: #f59e0b; } .brief-row.bad { border-inline-start-color: #dc2626; }
+.brief-row b { min-width: 110px; } .brief-text { flex: 1 1 260px; } .brief-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+#dash-brief[hidden] { display: none; }
