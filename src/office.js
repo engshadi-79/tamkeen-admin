@@ -430,8 +430,8 @@
   }
 
   /* ===== شكل كل شخص ومكانه ===== */
-  let editing = false, view = (function () { try { return localStorage.getItem("ofView") === "rooms" ? "rooms" : "hq"; } catch (e) { return "hq"; } })();
-  const setView = (v) => { view = v === "rooms" ? "rooms" : "hq"; try { localStorage.setItem("ofView", view); } catch (e) { /* */ } render(); };
+  let editing = false, view = (function () { try { const v = localStorage.getItem("ofView3"); return v === "rooms" || v === "hq" ? v : "3d"; } catch (e) { return "3d"; } })();
+  const setView = (v) => { view = v === "rooms" || v === "hq" ? v : "3d"; try { localStorage.setItem("ofView3", view); } catch (e) { /* */ } render(); };
   function zonesOf(todo, staff, tracks) {
     const st = App.store.get(), today = App.ui.todayISO(), admins = staff.filter((x) => !x.place), here = admins.filter((x) => !x.away).length;
     const cooksHere = staff.filter((x) => x.place === KITCHEN), mgr0 = staff.find((x) => x.place === BOSS), reco = staff.filter((x) => x.place === RECEPTION), shoot = staff.filter((x) => x.place === STUDIO), meet = (st.meetings || []).filter((m) => m && m.date).map((m) => String(m.date)).sort().pop(), withInv = tracks.filter((t) => t.tone !== "idle"), sent = withInv.filter((t) => t.tone === "ok").length;
@@ -462,11 +462,17 @@
     const chip = (label0, value) => "<span><b>" + value + "</b> " + label0 + "</span>";
     const when = (at) => new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
     host.innerHTML = '<div class="of-top">' + chip("العاملون الحاضرون", here + "/" + staff.length) + chip("مسارات أرسلت الجرد", sent + "/" + withInv.length) + chip("تقارير متأخرة", core().lateList().length) + chip("بانتظارك", todo.length)
-      + '<span class="of-views"><button type="button" data-of-view="hq"' + (view === "hq" ? ' class="on"' : "") + '>🏢 المقر</button><button type="button" data-of-view="rooms"' + (view === "rooms" ? ' class="on"' : "") + '>🚪 الغرف</button></span><button type="button" class="of-btn" data-of-act="full">⛶ ملء الشاشة</button></div>'
-      + '<div class="of-main"><div class="of-stage">' + (view === "hq" ? hqScene(tracks, rest, boss, zonesOf(todo, staff, tracks)) : scene(tracks, rest, boss)) + (staff.length ? "" : '<p class="of-note">أضف أسماء العاملين من صفحة «دوام الموظفين» ليظهروا هنا.</p>') + editor(tracks, staff) + "</div>"
+      + '<span class="of-views"><button type="button" data-of-view="3d"' + (view === "3d" ? ' class="on"' : "") + '>🧊 ثلاثي الأبعاد</button><button type="button" data-of-view="hq"' + (view === "hq" ? ' class="on"' : "") + '>🏢 المقر</button><button type="button" data-of-view="rooms"' + (view === "rooms" ? ' class="on"' : "") + '>🚪 الغرف</button></span><button type="button" class="of-btn" data-of-act="full">⛶ ملء الشاشة</button></div>'
+      + '<div class="of-main"><div class="of-stage">' + (view === "3d" ? '<div class="of-3d"></div>' : view === "hq" ? hqScene(tracks, rest, boss, zonesOf(todo, staff, tracks)) : scene(tracks, rest, boss)) + (staff.length ? "" : '<p class="of-note">أضف أسماء العاملين من صفحة «دوام الموظفين» ليظهروا هنا.</p>') + editor(tracks, staff) + "</div>"
       + '<aside class="of-side"><div><h3>بانتظارك</h3>' + (todo.length ? "<ul>" + todo.map((x, i) => '<li style="border-color:' + COLOR[x.tone] + '"><button type="button" data-of-todo="' + i + '">' + esc(x.text) + "</button></li>").join("") + "</ul>" : '<p class="of-note">لا شيء الآن 👌</p>')
       + "</div><div><h3>آخر ما حدث</h3>" + (log.length ? '<ul class="of-log">' + log.map((x) => "<li><small>" + esc(when(x.at)) + "</small> " + esc(x.text) + "</li>").join("") + "</ul>" : '<p class="of-note">لا حركة بعد.</p>') + "</div></aside></div>";
     host._todo = todo; host._staff = staff;
+    if (view === "3d") {
+      items = tracks.concat(rest, [boss]); seats = []; seatsIso = [];
+      const model = { items, tracks, staff: rest, boss, todo, zones: zonesOf(todo, staff, tracks), open: openDesk, openZone };
+      /* بلا WebGL أو تعذّر تحميل المكتبة: نعود للمقر المرسوم لهذه الجلسة دون تغيير اختيارك المحفوظ */
+      App.office3d.mount(host.querySelector(".of-3d"), model).catch((e) => { console.warn("3d", e); view = "hq"; render(); });
+    }
     const ed = host.querySelector(".of-edit"); if (ed) ed.addEventListener("toggle", () => { editing = ed.open; });
   }
 

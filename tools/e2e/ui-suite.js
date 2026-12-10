@@ -2308,6 +2308,7 @@ async function suite() {
             H.staff = "أحمد علي\nسعاد حسن"; H.trackOrder = "مسار الخياطة\nمسار الحلاقة"; st.invLocs = [{ id: "a", name: "الخياطة", type: "track" }]; st.invItems = [{ id: "x", loc: "a", name: "مقص", cat: "tool", qty: 1, active: true }]; st.invCounts = []; st.staffDays = [];
             const friday = new Date(today + "T12:00:00").getDay() === 5; App.staffAtt.put(today, { "سعاد حسن": { s: "غياب", r: "مرض" } }, "");
             A["PR-F01|2026-12-01"] = { id: "PR-F01", date: "2026-12-01", savedAt: Date.now(), d: { head: {}, fields: {}, tables: { t1: [["", "تدريب مسار الخياطة", "متدرب/ة", "26", "10", ""]] } } };
+            App.office.setView("hq");
             document.querySelector('.nav button[data-view="office"]').click(); await wait(250);
             const its = App.office._items(), svg = document.querySelector("#of-body svg"), tx = svg.textContent;
             ok("مكتب المركز: مكتب لكل مسار وعامل ولك، بحالتهم من البيانات", its.length === 5 && its[0].status === "لم يرسل الجرد" && its[0].low && /حضور 10\/26/.test(its[0].sub) && its[1].status === "بلا أصناف جرد" && (friday || its[3].status === "غائب") && its[4].kind === "boss" && new Set([...svg.querySelectorAll(".of-desk")].map((e) => e.dataset.of)).size === 5 && /مكتبك/.test(tx), JSON.stringify(its.map((x) => [x.title, x.status, x.sub])));
@@ -2329,6 +2330,11 @@ async function suite() {
               st.tracks = kt0; H.officePeople = kp; }
             const ou = App.cloud.user, or = App.cloud.ready; App.cloud.ready = () => true; App.cloud.user = () => ({ name: "مدرّب", admin: false, views: [] }); const no = App.profile.canView("office"); App.cloud.user = ou; App.cloud.ready = or;
             ok("مكتب المركز للمدير وحده", no === false, String(no));
+            { App.office.setView("3d"); document.querySelector('.nav button[data-view="office"]').click(); await wait(1500);
+              const W3 = App.office3d._world(), n3 = document.querySelectorAll("#of-body .of3-tags .of3-name").length, who = App.office._items().findIndex((x) => x.kind === "boss");
+              const tg = document.querySelector('#of-body [data-of3-person="' + who + '"]'); if (tg) tg.click(); await wait(300); const cd = document.querySelector("#of-body .of3-card");
+              ok("مكتب المركز ثلاثي الأبعاد: مشهد بأسماء العاملين والمسارات، وأزرار الغرف، وبطاقة عند الضغط", !!W3 && !!document.querySelector("#of-body .of3 canvas") && n3 === App.office._items().length && document.querySelectorAll("#of-body [data-of3-go]").length >= 8 && cd && !cd.hidden && /افتح تقرير اليوم/.test(cd.textContent), JSON.stringify([!!W3, n3, App.office._items().length, App.office._view()]));
+              App.office.setView("hq"); }
             H.staff = ks; H.trackOrder = kt; const [a0, l, i, cc, sd] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; st.staffDays = sd; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0); App.admTabs.go("edit"); await wait(150); }
           { const H = AR._core.HDR(), kf = H.blockerFixed, og = App.ai.generate, oh = App.ai.hasKey; App.ai.hasKey = () => true;
             H.blockerFixed = "• عدم توفير بدل مواصلات للمتدربين قد انعكس سلباً على التزامهم الكامل بالدوام، إذ تحدّ تكلفة التنقل من قدرة بعضهم على الحضور بانتظام.";
