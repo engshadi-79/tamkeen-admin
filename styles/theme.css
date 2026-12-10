@@ -1716,3 +1716,6 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 @keyframes of-pop { 0% { opacity: 0; transform: translateY(8px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (max-width: 1300px) { .of-main { grid-template-columns: minmax(0, 1fr); } .of-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; } }
 @media (max-width: 700px) { .of-stage { overflow: auto; } .of-stage > svg { min-width: 900px; } }
+.sa-st-row { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; align-items: center; }
+.sa-st-row input { flex: 1 1 220px; }
+.sa-seg { flex-wrap: wrap; }
