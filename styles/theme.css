@@ -1742,3 +1742,5 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .ev-grid textarea[rows="2"] { min-width: 220px; }
 .ev-grid textarea[aria-label="البند"], .ev-grid textarea[aria-label="الفقرة"], .ev-grid textarea[aria-label="اللجنة"], .ev-grid textarea[aria-label="المسار التدريبي"] { min-width: 170px; }
 .ev-grid th:first-child, .ev-grid td:first-child { width: 40px; text-align: center; }
+.ev-imgs figure { margin: 10px 0 0; } .ev-imgs img { max-width: 100%; height: auto; border-radius: 12px; display: block; }
+.ev-imgs figcaption { display: flex; gap: 8px; margin-top: 6px; } .ev-imgs figcaption input { flex: 1; }
