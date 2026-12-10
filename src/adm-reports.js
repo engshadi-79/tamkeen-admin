@@ -1095,15 +1095,47 @@ ${notes}`,
     }));
     return out.map(({ sig, ...x }) => x);
   }
+  /* ===== ملخص الأسبوعي: بند واحد للموضوع المتكرر عبر الأيام بلا تواريخ ===== */
+  const STOP = new Set("من في على الى مع عن اسراع متابعه خاص خاصه التي الذي مما ادى تم قد او هذا يوم".split(" "));
+  const wordsOf = (x) => new Set(clean1(x).replace(/[إأآ]/g, "ا").replace(/ى(?=\s|$)/g, "ى").replace(/[^\p{L}\s]/gu, " ").split(/\s+/).map((w) => w.replace(/^(وال|بال|لل|ال)(?=..)/, "").replace(/^[وب](?=.{4})/, "").replace(/ة$/, "ه")).filter((w) => w.length > 1 && !STOP.has(w)));
+  const overlap = (a, b) => { let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (Math.min(a.size, b.size) || 1); };
+  const linesOf = (v) => String(v || "").split(/\n+/).map((x) => noDate(x.replace(/^\s*[-–•*]+\s*/, "").replace(/^طلبات الدعم والقرارات\s*:\s*[-–•*]*\s*/, "").replace(/\s*[-–]\s*$/, ""))).filter(Boolean);
+  const themeOf = (x) => (/منخفض|منخفص|الطقس|الأحوال الجوية|الحالة الجوية|أمطار/.test(x) ? "weather" : /مواصلات/.test(x) ? "transport" : /بشكير|بشاكير/.test(x) ? "towels" : /بطاقة (ال)?(تكريم|تهنئة)/.test(x) ? "card" : "");
+  /* values: نصوص الأيام بترتيبها؛ الأحدث يغلب، وفي المواصلات الأوفى، وعدد غياب يوم واحد لا يُنسب للأسبوع */
+  function digest(values) {
+    const out = [];
+    values.flatMap(linesOf).forEach((line) => {
+      const theme = themeOf(line), w = wordsOf(line);
+      const hit = out.find((o) => (theme ? o.theme === theme : !o.theme && overlap(o.w, w) >= 0.6));
+      if (!hit) out.push({ theme, w, line }); else if (theme !== "transport" || line.length > hit.line.length) { hit.line = line; hit.w = w; }
+    });
+    return out.map((o) => (o.theme === "weather" ? o.line.replace(/تغيب\s*(عدد\s*)?\(?\s*\d+\s*\)?\s*(من\s+)?(المتدربين والمتدربات|متدرباً ومتدربة|متدرب[^\s،.]*)?/, "تغيب عدد من المتدربين والمتدربات") : o.line));
+  }
+  const bullets = (arr) => arr.map((x) => "- " + x).join("\n");
+  /* عنوان كل إنجاز فقط (ما قبل النقطتين)؛ سطر الحضور اليومي له ملخصه في الحضور والغياب */
+  const headlines = (values) => dedupLines(values.flatMap(linesOf).filter((x) => !/^حضور المتدربين/.test(x)).map((x) => { const h = x.split(":")[0].trim(); return h.split(/\s+/).length >= 3 ? h : x; }));
+  /* ملاحظات الأنشطة: «الغياب: ن بسبب كذا» يُختصر إلى السبب مرة واحدة، وغيرها بند لكل نشاط */
+  function notesDigest(acts) {
+    const reasons = [], other = [];
+    acts.forEach((a) => {
+      const own = [];
+      a.txt.map((x) => noDate(x.replace(/^\[[^\]]*\]\s*/, ""))).forEach((x) => {
+        const m = x.match(/^الغياب\s*:?\s*\d+\s*(?:بسبب\s*)?(.*)$/);
+        if (m) { const r = clean1(m[1]); if (r && !reasons.some((o) => (themeOf(o) && themeOf(o) === themeOf(r)) || overlap(wordsOf(o), wordsOf(r)) >= 0.6)) reasons.push(r); }
+        else if (!/^[\d\s.]*$/.test(x)) own.push(x);
+      });
+      if (own.length) other.push(a.name + ": " + digest(own).join("؛ "));
+    });
+    return bullets((reasons.length ? ["أسباب غياب المتدربين خلال الفترة: " + reasons.join("، ")] : []).concat(other));
+  }
   const FROM_RANGE = {
     "AR-F02": {
       srcs: ["AR-F01"], label: "التقارير الإدارية اليومية", title: "التقارير اليومية المؤرشفة", hint: "البنود والإنجازات والمعيقات وأولويات القادم وملخص الدوام",
       fill(es) {
         const items = adminItems(es), tables = {}, fields = {};
         tables.t1 = items.map((i) => ["", i.work, "", "", i.status, i.follow]);
-        const dated = (key) => { const seen = []; return es.map((e) => { const v = fldOf(e, key); if (!v) return ""; const sg = sigOf(v); if (seen.some((o) => similar(o, sg))) return ""; seen.push(sg); return "- [" + e.date + "] " + flat(v); }).filter(Boolean); };
-        const block = dated("2:المعيقات / المستجدات").concat(es.map((e) => (fldOf(e, "2:طلبات الدعم والقرارات") ? "- [" + e.date + "] طلب/قرار: " + flat(fldOf(e, "2:طلبات الدعم والقرارات")) : "")).filter(Boolean));
-        fields["2:المعيقات والقرارات المطلوبة"] = block.join("\n");
+        const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
+        fields["2:المعيقات والقرارات المطلوبة"] = bullets(digest(day("2:المعيقات / المستجدات")).concat(digest(day("2:طلبات الدعم والقرارات")).map((x) => "طلب/قرار: " + x)));
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
         fields["2:أولويات الأسبوع القادم"] = lastPri ? flat(lastPri) : dedupLines(items.map((i) => i.follow)).map((x) => "- " + x).join("\n");
         const by = (re) => dedupLines(items.filter((i) => re.test(i.work + " " + i.action)).map((i) => "- " + i.work)).join("\n");
@@ -1143,12 +1175,13 @@ ${notes}`,
             tblOf(e, "t2").forEach((r) => { const p = people[clean1(r[0])]; if (!p) return; const tg = numOf(r[1]), ac = numOf(r[2]); if (tg != null) { p[0] += tg; p[2] = true; } if (ac != null) { p[1] += ac; p[2] = true; } });
           });
           tables.t1 = [...acts.values()].map((a) => ["", a.name, a.unit, a.tg == null ? "" : String(a.tg), a.ac == null ? "" : String(a.ac), "", ""]);
-          const res = es.map((e) => (fldOf(e, "2:أبرز الإنجازات") ? "- [" + e.date + "] " + flat(fldOf(e, "2:أبرز الإنجازات")) : "")).filter(Boolean);
+          const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
+          const res = headlines(day("2:أبرز الإنجازات")).map((x) => "- " + x);
           const ppl = Object.keys(people).filter((k) => people[k][2]).map((k) => k + ": الفعلي " + people[k][1] + (people[k][0] ? " من " + people[k][0] : ""));
           if (ppl.length) res.push("المستفيدون خلال الفترة (مجموع اليوميات) — " + ppl.join("، "));
           fields["1:النتائج والمستفيدون والمناطق"] = res.join("\n");
-          fields["1:الانحرافات وأسباب التأخير"] = [...acts.values()].flatMap((a) => a.txt.map((x) => "- " + a.name + " " + x)).join("\n");
-          fields["1:التصحيح والدعم المطلوب"] = es.map((e) => (fldOf(e, "2:المعيقات والإجراء المتخذ") ? "- [" + e.date + "] " + flat(fldOf(e, "2:المعيقات والإجراء المتخذ")) : "")).filter(Boolean).join("\n");
+          fields["1:الانحرافات وأسباب التأخير"] = notesDigest([...acts.values()]);
+          fields["1:التصحيح والدعم المطلوب"] = bullets(digest(day("2:المعيقات والإجراء المتخذ")));
           const lastRaw = [...es].reverse().map((e) => (((e.d || {}).fields || {})["2:مستهدفات اليوم التالي"]) || "").find((x) => clean1(x));
           if (lastRaw) tables.t2 = String(lastRaw).split(/\n+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
           return { tables, fields, n: acts.size, days: es.length };
@@ -1157,7 +1190,8 @@ ${notes}`,
         tables.t1 = items.map((i) => ["", i.work, "", "", "", "", ""]);
         fields["1:النتائج والمستفيدون والمناطق"] = items.filter((i) => isDone(i.status)).map((i) => "- " + i.work + (i.action ? " — " + i.action : "")).join("\n");
         fields["1:الانحرافات وأسباب التأخير"] = items.filter((i) => i.status && !isDone(i.status)).map((i) => "- " + i.work + ": " + i.status).join("\n");
-        fields["1:التصحيح والدعم المطلوب"] = es.map((e) => [fldOf(e, "2:المعيقات / المستجدات"), fldOf(e, "2:طلبات الدعم والقرارات")].filter(Boolean).map((x) => "- [" + e.date + "] " + flat(x)).join("\n")).filter(Boolean).join("\n");
+        const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
+        fields["1:التصحيح والدعم المطلوب"] = bullets(digest(day("2:المعيقات / المستجدات")).concat(digest(day("2:طلبات الدعم والقرارات"))));
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
         if (lastPri) tables.t2 = String(lastPri).split(/[؛\n]+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
         return { tables, fields, n: items.length, days: es.length };
