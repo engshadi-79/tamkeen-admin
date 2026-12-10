@@ -1724,3 +1724,21 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .brief-row.ok { border-inline-start-color: #1f9d55; } .brief-row.warn { border-inline-start-color: #f59e0b; } .brief-row.bad { border-inline-start-color: #dc2626; }
 .brief-row b { min-width: 110px; } .brief-text { flex: 1 1 260px; } .brief-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 #dash-brief[hidden] { display: none; }
+.ev-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.ev-bar .field { flex: 1 1 280px; margin: 0; }
+.ev-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.ev-kpis span { border: 1px solid #8883; border-radius: 12px; padding: 12px; text-align: center; }
+.ev-kpis b { display: block; font-size: 1.7rem; } .ev-kpis .bad { border-color: #dc2626; color: #dc2626; }
+.ev-kpis progress { grid-column: 1 / -1; width: 100%; height: 12px; }
+.ev-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; } .ev-info .ev-wide { grid-column: 1 / -1; }
+.ev-sec > summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; padding: 4px 0; }
+.ev-grid textarea { width: 100%; min-width: 110px; border: 1px solid transparent; background: transparent; font: inherit; color: inherit; resize: vertical; }
+.ev-grid textarea:hover, .ev-grid textarea:focus { border-color: #8886; }
+.ev-grid td { vertical-align: top; } .ev-grid td small { display: block; opacity: .7; }
+.ev-grid input[type="checkbox"] { width: 20px; height: 20px; }
+.ev-grid tr.ev-done td { background: #1f9d5514; } .ev-grid tr.ev-late td { background: #dc262614; }
+.ev-grid { min-width: 720px; width: 100%; }
+.ev-grid textarea { field-sizing: content; min-height: 2.2em; height: auto; min-width: 90px; line-height: 1.6; padding: 4px 6px; }
+.ev-grid textarea[rows="2"] { min-width: 220px; }
+.ev-grid textarea[aria-label="البند"], .ev-grid textarea[aria-label="الفقرة"], .ev-grid textarea[aria-label="اللجنة"], .ev-grid textarea[aria-label="المسار التدريبي"] { min-width: 170px; }
+.ev-grid th:first-child, .ev-grid td:first-child { width: 40px; text-align: center; }
