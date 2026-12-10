@@ -122,6 +122,48 @@
       + '</tbody></table></div><button type="button" class="btn secondary small" data-ev-add="' + key + '">＋ إضافة سطر</button></details>';
   }
 
+  /* ===== مخطط وصور الحفل: صور مباشرة، أو من ملف Word (تُستخرج صور متنه). تُصغَّر وتُحفظ مع بيانات الحفل لا في ملفات الموقع ===== */
+  const MAX_IMAGES = 6;
+  const readUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("تعذّرت قراءة الصورة")); im.src = src; });
+  async function redraw(src, type, max) {
+    const im = await loadImg(src), k = Math.min(1, max / im.naturalWidth), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return { src: c.toDataURL(type, 0.82), w: c.width, h: c.height };
+  }
+  async function wordImages(file) {
+    if (!window.JSZip && App.docx && App.docx.load) await App.docx.load();
+    if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/jszip.min.js"; s.onload = res; s.onerror = () => rej(new Error("تعذّر تحميل قارئ Word")); document.head.append(s); });
+    const zip = await window.JSZip.loadAsync(file), rels = zip.file("word/_rels/document.xml.rels"); if (!rels) return [];
+    const names = [...(await rels.async("string")).matchAll(/Target="\/?(?:word\/)?(media\/[^"]+\.(?:png|jpe?g))"/gi)].map((m) => "word/" + m[1]);
+    const out = [];
+    for (const n of names) { const f = zip.file(n); if (!f) continue; const blob = await f.async("blob"); if (blob.size < 100000) continue; out.push(await readUrl(new Blob([blob], { type: /png$/i.test(n) ? "image/png" : "image/jpeg" }))); }
+    return out;
+  }
+  async function addImages(files) {
+    const ev = cur(); if (!ev) return;
+    try {
+      const srcs = [];
+      for (const f of files) { if (/\.docx$/i.test(f.name)) srcs.push(...await wordImages(f)); else if (/^image\//.test(f.type)) srcs.push(await readUrl(f)); }
+      if (!srcs.length) return App.ui.toast("لم أجد صوراً في الملف");
+      ev.images = ev.images || [];
+      for (const s of srcs) { if (ev.images.length >= MAX_IMAGES) { App.ui.toast("الحدّ " + MAX_IMAGES + " صور للحفل"); break; } ev.images.push(Object.assign(await redraw(s, "image/jpeg", 1400), { caption: "" })); }
+      save(); render();
+    } catch (err) { App.ui.toast("تعذّرت إضافة الصورة: " + (err.message || err)); }
+  }
+  const imagesBox = (ev) => '<div class="card ev-imgs"><div class="ar-arc-head"><h3>مخطط وصور الحفل</h3><label class="btn secondary small">➕ إضافة صورة أو ملف Word<input type="file" id="ev-file" accept="image/*,.docx" multiple hidden></label></div>'
+    + ((ev.images || []).length ? (ev.images || []).map((im, i) => '<figure><img src="' + esc(im.src) + '" alt="' + esc(im.caption || "مخطط الحفل") + '" loading="lazy"><figcaption><input data-ev-cap="' + i + '" placeholder="وصف الصورة (يُطبع تحتها)" value="' + esc(im.caption) + '"><button type="button" class="btn secondary small" data-ev-imgdel="' + i + '">حذف</button></figcaption></figure>').join("")
+      : '<p class="cc-note">أضف صورة المخطط، أو اختر ملف Word الذي فيه التصوّر فتُستخرج صوره. تظهر في الطباعة وملف Word.</p>') + "</div>";
+  async function output(kind) {
+    const ev = cur(); if (!ev) return;
+    if (kind === "print") return App.docRender.print(blocks(ev), ev.title, false);
+    try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ }
+    const pngs = []; for (const im of ev.images || []) pngs.push((await redraw(im.src, "image/png", 1100)).src);   // ملف Word يتوقّع PNG
+    let k = 0;
+    App.docRender.exportWord(blocks(ev).map((b) => (b.kind === "image" ? Object.assign({}, b, { src: pngs[k++] }) : b)), App.docRender.cleanFileName(ev.title));
+  }
+
   const open = new Set(["before"]);
   function render() {
     const host = $("ev-body"); if (!host) return;
@@ -132,7 +174,7 @@
       + (!ev ? '<div class="card"><p class="cc-note">لا يوجد حفل بعد. اضغط «حفل جديد من النموذج» ليظهر لك قالب جاهز بخطواته ولجانه، ثم عدّله.</p></div>'
         : summary(ev) + '<div class="card ev-info">' + FIELDS.map(([f, l, t]) => '<label class="field"><span>' + l + '</span><input type="' + (t || "text") + '" data-ev-f="' + f + '" value="' + esc(ev[f]) + '"></label>').join("")
           + '<label class="field ev-wide"><span>ملاحظات عامة</span><textarea rows="2" data-ev-f="notes">' + esc(ev.notes) + "</textarea></label></div>"
-          + SECTIONS.map((s) => section(ev, s)).join(""));
+          + imagesBox(ev) + SECTIONS.map((s) => section(ev, s)).join(""));
   }
 
   /* ===== الطباعة وWord ===== */
@@ -141,6 +183,11 @@
     const info = FIELDS.filter(([f]) => f !== "title" && f !== "signer" && ev[f]).map(([f, l]) => [l, ev[f]]).concat(total(ev) ? [["إجمالي الخريجين", String(total(ev))]] : []);
     if (info.length) out.push({ kind: "table", headers: ["البند", "البيان"], widths: [0.3, 0.7], align: ["center", "left"], rows: info });
     if (ev.notes) out.push({ kind: "para", text: ev.notes });
+    (ev.images || []).forEach((im) => {
+      const w = Math.min(468, 400 * (im.w / im.h));   // لا يتجاوز عرض الصفحة ولا طولها
+      out.push({ kind: "image", src: im.src, widthPt: Math.round(w), heightPt: Math.round(w * (im.h / im.w)), alt: im.caption || "مخطط الحفل" });
+      if (im.caption) out.push({ kind: "para", text: im.caption });
+    });
     SECTIONS.forEach(([key, title, cols, check]) => {
       const data = (ev[key] || []).filter((r) => cols.some(([f]) => String(r[f] || "").trim()));
       if (!data.length) return;
@@ -168,8 +215,8 @@
     const ev = cur();
     if (b.dataset.evAct === "new") return create();
     if (!ev) return;
-    if (b.dataset.evAct === "print") return App.docRender.print(blocks(ev), ev.title, false);
-    if (b.dataset.evAct === "word") return Promise.resolve(App.docx && App.docx.load && App.docx.load()).catch(() => {}).then(() => App.docRender.exportWord(blocks(ev), App.docRender.cleanFileName(ev.title)));
+    if (b.dataset.evAct === "print" || b.dataset.evAct === "word") return output(b.dataset.evAct);
+    if (b.dataset.evImgdel) { if (!window.confirm("حذف هذه الصورة؟")) return; ev.images.splice(+b.dataset.evImgdel, 1); save(); return render(); }
     if (b.dataset.evAct === "remove") { if (!window.confirm("يُحذف «" + ev.title + "» بكل بياناته. متابعة؟")) return; const l = list(); l.splice(l.indexOf(ev), 1); curId = ""; save(); return render(); }
     if (b.dataset.evAdd) { (ev[b.dataset.evAdd] = ev[b.dataset.evAdd] || []).push({}); open.add(b.dataset.evAdd); save(); return render(); }
     if (b.dataset.evDel) { const [k, i] = b.dataset.evDel.split(":"), r = ev[k][+i]; if (Object.values(r).some(Boolean) && !window.confirm("حذف هذا السطر؟")) return; ev[k].splice(+i, 1); save(); return render(); }
@@ -178,6 +225,8 @@
     const x = e.target, ev = cur();
     if (x.id === "ev-pick") { curId = x.value; return render(); }
     if (!ev) return;
+    if (x.id === "ev-file") return addImages([...x.files]);
+    if (x.dataset.evCap != null) { ev.images[+x.dataset.evCap].caption = x.value; return save(); }
     if (x.dataset.evCell) { const [k, i, f] = x.dataset.evCell.split(":"); ev[k][+i][f] = x.value; save(); if (f === "when" || f === "count") render(); return; }
     if (x.dataset.evDone) { const [k, i] = x.dataset.evDone.split(":"); ev[k][+i].done = x.checked; save(); return render(); }
     if (x.dataset.evF) { ev[x.dataset.evF] = x.value; save(); if (x.dataset.evF !== "notes") render(); }
@@ -188,5 +237,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  App.events = { render, create, blocks, progress, dueOf, template, _cur: cur };
+  App.events = { addImages, render, create, blocks, progress, dueOf, template, _cur: cur };
 })(window.App = window.App || {});
