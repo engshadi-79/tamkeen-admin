@@ -1460,7 +1460,7 @@ ${notes}`,
     for (let i = 1; i <= 14; i++) {
       const dt = at(today, -i), wd = new Date(dt + "T12:00:00").getDay();
       if (dt < first) break;
-      if (wd !== 5 && !(SA && SA.holiday(dt))) ["AR-F01", "PR-F01"].forEach((id) => need(id, dt, dt, dt));
+      if (wd !== 5 && wd !== 6 && !(SA && SA.holiday(dt))) ["AR-F01", "PR-F01"].forEach((id) => need(id, dt, dt, dt));
     }
     const sat = at(today, -((new Date(today + "T12:00:00").getDay() + 1) % 7));
     [1, 2].forEach((k) => { const from = at(sat, -7 * k); if (at(from, 6) >= first) ["AR-F02", "PR-F02"].forEach((id) => need(id, from, at(from, 6), "أسبوع " + from)); });
@@ -1501,7 +1501,7 @@ ${notes}`,
     const days = [], weeks = [], DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"], last = new Date(y, m, 0).getDate();
     for (let i = 1; i <= last; i++) {
       const x = new Date(y, m - 1, i, 12), s = iso(x);
-      if (x.getDay() !== 5 && s <= today) days.unshift([DAYS[x.getDay()] + " " + i, s, s]);   // الجمعة إجازة
+      if (x.getDay() !== 5 && x.getDay() !== 6 && s <= today) days.unshift([DAYS[x.getDay()] + " " + i, s, s]);   // الجمعة والسبت إجازة
       if (x.getDay() === 6 && s <= today) { const end = new Date(x); end.setDate(end.getDate() + 6); weeks.push(["من " + i, s, iso(end)]); }
     }
     const mr = [[MONTHS[m - 1], mon + "-01", mon + "-31"]];

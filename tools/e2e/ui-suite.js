@@ -2148,6 +2148,7 @@ async function suite() {
             ok("دوام الموظفين: «تقرير اليوم» يقرأ الغائب والمجاز من الصفحة", mm0.leave["سعاد"] === "غياب" && mm0.leave["ليلى"] === "إجازة" && mm0.total === "3" && mm0.why["ليلى"] === "مرض" && mm0.reason === "", JSON.stringify(mm0.leave));
             { const cell = document.querySelector('.nav button[data-view="staffatt"]'); cell.click(); App.store.get().staffDays = [];
               const auto = SA.row("2026-12-02"), fri = SA.row("2026-12-04"), before = SA.row("2026-11-25"), fut = SA.row("2031-03-09");
+              ok("الجمعة والسبت إجازة دائمة: لا يُحتسبان ولا يدخلان التقرير", SA.holiday("2026-12-04") && SA.holiday("2026-12-05") && SA.row("2026-12-05") === null && SA.days("2026-12-04", "2026-12-05").length === 0 && !SA.autoDays("2026-12-04", "2026-12-05").length, JSON.stringify([SA.row("2026-12-05")]));
               SA._date("2026-12-02"); const dflt = document.querySelectorAll('[data-sa-s=""][aria-pressed="true"]').length;
               document.querySelector('[data-sa-n="0"][data-sa-s="غياب"]').click(); const why = document.querySelector('[data-sa-r="0"]'); why.value = "سفر"; why.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
               const chip = document.querySelector('[data-sa-day="2026-12-02"] .sa-chip.abs');

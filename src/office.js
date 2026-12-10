@@ -38,7 +38,7 @@
   }
   function staffDesks(today) {
     const SA = App.staffAtt; if (!SA) return [];
-    const off = new Date(today + "T12:00:00").getDay() === 5 || SA.holiday(today), r = SA.get(today);
+    const off = [5, 6].includes(new Date(today + "T12:00:00").getDay()) || SA.holiday(today), r = SA.get(today);
     return SA.roster().map((name, i) => {
       const mk = (r && r.marks[name]) || {};
       const [status, tone] = off ? ["عطلة", "idle"] : mk.s === "غياب" ? ["غائب", "bad"] : mk.s === "إجازة" ? ["إجازة", "wait"] : mk.s === "تأخير" ? ["متأخر", "wait"] : ["حاضر", "ok"];
@@ -46,7 +46,7 @@
     });
   }
   function waiting(today) {
-    const out = [], friday = new Date(today + "T12:00:00").getDay() === 5;
+    const out = [], friday = [5, 6].includes(new Date(today + "T12:00:00").getDay());
     if (!friday && App.admDay) App.admDay.ready(today).filter((x) => !x.ok).forEach((x) => out.push({ tone: "wait", text: "تقرير اليوم: " + x.label, go: "today" }));
     core().lateList().slice(0, 5).forEach((x) => out.push({ tone: "bad", text: x.text, go: "late", key: x.id + "|" + x.date }));
     const inv = App.inventory && App.inventory.daySummary(today);
