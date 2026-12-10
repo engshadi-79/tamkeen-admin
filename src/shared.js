@@ -4,7 +4,7 @@
 (function (App) {
   const { store, ui } = App;
   const SNAP_KEY = "tamkeen-admin:sync2";
-  const SETTINGS_KEYS = ["registrySettings", "reportSettings", "rosterMeta", "aiSettings", "signer", "signerTitle", "fixedFields", "convDefaults", "hospitalityRows", "reportModel", "reportGuide", "admArchive", "admArchiveDeleted", "admHeader"];
+  const SETTINGS_KEYS = ["registrySettings", "reportSettings", "rosterMeta", "aiSettings", "signer", "signerTitle", "fixedFields", "convDefaults", "hospitalityRows", "reportModel", "reportGuide", "admArchive", "admArchiveDeleted", "admHeader", "celebrations"];
   const COLS = ["tracks", "trackCodes", "tasks", "meetings", "customTemplates", "roster", "settings", "convTemplates", "hospitality", "sheets", "sheetRows", "letterApprovals", "reportPresets", "studentExtra", "invItems", "invMoves", "invLocs", "invCounts", "staffDays"];
   let syncing = false, again = false, timer = null, people = [];
   const LABELS = { tracks: "المسارات", trackCodes: "دليل ترميز المسارات والمراحل", tasks: "المهام", meetings: "المحاضر", customTemplates: "القوالب", roster: "قائمة المستفيدين", settings: "الإعدادات", convTemplates: "قوالب التحويل", hospitality: "كشف الضيافة", sheets: "جداول البيانات", sheetRows: "صفوف الجداول", letterApprovals: "طلبات اعتماد المراسلات", reportPresets: "التقارير المحفوظة", studentExtra: "بيانات الطلاب التكميلية", invItems: "أصناف الجرد", invMoves: "حركة الجرد", invLocs: "مواقع الجرد", invCounts: "عدّ الجرد اليومي", staffDays: "دوام الموظفين" };
@@ -329,6 +329,7 @@
     if (active("hospitality")) renderWhenIdle("view-hospitality", () => App.hospitality.render());
     if (active("sheets")) renderWhenIdle("view-sheets", () => App.sheets.render());
     if (active("staffatt") && App.staffAtt) renderWhenIdle("view-staffatt", () => App.staffAtt.render());
+    if (active("events") && App.events) renderWhenIdle("view-events", () => App.events.render());
   }
 
   /* أسماء المستخدمين لاختيار المسؤول عن المهام والقرارات */
