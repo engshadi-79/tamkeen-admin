@@ -153,7 +153,7 @@
         changed.forEach((r) => { r.updatedAt = now; });
         const ids = new Set(local.map((r) => r.id));
         const deleted = {};
-        Object.keys(mine).forEach((id) => { if (!ids.has(id)) deleted[id] = now; });
+        Object.keys(mine).forEach((id) => { if (!ids.has(id) && (name !== "settings" || SETTINGS_KEYS.includes(id))) deleted[id] = now; });   // إعداد لا تعرفه هذه النسخة (أضافته نسخة أحدث) لا يُحذف
         // حماية: حذف جماعي مفاجئ (جهاز فُتح بنسخة قديمة أو مُسحت بياناته) لا يُرسل إلا بتأكيد
         const count = Object.keys(deleted).length;
         const known = Object.keys(mine).length;
