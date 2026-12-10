@@ -364,6 +364,40 @@
     const inner = `<b>${typeof n === "number" ? ui.fmt(n) : n}</b><span>${label}<small>${hint}</small></span>`;
     return href ? `<a class="dash-tile ${tone}" href="${href}">${inner}</a>` : `<button type="button" class="dash-tile ${tone}" ${attrs || ""}>${inner}</button>`;
   };
+  /* موجز الصباح: الغائبون اليوم، والتقارير التي لم تُعمل أو لم تُعتمد، والمسارات التي لم ترسل الجرد — كلٌّ بزر يفتحه. من المحفوظ فقط */
+  function briefCard() {
+    const el = document.getElementById("dash-brief");
+    if (!el) return;
+    const can = (v) => !App.profile || App.profile.canView(v), esc = ui.esc, today = ui.todayISO(), rows = [];
+    const row = (tone, title, text, btns) => rows.push(`<li class="brief-row ${tone}"><b>${title}</b><span class="brief-text">${text}</span><span class="brief-btns">${btns || ""}</span></li>`);
+    const btn = (go, label, key) => `<button type="button" class="btn secondary small" data-brief="${go}"${key ? ` data-brief-key="${esc(key)}"` : ""}>${label}</button>`;
+    const SA = App.staffAtt, weekend = [5, 6].includes(new Date(today + "T12:00:00").getDay()), off = weekend || !!(SA && SA.holiday(today));
+    if (SA && can("staffatt") && SA.roster().length) {
+      const marks = (SA.get(today) || {}).marks || {};
+      const who = SA.roster().filter((n) => (marks[n] || {}).s).map((n) => esc(n.split(/\s+/).slice(0, 2).join(" ")) + " (" + esc(marks[n].r || marks[n].s) + ")");
+      row(off ? "idle" : who.length ? "warn" : "ok", "الدوام", off ? "اليوم إجازة" : who.length ? who.join("، ") : "الكل حاضر", off ? "" : btn("staffatt", "سجّل الدوام"));
+    }
+    if (App.admReports && can("admreports")) {
+      const todo = !off && App.admDay ? App.admDay.ready(today).filter((x) => !x.ok) : [];
+      if (!off) row(todo.length ? "warn" : "ok", "تقارير اليوم", todo.length ? "ينقص: " + todo.map((x) => esc(x.label)).join("، ") : "مكتملة", btn("today", "افتح تقرير اليوم"));
+      const late = App.admReports._core.lateList();
+      if (late.length) row("bad", "تقارير سابقة", ui.fmt(late.length) + " لم تُعمل أو لم تُعتمد", late.slice(0, 4).map((x) => btn("late", esc(x.text.split(":")[0]), x.id + "|" + x.date)).join(""));
+    }
+    const inv = !off && App.inventory && can("inventory") ? App.inventory.daySummary(today) : null;
+    if (inv) row(inv.missing.length ? "warn" : "ok", "الجرد", inv.missing.length ? "لم يرسل: " + inv.missing.map(esc).join("، ") : "كل المسارات أرسلت", btn("inventory", "افتح الجرد"));
+    el.hidden = !rows.length;
+    el.innerHTML = rows.length ? `<div class="dash-section-head"><div><span class="dash-section-kicker">الصباح</span><h3>موجز اليوم</h3></div></div><ul class="brief-list">${rows.join("")}</ul>` : "";
+    if (el.dataset.ready) return;
+    el.dataset.ready = "1";
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-brief]"); if (!b) return;
+      const go = b.dataset.brief, view = go === "today" || go === "late" ? "admreports" : go, nav = document.querySelector(`.nav button[data-view="${view}"]`);
+      if (nav) nav.click(); else location.hash = view;
+      if (go === "today") App.admTabs.go("today");
+      else if (go === "late") { const [id, dt] = b.dataset.briefKey.split("|"); App.admReports._startAt(id, dt); App.admTabs.go("edit"); }
+    });
+  }
+
   function todayCard(overdue) {
     const el = document.getElementById("dash-today");
     if (!el) return;
@@ -417,6 +451,7 @@
     document.getElementById("stats").innerHTML = statCards(trackList, s, pending, overdue);
     centreCards(pending, overdue);
     todayCard(overdue);
+    briefCard();
     if (App.admReports && App.admReports.lateCard) App.admReports.lateCard();
 
     const alerts = [];
