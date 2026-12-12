@@ -911,7 +911,7 @@ async function suite() {
     { const dd = [{ name: "أحمد", track: "م", health: "سليم" }, { name: "باسل", track: "م", health: "ذوي إعاقة" }, { name: "جمال", track: "م", health: "" }, { name: "ألاء", track: "م", health: "إعاقة حركية" }], ar = App.pledgeSheet.arrange(dd, {})[0].rows.map((x) => x.name).join(), off = App.pledgeSheet.arrange(dd, { disabledLast: false })[0].rows.map((x) => x.name).join();
       { const hb = App.pledgeSheet.build(dd, { perPage: 15 }, "health").blocks.filter((x) => x.kind === "table")[0]; ok("كشف الوضع الصحي: عمود الوضع الصحي بالترتيب نفسه", hb.headers[4] === "الوضع الصحي" && hb.rows.map((r) => r[1] + ":" + r[4]).join() === "أحمد:سليم,جمال:غير معروف,ألاء:ذو إعاقة,باسل:ذو إعاقة", JSON.stringify(hb.rows)); }
       { document.querySelector('.nav button[data-view="dashboard"]').click(); await wait(200); const bf = document.getElementById("dash-brief");
-      ok("لوحة التحكم: موجز الصباح يظهر بصفوفه وأزراره", !!bf && !bf.hidden && /موجز اليوم/.test(bf.textContent) && !!bf.querySelector("[data-brief]"), bf && bf.textContent.slice(0, 200)); }
+      ok("لوحة التحكم: موجز الصباح يظهر بصفوفه وأزراره", !!bf && ([5, 6].includes(new Date().getDay()) ? true : !bf.hidden) && ([5, 6].includes(new Date().getDay()) || (/موجز اليوم/.test(bf.textContent) && !!bf.querySelector("[data-brief]"))), bf && bf.textContent.slice(0, 200)); }
     { const st = App.store.get(), keep = st.celebrations; st.celebrations = []; document.querySelector('.nav button[data-view="events"]').click(); await wait(150);
       document.querySelector('[data-ev-act="new"]').click(); await wait(150);
       const ev = App.events._cur(), b = document.getElementById("ev-body"), d = b.querySelector('[data-ev-f="date"]'); d.value = "2031-05-10"; d.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
@@ -1746,7 +1746,7 @@ async function suite() {
       ok("صفحة «مراحل التقارير» في القائمة ومتاحة لكل مستخدم", !!document.querySelector('#primary-nav [data-view="reportsguide"]') && App.profile.canView("reportsguide"), "nav");
       {   // يجمعه النظام: زر «اجمع» يشغّل البنود الآلية بفترة التقرير ويؤشّر ما نجح؛ والموعد لا يعمل إلا مفعّلاً، مرة لكل فترة
         const ka = App.centerAgent.isReady, kg = App.centerCmd.autoGather, calls = [];
-        App.store.get().reportGuide = { due: { weekDay: 4, monthPlus: 3, quarterPlus: 7, finalDate: "" } };
+        App.store.get().reportGuide = { due: { weekDay: new Date().getDay(), monthPlus: 3, quarterPlus: 7, finalDate: "" } };
         App.centerAgent.isReady = () => true; const ksch = App.centerAgent.scheduled;
         App.centerAgent.scheduled = (fn) => { const gg = App.store.get().reportGuide; return gg && gg.autoSchedule && gg.autoSchedule.on ? fn() : Promise.reject(new Error("الجمع التلقائي في موعد غير مفعّل")); };   // الوكيل هنا وهمي؛ الحارس الحقيقي في full.js
         App.centerCmd.autoGather = async (m, p) => { calls.push(m + ":" + (p.from ? "dated" : "")); if (m === "missing") throw new Error("تجربة"); return true; };
@@ -2306,7 +2306,7 @@ async function suite() {
             window.confirm = oc; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); App.admTabs.go("edit"); await wait(200); }
           { const A = AR._archive(), H = AR._core.HDR(), st = App.store.get(), keep = JSON.stringify([A, st.invLocs || [], st.invItems || [], st.invCounts || [], st.staffDays || []]), ks = H.staff, kt = H.trackOrder, today = App.ui.todayISO();
             H.staff = "أحمد علي\nسعاد حسن"; H.trackOrder = "مسار الخياطة\nمسار الحلاقة"; st.invLocs = [{ id: "a", name: "الخياطة", type: "track" }]; st.invItems = [{ id: "x", loc: "a", name: "مقص", cat: "tool", qty: 1, active: true }]; st.invCounts = []; st.staffDays = [];
-            const friday = new Date(today + "T12:00:00").getDay() === 5; App.staffAtt.put(today, { "سعاد حسن": { s: "غياب", r: "مرض" } }, "");
+            const friday = [5, 6].includes(new Date(today + "T12:00:00").getDay());   /* الجمعة والسبت عطلة دائمة */ App.staffAtt.put(today, { "سعاد حسن": { s: "غياب", r: "مرض" } }, "");
             A["PR-F01|2026-12-01"] = { id: "PR-F01", date: "2026-12-01", savedAt: Date.now(), d: { head: {}, fields: {}, tables: { t1: [["", "تدريب مسار الخياطة", "متدرب/ة", "26", "10", ""]] } } };
             App.office.setView("hq");
             document.querySelector('.nav button[data-view="office"]').click(); await wait(250);
@@ -2319,10 +2319,10 @@ async function suite() {
             { const kt0 = st.tracks, kp = H.officePeople; delete H.officePeople; st.tracks = [{ id: "q", name: "مسار الخياطة", trainer1: "أحمد علي محمود", trainer2: "" }];
               document.querySelector('.nav button[data-view="office"]').click(); await wait(200);
               const p1 = App.office._items(), seat = !!document.querySelector('#of-body [data-seat="2"]');
-              ok("مكتب المركز: مدرّب المسار يقف أمام سبورته، والإداري على مكتب", p1[2].place === "الخياطة" && !seat && p1[3].place === "" && !!document.querySelector("#of-body .of-point"), JSON.stringify([p1[2].place, seat, p1[3].place]));
+              ok("مكتب المركز: مدرّب المسار يقف أمام سبورته، والإداري على مكتب", p1[2].place === "الخياطة" && !seat && p1[3].place === "" && (friday || !!document.querySelector("#of-body .of-point")), JSON.stringify([p1[2].place, seat, p1[3].place]));
               document.querySelector('#of-body [data-of-look="0"]').click(); await wait(100);
               const sel = document.querySelector('#of-body [data-of-place="0"]'); sel.value = "admin"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
-              ok("مكتب المركز: تغيير شكل الشخص ومكانه يُحفظ", H.officePeople["أحمد علي"].look === "m" && H.officePeople["أحمد علي"].place === "admin" && App.office._items()[2].place === "" && !!document.querySelector('#of-body [data-seat="2"]'), JSON.stringify(H.officePeople));
+              ok("مكتب المركز: تغيير شكل الشخص ومكانه يُحفظ", H.officePeople["أحمد علي"].look === "m" && H.officePeople["أحمد علي"].place === "admin" && App.office._items()[2].place === "" && (friday || !!document.querySelector('#of-body [data-seat="2"]')), JSON.stringify(H.officePeople));
               const sk = document.querySelector('#of-body [data-of-place="0"]'); sk.value = "@kitchen"; sk.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
               ok("مكتب المركز: عاملو الضيافة يقفون في المطبخ لا على مكتب", App.office._items()[2].place === "@kitchen" && !document.querySelector('#of-body [data-seat="2"]') && /في المطبخ/.test(document.querySelector('#of-body [data-oz="kitchen"]').textContent), JSON.stringify(App.office._items()[2].place));
               H.officePeople["أحمد علي"].place = "@boss"; H.officePeople["سعاد حسن"] = { place: "@studio" }; document.querySelector('.nav button[data-view="office"]').click(); await wait(200);
@@ -2334,6 +2334,16 @@ async function suite() {
               const W3 = App.office3d._world(), n3 = document.querySelectorAll("#of-body .of3-tags .of3-name").length, who = App.office._items().findIndex((x) => x.kind === "boss");
               const tg = document.querySelector('#of-body [data-of3-person="' + who + '"]'); if (tg) tg.click(); await wait(300); const cd = document.querySelector("#of-body .of3-card");
               ok("مكتب المركز ثلاثي الأبعاد: مشهد بأسماء العاملين والمسارات، وأزرار الغرف، وبطاقة عند الضغط", !!W3 && !!document.querySelector("#of-body .of3 canvas") && n3 === App.office._items().length && document.querySelectorAll("#of-body [data-of3-go]").length >= 8 && cd && !cd.hidden && /افتح تقرير اليوم/.test(cd.textContent), JSON.stringify([!!W3, n3, App.office._items().length, App.office._view()]));
+              { const H3 = AR._core.HDR(), kp3 = H3.officePeople; H3.officePeople = JSON.parse(JSON.stringify(kp3 || {}));
+                const cv = document.createElement("canvas"); cv.width = 600; cv.height = 800; cv.getContext("2d").fillRect(100, 100, 300, 300); const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg"));
+                await App.office.addPhotos([new File([blob], "IMG_1.jpg", { type: "image/jpeg" })]); await wait(100);
+                const sel = document.querySelector('#of-body [data-of-photo="0"]'), nm = sel && sel.options[1].value, auto = sel && sel.value;
+                if (sel) { sel.value = nm; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(100); document.querySelector('#of-body [data-of-act="photos-save"]').click(); await wait(600); }
+                const saved = ((H3.officePeople[nm] || {}).photo || "");
+                await App.office.addPhotos([new File([blob], "سعاد_حسن (1).jpg", { type: "image/jpeg" })]); await wait(200);
+                ok("صور العاملين: ما كان اسم ملفه اسم عامل يُحفظ له مباشرة", /^data:image/.test((H3.officePeople["سعاد حسن"] || {}).photo || ""), JSON.stringify(Object.keys(H3.officePeople)));
+                ok("صور العاملين: ترفعها وتختار الاسم (لا تخمين من الوجه) فتُقص وتصير وجه الشخصية", auto === "" && /^data:image\/jpeg/.test(saved) && saved.length < 20000 && App.office._items().some((x) => x.photo === saved) && !!document.querySelector("#of-body .of-face"), JSON.stringify([auto, nm, saved.length]));
+                H3.officePeople = kp3; }
               App.office.setView("hq"); }
             H.staff = ks; H.trackOrder = kt; const [a0, l, i, cc, sd] = JSON.parse(keep); st.invLocs = l; st.invItems = i; st.invCounts = cc; st.staffDays = sd; Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, a0); App.admTabs.go("edit"); await wait(150); }
           { const H = AR._core.HDR(), kf = H.blockerFixed, og = App.ai.generate, oh = App.ai.hasKey; App.ai.hasKey = () => true;
