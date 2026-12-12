@@ -48,6 +48,14 @@
     return m;
   }
 
+  /* وجه من صورة: قرص يواجه الكاميرا دائماً مكان الرأس */
+  function face(photo, ring) {
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    const draw = (im) => { const g = c.getContext("2d"); g.save(); g.beginPath(); g.arc(64, 64, 60, 0, 7); g.clip(); g.fillStyle = "#e5e7eb"; g.fillRect(0, 0, 128, 128); if (im) g.drawImage(im, 0, 0, 128, 128); g.restore(); g.beginPath(); g.arc(64, 64, 60, 0, 7); g.lineWidth = 7; g.strokeStyle = ring; g.stroke(); tex.needsUpdate = true; };
+    const im = new Image(); im.onload = () => draw(im); draw(); im.src = photo;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.4 })); s.scale.set(0.72, 0.72, 1); s.userData.own = true; return s;
+  }
   /* شخص: وركه عند (0,0.55)؛ pose(true) جالساً */
   function human(p, it) {
     const g = new T.Group(), body = new T.Group(); g.add(body); p.add(g);
@@ -56,8 +64,10 @@
     cyl(body, 0.22, 0.28, 0.66, shirt, 0, 0.6, 0);
     const arms = [-1, 1].map((s) => { const sh = new T.Group(); sh.position.set(s * 0.3, 1.18, 0); body.add(sh); box(sh, 0.12, 0.34, 0.12, shirt, 0, -0.34, 0); const el = new T.Group(); el.position.y = -0.32; sh.add(el); box(el, 0.11, 0.28, 0.11, shirt, 0, -0.28, 0); ball(el, 0.07, SKIN, 0, -0.31, 0); return { sh, el }; });
     const head = new T.Group(); head.position.y = 1.47; body.add(head);
-    ball(head, 0.2, SKIN, 0, 0, 0); [-0.07, 0.07].forEach((dx) => ball(head, 0.025, 0x1b1c24, dx, 0.02, 0.19));
-    if (it.look === "w") { const veil = new T.Color(shirt).multiplyScalar(0.6).getHex(); ball(head, 0.23, veil, 0, 0.03, -0.05); box(head, 0.42, 0.3, 0.14, veil, 0, -0.3, -0.12); }
+    if (it.photo) { const f = face(it.photo, TONE[it.tone] || TONE.idle); f.position.y = 0.12; head.add(f); }
+    else { ball(head, 0.2, SKIN, 0, 0, 0); [-0.07, 0.07].forEach((dx) => ball(head, 0.025, 0x1b1c24, dx, 0.02, 0.19)); }
+    if (it.photo) { /* الصورة فيها الشعر أو الحجاب */ }
+    else if (it.look === "w") { const veil = new T.Color(shirt).multiplyScalar(0.6).getHex(); ball(head, 0.23, veil, 0, 0.03, -0.05); box(head, 0.42, 0.3, 0.14, veil, 0, -0.3, -0.12); }
     else { const hair = it.look === "wh" ? 0x5a3825 : HAIR; ball(head, 0.205, hair, 0, 0.06, -0.035); if (it.look === "wh") box(head, 0.4, 0.34, 0.12, hair, 0, -0.3, -0.14); if (it.look === "mb") ball(head, 0.12, hair, 0, -0.11, 0.09); }
     const pose = (sit) => { body.position.y = sit ? -0.1 : 0.04; legs.forEach((l) => { l.hip.rotation.x = sit ? -1.5 : 0; l.knee.rotation.x = sit ? 1.5 : 0; }); arms.forEach((a) => { a.sh.rotation.x = sit ? -0.55 : 0; a.el.rotation.x = sit ? -0.95 : 0; a.sh.rotation.z = 0; }); };
     return { g, arms, head, pose };
@@ -92,7 +102,7 @@
     const put = (it, x, z, ry, o) => {
       const i = idx.get(it), h = it.away ? null : human(root, it);
       if (h) { h.g.position.set(x, 0, z); h.g.rotation.y = ry; h.pose(!!o.sit); h.g.traverse((m) => { m.userData.person = i; }); }
-      const tag = { cls: "of3-name", person: i, pos: new T.Vector3(x, o.sit ? 1.85 : 2.1, z), html: '<i style="background:' + TONE[it.tone] + '"></i>' + esc(it.kind === "boss" ? it.title : first(it)) + (it.tone === "ok" || it.kind === "boss" ? "" : " · " + esc(it.status)) };
+      const tag = { cls: "of3-name", person: i, pos: new T.Vector3(x, o.sit ? 2.05 : 2.3, z), html: '<i style="background:' + TONE[it.tone] + '"></i>' + esc(it.kind === "boss" ? it.title : first(it)) + (it.tone === "ok" || it.kind === "boss" ? "" : " · " + esc(it.status)) };
       tags.push(tag);
       people.push(Object.assign({ i, it, h, tag, x, z, ry, k: people.length }, o));
     };
@@ -200,7 +210,7 @@
       if (!pts.delete(e.pointerId) || moved > 6 || e.type !== "pointerup" || !w.built) return;
       const r = w.renderer.domElement.getBoundingClientRect(), ray = new T.Raycaster();
       ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), w.camera);
-      const hit = ray.intersectObject(w.built.root, true).find((h) => !(h.object.material && h.object.material.transparent));
+      const hit = ray.intersectObject(w.built.root, true).find((h) => h.object.isSprite || !(h.object.material && h.object.material.transparent));
       if (hit && hit.object.userData.person != null) card(w, hit.object.userData.person); else w.box.querySelector(".of3-card").hidden = true;
     };
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
@@ -230,7 +240,7 @@
     const role = it.kind === "track" ? "مسار تدريبي" : it.kind === "boss" ? "المدير" : it.place === "@kitchen" ? "الضيافة" : it.place === "@reception" ? "الاستقبال" : it.place === "@studio" ? "التصوير" : it.place ? "مدرّب: " + it.place : "الإدارة";
     const trainers = it.kind === "track" ? w.model.staff.filter((p) => p.place === it.title).map(first).join("، ") : "";
     c.hidden = false;
-    c.innerHTML = '<button type="button" class="of3-x" data-of3-close aria-label="إغلاق">✕</button><h4>' + esc(it.full || it.title) + "</h4><small>" + esc(role) + '</small><p><i style="background:' + TONE[it.tone] + '"></i>' + esc(it.status) + (it.sub ? " — " + esc(it.sub) : "") + "</p>"
+    c.innerHTML = '<button type="button" class="of3-x" data-of3-close aria-label="إغلاق">✕</button>' + (it.photo ? '<img class="of-face" src="' + esc(it.photo) + '" alt="">' : "") + '<h4>' + esc(it.full || it.title) + "</h4><small>" + esc(role) + '</small><p><i style="background:' + TONE[it.tone] + '"></i>' + esc(it.status) + (it.sub ? " — " + esc(it.sub) : "") + "</p>"
       + (it.kind === "track" ? "<p>المدرّبون: " + esc(trainers || "لا أحد مسجَّل") + "</p>" : "") + (it.kind === "boss" && w.model.todo.length ? "<ul>" + w.model.todo.slice(0, 5).map((x) => "<li>" + esc(x.text) + "</li>").join("") + "</ul>" : "")
       + (who && who.it.away ? "<p>غير موجود في المكتب الآن</p>" : "") + '<button type="button" class="of3-go" data-of3-open="' + i + '">' + (it.kind === "track" ? "افتح الجرد" : it.kind === "boss" ? "افتح تقرير اليوم" : "افتح الدوام") + "</button>";
   }
@@ -261,7 +271,7 @@
       if (k.n === k.turn) k.wait = now + 1800;
       if (k.n >= k.path.length) { g.position.set(k.p.x, 0, k.p.z); g.rotation.y = k.p.ry; k.p.h.pose(true); w.walker = null; w.nextWalk = now + 3500; }
     }
-    k.p.tag.pos.set(g.position.x, w.walker ? 2.1 : 1.85, g.position.z);
+    k.p.tag.pos.set(g.position.x, w.walker ? 2.3 : 2.05, g.position.z);
   }
 
   function frame(w, now) {
@@ -284,7 +294,7 @@
     w.built.tags.forEach((t) => { v.copy(t.pos).project(w.camera); t.el.style.display = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1 ? "" : "none"; t.el.style.transform = "translate(" + ((v.x + 1) / 2 * width).toFixed(1) + "px," + ((1 - v.y) / 2 * height).toFixed(1) + "px) translate(-50%,-100%)"; });
   }
 
-  function dispose(root) { root.traverse((m) => { if (m.userData.own) { m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } }); }
+  function dispose(root) { root.traverse((m) => { if (m.userData.own) { if (!m.isSprite) m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } }); }
 
   async function mount(host, model) {
     await load();

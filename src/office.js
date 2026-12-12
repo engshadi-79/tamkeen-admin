@@ -442,9 +442,56 @@
     if (!staff.length) return "";
     const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(label) + "</option>";
     return '<details class="of-edit"' + (editing ? " open" : "") + '><summary>🎨 شكل الشخصيات وأماكنها (اضغط الصورة لتغيير الشكل)</summary><div class="of-people">'
-      + staff.map((p, i) => '<div><button type="button" data-of-look="' + i + '" title="' + esc((LOOKS.find((l) => l[0] === p.look) || LOOKS[0])[1]) + '"><svg width="56" height="64" viewBox="-40 -38 80 86">' + torso(0, 24, 26, p.shirt) + head(p.look, 0, 0, p.shirt, i) + "</svg></button>"
+      + staff.map((p, i) => '<div><button type="button" data-of-look="' + i + '" title="' + esc((LOOKS.find((l) => l[0] === p.look) || LOOKS[0])[1]) + '">' + (p.photo ? '<img class="of-face" src="' + esc(p.photo) + '" alt="">' : '<svg width="56" height="64" viewBox="-40 -38 80 86">' + torso(0, 24, 26, p.shirt) + head(p.look, 0, 0, p.shirt, i) + "</svg>") + "</button>" + (p.photo ? '<button type="button" data-of-nophoto="' + i + '" title="إزالة الصورة">🗑️</button>' : "")
         + "<span>" + esc(p.title) + '</span><select data-of-place="' + i + '" aria-label="' + esc("مكان " + p.title) + '">' + opt("admin", "الإدارة (على مكتب)", p.place || "admin") + opt(BOSS, "المدير (مكتب المدير)", p.place || "admin") + opt(RECEPTION, "الاستقبال", p.place || "admin") + opt(STUDIO, "استوديو التصوير (المصوّر)", p.place || "admin") + opt(KITCHEN, "الضيافة (المطبخ)", p.place || "admin") + tracks.map((t) => opt(t.title, "مدرّب: " + t.title, p.place || "admin")).join("") + "</select></div>").join("")
       + "</div></details>";
+  }
+  /* ===== صور العاملين: تُقص حول الوجه وتُصغَّر وتُحفظ في بياناتك المزامَنة (لا في ملفات الموقع) =====
+     المطابقة باسم تختاره أنت؛ لا يُتعرَّف على أحد من وجهه. اسم الملف إن طابق اسم عامل يُقترح. */
+  let pending = [];
+  async function facePhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = () => rej(new Error("تعذّرت قراءة " + file.name)); x.src = url; });
+      const w = im.naturalWidth, h = im.naturalHeight, side = Math.min(w, h) * 0.74, c = document.createElement("canvas"); c.width = c.height = 128;
+      const top = Math.max(0, Math.min(h - side, h * 0.38 - side / 2));
+      c.getContext("2d").drawImage(im, (w - side) / 2, top, side, side, 0, 0, 128, 128);
+      return c.toDataURL("image/jpeg", 0.82);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  /* اسم الملف هو اسم صاحبه: نتسامح في الألقاب والهمزات والمسافات، ولا نقبل إلا تطابقاً مع عامل واحد */
+  const nameKey = (v) => norm(String(v || "").replace(/[_\-.()0-9٠-٩]+/g, " ").replace(/(^|\s)(م|أ|د|صورة|السيد|السيدة)(?=\s|$)/g, " ")).replace(/ى/g, "ي").replace(/(^|\s)(عبد|ابو|ام) /g, "$1$2");
+  function matchName(fileName, staff) {
+    const key = nameKey(String(fileName).replace(/\.[^.]+$/, "")), words = key.split(" ").filter(Boolean);
+    if (!words.length) return "";
+    const tests = [(k) => k === key, (k) => words.length > 1 && words.every((w) => k.split(" ").includes(w)), (k) => k.split(" ").length > 1 && k.split(" ").every((w) => words.includes(w)), (k) => words.length === 1 && k.split(" ")[0] === key];
+    for (const t of tests) { const hit = staff.filter((p) => t(nameKey(p.full))); if (hit.length === 1) return hit[0].full; if (hit.length) return ""; }
+    return "";
+  }
+  async function addPhotos(files) {
+    const staff = ($("of-body") || {})._staff || [];
+    for (const f of files) {
+      if (!/^image\//.test(f.type)) continue;
+      try {
+        const name = matchName(f.name, staff);
+        pending.push({ src: await facePhoto(f), name: pending.some((x) => x.name === name) ? "" : name, file: f.name.replace(/\.[^.]+$/, "") });
+      } catch (e) { App.ui.toast(String(e.message || e)); }
+    }
+    savePhotos();   // ما طابق اسمه يُحفظ فوراً، والباقي يبقى لتختار اسمه
+  }
+  function savePhotos() {
+    const H = core().HDR(), all = H.officePeople = H.officePeople || {}, done = pending.filter((x) => x.name);
+    done.forEach((x) => { all[x.name] = Object.assign({}, all[x.name], { photo: x.src }); });
+    pending = pending.filter((x) => !x.name);
+    if (done.length) { core().save(); App.ui.toast("حُفظت " + done.length + " صورة"); }
+    render();
+  }
+  function photoPanel(staff) {
+    if (!pending.length) return "";
+    const taken = new Set(pending.map((x) => x.name).filter(Boolean));
+    return '<div class="of-photos"><h3>صور لم يطابق اسمها أحداً: اختر الاسم</h3><div>' + pending.map((x, i) => '<figure><img src="' + esc(x.src) + '" alt="صورة ' + (i + 1) + '"><small>' + esc(x.file) + '</small><select data-of-photo="' + i + '" aria-label="اسم صاحب الصورة ' + (i + 1) + '"><option value="">— الاسم —</option>'
+      + staff.filter((p) => p.full === x.name || !taken.has(p.full)).map((p) => '<option value="' + esc(p.full) + '"' + (p.full === x.name ? " selected" : "") + ">" + esc(p.full) + (p.photo ? " (له صورة)" : "") + "</option>").join("")
+      + "</select></figure>").join("") + '</div><button type="button" class="of-btn" data-of-act="photos-save">حفظ الصور المختارة (' + taken.size + ')</button> <button type="button" class="of-btn" data-of-act="photos-cancel">إلغاء الباقي</button></div>';
   }
   function setPerson(name, patch) {
     const H = core().HDR(), all = H.officePeople = H.officePeople || {};
@@ -455,14 +502,14 @@
   function render() {
     const host = $("of-body"); if (!host || !App.admReports) return;
     const today = App.ui.todayISO(), tracks = trackDesks(today), staff = staffDesks(today), todo = waiting(today), log = feed();
-    staff.forEach((p) => { p.place = placeOf(p.full, tracks); p.look = (people()[p.full] || {}).look || "n"; });
+    staff.forEach((p) => { p.place = placeOf(p.full, tracks); p.look = (people()[p.full] || {}).look || "n"; p.photo = (people()[p.full] || {}).photo || ""; });
     const mgr = staff.find((p) => p.place === BOSS), rest = staff.filter((p) => p !== mgr);
-    const boss = { kind: "boss", title: mgr ? mgr.title : "مكتبك", full: mgr ? mgr.full : "", sign: mgr ? "مكتب المدير" : "مكتبك", sub: "", status: todo.length ? todo.length + " بانتظارك" : "كل شيء تمام", tone: todo.length ? "wait" : "ok", shirt: "#d4af37", look: mgr ? mgr.look : "n", away: !!(mgr && mgr.away), presence: mgr ? mgr.status : "حاضر" };
+    const boss = { kind: "boss", title: mgr ? mgr.title : "مكتبك", full: mgr ? mgr.full : "", sign: mgr ? "مكتب المدير" : "مكتبك", sub: "", status: todo.length ? todo.length + " بانتظارك" : "كل شيء تمام", tone: todo.length ? "wait" : "ok", shirt: "#d4af37", look: mgr ? mgr.look : "n", photo: mgr ? mgr.photo : "", away: !!(mgr && mgr.away), presence: mgr ? mgr.status : "حاضر" };
     const here = staff.filter((s) => !s.away).length, withInv = tracks.filter((t) => t.tone !== "idle"), sent = withInv.filter((t) => t.tone === "ok").length;
     const chip = (label0, value) => "<span><b>" + value + "</b> " + label0 + "</span>";
     const when = (at) => new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
     host.innerHTML = '<div class="of-top">' + chip("العاملون الحاضرون", here + "/" + staff.length) + chip("مسارات أرسلت الجرد", sent + "/" + withInv.length) + chip("تقارير متأخرة", core().lateList().length) + chip("بانتظارك", todo.length)
-      + '<span class="of-views"><button type="button" data-of-view="3d"' + (view === "3d" ? ' class="on"' : "") + '>🧊 ثلاثي الأبعاد</button><button type="button" data-of-view="hq"' + (view === "hq" ? ' class="on"' : "") + '>🏢 المقر</button><button type="button" data-of-view="rooms"' + (view === "rooms" ? ' class="on"' : "") + '>🚪 الغرف</button></span><button type="button" class="of-btn" data-of-act="full">⛶ ملء الشاشة</button></div>'
+      + '<span class="of-views"><button type="button" data-of-view="3d"' + (view === "3d" ? ' class="on"' : "") + '>🧊 ثلاثي الأبعاد</button><button type="button" data-of-view="hq"' + (view === "hq" ? ' class="on"' : "") + '>🏢 المقر</button><button type="button" data-of-view="rooms"' + (view === "rooms" ? ' class="on"' : "") + '>🚪 الغرف</button></span><button type="button" class="of-btn" data-of-act="full">⛶ ملء الشاشة</button>' + (staff.length ? '<label class="of-btn of-upload">📷 صور الموظفين<input type="file" id="of-photos" accept="image/*" multiple hidden></label>' : "") + "</div>" + photoPanel(staff)
       + '<div class="of-main"><div class="of-stage">' + (view === "3d" ? '<div class="of-3d"></div>' : view === "hq" ? hqScene(tracks, rest, boss, zonesOf(todo, staff, tracks)) : scene(tracks, rest, boss)) + (staff.length ? "" : '<p class="of-note">أضف أسماء العاملين من صفحة «دوام الموظفين» ليظهروا هنا.</p>') + editor(tracks, staff) + "</div>"
       + '<aside class="of-side"><div><h3>بانتظارك</h3>' + (todo.length ? "<ul>" + todo.map((x, i) => '<li style="border-color:' + COLOR[x.tone] + '"><button type="button" data-of-todo="' + i + '">' + esc(x.text) + "</button></li>").join("") + "</ul>" : '<p class="of-note">لا شيء الآن 👌</p>')
       + "</div><div><h3>آخر ما حدث</h3>" + (log.length ? '<ul class="of-log">' + log.map((x) => "<li><small>" + esc(when(x.at)) + "</small> " + esc(x.text) + "</li>").join("") + "</ul>" : '<p class="of-note">لا حركة بعد.</p>') + "</div></aside></div>";
@@ -501,17 +548,20 @@
     root.addEventListener("click", (e) => {
       const vw = e.target.closest("[data-of-view]"); if (vw) return setView(vw.dataset.ofView);
       const oz = e.target.closest("[data-oz]"); if (oz) return openZone(oz.dataset.oz);
+      if (e.target.closest('[data-of-act="photos-save"]')) return savePhotos();
+      if (e.target.closest('[data-of-act="photos-cancel"]')) { pending = []; return render(); }
+      const np = e.target.closest("[data-of-nophoto]"); if (np) return setPerson($("of-body")._staff[+np.dataset.ofNophoto].full, { photo: "" });
       const lk = e.target.closest("[data-of-look]");
       if (lk) { const p = $("of-body")._staff[+lk.dataset.ofLook], n = LOOKS.findIndex((l) => l[0] === p.look); return setPerson(p.full, { look: LOOKS[(n + 1) % LOOKS.length][0] }); }
       const d = e.target.closest("[data-of]"); if (d) return openDesk(items[+d.dataset.of]);
       const t = e.target.closest("[data-of-todo]"); if (t) return openTodo($("of-body")._todo[+t.dataset.ofTodo]);
       if (e.target.closest('[data-of-act="full"]')) { const el = $("of-body"); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen(); }
     });
-    root.addEventListener("change", (e) => { const pl = e.target.closest("[data-of-place]"); if (pl) setPerson($("of-body")._staff[+pl.dataset.ofPlace].full, { place: pl.value }); });
+    root.addEventListener("change", (e) => { if (e.target.id === "of-photos") return addPhotos([...e.target.files]); const ph = e.target.closest("[data-of-photo]"); if (ph) { pending[+ph.dataset.ofPhoto].name = ph.value; return render(); } const pl = e.target.closest("[data-of-place]"); if (pl) setPerson($("of-body")._staff[+pl.dataset.ofPlace].full, { place: pl.value }); });
     root.addEventListener("keydown", (e) => { const t = e.target.closest && e.target.closest("[data-of],[data-oz]"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (t.dataset.oz) openZone(t.dataset.oz); else openDesk(items[+t.dataset.of]); } });
-    setInterval(() => { if (root.classList.contains("active") && !document.hidden && !editing && !root.querySelector(".of-walker")) render(); }, 60000);   // يلتقط ما وصل بالمزامنة
+    setInterval(() => { if (root.classList.contains("active") && !document.hidden && !editing && !pending.length && !root.querySelector(".of-walker")) render(); }, 60000);   // يلتقط ما وصل بالمزامنة
     setInterval(visit, 4500); setInterval(chat, 2600);
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();
-  App.office = { render, _items: () => items, _visit: visit, setView, _view: () => view };
+  App.office = { addPhotos, render, _items: () => items, _visit: visit, setView, _view: () => view };
 })();
