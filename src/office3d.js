@@ -102,7 +102,7 @@
     const put = (it, x, z, ry, o) => {
       const i = idx.get(it), h = it.away ? null : human(root, it);
       if (h) { h.g.position.set(x, 0, z); h.g.rotation.y = ry; h.pose(!!o.sit); h.g.traverse((m) => { m.userData.person = i; }); }
-      const tag = { cls: "of3-name", person: i, pos: new T.Vector3(x, o.sit ? 2.05 : 2.3, z), html: '<i style="background:' + TONE[it.tone] + '"></i>' + esc(it.kind === "boss" ? it.title : first(it)) + (it.tone === "ok" || it.kind === "boss" ? "" : " · " + esc(it.status)) };
+      const tag = { cls: "of3-name", person: i, pos: new T.Vector3(x, o.sit ? 2.05 : 2.3, z), html: (it.photo ? '<img src="' + esc(it.photo) + '" alt="" style="border-color:' + TONE[it.tone] + '">' : '<i style="background:' + TONE[it.tone] + '"></i>') + esc(it.kind === "boss" ? it.title : first(it)) + (it.tone === "ok" || it.kind === "boss" ? "" : " · " + esc(it.status)) };
       tags.push(tag);
       people.push(Object.assign({ i, it, h, tag, x, z, ry, k: people.length }, o));
     };
