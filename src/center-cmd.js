@@ -5726,6 +5726,8 @@
     impact: (p) => { if (p.from) { state.imp.from = p.from; state.imp.to = p.to; } return runImpact(); },
     grad: (p) => { if (p.from) { state.grad.from = p.from; state.grad.to = p.to; } return runGrad(); },
     groups: () => runGroups(),
+    /* توزيع الطلاب الحاليين على المجموعات لتقرير الإنجاز الأسبوعي: الإعدادات المعروضة لا تتغيّر */
+    grpnow: async () => { const c = state.grp, keep = { stages: c.stages, tracks: c.tracks, status: c.status }; c.stages = []; c.tracks = []; c.status = "active"; try { await runGroups(); } finally { c.stages = keep.stages; c.tracks = keep.tracks; c.status = keep.status; } },
     monthly: (p) => { if (p.month) state.monthly.month = p.month; return runMonthly(); },
     /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
     /* صفحة «إحصائيات المسارات» (/admin/reports/track-attendance-statistics) بتاريخ يوم واحد: الحاضرون لكل مسار كما يحسبهم المركز نفسه (المرجع) */
@@ -5808,6 +5810,14 @@
     const cn = (o.extra && o.extra.counts) || {};
     return { total, missing: o.rows.length, done: Math.max(0, total - o.rows.length), pre: cn.pre, pledge: cn.pledge, at: o.at instanceof Date ? o.at.getTime() : Date.parse(o.at) || 0 };
   }
+  /* «طلاب موزعون» لكل مسار في أحدث مرحلة (كما تعرضها صفحة المجموعات التدريبية) بلا أسماء */
+  function groupCounts() {
+    const o = state.grp.out; if (!o || !o.students || !o.students.length) return null;
+    const ord = (s) => STAGES.findIndex((g) => g.t === s), top = Math.max.apply(null, o.students.map((st) => ord(st.stage))); if (top < 0) return null;
+    const by = new Map();
+    o.students.forEach((st) => { if (ord(st.stage) !== top) return; const r = by.get(st.track) || by.set(st.track, [0, 0]).get(st.track); r[1]++; if (st.group) r[0]++; });
+    return { stage: STAGES[top].t, tr: [...by].map(([name, r]) => [name, r[0], r[1]]), at: o.at };
+  }
   async function autoGather(mode, p) {
     const f = AUTO_RUN[mode]; if (!f) throw new Error("لا جمع تلقائي لهذه الأداة");
     if (state.busy) throw new Error("أداة أخرى تعمل الآن؛ أعد المحاولة بعد انتهائها");
@@ -5854,7 +5864,7 @@
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
     return o ? attDaySummary(o, date, opts) : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },

@@ -1071,7 +1071,7 @@ ${notes}`,
   /* تشابه الصياغة بين يومين: نزيل التواريخ وكلمات الربط ونقارن مجموعة الكلمات (الأرقام تبقى فاصلة فلا يُدمج 97 مقصاً مع 6 مقصات) */
   const sigOf = (x) => new Set(clean1(x).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/(ليوم|بتاريخ|يوم)?\s*\d{1,4}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{1,4})?\s*م?/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(من|إلى|الى|على|في|مع|عن|ال|التي|الذي|و)$/.test(w)).map((w) => w.replace(/^ال/, "").replace(/^و(?=\p{L}{3,})/u, "")));
   const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n) >= 0.7; };
-  const noDate = (x) => clean1(x).replace(/\s*(ليوم|بتاريخ)?\s*\d{1,2}\s*[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{2,4}\s*م?/g, "").replace(/\s+([.،])/g, "$1");
+  const noDate = (x) => clean1(x).replace(/\s*الخاص\s+ب?يوم\s+(?:الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)\s*(?:\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{2,4}\s*م?)?/g, " الخاص اليومي").replace(/\s*(ليوم|بتاريخ)?\s*\d{1,2}\s*[\/\-]\s*\d{1,2}\s*[\/\-]\s*\d{2,4}\s*م?/g, "").replace(/\s+([.،])/g, "$1");
   const dedupLines = (arr) => { const kept = []; return arr.filter((x) => { const k = clean1(x); if (!k) return false; const sg = sigOf(k); if (kept.some((o) => similar(o, sg))) return false; kept.push(sg); return true; }); };
   const lateIn = (from, to) => (App.staffAtt && from ? App.staffAtt.lateCount(from, to) : null);
   /* دوام كل يوم في الفترة: المسجَّل في صفحة «دوام الموظفين» أولاً، وإلا ما في التقرير اليومي */
@@ -1089,31 +1089,45 @@ ${notes}`,
   function adminItems(es) {
     const out = [];
     es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
-      const it = { work: noDate(r[1]), action: noDate(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date, sig: sigOf(noDate(r[1])), days: 1 };
-      const i = out.findIndex((o) => similar(o.sig, it.sig));
-      if (i < 0) out.push(it); else { it.days = out[i].days + 1; out[i] = it; }
+      const wk = noDate(r[1]), it = { work: wk, action: noDate(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date, sig: sigOf(wk), w: wordsOf(wk), tp: topicOf(wk), days: 1 };
+      const i = out.findIndex((o) => similar(o.sig, it.sig) || (it.tp && it.tp === o.tp) || (overlap(o.w, it.w) >= 0.6 && ((o.work.match(/\d+/g) || []).join() === (wk.match(/\d+/g) || []).join())));
+      if (i < 0) out.push(it); else { const o = out[i]; out[i] = Object.assign({}, o, { action: it.action || o.action, status: it.status || o.status, follow: it.follow || o.follow, date: it.date, days: o.days + 1 }); }   // الموضوع الواحد بند واحد بنصّه الأول وأحدث حالة
     }));
-    return out.map(({ sig, ...x }) => x);
+    return out.map(({ sig, w, tp, ...x }) => x);
   }
   /* ===== ملخص الأسبوعي: بند واحد للموضوع المتكرر عبر الأيام بلا تواريخ ===== */
   const STOP = new Set("من في على الى مع عن اسراع متابعه خاص خاصه التي الذي مما ادى تم قد او هذا يوم".split(" "));
-  const wordsOf = (x) => new Set(clean1(x).replace(/[إأآ]/g, "ا").replace(/ى(?=\s|$)/g, "ى").replace(/[^\p{L}\s]/gu, " ").split(/\s+/).map((w) => w.replace(/^(وال|بال|لل|ال)(?=..)/, "").replace(/^[وب](?=.{4})/, "").replace(/ة$/, "ه")).filter((w) => w.length > 1 && !STOP.has(w)));
+  const wordsOf = (x) => new Set(clean1(x).replace(/[إأآ]/g, "ا").replace(/ى(?=\s|$)/g, "ى").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).map((w) => w.replace(/^(وال|بال|لل|ال)(?=..)/, "").replace(/^[وب](?=.{4})/, "").replace(/ة$/, "ه")).filter((w) => (w.length > 1 || /\d/.test(w)) && !STOP.has(w)));
   const overlap = (a, b) => { let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (Math.min(a.size, b.size) || 1); };
   const linesOf = (v) => String(v || "").split(/\n+/).map((x) => noDate(x.replace(/^\s*[-–•*]+\s*/, "").replace(/^طلبات الدعم والقرارات\s*:\s*[-–•*]*\s*/, "").replace(/\s*[-–]\s*$/, ""))).filter(Boolean);
-  const themeOf = (x) => (/منخفض|منخفص|الطقس|الأحوال الجوية|الحالة الجوية|أمطار/.test(x) ? "weather" : /مواصلات/.test(x) ? "transport" : /بشكير|بشاكير/.test(x) ? "towels" : /بطاقة (ال)?(تكريم|تهنئة)/.test(x) ? "card" : "");
+  const themeOf = (x) => (/منخفض|منخفص|الطقس|الأحوال الجوية|الحالة الجوية|أمطار/.test(x) ? "weather" : /مواصلات/.test(x) ? "transport" : /بشكير|بشاكير/.test(x) ? "towels" : /بطاقة (ال)?(تكريم|تهنئة)/.test(x) ? "card" : /(رابط|المنصة).*(معرض|تسجيل)|التسجيل.*المعرض/.test(x) ? "link" : "");
+  const topicOf = (x) => (/بشكير|بشاكير/.test(x) ? "towels" : /^\s*(الإشراف|الاشراف)/.test(x) ? "field" : "");
   /* values: نصوص الأيام بترتيبها؛ الأحدث يغلب، وفي المواصلات الأوفى، وعدد غياب يوم واحد لا يُنسب للأسبوع */
-  function digest(values) {
+  function digest(values, latest) {
     const out = [];
     values.flatMap(linesOf).forEach((line) => {
       const theme = themeOf(line), w = wordsOf(line);
       const hit = out.find((o) => (theme ? o.theme === theme : !o.theme && overlap(o.w, w) >= 0.6));
-      if (!hit) out.push({ theme, w, line }); else if (theme !== "transport" || line.length > hit.line.length) { hit.line = line; hit.w = w; }
+      if (!hit) out.push({ theme, w, line }); else if (theme !== "transport" || latest || line.length > hit.line.length) { hit.line = line; hit.w = w; }
     });
     return out.map((o) => (o.theme === "weather" ? o.line.replace(/تغيب\s*(عدد\s*)?\(?\s*\d+\s*\)?\s*(من\s+)?(المتدربين والمتدربات|متدرباً ومتدربة|متدرب[^\s،.]*)?/, "تغيب عدد من المتدربين والمتدربات") : o.line));
   }
   const bullets = (arr) => arr.map((x) => "- " + x).join("\n");
   /* عنوان كل إنجاز فقط (ما قبل النقطتين)؛ سطر الحضور اليومي له ملخصه في الحضور والغياب */
-  const headlines = (values) => dedupLines(values.flatMap(linesOf).filter((x) => !/^حضور المتدربين/.test(x)).map((x) => { const h = x.split(":")[0].trim(); return h.split(/\s+/).length >= 3 ? h : x; }));
+  const headlines = (values) => { const out = []; dedupLines(values.flatMap(linesOf).filter((x) => !/^حضور المتدربين/.test(x)).map((x) => { const h = x.split(":")[0].trim(); return h.split(/\s+/).length >= 3 ? h : x; })).forEach((h) => { const w = wordsOf(h), tp = topicOf(h); if (!out.some((o) => (tp && tp === o.tp) || overlap(o.w, w) >= 0.75)) out.push({ h, w, tp }); }); return out.map((o) => o.h); };
+  /* المسؤول والموعد والوحدة من نص البند: اسم من ذُكر بلقبه (غير المدير)، وإلا اللجنة أو المنسق */
+  const TTL = "(?:الأستاذ|الاستاذ|الأستاذة|الزميل|الزميلة|المهندس|المهندسة|م\\.|أ\\.|الدكتور|د\\.)", NM = "[\\u0621-\\u064A]+";
+  const PERSON = new RegExp("(?:" + TTL + "\\s*)+(" + NM + "\\s+(?:أبو|ابو|عبد|بن|أم)\\s+" + NM + "|" + NM + "\\s+" + NM + ")", "g");
+  function ownerOf(text) {
+    const names = []; let m; PERSON.lastIndex = 0;
+    while ((m = PERSON.exec(String(text || "")))) if (!/عصام|أبو خليل|جربوع/.test(m[1])) names.push(m[1]);
+    if (names.length) return names[names.length - 1];
+    return /تجهيز|تعبئة/.test(text) ? "طاقم المشروع" : /استلام|فحص|توريد|مورد|حقيب|شنط/.test(text) ? "لجنة الاستلام" : "منسق المشروع";
+  }
+  const whenOf = (text, wk) => (/الإشراف|الاشراف|سير العملية|انتظام العملية|سير وانتظام/.test(text) ? (wk || "طوال الأسبوع") : /التقرير.*اليومي|التقارير الإدارية/.test(text) ? "كل يوم" : "هذا الأسبوع");
+  const unitOf = (text) => (/رابط/.test(text) ? "رابط" : /بطاقة/.test(text) ? "بطاقة" : /المسارات|مسارات/.test(text) ? (trackNames().length || 5) + " مسارات" : "");
+  const splitDash = (v) => (" " + String(v || "")).split(/\s+[-–]\s+(?=\S)|\n+/).map((x) => clean1(x.replace(/^\s*[-–•*]+\s*/, ""))).filter(Boolean);
+  const pctCol = (rows) => rows.forEach((r) => { const tg = numOf(r[3]), ac = numOf(r[4]); if (tg > 0 && ac != null && !clean1(r[5])) r[5] = Math.round((ac / tg) * 100) + "%"; });
   /* ملاحظات الأنشطة: «الغياب: ن بسبب كذا» يُختصر إلى السبب مرة واحدة، وغيرها بند لكل نشاط */
   function notesDigest(acts) {
     const reasons = [], other = [];
@@ -1133,23 +1147,21 @@ ${notes}`,
       srcs: ["AR-F01"], label: "التقارير الإدارية اليومية", title: "التقارير اليومية المؤرشفة", hint: "البنود والإنجازات والمعيقات وأولويات القادم وملخص الدوام",
       fill(es) {
         const items = adminItems(es), tables = {}, fields = {};
-        tables.t1 = items.map((i) => ["", i.work, "", "", i.status, i.follow]);
+        tables.t1 = items.map((i) => ["", i.work, ownerOf(i.work + " " + i.action), whenOf(i.work), i.status, i.follow || (isDone(i.status) ? "" : "متابعة الإنجاز")]);
         const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
         fields["2:المعيقات والقرارات المطلوبة"] = bullets(digest(day("2:المعيقات / المستجدات")).concat(digest(day("2:طلبات الدعم والقرارات")).map((x) => "طلب/قرار: " + x)));
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
-        fields["2:أولويات الأسبوع القادم"] = lastPri ? flat(lastPri) : dedupLines(items.map((i) => i.follow)).map((x) => "- " + x).join("\n");
+        fields["2:أولويات الأسبوع القادم"] = bullets(lastPri ? splitDash(lastPri) : dedupLines(items.map((i) => i.follow)));
         const by = (re) => dedupLines(items.filter((i) => re.test(i.work + " " + i.action)).map((i) => "- " + i.work)).join("\n");
         fields["0:المراسلات والاجتماعات"] = by(/اجتماع|مراسل|مخاطب|زيارة|لقاء|معرض|تنسيق|اتصال/);
         fields["0:المشتريات واللوجستيات"] = by(/شراء|مشتري|توريد|مواد|لوجست|أقمشة|نقل|استلام/);
         fields["0:السلامة والمرافق"] = by(/سلامة|وقاية|صيانة|مرفق|نظافة|كهرباء|مولد|حريق|السحايا|تدابير/);
         const att = staffDaily(es, arguments[3], arguments[4]), nums = att.filter((a) => numOf(a.r[1]) != null);
-        const notes = att.map((a) => (clean1(a.r[4]) ? "[" + a.e.date + "] " + clean1(a.r[4]) : "")).filter(Boolean);
-        if (nums.length || notes.length) {
+        if (nums.length) {
           const avg = (i) => { const v = nums.map((a) => numOf(a.r[i])).filter((x) => x != null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; };
           const sum = (i) => nums.map((a) => numOf(a.r[i])).filter((x) => x != null).reduce((p, c) => p + c, 0);
           const parts = [];
           if (nums.length) parts.push("خلال " + nums.length + " يوم عمل: متوسط الحضور " + rnd(avg(1)) + (avg(0) != null ? " من " + rnd(avg(0)) : "") + "، مجموع الغياب " + rnd(sum(2)) + "، مجموع الإجازات " + rnd(sum(3)) + (lateIn(arguments[3], arguments[4]) ? "، مجموع التأخير " + lateIn(arguments[3], arguments[4]) : "") + ".");
-          if (notes.length) parts.push(notes.join("؛ "));
           fields["0:الموارد البشرية والدوام"] = parts.join("\n");
         }
         return { tables, fields, n: items.length, days: es.length };
@@ -1165,25 +1177,30 @@ ${notes}`,
           const STATE = /^\s*متابعة\s+(تعبئة|التوقيع|سير)/;
           es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => {
             tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
-              const nm = clean1(r[1]), sm = nm.match(STATE), k = sm ? "حالة:" + sm[1] : nm, a = acts.get(k) || { name: nm, unit: "", tg: null, ac: null, txt: [], state: !!sm };
+              const nm = clean1(r[1]), sm = nm.match(STATE), k = sm ? "حالة:" + sm[1] : nm, a = acts.get(k) || { name: nm, unit: "", tg: null, ac: null, max: null, txt: [], state: !!sm };
+              if (sm && /تعبئة|التوقيع/.test(sm[1])) return;   // الاستبيانات والتوقيع متابعة يومية لا إنجاز أسبوعي
               if (!a.unit && clean1(r[2])) a.unit = clean1(r[2]);
               const tg = numOf(r[3]), ac = numOf(r[4]);
               if (a.state) { a.name = nm; if (clean1(r[2])) a.unit = clean1(r[2]); if (tg != null) a.tg = tg; if (ac != null) a.ac = ac; a.txt = clean1(r[5]) ? ["[" + e.date + "] " + clean1(r[5])] : []; }
-              else { if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac; if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); }
+              else { if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) { a.ac = (a.ac || 0) + ac; a.max = Math.max(a.max || 0, ac); } if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); }
               acts.set(k, a);
             });
             tblOf(e, "t2").forEach((r) => { const p = people[clean1(r[0])]; if (!p) return; const tg = numOf(r[1]), ac = numOf(r[2]); if (tg != null) { p[0] += tg; p[2] = true; } if (ac != null) { p[1] += ac; p[2] = true; } });
           });
-          tables.t1 = [...acts.values()].map((a) => ["", a.name, a.unit, a.tg == null ? "" : String(a.tg), a.ac == null ? "" : String(a.ac), "", ""]);
+          /* مسار التدريب: مستهدف المسار الواحد (لا مجموع الأيام) والفعلي أعلى ما سُجّل في يوم؛ ويصحّحه «طلاب موزعون» من المركز عند الجلب */
+          const per = Math.round(num0(HDR().targetSurveys) / Math.max(1, trackNames().length));
+          tables.t1 = [...acts.values()].map((a) => { const tr = /^تدريب مسار/.test(a.name) && /متدرب/.test(a.unit); return ["", a.name, a.unit, tr && per ? String(per) : a.tg == null ? "" : String(a.tg), a.ac == null ? "" : String(tr && a.max != null ? a.max : a.ac), "", ""]; });
+          pctCol(tables.t1);
           const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
           const res = headlines(day("2:أبرز الإنجازات")).map((x) => "- " + x);
-          const ppl = Object.keys(people).filter((k) => people[k][2]).map((k) => k + ": الفعلي " + people[k][1] + (people[k][0] ? " من " + people[k][0] : ""));
-          if (ppl.length) res.push("المستفيدون خلال الفترة (مجموع اليوميات) — " + ppl.join("، "));
           fields["1:النتائج والمستفيدون والمناطق"] = res.join("\n");
-          fields["1:الانحرافات وأسباب التأخير"] = notesDigest([...acts.values()]);
-          fields["1:التصحيح والدعم المطلوب"] = bullets(digest(day("2:المعيقات والإجراء المتخذ")));
+          /* المعيقات في «الانحرافات» وما بعد «طلبات الدعم والقرارات» في «التصحيح والدعم» (الأحدث يغلب، بلا تواريخ ولا أعداد يوم واحد) */
+          const obs = [], reqs = [], sp = (v) => splitDash(v).join("\n");
+          day("2:المعيقات والإجراء المتخذ").forEach((v) => { const p = String(v || "").split(/طلبات الدعم والقرارات\s*:?/); obs.push(sp(p[0])); reqs.push(sp(p.slice(1).join("\n"))); });
+          fields["1:الانحرافات وأسباب التأخير"] = bullets(digest(obs));
+          fields["1:التصحيح والدعم المطلوب"] = bullets(digest(reqs, true));
           const lastRaw = [...es].reverse().map((e) => (((e.d || {}).fields || {})["2:مستهدفات اليوم التالي"]) || "").find((x) => clean1(x));
-          if (lastRaw) tables.t2 = String(lastRaw).split(/\n+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
+          if (lastRaw) tables.t2 = splitDash(lastRaw).map((x) => ["", x, unitOf(x), ownerOf(x), whenOf(x, "طوال أيام الأسبوع")]);
           return { tables, fields, n: acts.size, days: es.length };
         }
         const items = adminItems(es);
@@ -1193,7 +1210,7 @@ ${notes}`,
         const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
         fields["1:التصحيح والدعم المطلوب"] = bullets(digest(day("2:المعيقات / المستجدات")).concat(digest(day("2:طلبات الدعم والقرارات"))));
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
-        if (lastPri) tables.t2 = String(lastPri).split(/[؛\n]+/).map((x) => x.replace(/^\s*[-–•*]+\s*/, "").trim()).filter(Boolean).map((x) => ["", x, "", "", ""]);
+        if (lastPri) tables.t2 = splitDash(lastPri).map((x) => ["", x, unitOf(x), ownerOf(x), whenOf(x, "طوال أيام الأسبوع")]);
         return { tables, fields, n: items.length, days: es.length };
       }
     },
@@ -1318,25 +1335,24 @@ ${notes}`,
   const mergeOn = (t) => !!FROM_RANGE[t.id] && d.mergeBase !== false;
   function baseOf(t) { if (!mergeOn(t)) return null; const r = rangeData(t); return r && r.out && (r.out.n || Object.values(r.out.fields).some(Boolean)) ? r : null; }
   const mergeNote = (base) => (base ? " (دُمجت بيانات " + base.out.days + " تقرير مؤرشف مع ملاحظاتك في تقرير واحد)" : "");
-  /* حضور الأسبوعي من صفحة «إحصائيات المسارات» في المركز لفترة التقرير (بضغطة المستخدم): الفعلي لكل مسار من «عدد الحضور»، والغياب = المستهدف − الفعلي */
+  /* أرقام المسارات في الأسبوعي من صفحة «المجموعات التدريبية» في المركز (بضغطة المستخدم): الفعلي = «طلاب موزعون» لكل مسار في أحدث مرحلة، والمستهدف 250 ÷ عدد المسارات */
+  const tkey = (x) => nrm(x).replace(/^(تدريب )?مسار /, "").replace(/كوفير/g, "كوافير");
   async function centerAttendance(t, from, to, out) {
-    const cc = App.centerCmd; if (t.id !== "PR-F02" || !cc || !cc.autoGather || !cc.trackStatRange) return "";
+    const cc = App.centerCmd; if (t.id !== "PR-F02" || !cc || !cc.autoGather || !cc.groupCounts) return "";
     try {
-      await gatherWithProgress(cc, "trackstat", { from, to }, 1, "جلب الحضور والغياب من إحصائيات المسارات (" + from + " إلى " + to + ")…", 10, 80);
-      const got = cc.trackStatRange(from, to); if (!got || !got.tr.length) return "لم تصل أرقام إحصائيات المسارات للفترة؛ بقيت أرقام اليوميات.";
-      const lines = []; let tg = 0, ac = 0, hit = 0;
+      await gatherWithProgress(cc, "grpnow", {}, 1, "جلب توزيع الطلاب على المجموعات من نظام المركز…", 10, 80);
+      const got = cc.groupCounts(); if (!got || !got.tr.length) return "لم تصل أرقام المجموعات من المركز؛ بقيت أرقام اليوميات.";
       const per = Math.round(num0(HDR().targetSurveys) / Math.max(1, trackNames().length));   // مستهدف المسار الواحد (250 ÷ 5 مسارات = 50)
-      got.tr.forEach(([name, ml, fm]) => {
-        const row = (out.tables.t1 || []).find((r) => /^تدريب مسار/.test(r[1]) && (nrm(r[1]).includes(nrm(name)) || nrm(name).includes(nrm(String(r[1]).replace(/^تدريب مسار\s*/, "")))));
-        const present = num0(ml) + num0(fm);   // طلاب حضروا مرة على الأقل في الفترة (كما تعدّهم الصفحة)
-        if (!row) { out.tables.t1.push(["", "تدريب مسار " + name, "متدرب/ة", per ? String(per) : "", String(present), "", ""]); lines.push("- " + name + ": الحضور " + present); return; }
+      let hit = 0;
+      got.tr.forEach(([name, n]) => {
+        const row = (out.tables.t1 || []).find((r) => /^تدريب مسار/.test(r[1]) && tkey(r[1]) === tkey(name));
+        if (!row) { (out.tables.t1 = out.tables.t1 || []).push(["", "تدريب مسار " + name, "متدرب/ة", per ? String(per) : "", String(n), "", ""]); return; }
         if (per) row[3] = String(per);
-        row[4] = String(present); hit++; tg += per; ac += present;
-        lines.push("- " + name + ": الحضور " + present + (per ? "، الغياب " + Math.max(0, per - present) + " (المستهدف " + per + ")" : ""));
+        row[4] = String(n); row[5] = ""; hit++;
       });
-      out.fields["1:الانحرافات وأسباب التأخير"] = ["الحضور والغياب خلال الفترة من " + from + " إلى " + to + " (من إحصائيات المسارات في المركز، عدد الطلاب الذين حضروا مرة واحدة على الأقل):"].concat(lines, tg ? ["الإجمالي: الحضور " + ac + " من " + tg + "، الغياب " + Math.max(0, tg - ac) + "."] : [], out.fields["1:الانحرافات وأسباب التأخير"] ? [out.fields["1:الانحرافات وأسباب التأخير"]] : []).join("\n");
-      return "الحضور من إحصائيات المسارات في المركز لـ " + got.tr.length + " مسار" + (hit < got.tr.length ? " (منها " + (got.tr.length - hit) + " بلا مستهدف من اليوميات)" : "") + ".";
-    } catch (e) { return "تعذّر جلب الحضور من المركز (" + (e && e.message ? e.message : e) + ")؛ بقيت أرقام اليوميات."; }
+      pctCol(out.tables.t1);
+      return "الفعلي من «طلاب موزعون» في صفحة المجموعات (" + got.stage + ") لـ " + got.tr.length + " مسار" + (hit < got.tr.length ? " (منها " + (got.tr.length - hit) + " بلا صف في اليوميات فأُضيف)" : "") + ".";
+    } catch (e) { return "تعذّر جلب المجموعات من المركز (" + (e && e.message ? e.message : e) + ")؛ بقيت أرقام اليوميات."; }
   }
   async function fillFromRange() {
     const t = tpl(), m = FROM_RANGE[t.id]; if (!m) return;

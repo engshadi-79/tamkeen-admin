@@ -1872,12 +1872,14 @@ async function suite() {
           const rf = document.getElementById("ar-rg-from"), rt = document.getElementById("ar-rg-to"); rf.value = "2026-11-22"; rt.value = "2026-11-28"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const w1 = AR._state(), wt = w1.tables.t1;
           ok("التقرير الإداري الأسبوعي: «خذ البيانات» من اليوميات المؤرشفة في الأسبوع — بنود بلا تكرار بحالتها الأحدث، والمعيقات ملخّصة بلا تواريخ، وملخص دوام محسوب",
-            wt.length === 2 && wt.some((r) => r[1] === "استلام مواد النظافة" && r[4] === "منجز") && w1.fields["2:المعيقات والقرارات المطلوبة"] === "- تأخر الأقمشة" + String.fromCharCode(10) + "- انقطاع الكهرباء" && /اجتماع مع المدربين/.test(w1.fields["0:المراسلات والاجتماعات"]) && /متوسط الحضور 17 من 20/.test(w1.fields["0:الموارد البشرية والدوام"]) && w1.fields["2:أولويات الأسبوع القادم"] === "متابعة التوريد", JSON.stringify(wt) + " | " + w1.fields["0:الموارد البشرية والدوام"]);
+            wt.length === 2 && wt.some((r) => r[1] === "استلام مواد النظافة" && r[4] === "منجز") && w1.fields["2:المعيقات والقرارات المطلوبة"] === "- تأخر الأقمشة" + String.fromCharCode(10) + "- انقطاع الكهرباء" && /اجتماع مع المدربين/.test(w1.fields["0:المراسلات والاجتماعات"]) && /متوسط الحضور 17 من 20/.test(w1.fields["0:الموارد البشرية والدوام"]) && w1.fields["2:أولويات الأسبوع القادم"] === "- متابعة التوريد", JSON.stringify(wt) + " | " + w1.fields["0:الموارد البشرية والدوام"]);
+          const ogc2 = App.centerCmd.groupCounts; App.centerCmd.groupCounts = () => null;
           const sw2 = document.getElementById("ar-tpl"); sw2.value = "PR-F02"; sw2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
           document.getElementById("ar-rg-from").value = "2026-11-22"; document.getElementById("ar-rg-to").value = "2026-11-28"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const w2 = AR._state(), pt = w2.tables.t1, p2 = w2.tables.t2;
           ok("تقرير الإنجاز الأسبوعي: «خذ البيانات» يجمع المستهدف والمنجز من يوميات الإنجاز (20 و15 فتظهر النسبة 75%) والمستفيدين، ويأخذ مستهدفات الغد صفوفاً",
-            pt.length === 2 && pt[0][1] === "تدريب" && pt[0][3] === "20" && pt[0][4] === "15" && /أفراد: الفعلي 52 من 60/.test(w2.fields["1:النتائج والمستفيدون والمناطق"]) && /نقص حضور/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && (w2.fields["1:الانحرافات وأسباب التأخير"].match(/المنخف/g) || []).length === 1 && !/2026|الغياب: 19/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && p2.length === 2 && p2[0][1] === "تدريب مسار التجميل", JSON.stringify(pt) + " | " + JSON.stringify(p2) + " | " + w2.fields["1:الانحرافات وأسباب التأخير"]);
+            pt.length === 2 && pt[0][1] === "تدريب" && pt[0][3] === "20" && pt[0][4] === "15" && pt[1][3] === "50" && pt[1][4] === "20" && pt[1][5] === "40%" && !/المستفيدون خلال/.test(w2.fields["1:النتائج والمستفيدون والمناطق"]) && !/2026|الغياب: 19/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && p2.length === 2 && p2[0][1] === "تدريب مسار التجميل", JSON.stringify(pt) + " | " + JSON.stringify(p2) + " | " + w2.fields["1:الانحرافات وأسباب التأخير"]);
+          App.centerCmd.groupCounts = ogc2;
           const cellsTxt = AR.blocks().filter((b) => b.kind === "table").map((b) => JSON.stringify(b.rows)).join("");
           ok("نسبة الإنجاز الأسبوعية تُحسب تلقائياً من المجاميع المنقولة (15 ÷ 20 = 75%)", /75%/.test(cellsTxt), cellsTxt.slice(0, 120)); }
         { const before = Object.keys(AR._archive()).filter((k) => k.indexOf("PR-F02|") === 0);
@@ -2158,7 +2160,7 @@ async function suite() {
             AR._archive()["AR-F01|2031-03-03"] = { id: "AR-F01", date: "2031-03-03", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, approved: true, tables: { t1: [["", "عمل", "", "منجز", ""]], t2: [["9", "9", "", "", ""]] } } };
             SA._date("2031-03-03"); const rs = document.querySelector('[data-sa-n="0"][data-sa-s=""]'); rs.click(); await wait(100);
             const wk = AR._core.rangeOf("AR-F02", ["2031-03-01", "2031-03-06"]).out.fields["0:الموارد البشرية والدوام"];
-            ok("دوام الموظفين: التقرير المعتمد لا يتغيّر، والأسبوعي يأخذ أيام الصفحة وأسماءها (متوسط 2 من 3، غياب 1، إجازة 1)", AR._archive()["AR-F01|2031-03-03"].d.tables.t2[0][0] === "9" && /خلال 2 يوم عمل: متوسط الحضور 2 من 3، مجموع الغياب 1، مجموع الإجازات 1/.test(wk) && /\[2031-03-02\] سعاد \(غياب بعذر\)، ليلى \(إجازة: مرض\)/.test(wk), wk);
+            ok("دوام الموظفين: التقرير المعتمد لا يتغيّر، والأسبوعي يأخذ أيام الصفحة وأسماءها (متوسط 2 من 3، غياب 1، إجازة 1)", AR._archive()["AR-F01|2031-03-03"].d.tables.t2[0][0] === "9" && /خلال 2 يوم عمل: متوسط الحضور 2 من 3، مجموع الغياب 1، مجموع الإجازات 1/.test(wk) && !/سعاد|2031-03-02/.test(wk), wk);
             App.admDay.toggle(); App.admDay._load("2031-03-02"); const mm0 = App.admDay._model(); App.admDay.toggle();
             ok("دوام الموظفين: «تقرير اليوم» يقرأ الغائب والمجاز من الصفحة", mm0.leave["سعاد"] === "غياب" && mm0.leave["ليلى"] === "إجازة" && mm0.total === "3" && mm0.why["ليلى"] === "مرض" && mm0.reason === "", JSON.stringify(mm0.leave));
             { const cell = document.querySelector('.nav button[data-view="staffatt"]'); cell.click(); App.store.get().staffDays = [];
@@ -2402,16 +2404,16 @@ async function suite() {
             day("2026-12-03", [R("تدريب مسار التجميل النسائي - كوافير", "متدرب/ة", "26", "19", "الغياب: 7"), R("تدريب مسار التسويق الرقمي", "متدرب/ة", "23", "12", "الغياب: 7، بعذر: 4"), R(SV, "متدرب/ة", "250", "242", "المتبقي: 16"), R(SG2, "متدرب/ة", "250", "241", "المتبقي: 9"), R(RUN, "مسار", "5", "5")]);
             const o = AR._core.rangeOf("PR-F02", ["2026-11-28", "2026-12-03"]), t1 = o && o.out ? o.out.tables.t1 : [], g = (re) => t1.find((r) => re.test(r[1])) || [];
             const show = t1.map((r) => r[1].slice(0, 28) + " | " + r[3] + " | " + r[4]).join(" ؛ ");
-            ok("الأسبوعي: المسارات تُجمع أيامها، وصفوف الاستبيانات والتوقيع وسير التدريب من آخر يوم (صف واحد لكل منها)", t1.length === 5 && g(/كوافير/)[3] === "77" && g(/كوافير/)[4] === "66" && g(/التسويق/)[3] === "74" && g(/التسويق/)[4] === "50" && g(/استبيانات/)[3] === "250" && g(/استبيانات/)[4] === "242" && g(/التوقيع/)[3] === "250" && g(/التوقيع/)[4] === "241" && g(/سير/)[3] === "5" && g(/سير/)[4] === "5", show);
-            { const cc = App.centerCmd, og = cc.autoGather, ot = cc.trackStatRange, oc = window.confirm; let ranFrom = "";
-              cc.autoGather = async (mode, p) => { ranFrom = mode + ":" + p.from + ":" + p.to; return true; };
-              cc.trackStatRange = () => ({ tr: [["التجميل النسائي - كوافير", "0", "48"], ["التسويق الرقمي", "15", "24"]] }); window.confirm = () => true;
+            ok("الأسبوعي: المسار مستهدفه 50 وفعليه أعلى يوم، وصف سير التدريب من آخر يوم، وصفا الاستبيانات والتوقيع محذوفان", t1.length === 3 && g(/كوافير/)[3] === "50" && g(/كوافير/)[4] === "25" && g(/التسويق/)[3] === "50" && g(/التسويق/)[4] === "22" && !t1.some((r) => /استبيانات|التوقيع/.test(r[1])) && g(/سير/)[3] === "5" && g(/سير/)[4] === "5", show);
+            { const cc = App.centerCmd, og = cc.autoGather, ot = cc.groupCounts, oc = window.confirm; let ranFrom = "";
+              cc.autoGather = async (mode) => { ranFrom = mode; return true; };
+              cc.groupCounts = () => ({ stage: "المرحلة الثالثة", tr: [["التجميل النسائي - كوفير", 48, 50], ["التسويق الرقمي", 39, 40]] }); window.confirm = () => true;
               const tpx = document.getElementById("ar-tpl"); tpx.value = "PR-F02"; tpx.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
               const fi = document.getElementById("ar-rg-from"), ti = document.getElementById("ar-rg-to"); fi.value = "2026-11-28"; ti.value = "2026-12-03";
               document.querySelector('[data-ar-act="arc-range"]').click(); await wait(900);
               const st2 = AR._state(), rw = st2.tables.t1.find((r) => /كوافير/.test(r[1])) || [], rw2 = st2.tables.t1.find((r) => /التسويق/.test(r[1])) || [], dv = st2.fields["1:الانحرافات وأسباب التأخير"] || "";
-              ok("الأسبوعي: الحضور من صفحة إحصائيات المسارات بفترة التقرير، والغياب = المستهدف − الفعلي", ranFrom === "trackstat:2026-11-28:2026-12-03" && rw[3] === "50" && rw[4] === "48" && rw2[3] === "50" && rw2[4] === "39" && /الغياب 2 \(المستهدف 50\)/.test(dv) && /الغياب 11 \(المستهدف 50\)/.test(dv), ranFrom + " | " + rw.join(",") + " | " + dv.slice(0, 160));
-              cc.autoGather = og; cc.trackStatRange = ot; window.confirm = oc; }
+              ok("الأسبوعي: الفعلي من «طلاب موزعون» في صفحة المجموعات (كوفير وكوافير سواء) والنسبة تُحسب", ranFrom === "grpnow" && rw[3] === "50" && rw[4] === "48" && rw[5] === "96%" && rw2[3] === "50" && rw2[4] === "39" && rw2[5] === "78%", ranFrom + " | " + rw.join(",") + " | " + dv.slice(0, 160));
+              cc.autoGather = og; cc.groupCounts = ot; window.confirm = oc; }
             Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); }
           { const A = AR._core.ARCH(), keep = JSON.stringify(A), row = (w, s) => ["", w, w, s, ""];
             Object.keys(A).forEach((k) => delete A[k]);
@@ -2419,6 +2421,12 @@ async function suite() {
             day("2026-11-17", [row("كتابة التقرير اليومي الإداري وتقرير الإنجاز ليوم 17/11/2026م.", "منجز"), row("فحص واستلام عدد 97 مقص 8 انش", "منجز")]);
             day("2026-11-18", [row("كتابة التقرير اليومي الإداري وتقرير الإنجاز ليوم 18/11/2026م.", "منجز"), row("فحص واستلام عدد 6 مقصات 6 انش", "منجز")]);
             const r = AR._core.periodBuild("AR-F02", "2026-11-18"), w = A[Object.keys(A).find((k) => /^AR-F02\|/.test(k))], rows = w ? w.d.tables.t1.map((x) => x[1]) : [];
+            { Object.keys(A).forEach((k) => delete A[k]);
+              const d2 = (dt, rows) => { A["AR-F01|" + dt] = { id: "AR-F01", date: dt, savedAt: 1, d: { head: { day: dt }, fields: {}, tables: { t1: rows } } }; };
+              d2("2026-12-07", [row("الإشراف الميداني ومتابعة سير العملية التدريبية: الاطلاع على مجريات التدريب.", "منجز"), row("متابعة توفير مستلزمات مساري الحلاقة والتجميل: التنسيق مع الزميل محمد أبو مطلق لتوفير (20) قطعة بشكير.", "قيد التنفيذ"), row("إعداد التقرير الإداري الخاص بيوم الأحد 6/12/2026م", "منجز")]);
+              d2("2026-12-09", [row("الإشراف والمتابعة الدورية لسير العملية التدريبية: متابعة انتظام التدريب.", "منجز"), row("تأمين المستلزمات: التنسيق لتوفير عدد (20) بشكيراً لمساري الحلاقة والتجميل.", "قيد التنفيذ")]);
+              const r3 = AR._core.periodBuild("AR-F02", "2026-12-09"), w3 = A[Object.keys(A).find((k) => /^AR-F02\|/.test(k))], t3 = w3 ? w3.d.tables.t1 : [];
+              ok("الأسبوعي: الموضوع الواحد بند واحد (الإشراف، البشاكير)، والمسؤول من الاسم المذكور، والموعد والإجراء التالي لا يبقيان فارغين", r3.ok && t3.length === 3 && t3.some((r) => r[2] === "محمد أبو مطلق" && r[5]) && t3.some((r) => r[3] === "طوال الأسبوع") && !t3.some((r) => /يوم الأحد|6\/12/.test(r[1])), JSON.stringify(t3).slice(0, 300)); }
             ok("الأسبوعي ملخّص بلا تكرار: التكليف المتشابه في أيام الأسبوع يظهر مرة واحدة، والمختلف بأرقامه يبقى", r.ok && rows.length === 3 && rows.filter((x) => /كتابة التقرير اليومي/.test(x)).length === 1 && !rows.some((x) => /17\/11|18\/11/.test(x)), JSON.stringify(rows).slice(0, 200));
             Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, JSON.parse(keep)); }
           { const A = AR._core.ARCH(), keep = JSON.stringify(A), H = AR._core.HDR(), keepH = JSON.stringify(H), oc = window.confirm, od = App.ui.download; window.confirm = () => true;
