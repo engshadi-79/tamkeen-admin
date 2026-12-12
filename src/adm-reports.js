@@ -1234,11 +1234,13 @@ ${notes}`,
           fx("حالات الغياب", null, abs.length ? absSum : null, ""),
           fx("التأخير", null, lateIn(from, to), "")
         ] };
-        const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
+        const wlD = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
+        /* بقية الحقول ملخّصة: الموضوع المتكرر عبر الأسابيع بند واحد بلا تواريخ، والطلبات/القرارات تُلخَّص على حدة */
+        const wl = (key) => { const raw = weeks.map((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.replace(/^\s*-?\s*\[[^\]]*\]\s*/, "")).join("\n")), isReq = (l) => /^\s*[-–•*]?\s*طلب\s*\/\s*قرار/.test(l), pick = (f) => raw.map((v) => v.split(/\n+/).filter(f).join("\n")); return digest(pick((l) => !isReq(l))).concat(digest(pick(isReq))).map((x) => "- " + x); };
         const fields = {};
         const plans = String(HDR().plansAR03 || "").split(/\n+/).map((x) => x.trim());   // «المخطط» ثابت شهرياً من البيانات الثابتة (الفعلي من الأسبوعيات)
         tables.t1.forEach((r, i) => { if (plans[i]) r[1] = plans[i]; });
-        fields["1:شؤون الموظفين والالتزام"] = wl("0:الموارد البشرية والدوام").join("\n");
+        fields["1:شؤون الموظفين والالتزام"] = wlD("0:الموارد البشرية والدوام").join("\n");
         fields["1:الموارد والمرافق والإمدادات"] = wl("0:المشتريات واللوجستيات").concat(wl("0:السلامة والمرافق")).join("\n");
         fields["1:المراسلات والتنسيق"] = wl("0:المراسلات والاجتماعات").join("\n");
         const bl = wl("2:المعيقات والقرارات المطلوبة");
@@ -1259,14 +1261,19 @@ ${notes}`,
         const acts = new Map();
         weeks.forEach((w) => tblOf(w, "t1").filter((r) => clean1(r[1])).forEach((r) => {
           const k = clean1(r[1]), a = acts.get(k) || { name: k, unit: "", tg: null, ac: null, cum: null };
+          if (/^\s*متابعة\s+(تعبئة|التوقيع)/.test(k)) return;   // متابعة يومية لا إنجاز
           if (!a.unit && clean1(r[2])) a.unit = clean1(r[2]);
           const tg = numOf(r[3]), ac = numOf(r[4]), cu = numOf(r[6]);
-          if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac; if (cu != null) a.cum = cu;
+          if (/^تدريب مسار/.test(k)) { if (tg != null) a.tg = tg; if (ac != null) a.ac = ac; }   // عدد المتدربين في المسار: آخر أسبوع لا مجموع الأسابيع
+          else { if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) a.ac = (a.ac || 0) + ac; }
+          if (cu != null) a.cum = cu;
           acts.set(k, a);
         }));
         const s = (v) => (v == null ? "" : String(v));
         const tables = { t1: [...acts.values()].map((a) => ["", a.name + (a.unit ? " / " + a.unit : ""), s(a.tg), s(a.ac), s(a.cum), "", ""]) };
-        const wl = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
+        const wlD = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
+        /* بقية الحقول ملخّصة: الموضوع المتكرر عبر الأسابيع بند واحد بلا تواريخ، والطلبات/القرارات تُلخَّص على حدة */
+        const wl = (key) => { const raw = weeks.map((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.replace(/^\s*-?\s*\[[^\]]*\]\s*/, "")).join("\n")), isReq = (l) => /^\s*[-–•*]?\s*طلب\s*\/\s*قرار/.test(l), pick = (f) => raw.map((v) => v.split(/\n+/).filter(f).join("\n")); return digest(pick((l) => !isReq(l))).concat(digest(pick(isReq))).map((x) => "- " + x); };
         const fields = {};
         const sumRe = (re) => weeks.map((w) => { const m = String((((w.d || {}).fields || {})["1:النتائج والمستفيدون والمناطق"]) || "").match(re); return m ? Number(m[1]) : null; }).filter((x) => x != null);
         const ind = sumRe(/أفراد: الفعلي (\d+)/), fam = sumRe(/أسر: الفعلي (\d+)/), add = (a) => a.reduce((p, c) => p + c, 0);
