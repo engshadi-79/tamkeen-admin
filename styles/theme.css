@@ -1766,3 +1766,4 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .of-photos { border: 1px solid #2c3a6b; background: #111a45; color: #fff; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
 .of-photos h3 { margin: 0 0 8px; color: #fff; } .of-photos > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .of-photos figure { margin: 0; text-align: center; } .of-photos img { width: 96px; height: 96px; border-radius: 50%; } .of-photos select { width: 100%; margin-top: 4px; }
+.of3-name img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-inline-end: 5px; border: 2px solid #38bdf8; }
