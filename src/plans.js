@@ -9,7 +9,9 @@
   const contents = () => (state().trackContents = state().trackContents && typeof state().trackContents === "object" ? state().trackContents : {});
   const save = () => App.store.save();
   let curId = "";
-  const cur = () => list().find((p) => p.id === curId) || list()[0] || null;
+  const today = () => iso(new Date());
+  /* بلا اختيار: المرحلة الجارية اليوم، وإلا أولى القائمة */
+  const cur = () => list().find((p) => p.id === curId) || list().find((p) => { const s = p.file ? [p.file.from, addDays(p.file.from, p.file.n - 1)] : p.start ? span(calendar(p)) : null; return s && s[0] <= today() && today() <= s[1]; }) || list()[0] || null;
 
   const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
   const MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
@@ -34,6 +36,7 @@
   /* ===== الحساب ===== */
   const daysOf = (p) => Math.ceil(num(p.total, 130) / num(p.daily, 5));
   function calendar(p) {
+    if (p.file) return p.file.groups.map((g) => ({ label: g.l, dates: g.d.map((i) => addDays(p.file.from, i)), nums: g.v }));
     const total = daysOf(p), swap = num(p.swap, 13), other = p.first === "mw" ? "stt" : "mw";
     return [p.first, other].map((g) => {
       const out = []; let dt = p.start, guard = 0;
@@ -55,33 +58,147 @@
   /* مفتاح المسار لمطابقة محتواه مهما اختلفت صياغة اسمه */
   const trackKey = (t) => { const k = (String(t).match(/تجميل|حلاق|[اأإ]كسس|خياط|مساعد|تسويق|ترجم|برمج/) || [String(t).replace(/^مسار\s*/, "").trim()])[0]; return /^[اأإ]كسس/.test(k) ? "اكسسوار" : k; };
 
+  const addDays = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); return iso(d); };
+  const gap = (a, b) => Math.round((at(b) - at(a)) / 86400000);
+  const groupLabel = (p, g, i) => g.label || "المجموعة " + ord[i] + " (" + patName(g.base) + ") وبعد اليوم " + num(p.swap, 13) + " " + patName(g.then);
+
+  /* صورة المخطط الموحّدة: للخطة المستوردة من ملف أو المحسوبة من القواعد */
+  function model(p) {
+    const cal = calendar(p);
+    const groups = cal.map((g, i) => ({ label: groupLabel(p, g, i), dates: g.dates, nums: g.nums || g.dates.map((d, k) => k + 1), color: i ? "F4B183" : "A9D08E" }));
+    if (p.file) {
+      const f = p.file;
+      return { days: allDays(f.from, addDays(f.from, f.n - 1)), flip: f.flip >= 0 ? addDays(f.from, f.flip) : "", groups,
+        rows: f.rows.map((r) => ({ name: r.n, cat: r.c, color: r.k, on: new Set(r.r.flatMap(([a, b]) => allDays(addDays(f.from, a), addDays(f.from, b)))) })) };
+    }
+    const sp = span(cal); if (!sp) return null;
+    const [from, to] = sp, days = allDays(from, to), training = new Set(cal.flatMap((g) => g.dates));
+    const rows = lines(p.tracks).map((t) => ({ name: t + " — مجموعة (1+2)", cat: isDigital(t) ? "تقني" : "مهني", color: isDigital(t) ? "9BC2E6" : "FFD966", on: training }))
+      .concat((p.acts || []).filter((a) => a.name).map((a) => ({ name: a.name, cat: "", color: "C9C9FF", on: new Set(days.filter((d) => d >= (a.from || from) && d <= (a.to || to))) })));
+    return { days, flip: "", groups, rows };
+  }
+
+  function gantt(m) {
+    const now = today(), months = [];
+    m.days.forEach((d) => { const k = MONTHS[at(d).getMonth()] + " " + at(d).getFullYear(); if (months.length && months[months.length - 1][0] === k) months[months.length - 1][1]++; else months.push([k, 1]); });
+    const cls = (d) => (isOff(d) ? "off " : "") + (d === now ? "now " : "") + (d === m.flip ? "flip" : "");
+    const row = (name, kind, cell) => '<tr class="' + kind + '"><th>' + esc(name) + "</th>" + m.days.map((d) => { const c = cell(d); return '<td class="' + cls(d) + '"' + (c.bg ? ' style="background:#' + c.bg + '"' : "") + ">" + (c.v || "") + "</td>"; }).join("") + "</tr>";
+    return '<div class="pl-gantt"><table><thead><tr><th>الشهر</th>' + months.map((x) => '<th colspan="' + x[1] + '">' + x[0] + "</th>").join("") + "</tr><tr><th>اليوم</th>" + m.days.map((d) => '<th class="d ' + cls(d) + '">' + WD[at(d).getDay()].replace(/^ال/, "") + "</th>").join("") + "</tr><tr><th>التاريخ</th>" + m.days.map((d) => '<th class="' + cls(d) + '">' + at(d).getDate() + "</th>").join("") + "</tr></thead><tbody>"
+      + m.groups.map((g) => row(g.label, "g", (d) => { const i = g.dates.indexOf(d); return i < 0 ? {} : { v: g.nums[i], bg: g.color }; })).join("")
+      + m.rows.map((r) => row(r.name, "a", (d) => (r.on.has(d) ? { bg: r.color } : {}))).join("")
+      + "</tbody></table></div>";
+  }
+
+  /* أين نحن اليوم من المرحلة */
+  function status(m) {
+    const now = today(), from = m.days[0], to = m.days[m.days.length - 1];
+    const when = now < from ? "تبدأ بعد " + gap(now, from) + " يوماً" : now > to ? "انتهت" : "جارية الآن — بقي " + gap(now, to) + " يوماً";
+    const chip = (t, v) => '<span class="pl-chip"><small>' + t + "</small><b>" + v + "</b></span>";
+    return '<div class="pl-chips">' + chip("البداية", dmy(from)) + (m.flip ? chip("قلب المجموعتين (الشفت)", dmy(m.flip)) : "") + chip("النهاية", dmy(to)) + chip("الحالة", when)
+      + m.groups.map((g, i) => { const done = g.dates.filter((d) => d <= now).length, nx = g.dates.find((d) => d > now); return chip("المجموعة " + ord[i], "أُنجز " + done + " من " + g.dates.length + (nx ? " · القادم " + WD[at(nx).getDay()] + " " + dmy(nx) : "")); }).join("") + "</div>";
+  }
+
+  /* ===== استيراد مخطط Excel: التواريخ والأنشطة كما في الملف ===== */
+  const THEME = ["FFFFFF", "000000", "E7E6E6", "44546A", "4472C4", "ED7D31", "A5A5A5", "FFC000", "5B9BD5", "70AD47"];
+  const BRIDGE = ["FF0000", "D9D9D9", "BFBFBF"];   /* علامة الشفت وتظليل العطل: ليست لون نشاط */
+  function colorOf(cell) {
+    const f = cell.fill; if (!f || f.type !== "pattern" || f.pattern !== "solid" || !f.fgColor) return "";
+    const c = f.fgColor;
+    if (c.argb) return c.argb.slice(-6).toUpperCase() === "FFFFFF" ? "" : c.argb.slice(-6).toUpperCase();
+    if (c.theme == null || (c.theme === 0 && !c.tint)) return "";
+    const t = c.tint || 0;
+    return (THEME[c.theme] || "A5A5A5").match(/../g).map((h) => { const v = parseInt(h, 16); return Math.round(t < 0 ? v * (1 + t) : v + (255 - v) * t).toString(16).padStart(2, "0"); }).join("").toUpperCase();
+  }
+  const val = (cell) => { let v = cell.value; if (v && typeof v === "object" && !(v instanceof Date)) v = v.result != null ? v.result : v.richText ? v.richText.map((x) => x.text).join("") : ""; return v == null ? "" : v; };
+  const txt = (cell) => String(val(cell)).replace(/[\u200e\u200f]/g, "").trim();
+
+  async function parseXlsx(buf, fileName) {
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
+    let ws, H = 0, M = 0;
+    for (const w of [wb.getWorksheet("Sheet1")].concat(wb.worksheets).filter(Boolean)) {
+      H = M = 0;
+      w.eachRow((r, i) => { if (!M && txt(r.getCell(1)) === "الشهر") M = i; if (!H && txt(r.getCell(3)) === "الأنشطة") H = i; });
+      if (H && M) { ws = w; break; }
+    }
+    if (!ws) throw new Error("لم أجد صفّي «الشهر» و«الأنشطة»");
+    const num1 = (r, c) => { const v = val(ws.getCell(r, c)); return typeof v === "number" ? v : NaN; };
+    const D = [M + 1, M + 2].find((r) => num1(r, 4) > 0); if (!D) throw new Error("لم أجد صف التاريخ");
+    const mv = val(ws.getCell(M, 4)), ms = String(mv), mi = MONTHS.findIndex((x) => ms.includes(x));
+    const year = mv instanceof Date ? mv.getUTCFullYear() : Number((ms.match(/20\d\d/) || [])[0]), month = mv instanceof Date ? mv.getUTCMonth() : mi;
+    if (!year || month < 0) throw new Error("تعذّرت قراءة الشهر الأول");
+    const from = iso(new Date(year, month, num1(D, 4), 12));
+    let n = 0; while (num1(D, 4 + n) > 0) { if (num1(D, 4 + n) !== at(addDays(from, n)).getDate()) throw new Error("التواريخ غير متتابعة عند " + ws.getCell(D, 4 + n).address); n++; }
+    const groups = [], rows = [], hours = [];
+    for (let r = M + 1; r < H; r++) {
+      const label = txt(ws.getCell(r, 1)); if (!/المجموعة/.test(label)) continue;
+      /* الأيام بترتيبها في الملف، وأرقامها كما كتبها (قد يبدأ الترقيم من جديد لكل وحدة) */
+      const d = [], v = []; for (let i = 0; i < n; i++) { const x = num1(r, 4 + i); if (x > 0) { d.push(i); v.push(x); } }
+      groups.push({ l: label.replace(/\s+/g, " "), d, v });
+    }
+    groups.sort((a, b) => /المجموعة الثانية/.test(a.l) - /المجموعة الثانية/.test(b.l));
+    for (let r = H + 1; num1(r, 1) > 0; r++) {
+      const name = txt(ws.getCell(r, 3)) || txt(ws.getCell(r, 2)), cat = txt(ws.getCell(r, 2));
+      const colors = Array.from({ length: n }, (_, i) => colorOf(ws.getCell(r, 4 + i))), on = colors.map((c) => !!c && !BRIDGE.includes(c));
+      for (let i = 0; i < n; i++) if (BRIDGE.includes(colors[i]) && on[i - 1]) { let j = i; while (BRIDGE.includes(colors[j])) j++; if (on[j] || j === n) for (let k = i; k < j; k++) on[k] = true; }
+      const ranges = []; on.forEach((v, i) => { if (!v) return; const last = ranges[ranges.length - 1]; if (last && last[1] === i - 1) last[1] = i; else ranges.push([i, i]); });
+      rows.push({ n: name.replace(/\s+/g, " "), c: cat === name ? "" : cat, k: colors.find((c) => c && !BRIDGE.includes(c)) || "C9C9FF", r: ranges });
+    }
+    let flip = -1; for (let i = 0; i < n; i++) if (colorOf(ws.getCell(D, 4 + i)) === "FF0000") flip = i;
+    ws.eachRow((r, i) => {
+      if (hours.length || ![1, 2, 3, 4].some((c) => txt(r.getCell(c)) === "البند")) return;
+      const at1 = [1, 2, 3, 4].find((c) => txt(r.getCell(c)) === "البند");
+      for (let k = i + 1; txt(ws.getCell(k, at1)); k++) {
+        const nums = []; ws.getRow(k).eachCell((c) => { if (c.master.address === c.address && typeof val(c) === "number") nums.push(val(c)); });
+        hours.push([txt(ws.getCell(k, at1))].concat(nums));
+      }
+    });
+    const stage = String(fileName || "").replace(/[\u200e\u200f]/g, "").replace(/\.xlsx$/i, "").replace(/الخطة (التنفيذية|التدريبية)( لمشروع التمكين الاقتصادي)?|\d{1,2}-\d{1,2}-\d{4}|^ *- */g, "").trim().replace(/^ل(?=لدورة|الدورة)/, "").replace(/^لدورة/, "الدورة") || "مرحلة مستوردة";
+    const h = (i, d) => (hours[i] && hours[i][1]) || d;
+    const tracks = rows.filter((x) => x.c).map((x) => x.n.replace(/\s*[—-]?\s*(مجموعة|دورة)\s*\([\d+ ]+\)\s*$/, "").trim());
+    return Object.assign(blank(), { id: "sp" + from.replace(/-/g, "") + n, stage, start: from, intro: h(0, 10), practical: h(2, 40), tracks: tracks.join("\n"), acts: [], file: { name: String(fileName || ""), from, n, flip, groups, rows, hours } });
+  }
+  /* استيراد الملف نفسه مرة ثانية يحدّث خطته ولا يكررها */
+  async function importXlsx(buf, fileName) {
+    const p = await parseXlsx(buf, fileName), all = list(), i = all.findIndex((x) => x.id === p.id);
+    if (i >= 0) all[i] = p; else all.push(p);
+    all.sort((a, b) => String(b.start).localeCompare(String(a.start)));
+    curId = p.id; save(); return p;
+  }
+
   /* ===== الصفحة ===== */
   function render() {
     const host = $("pl-body"); if (!host) return;
     const all = list(), p = cur(); if (p) curId = p.id;
-    const bar = '<div class="pl-bar"><select id="pl-sel">' + all.map((x) => '<option value="' + x.id + '"' + (x.id === curId ? " selected" : "") + ">" + esc(x.stage) + "</option>").join("") + '</select><button type="button" class="btn" data-pl="new">خطة جديدة</button>' + (p ? '<button type="button" class="btn secondary" data-pl="copy">مرحلة جديدة من هذه</button><button type="button" class="btn secondary" data-pl="del">حذف</button>' : "") + "</div>";
+    const bar = '<div class="pl-bar"><select id="pl-sel">' + all.map((x) => '<option value="' + x.id + '"' + (x.id === curId ? " selected" : "") + ">" + esc(x.stage) + "</option>").join("") + '</select><button type="button" class="btn" data-pl="new">خطة جديدة</button><label class="btn secondary">📥 استيراد مخطط Excel<input type="file" id="pl-xl" accept=".xlsx" multiple hidden></label>' + (p ? '<button type="button" class="btn secondary" data-pl="copy">مرحلة جديدة من هذه</button><button type="button" class="btn secondary" data-pl="del">حذف</button>' : "") + "</div>";
     if (!p) { host.innerHTML = bar + '<div class="card"><p class="cc-note">لا خطط بعد. اضغط «خطة جديدة».</p></div>'; return; }
     const F = (k, label, type) => '<label class="field"><span>' + label + '</span><input data-pl-f="' + k + '" type="' + (type || "text") + '" value="' + esc(p[k]) + '"></label>';
-    const cal = p.start ? calendar(p) : null, tracks = lines(p.tracks), C = contents(), total = daysOf(p);
-    host.innerHTML = bar
-      + '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
+    const m = p.start || p.file ? model(p) : null, cal = m ? calendar(p) : [], tracks = lines(p.tracks), C = contents(), total = daysOf(p);
+    const board = m ? '<div class="card"><h3>' + esc(p.stage) + "</h3>" + status(m) + gantt(m) + '<div class="pl-actions"><button type="button" class="btn" data-pl="xlsx">تصدير المخطط Excel</button>' + (cal.length ? '<button type="button" class="btn" data-pl="docx">تصدير الخطة التدريبية Word</button>' : "") + "</div>"
+      + (p.file && p.file.hours.length ? '<table class="ar-grid"><thead><tr><th>البند</th><th>عدد الساعات</th><th>ساعات اليوم</th><th>أيام التدريب</th></tr></thead><tbody>' + p.file.hours.map((h) => "<tr>" + [0, 1, 2, 3].map((k) => "<td>" + esc(h[k]) + "</td>").join("") + "</tr>").join("") + "</tbody></table>" : "") + "</div>"
+      : '<div class="card"><p class="cc-note">أدخل «تاريخ البداية» ليُحسب المخطط.</p></div>';
+    const setup = p.file
+      ? '<div class="card"><h3>بيانات المرحلة</h3><p class="cc-note">مستوردة من ملف Excel: التواريخ والأنشطة كما في الملف. لتعديلها عدّل الملف واستورده من جديد.</p><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + '</div><label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
+      : null;
+    host.innerHTML = bar + board + (setup || '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
       + '<p class="cc-note">المجموعة الأولى تبدأ بـ<b>' + patName(p.first) + "</b>، والثانية بالأيام الأخرى. <button type=\"button\" class=\"conv-link\" data-pl=\"swapg\">بدّل</button></p>"
       + '<label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
       + '<div class="card"><h3>الأنشطة المرافقة</h3><p class="cc-note">اترك التاريخين فارغين ليمتد النشاط طول المرحلة.</p><table class="ar-grid"><thead><tr><th>النشاط</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>'
       + (p.acts || []).map((a, i) => '<tr><td><input data-pl-a="' + i + '|name" value="' + esc(a.name) + '"></td><td><input type="date" data-pl-a="' + i + '|from" value="' + esc(a.from) + '"></td><td><input type="date" data-pl-a="' + i + '|to" value="' + esc(a.to) + '"></td><td><button type="button" class="conv-link" data-pl="delact" data-i="' + i + '">✕</button></td></tr>').join("")
-      + '</tbody></table><button type="button" class="btn secondary small" data-pl="addact">+ نشاط</button></div>'
+      + '</tbody></table><button type="button" class="btn secondary small" data-pl="addact">+ نشاط</button></div>')
       + '<div class="card"><h3>محتوى المسارات</h3><p class="cc-note">سطر لكل يوم تدريبي (' + total + " يوماً). يُحفظ مرة واحدة ويُستعمل في كل مرحلة. أو استورده من خطة Word سابقة.</p>"
       + '<label class="btn secondary small">📥 استيراد من Word<input type="file" id="pl-imp" accept=".docx" hidden></label>'
       + tracks.map((t) => { const n = lines(C[trackKey(t)]).length; return "<details><summary>" + esc(t) + " — " + (n === total ? "✔ " : "") + n + " من " + total + ' يوماً</summary><textarea class="pl-content" data-pl-c="' + esc(trackKey(t)) + '" rows="10">' + esc(C[trackKey(t)] || "") + "</textarea></details>"; }).join("")
       + "</div>"
-      + (cal ? '<div class="card"><h3>التقويم</h3><p class="cc-note">' + cal.map((g, i) => "المجموعة " + ord[i] + ": من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1])).join(" — ") + '</p><div class="pl-actions"><button type="button" class="btn" data-pl="xlsx">تصدير المخطط Excel</button><button type="button" class="btn" data-pl="docx">تصدير الخطة التدريبية Word</button></div><div class="ar-grid-wrap"><table class="ar-grid pl-cal"><thead><tr><th>اليوم التدريبي</th><th>المجموعة الأولى</th><th>المجموعة الثانية</th><th>التصنيف</th></tr></thead><tbody>'
-        + Array.from({ length: total }, (_, i) => "<tr><td>" + (i + 1) + "</td>" + cal.map((g) => "<td>" + (g.dates[i] ? WD[at(g.dates[i]).getDay()] + " " + dmy(g.dates[i]) : "—") + "</td>").join("") + "<td>" + typeOf(p, i + 1) + "</td></tr>").join("") + "</tbody></table></div></div>"
-        : '<div class="card"><p class="cc-note">أدخل «تاريخ البداية» ليُحسب التقويم.</p></div>');
+      + (cal.length ? '<details class="card"><summary>التقويم يوماً بيوم</summary><div class="ar-grid-wrap"><table class="ar-grid pl-cal"><thead><tr><th>اليوم التدريبي</th>' + cal.map((g, x) => "<th>المجموعة " + ord[x] + "</th>").join("") + "<th>التصنيف</th></tr></thead><tbody>"
+        + Array.from({ length: Math.max(...cal.map((g) => g.dates.length)) }, (_, x) => "<tr><td>" + (x + 1) + "</td>" + cal.map((g) => "<td>" + (g.dates[x] ? WD[at(g.dates[x]).getDay()] + " " + dmy(g.dates[x]) : "—") + "</td>").join("") + "<td>" + typeOf(p, x + 1) + "</td></tr>").join("") + "</tbody></table></div></details>" : "");
+    /* يمرَّر المخطط وحده إلى اليوم، دون تحريك الصفحة */
+    const box = host.querySelector(".pl-gantt"), now = box && box.querySelector("th.now");
+    if (now) { const b = box.getBoundingClientRect(), c = now.getBoundingClientRect(); box.scrollLeft += c.left + c.width / 2 - (b.left + b.width / 2); }
   }
 
   function newPlan(from) {
     const p = from ? Object.assign(JSON.parse(JSON.stringify(from)), { id: "sp" + Date.now().toString(36), stage: from.stage + " (نسخة)", start: "" }) : blank();
-    if (from) (p.acts || []).forEach((a) => { a.from = ""; a.to = ""; });
+    if (from) { delete p.file; if (!p.acts || !p.acts.length) p.acts = blank().acts; p.acts.forEach((a) => { a.from = ""; a.to = ""; }); }
     list().unshift(p); curId = p.id; save(); render();
     return p;
   }
@@ -89,7 +206,7 @@
   /* ===== Excel ===== */
   async function xlsx(p) {
     if (!window.ExcelJS) throw new Error("تعذّر تحميل مكتبة Excel");
-    const cal = calendar(p), [from, to] = span(cal), days = allDays(from, to), tracks = lines(p.tracks);
+    const m = model(p), days = m.days, cal = calendar(p);
     const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("خطة " + String(p.stage).replace(/[\\/?*[\]:]/g, " ").slice(0, 25), { views: [{ rightToLeft: true, state: "frozen", xSplit: 3, ySplit: 4 }], pageSetup: { orientation: "landscape", paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
     const FIRST = 4, LAST = FIRST + days.length - 1, line = { style: "thin", color: { argb: "FF808080" } }, box = { top: line, left: line, bottom: line, right: line };
     const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
@@ -108,18 +225,17 @@
     ws.getRow(3).height = 46;
     let r = 5;
     const row = (label, opt) => { if (opt && opt.cat !== undefined) { cell(r, 1, opt.n); cell(r, 2, opt.cat); cell(r, 3, label); } else { ws.mergeCells(r, 1, r, 3); cell(r, 1, label, { bold: true }); }
-      days.forEach((d, i) => { const v = opt && opt.value ? opt.value(d) : undefined, on = opt && opt.on && opt.on(d); cell(r, FIRST + i, v, { fill: isOff(d) ? "FFD9D9D9" : on ? opt.color : undefined, size: 8 }); }); r++; };
-    cal.forEach((g, gi) => row("المجموعة " + ord[gi] + " (" + patName(g.base) + ") وبعد اليوم " + num(p.swap, 13) + " " + patName(g.then), { on: (d) => g.dates.includes(d), value: (d) => (g.dates.indexOf(d) >= 0 ? g.dates.indexOf(d) + 1 : undefined), color: gi ? "FFF4B183" : "FFA9D08E" }));
+      days.forEach((d, i) => { const v = opt && opt.value ? opt.value(d) : undefined, on = opt && opt.on && opt.on(d); cell(r, FIRST + i, v, { fill: on ? opt.color : isOff(d) ? "FFD9D9D9" : undefined, size: 8 }); }); r++; };
+    m.groups.forEach((g) => row(g.label, { on: (d) => g.dates.includes(d), value: (d) => g.nums[g.dates.indexOf(d)], color: "FF" + g.color }));
     cell(r, 1, "م", { fill: "FF1F3864", color: "FFFFFFFF", bold: true }); cell(r, 2, "مهني/ تقني", { fill: "FF1F3864", color: "FFFFFFFF", bold: true }); cell(r, 3, "الأنشطة", { fill: "FF1F3864", color: "FFFFFFFF", bold: true });
     days.forEach((d, i) => cell(r, FIRST + i, undefined, { fill: "FF1F3864" })); r++;
-    const training = new Set(cal.flatMap((g) => g.dates));
-    let n = 1;
-    tracks.forEach((t) => row(t + " — مجموعة (1+2)", { n: n++, cat: isDigital(t) ? "تقني" : "مهني", on: (d) => training.has(d), color: isDigital(t) ? "FF9BC2E6" : "FFFFD966" }));
-    (p.acts || []).filter((a) => a.name).forEach((a) => row(a.name, { n: n++, cat: "", on: (d) => d >= (a.from || from) && d <= (a.to || to), color: "FFC9C9FF" }));
+    m.rows.forEach((x, i) => row(x.name, { n: i + 1, cat: x.cat, on: (d) => x.on.has(d), color: "FF" + x.color }));
+    if (m.flip) cell(4, FIRST + days.indexOf(m.flip), at(m.flip).getDate(), { fill: "FFFF0000", bold: true });
     r += 1;
     const head = ["البند", "عدد الساعات", "ساعات اليوم", "أيام التدريب"], cols = [3, 4, 8, 12], widths = [1, 4, 4, 4];
     const put = (vals, opt) => { vals.forEach((v, i) => { if (widths[i] > 1) ws.mergeCells(r, cols[i], r, cols[i] + widths[i] - 1); cell(r, cols[i], v, opt); }); r++; };
     put(head, { fill: "FFD9E1F2", bold: true });
+    if (p.file) { p.file.hours.forEach((h) => put([h[0], h[1], h[2] == null ? "" : h[2], h[3] == null ? "" : h[3]])); return wb.xlsx.writeBuffer(); }
     const daily = num(p.daily, 5), parts = [["المهارات الحياتية وريادة الأعمال", num(p.intro, 10)], ["التدريب التخصصي المهني/التقني", num(p.total, 130) - num(p.intro, 10) - num(p.practical, 40)], ["التدريب العملي التطبيقي", num(p.practical, 40)]], r0 = r;
     parts.forEach(([name, h]) => put([name, h, daily, { formula: "D" + r + "/H" + r, result: h / daily }]));
     put(["الإجمالي", { formula: "SUM(D" + r0 + ":D" + (r - 1) + ")", result: num(p.total, 130) }, daily, { formula: "SUM(L" + r0 + ":L" + (r - 1) + ")", result: num(p.total, 130) / daily }], { bold: true });
@@ -207,6 +323,12 @@
   async function onChange(e) {
     const el = e.target, p = cur();
     if (el.id === "pl-sel") { curId = el.value; return void render(); }
+    if (el.id === "pl-xl") {
+      const done = [], bad = [];
+      for (const f of el.files || []) { try { done.push((await importXlsx(await f.arrayBuffer(), f.name)).stage); } catch (err) { bad.push(f.name + ": " + err.message); } }
+      App.ui.toast((done.length ? "استُوردت: " + done.join("، ") : "") + (bad.length ? " تعذّر: " + bad.join("، ") : ""));
+      return void render();
+    }
     if (el.id === "pl-imp") {
       const f = el.files && el.files[0]; if (!f) return;
       try { const n = await importDocx(await f.arrayBuffer()); App.ui.toast(n ? "استُورد محتوى " + n + " مسار" : "لم أجد جداول «اليوم | تصنيف الساعات | محتوى» في الملف"); }
@@ -226,5 +348,5 @@
     host.dataset.ready = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange);
   }
 
-  App.plans = { render: () => { init(); render(); }, create: newPlan, calendar, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
+  App.plans = { render: () => { init(); render(); }, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
 })(window.App = window.App || {});
