@@ -198,7 +198,7 @@
 
   function newPlan(from) {
     const p = from ? Object.assign(JSON.parse(JSON.stringify(from)), { id: "sp" + Date.now().toString(36), stage: from.stage + " (نسخة)", start: "" }) : blank();
-    if (from) { delete p.file; if (!p.acts || !p.acts.length) p.acts = blank().acts; p.acts.forEach((a) => { a.from = ""; a.to = ""; }); }
+    if (from) { const g0 = from.file && calendar(from)[0]; if (g0 && g0.dates.length) p.first = [1, 3].includes(at(g0.dates[0]).getDay()) ? "mw" : "stt"; delete p.file; if (!p.acts || !p.acts.length) p.acts = blank().acts; p.acts.forEach((a) => { a.from = ""; a.to = ""; }); }
     list().unshift(p); curId = p.id; save(); render();
     return p;
   }
@@ -266,7 +266,7 @@
       + table([["البند", "التوضيح"], ["عدد المسارات التدريبية", tracks.length + " (" + tracks.map((t) => t.replace(/^مسار\s*/, "")).join("، ") + ")"], ["عدد الساعات لكل مسار", num(p.total, 130) + " ساعة تدريبية"], ["ساعات التدريب اليومية", daily + " ساعات/اليوم"], ["الأيام التدريبية لكل مسار", total + " يوم تدريبي"], ["تاريخ بداية الدورة", dmy(first)], ["العطلة الأسبوعية", "الجمعة والسبت"], ["المتدربون لكل دورة", num(p.seats, 25) + " متدرباً/ة"]], [3200, 6400], true)
       + table([["البند", "التفاصيل"], ["المهارات الحياتية وريادة الأعمال", intro + " ساعات (" + range(1, intro / daily) + ")"], ["التدريب التخصصي المهني/التقني", spec + " ساعة (" + range(intro / daily + 1, total - prac / daily) + ")"], ["التدريب العملي التطبيقي", prac + " ساعة (" + range(total - prac / daily + 1, total) + ")"]], [3200, 6400], true)
       + para("ثانياً: آلية توزيع المجموعات وتبديل الدوام", { bold: true, size: 28 })
-      + cal.map((g, i) => para("المجموعة " + ord[i] + ": الأيام 1 - " + swap + " أيام " + patName(g.base) + "، ثم الأيام " + (swap + 1) + " - " + total + " أيام " + patName(g.then) + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + ".")).join("")
+      + cal.map((g, i) => para(p.file ? g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + "." : "المجموعة " + ord[i] + ": الأيام 1 - " + swap + " أيام " + patName(g.base) + "، ثم الأيام " + (swap + 1) + " - " + total + " أيام " + patName(g.then) + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + ".")).join("")
       + para("ثالثاً: التقويم التدريبي", { bold: true, size: 28, page: true })
       + table([["اليوم", "المجموعة الأولى", "يوم الأسبوع", "المجموعة الثانية", "يوم الأسبوع", "تصنيف الساعات"]].concat(Array.from({ length: total }, (_, i) => [String(i + 1)].concat(cal.flatMap((g) => (g.dates[i] ? [dmy(g.dates[i]), WD[at(g.dates[i]).getDay()]] : ["—", "—"])), [typeOf(p, i + 1)]))), [800, 1500, 1200, 1500, 1200, 3400], true);
     tracks.forEach((t, i) => {
