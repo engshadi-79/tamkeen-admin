@@ -910,6 +910,11 @@ async function suite() {
     if (choices === 3) { rows()[0].querySelector('input[value="sun"]').click(); await wait(100); rows()[1].querySelector('input[value="mon"]').click(); await wait(100); }
     const g = Object.entries(st.groupWeekdays).filter(([k]) => /S3G/.test(k));
     ok("دوام المجموعات: الاختيار يُطبَّق على كل المسارات", g.length === 4 && g.every(([k, v]) => JSON.stringify(v) === (/S3G1/.test(k) ? "[0,2,4]" : "[1,3]")), JSON.stringify(g));
+    { const box = () => document.getElementById("conv-map-box");
+      const closed = !!box() && !box().open && !(document.getElementById("conv-missing") || {}).open;
+      box().querySelector("summary").click(); await wait(120); await set("conv-dates-end", "2027-01-20");
+      ok("الكشوف: ربط الأعمدة والحقول اليدوية مطويّة عند التحليل، وما فُتح يبقى مفتوحاً", closed && box().open, closed + " " + box().open);
+      box().querySelector("summary").click(); await wait(80); }
     // أيام أخرى: تُختار يدوياً وتُطبَّق على كل المسارات وتبقى
     { rows()[0].querySelector('input[value="other"]').click(); await wait(150);
       const box = (d) => rows()[0].querySelector('input[data-day="' + d + '"]');
