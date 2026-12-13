@@ -321,81 +321,128 @@
     return p;
   }
 
+  /* شعارا الترويسة نفساهما في بقية مستندات المركز؛ إن تعذّر تحميلهما صدر الملف بدونهما */
+  async function logos() {
+    const L = App.chairNumbers && App.chairNumbers.LOGOS; if (!L) return [];
+    try {
+      return await Promise.all([L.right, L.left].map(async (path) => {
+        const r = await fetch(path); if (!r.ok) throw new Error(path);
+        const u = new Uint8Array(await r.arrayBuffer()), dim = (i) => ((u[i] << 24 | u[i + 1] << 16 | u[i + 2] << 8 | u[i + 3]) >>> 0) || 1;
+        return { bytes: u, ratio: dim(16) / dim(20) };
+      }));
+    } catch (e) { return []; }
+  }
+
   /* ===== Excel ===== */
   async function xlsx(p) {
     if (!window.ExcelJS) throw new Error("تعذّر تحميل مكتبة Excel");
     const m = model(p), days = m.days, cal = calendar(p);
-    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("خطة " + String(p.stage).replace(/[\\/?*[\]:]/g, " ").slice(0, 25), { views: [{ rightToLeft: true, state: "frozen", xSplit: 3, ySplit: 4 }], pageSetup: { orientation: "landscape", paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("خطة " + String(p.stage).replace(/[\\/?*[\]:]/g, " ").slice(0, 25), { views: [{ rightToLeft: true, state: "frozen", xSplit: 3, ySplit: 4, zoomScale: 70 }], pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
     const FIRST = 4, LAST = FIRST + days.length - 1, line = { style: "thin", color: { argb: "FF808080" } }, box = { top: line, left: line, bottom: line, right: line };
     const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
-    const cell = (r, c, v, opt) => { const x = ws.getCell(r, c); if (v !== undefined) x.value = v; x.border = box; x.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" }; if (opt && opt.fill) x.fill = fill(opt.fill); x.font = { name: "Arial", size: (opt && opt.size) || 9, bold: !!(opt && opt.bold), color: { argb: (opt && opt.color) || "FF000000" } }; return x; };
-    ws.getColumn(1).width = 5; ws.getColumn(2).width = 10; ws.getColumn(3).width = 48;
-    for (let c = FIRST; c <= LAST; c++) ws.getColumn(c).width = 4.3;
-    ws.mergeCells(1, 1, 1, LAST); cell(1, 1, "الخطة التدريبية لـ" + p.stage + " — مشروع التمكين الاقتصادي", { fill: "FF1F3864", color: "FFFFFFFF", bold: true, size: 13 }); ws.getRow(1).height = 26;
-    ["الشهر", "اليوم", "التاريخ"].forEach((t, i) => { ws.mergeCells(2 + i, 1, 2 + i, 3); cell(2 + i, 1, t, { fill: "FFD9E1F2", bold: true }); });
+    const cell = (r, c, v, opt) => { const x = ws.getCell(r, c); if (v !== undefined) x.value = v; x.border = box; x.alignment = { horizontal: "center", vertical: "middle", wrapText: true, readingOrder: "rtl" }; if (opt && opt.fill) x.fill = fill(opt.fill); x.font = { name: "Sakkal Majalla", size: (opt && opt.size) || 14, bold: !!(opt && opt.bold), color: { argb: (opt && opt.color) || "FF000000" } }; return x; };
+    ws.getColumn(1).width = 4; ws.getColumn(2).width = 11; ws.getColumn(3).width = 46;
+    for (let c = FIRST; c <= LAST; c++) ws.getColumn(c).width = 3.9;
+    ws.mergeCells(1, 1, 1, LAST); cell(1, 1, "الخطة التدريبية ل" + (/^المرحلة|^الدورة/.test(p.stage) ? p.stage.replace(/^ا/, "") : "ـ" + p.stage) + " لمشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة", { bold: true, size: 20 }); ws.getRow(1).height = 62;
+    ws.getCell(1, 1).border = {};
+    /* الشعاران على طرفي العنوان */
+    (await logos()).forEach((g, i) => { const h = 72, w = Math.round(h * g.ratio), id = wb.addImage({ buffer: g.bytes, extension: "png" }); ws.addImage(id, { tl: { col: i ? LAST - Math.ceil(w / 32) - 0.2 : 0.2, row: 0.05 }, ext: { width: w, height: h } }); });
+    ["الشهر", "اليوم", "التاريخ"].forEach((t, i) => { ws.mergeCells(2 + i, 1, 2 + i, 3); cell(2 + i, 1, t, { fill: i < 2 ? "FFFFFF00" : undefined, bold: true }); });
     for (let i = 0, start = 0; i < days.length; i++) {
       const c = FIRST + i, d = at(days[i]), end = i === days.length - 1 || at(days[i + 1]).getMonth() !== d.getMonth();
-      cell(3, c, WD[d.getDay()], { fill: isOff(days[i]) ? "FFBFBFBF" : "FFD9E1F2", size: 7 }); ws.getCell(3, c).alignment = { textRotation: 90, horizontal: "center", vertical: "middle" };
-      cell(4, c, d.getDate(), { fill: isOff(days[i]) ? "FFBFBFBF" : "FFD9E1F2", bold: true });
-      cell(2, c, undefined, { fill: "FF8EA9DB", bold: true });
-      if (end) { if (i > start) ws.mergeCells(2, FIRST + start, 2, c); ws.getCell(2, FIRST + start).value = MONTHS[d.getMonth()] + " " + d.getFullYear(); start = i + 1; }
+      cell(3, c, WD[d.getDay()], { fill: isOff(days[i]) ? "FFBFBFBF" : "FFFFFF00", size: 12, bold: true }); ws.getCell(3, c).alignment = { textRotation: 90, horizontal: "center", vertical: "middle" };
+      cell(4, c, d.getDate(), { fill: isOff(days[i]) ? "FFBFBFBF" : undefined, bold: true });
+      cell(2, c, undefined, { fill: "FFFFFF00", bold: true });
+      if (end) { if (i > start) ws.mergeCells(2, FIRST + start, 2, c); const first = ws.getCell(2, FIRST + start), at1 = at(days[start]); first.value = new Date(Date.UTC(at1.getFullYear(), at1.getMonth(), 1)); first.numFmt = "mm/yyyy"; start = i + 1; }
     }
-    ws.getRow(3).height = 46;
+    ws.getRow(2).height = 24; ws.getRow(3).height = 44; ws.getRow(4).height = 22;
     let r = 5;
     const row = (label, opt) => { if (opt && opt.cat !== undefined) { cell(r, 1, opt.n); cell(r, 2, opt.cat); cell(r, 3, label); } else { ws.mergeCells(r, 1, r, 3); cell(r, 1, label, { bold: true }); }
-      days.forEach((d, i) => { const v = opt && opt.value ? opt.value(d) : undefined, on = opt && opt.on && opt.on(d); cell(r, FIRST + i, v, { fill: on ? opt.color : isOff(d) ? "FFD9D9D9" : undefined, size: 8 }); }); r++; };
+      days.forEach((d, i) => { const v = opt && opt.value ? opt.value(d) : undefined, on = opt && opt.on && opt.on(d); cell(r, FIRST + i, v, { fill: on ? opt.color : isOff(d) ? "FFD9D9D9" : undefined, bold: v !== undefined, color: v !== undefined ? "FFFF0000" : undefined }); }); ws.getRow(r).height = 22; r++; };
     m.groups.forEach((g) => row(g.label, { on: (d) => g.dates.includes(d), value: (d) => g.nums[g.dates.indexOf(d)], color: "FF" + g.color }));
-    cell(r, 1, "م", { fill: "FF1F3864", color: "FFFFFFFF", bold: true }); cell(r, 2, "مهني/ تقني", { fill: "FF1F3864", color: "FFFFFFFF", bold: true }); cell(r, 3, "الأنشطة", { fill: "FF1F3864", color: "FFFFFFFF", bold: true });
-    days.forEach((d, i) => cell(r, FIRST + i, undefined, { fill: "FF1F3864" })); r++;
+    cell(r, 1, "م", { bold: true }); cell(r, 2, "مهني/ تقني", { bold: true }); cell(r, 3, "الأنشطة", { bold: true });
+    days.forEach((d, i) => cell(r, FIRST + i, undefined, {})); ws.getRow(r).height = 22; r++;
     m.rows.forEach((x, i) => row(x.name, { n: i + 1, cat: x.cat, on: (d) => x.on.has(d), color: "FF" + x.color }));
     if (m.flip) cell(4, FIRST + days.indexOf(m.flip), at(m.flip).getDate(), { fill: "FFFF0000", bold: true });
+    if (m.flip) { const c = FIRST + days.indexOf(m.flip); ws.mergeCells(r, c, r, Math.min(LAST, c + 9)); const x = ws.getCell(r, c); x.value = "تاريخ قلب المجموعتين (الشفت) " + dmy(m.flip); x.font = { name: "Sakkal Majalla", size: 14, bold: true }; x.alignment = { horizontal: "right", readingOrder: "rtl" }; r++; }
     r += 1;
     const head = ["البند", "عدد الساعات", "ساعات اليوم", "أيام التدريب"], cols = [3, 4, 8, 12], widths = [1, 4, 4, 4];
     const put = (vals, opt) => { vals.forEach((v, i) => { if (widths[i] > 1) ws.mergeCells(r, cols[i], r, cols[i] + widths[i] - 1); cell(r, cols[i], v, opt); }); r++; };
-    put(head, { fill: "FFD9E1F2", bold: true });
-    if (p.file) { p.file.hours.forEach((h) => put([h[0], h[1], h[2] == null ? "" : h[2], h[3] == null ? "" : h[3]])); return wb.xlsx.writeBuffer(); }
+    put(head, { fill: "FFF4B183", bold: true });
+    /* كتلة التواريخ والملاحظة أسفل الورقة */
+    const tail = () => { r += 2; const training = cal.flatMap((g) => g.dates).sort();
+      const dates = [["تاريخ بداية المرحلة التدريبية", days[0]], ["تاريخ قلب المجموعتين (الشفت)", m.flip], ["تاريخ نهاية المرحلة التدريبية", training[training.length - 1] || days[days.length - 1]]].filter((x) => x[1]);
+      dates.forEach(([t, d]) => { cell(r, 3, t, { bold: true, size: 16 }); ws.mergeCells(r, 4, r, 12); cell(r, 4, dmy(d), { bold: true, size: 16 }); ws.getRow(r).height = 23; r++; });
+      if (cal.length) { r++; ws.mergeCells(r, 3, r, Math.min(LAST, 20)); const x = ws.getCell(r, 3); x.value = "ملاحظة: سيتم عقد الاختبارات النظرية والعملية في آخر أسبوع تدريبي"; x.font = { name: "Sakkal Majalla", size: 14, bold: true }; x.alignment = { horizontal: "right", readingOrder: "rtl" }; }
+      return wb.xlsx.writeBuffer(); };
+    if (p.file) { p.file.hours.forEach((h) => put([h[0], h[1], h[2] == null ? "" : h[2], h[3] == null ? "" : h[3]])); return tail(); }
     const daily = num(p.daily, 5), parts = [["المهارات الحياتية وريادة الأعمال", num(p.intro, 10)], ["التدريب التخصصي المهني/التقني", num(p.total, 130) - num(p.intro, 10) - num(p.practical, 40)], ["التدريب العملي التطبيقي", num(p.practical, 40)]], r0 = r;
     parts.forEach(([name, h]) => put([name, h, daily, { formula: "D" + r + "/H" + r, result: h / daily }]));
     put(["الإجمالي", { formula: "SUM(D" + r0 + ":D" + (r - 1) + ")", result: num(p.total, 130) }, daily, { formula: "SUM(L" + r0 + ":L" + (r - 1) + ")", result: num(p.total, 130) / daily }], { bold: true });
-    return wb.xlsx.writeBuffer();
+    return tail();
   }
 
   /* ===== Word ===== */
   const xml = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const FONT = "Sakkal Majalla";
   function para(text, o) {
     o = o || {};
-    return '<w:p><w:pPr><w:bidi/><w:spacing w:after="' + (o.after == null ? 120 : o.after) + '"/>' + (o.center ? '<w:jc w:val="center"/>' : "") + (o.page ? "<w:pageBreakBefore/>" : "") + '</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/>' + (o.bold ? "<w:b/><w:bCs/>" : "") + '<w:sz w:val="' + (o.size || 24) + '"/><w:szCs w:val="' + (o.size || 24) + '"/></w:rPr><w:t xml:space="preserve">' + xml(text) + "</w:t></w:r></w:p>";
+    const jc = o.center ? "center" : o.both ? "both" : "";
+    return "<w:p><w:pPr>" + (o.page ? "<w:pageBreakBefore/>" : "") + '<w:bidi/><w:spacing w:after="' + (o.after == null ? 120 : o.after) + '"/>' + (jc ? '<w:jc w:val="' + jc + '"/>' : "") + '</w:pPr><w:r><w:rPr><w:rFonts w:ascii="' + FONT + '" w:hAnsi="' + FONT + '" w:cs="' + FONT + '"/>' + (o.bold ? "<w:b/><w:bCs/>" : "") + (o.color ? '<w:color w:val="' + o.color + '"/>' : "") + '<w:sz w:val="' + (o.size || 28) + '"/><w:szCs w:val="' + (o.size || 28) + '"/><w:rtl/></w:rPr><w:t xml:space="preserve">' + xml(text) + "</w:t></w:r></w:p>";
   }
-  function table(rows, widths, head) {
-    const b = (t) => "<w:" + t + ' w:val="single" w:sz="4" w:space="0" w:color="808080"/>';
+  function table(rows, widths, fillOf) {
+    const b = (t) => "<w:" + t + ' w:val="single" w:sz="4" w:space="0" w:color="9BB8B3"/>';
     return '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="' + widths.reduce((a, x) => a + x, 0) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' + ["top", "left", "bottom", "right", "insideH", "insideV"].map(b).join("") + "</w:tblBorders></w:tblPr><w:tblGrid>" + widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join("") + "</w:tblGrid>"
-      + rows.map((r, i) => "<w:tr>" + (head && !i ? "<w:trPr><w:tblHeader/></w:trPr>" : "") + r.map((c, j) => '<w:tc><w:tcPr><w:tcW w:w="' + widths[j] + '" w:type="dxa"/>' + (head && !i ? '<w:shd w:val="clear" w:color="auto" w:fill="D9E1F2"/>' : "") + "</w:tcPr>" + para(c, { after: 0, size: 20, bold: head && !i }) + "</w:tc>").join("") + "</w:tr>").join("") + "</w:tbl>" + para("", { after: 0 });
+      + rows.map((r, i) => "<w:tr>" + (!i ? "<w:trPr><w:tblHeader/></w:trPr>" : "") + r.map((c, j) => { const f = !i ? "0F4C5C" : (fillOf ? fillOf(i, j, r) : j === 0 ? "DCE9E7" : ""); return '<w:tc><w:tcPr><w:tcW w:w="' + widths[j] + '" w:type="dxa"/>' + (f ? '<w:shd w:val="clear" w:color="auto" w:fill="' + f + '"/>' : "") + '<w:vAlign w:val="center"/></w:tcPr>' + para(c, { after: 0, size: 26, bold: !i || j === 0, center: !i || String(c).length < 22, color: !i ? "FFFFFF" : "" }) + "</w:tc>"; }).join("") + "</w:tr>").join("") + "</w:tbl>" + para("", { after: 0, size: 16 });
+  }
+  const TYPE_FILL = (t) => (/حياتية/.test(t) ? "FBF3E3" : /عملي/.test(t) ? "FDECEC" : "E8F3F1");
+  /* ترويسة بالشعارين واسم المركز، تتكرر في كل صفحة */
+  function headerXml(marks) {
+    const img = (g, i) => { const cy = 720000, cx = Math.round(cy * g.ratio); return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + (i + 1) + '" name="logo' + i + '"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + i + '" name="l' + i + '.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img' + i + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'; };
+    const td = (w, inner) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + inner + "</w:tc>";
+    const pic = (i, jc) => "<w:p><w:pPr><w:jc w:val=\"" + jc + '"/></w:pPr>' + (marks[i] ? img(marks[i], i) : "") + "</w:p>";
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9900" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:bottom w:val="single" w:sz="12" w:space="0" w:color="0F4C5C"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2200"/><w:gridCol w:w="5500"/><w:gridCol w:w="2200"/></w:tblGrid><w:tr>'
+      + td(2200, pic(0, "center")) + td(5500, para("المركز السعودي للثقافة والتراث", { center: true, bold: true, size: 30, after: 0, color: "0F4C5C" }) + para("الشريك التنفيذي لمركز الملك سلمان للإغاثة والأعمال الإنسانية", { center: true, size: 22, after: 0 }) + para("مركز مسارات التمكين للتدريب والتطوير", { center: true, size: 24, after: 0 })) + td(2200, pic(1, "center")) + "</w:tr></w:tbl>" + para("", { after: 0, size: 12 }) + "</w:hdr>";
   }
   async function docx(p) {
     if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
     const cal = calendar(p), tracks = lines(p.tracks), total = daysOf(p), daily = num(p.daily, 5), C = contents(), swap = num(p.swap, 13);
     const intro = num(p.intro, 10), prac = num(p.practical, 40), spec = num(p.total, 130) - intro - prac, first = cal.flatMap((g) => g.dates).sort()[0];
     const range = (a, b) => "اليوم " + a + " - " + b;
+    const names = tracks.map((t) => t.replace(/^مسار\s*/, ""));
+    const head = (t, o) => para(t, Object.assign({ bold: true, size: 32, color: "0F4C5C" }, o));
+    const groupText = (g, i) => (p.file ? g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) : patName(g.base) + " (تبدأ بها المجموعة ثم تنتقل إلى " + patName(g.then) + " بعد " + swap + " يوماً تدريبياً)");
     let body = para("بسم الله الرحمن الرحيم", { center: true, bold: true });
-    if (p.to) body += para("سعادة " + p.to + " حفظه الله ورعاه،،،", { bold: true });
-    body += para("الموضوع: الخطة التدريبية لمشروع التمكين الاقتصادي — " + p.stage + " والتي ستبدأ في " + dmy(first), { bold: true })
-      + para("نهديكم أطيب التحيات، وبالإشارة إلى الموضوع أعلاه نضع بين أيديكم الخطة التدريبية لمشروع التمكين الاقتصادي للفئات الأشد ضعفاً وذوي الإعاقة في قطاع غزة.")
-      + para("أولاً: الخطة التدريبية للمسارات", { bold: true, size: 28 })
-      + table([["البند", "التوضيح"], ["عدد المسارات التدريبية", tracks.length + " (" + tracks.map((t) => t.replace(/^مسار\s*/, "")).join("، ") + ")"], ["عدد الساعات لكل مسار", num(p.total, 130) + " ساعة تدريبية"], ["ساعات التدريب اليومية", daily + " ساعات/اليوم"], ["الأيام التدريبية لكل مسار", total + " يوم تدريبي"], ["تاريخ بداية الدورة", dmy(first)], ["العطلة الأسبوعية", "الجمعة والسبت"], ["المتدربون لكل دورة", num(p.seats, 25) + " متدرباً/ة"]], [3200, 6400], true)
-      + table([["البند", "التفاصيل"], ["المهارات الحياتية وريادة الأعمال", intro + " ساعات (" + range(1, intro / daily) + ")"], ["التدريب التخصصي المهني/التقني", spec + " ساعة (" + range(intro / daily + 1, total - prac / daily) + ")"], ["التدريب العملي التطبيقي", prac + " ساعة (" + range(total - prac / daily + 1, total) + ")"]], [3200, 6400], true)
-      + para("ثانياً: آلية توزيع المجموعات وتبديل الدوام", { bold: true, size: 28 })
-      + cal.map((g, i) => para(p.file ? g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + "." : "المجموعة " + ord[i] + ": الأيام 1 - " + swap + " أيام " + patName(g.base) + "، ثم الأيام " + (swap + 1) + " - " + total + " أيام " + patName(g.then) + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + ".")).join("")
-      + para("ثالثاً: التقويم التدريبي", { bold: true, size: 28, page: true })
-      + table([["اليوم", "المجموعة الأولى", "يوم الأسبوع", "المجموعة الثانية", "يوم الأسبوع", "تصنيف الساعات"]].concat(Array.from({ length: total }, (_, i) => [String(i + 1)].concat(cal.flatMap((g) => (g.dates[i] ? [dmy(g.dates[i]), WD[at(g.dates[i]).getDay()]] : ["—", "—"])), [typeOf(p, i + 1)]))), [800, 1500, 1200, 1500, 1200, 3400], true);
+    if (p.to) body += para("سعادة " + p.to + " حفظه الله ورعاه،،،", { bold: true }) + para("رئيس المركز السعودي للثقافة والتراث", { bold: true });
+    body += para("الموضوع: الخطة التدريبية لمشروع التمكين الاقتصادي — " + p.stage + " والتي ستبدأ في " + dmy(first), { center: true, bold: true })
+      + para("نهديكم أطيب التحيات، ونتمنى أن يصلكم كتابنا وأنتم تنعمون بالصحة والعافية. وبالإشارة إلى الموضوع أعلاه نضع بين أيديكم الخطة التدريبية التفصيلية للمسارات.", { both: true })
+      + head("أولاً: الخطة التدريبية التفصيلية للمسارات")
+      + table([["البند", "التوضيح"], ["عدد المسارات التدريبية", tracks.length + " مسارات (" + names.join("، ") + ")"], ["عدد الساعات التدريبية لكل مسار", num(p.total, 130) + " ساعة تدريبية"], ["عدد ساعات التدريب اليومية", daily + " ساعات/اليوم"], ["عدد الأيام التدريبية لكل مسار", total + " يوم تدريبي"], ["تاريخ بداية الدورة", dmy(first)], ["أيام العطلة الأسبوعية", "الجمعة والسبت من كل أسبوع"]].concat(cal.map((g, i) => ["المجموعة التدريبية " + ord[i], groupText(g, i)])), [3400, 6400])
+      + head("ثانياً: مقدمة عامة عن الخطة التدريبية")
+      + para("تأتي هذه الخطة في إطار مشروع التمكين الاقتصادي للفئات الأشد ضعفاً والأشخاص ذوي الإعاقة في قطاع غزة، وتهدف إلى إكساب المستفيدين مهارات مهنية وتقنية تؤهلهم لدخول سوق العمل وإطلاق مشاريعهم الصغيرة.", { both: true })
+      + para("المسارات التدريبية:") + names.map((t) => para("•  مسار " + t, { after: 40 })).join("")
+      + head("ثالثاً: الإطار العام لكل مسار تدريبي")
+      + table([["البند", "التفاصيل"], ["إجمالي ساعات المسار", num(p.total, 130) + " ساعة تدريبية"], ["المهارات الحياتية وريادة الأعمال", intro + " ساعات (" + range(1, intro / daily) + ")"], ["التدريب التخصصي المهني/التقني", spec + " ساعة (" + range(intro / daily + 1, total - prac / daily) + ")"], ["التدريب العملي التطبيقي", prac + " ساعة (" + range(total - prac / daily + 1, total) + ")"], ["إجمالي عدد الأيام التدريبية", total + " يوم تدريبي"], ["عدد الساعات اليومية", daily + " ساعات/اليوم"], ["عدد المتدربين/ات لكل دورة", num(p.seats, 25) + " متدرباً/ة"]], [3400, 6400])
+      + head("رابعاً: آلية توزيع المجموعات ونظام التبديل (الشفت)")
+      + cal.map((g, i) => para("المجموعة التدريبية " + ord[i], { bold: true }) + (p.file
+        ? para("•  " + g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + ".")
+        : para("•  الأيام 1 - " + swap + ": الدوام أيام " + patName(g.base) + ".") + para("•  بعد إتمام " + swap + " يوماً تدريبياً يتم تبديل (شفت) دوام المجموعة.") + para("•  الأيام " + (swap + 1) + " - " + total + ": الدوام أيام " + patName(g.then) + "."))).join("")
+      + head("خامساً: التقويم التدريبي", { page: true })
+      + table([["اليوم التدريبي", "تاريخ المجموعة الأولى", "يوم الأسبوع", "تاريخ المجموعة الثانية", "يوم الأسبوع", "تصنيف الساعات"]].concat(Array.from({ length: total }, (_, i) => [String(i + 1)].concat([0, 1].flatMap((k) => { const g = cal[k]; return g && g.dates[i] ? [dmy(g.dates[i]), WD[at(g.dates[i]).getDay()]] : ["—", "—"]; }), [typeOf(p, i + 1)]))), [900, 1600, 1200, 1600, 1200, 3300], (i, j, r) => TYPE_FILL(r[5]));
     tracks.forEach((t, i) => {
       const rows = lines(C[trackKey(t)]);
-      if (rows.length) body += para((i + 1) + ". " + t, { bold: true, size: 28, page: true }) + table([["اليوم", "تصنيف الساعات", "محتوى اليوم التدريبي (" + daily + " ساعات)"]].concat(Array.from({ length: total }, (_, k) => [String(k + 1), typeOf(p, k + 1), rows[k] || ""])), [800, 2600, 6200], true);
+      if (rows.length) body += head((i + 1) + ". " + t, { page: true }) + table([["اليوم", "تصنيف الساعات", "محتوى اليوم التدريبي (" + daily + " ساعات)"]].concat(Array.from({ length: total }, (_, k) => [String(k + 1), typeOf(p, k + 1), rows[k] || ""])), [800, 2600, 6400], (n, j, r) => TYPE_FILL(r[1]));
     });
-    if (p.signer) body += para("معدّ الخطة: " + p.signer, { bold: true });
-    const zip = new JSZip();
-    zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
-    zip.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
-    zip.file("word/document.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>');
+    if (p.signer) body += para("معدّ الخطة: " + p.signer, { bold: true }) + para("مدير مركز مسارات التمكين للتدريب والتطوير", { bold: true });
+    const marks = await logos(), zip = new JSZip(), R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PR = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const rels = (list) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="' + PR + '">' + list.map(([id, type, target]) => '<Relationship Id="' + id + '" Type="' + R + "/" + type + '" Target="' + target + '"/>').join("") + "</Relationships>";
+    zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
+    zip.file("_rels/.rels", rels([["rId1", "officeDocument", "word/document.xml"]]));
+    zip.file("word/_rels/document.xml.rels", rels([["hdr", "header", "header1.xml"]]));
+    zip.file("word/header1.xml", headerXml(marks));
+    marks.forEach((g, i) => zip.file("word/media/logo" + i + ".png", g.bytes));
+    if (marks.length) zip.file("word/_rels/header1.xml.rels", rels(marks.map((g, i) => ["img" + i, "image", "media/logo" + i + ".png"])));
+    zip.file("word/document.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="' + R + '"><w:body>' + body + '<w:sectPr><w:headerReference w:type="default" r:id="hdr"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1900" w:right="1000" w:bottom="1000" w:left="1000" w:header="400" w:footer="400" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>');
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   }
 
