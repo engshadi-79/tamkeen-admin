@@ -20,7 +20,8 @@
     parsed: null, // { templateHeaders, dataHeaders, dataRows, truncated, templateBuffer, templateIsDocx, templateName, savedId }
     mapping: {},
     constants: {}, // قيمة ثابتة لكل حقل لا يوجد له عمود في ملف البيانات
-    missingOpen: true,  // الحقول التي تُكتب يدوياً تظهر مفتوحة عند التحليل
+    missingOpen: false, // الحقول اليدوية وربط الأعمدة مطويّان عند التحليل، ويبقيان كما فتحهما المستخدم
+    mapOpen: false,
     outputFormat: "xlsx",
     groupBy1: "",
     groupBy2: "",
@@ -1347,6 +1348,7 @@
   /* الزر يُظهر أنه يعمل من اللحظة الأولى، وأي خطأ في أي مرحلة (حتى تحميل القالب من الخادم) يظهر تحته */
   let parsing = false;
   async function handleParse() {
+    state.missingOpen = state.mapOpen = false;
     if (parsing) return;
     parsing = true;
     setError("");
@@ -1838,7 +1840,8 @@
       </details>`;
     }
     html += exportControl();
-    html += `<h3>اربط كل عمود في القالب بالعمود المقابل له في ملف البيانات</h3>
+    html += `<details class="conv-section conv-map-box" id="conv-map-box" ${state.mapOpen ? "open" : ""}>
+      <summary><b>اربط كل عمود في القالب بالعمود المقابل له في ملف البيانات</b> (مربوط ${ui.fmt(p.templateHeaders.filter((h) => state.mapping[h]).length)} من ${ui.fmt(p.templateHeaders.length)})</summary>
       <div class="conv-mapping">
         ${p.templateHeaders.map((h, i) => `
           <div class="conv-map-row">
@@ -1846,6 +1849,7 @@
             <select data-map="${i}">${opt("", "— بدون —", !state.mapping[h])}${p.dataHeaders.map((dh) => opt(dh, dh, state.mapping[h] === dh)).join("")}</select>
           </div>`).join("")}
       </div>
+      </details>
       <p class="conv-hint">${ui.fmt(p.dataRows.length)} صف من ملف البيانات${p.truncated ? ` (تم الاقتصار على أول ${ui.fmt(core().MAX_ROWS)} صف)` : ""}</p>
 
       <div class="conv-tabs">
@@ -2377,6 +2381,11 @@
       await refreshSaved();
     });
     $("conv-result").addEventListener("change", onResultChange);
+    /* الأقسام المطوية تبقى على حالها عند إعادة الرسم (حدث toggle لا يصعد، فيُلتقط نزولاً) */
+    $("conv-result").addEventListener("toggle", (e) => {
+      if (e.target.id === "conv-missing") state.missingOpen = e.target.open;
+      else if (e.target.id === "conv-map-box") state.mapOpen = e.target.open;
+    }, true);
     $("conv-result").addEventListener("input", (e) => { if (e.target.dataset.const != null) onResultChange(e); });
     $("conv-result").addEventListener("click", onResultClick);
     // سحب حقول التصدير لتغيير ترتيب الأعمدة
