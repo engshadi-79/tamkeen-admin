@@ -1563,9 +1563,21 @@
   /* دوام التدريب نمطان لا غير، فيُختار أحدهما بضغطة */
   const DAY_PRESETS = [{ id: "sun", days: [0, 2, 4], label: "الأحد - الثلاثاء - الخميس" }, { id: "mon", days: [1, 3], label: "الاثنين - الأربعاء" }];
   const presetOf = (days) => { const p = DAY_PRESETS.find((x) => x.days.join() === (days || []).join()); return p ? p.id : ""; };
-  const dayChoices = (days, name, attrs) => DAY_PRESETS.map((p) =>
-    `<label class="conv-check"><input type="radio" name="${name}" value="${p.id}" ${attrs} ${presetOf(days) === p.id ? "checked" : ""}> ${p.label}</label>`
-  ).join("");
+  /* خياران جاهزان، و«أيام أخرى» تفتح أيام الأسبوع إن تغيّر الدوام */
+  const customDays = new Set();
+  function dayControl(b, i) {
+    const days = daysOfBucket(b), custom = customDays.has(b.id) || (days.length > 0 && !presetOf(days));
+    const radio = (value, label, on) => `<label class="conv-check"><input type="radio" name="conv-gd-${i}" value="${value}" data-gday="${i}" ${on ? "checked" : ""}> ${label}</label>`;
+    return `<div class="conv-inline">${DAY_PRESETS.map((p) => radio(p.id, p.label, !custom && presetOf(days) === p.id)).join("")}${radio("other", "أيام أخرى", custom)}</div>`
+      + (custom ? `<div class="conv-inline">${WEEKDAY_DISPLAY_ORDER.map((d) => `<label class="conv-check"><input type="checkbox" data-gbox="${i}" data-day="${d}" ${days.includes(d) ? "checked" : ""}> ${WEEKDAY_NAMES[d]}</label>`).join("")}</div>` : "");
+  }
+  function setBucketDays(b, days) {
+    if (b.id === "all") state.datesWeekdays = days.slice();
+    else b.keys.forEach((k) => { state.groupWeekdays[k] = days.slice(); });
+    state.datesManualEnd = false;
+    saveDates();
+    renderResult();
+  }
   /* رقم المجموعة من رمزها (S3G2) أو من اسمها «الأولى / الثانية»؛ ما لا رقم له يبقى بسطر خاص به */
   function groupNumber(label) {
     const s = String(label), code = s.match(/G\s*0*([12])(?![0-9])/i);
@@ -1584,8 +1596,8 @@
     }
     const buckets = [...map.values()].sort((a, b) => (a.n || 9) - (b.n || 9));
     for (const b of buckets) {
-      const found = [...new Set(b.keys.map((k) => presetOf(state.groupWeekdays[k])).filter(Boolean))];
-      const days = found.length === 1 ? DAY_PRESETS.find((p) => p.id === found[0]).days : null;
+      const found = [...new Set(b.keys.map((k) => (state.groupWeekdays[k] || []).join()).filter(Boolean))];
+      const days = found.length === 1 ? found[0].split(",").map(Number) : null;
       b.keys.forEach((k) => { if (days) state.groupWeekdays[k] = days.slice(); else delete state.groupWeekdays[k]; });
     }
     return buckets;
@@ -1894,8 +1906,8 @@
           ${Object.keys(printed()).length ? `<button type="button" class="conv-link" id="conv-dates-redo">↺ أعد فترة آخر كشف</button>` : ""}
           ${dg.length > 0
             ? `<p class="conv-label">اختر دوام كل مجموعة، ويُطبَّق على كل المسارات فيها:</p>
-               ${lastDayBuckets.map((b, i) => `<div class="conv-group-days"><b>${esc(b.label)}</b>${b.n && b.keys.length > 1 ? ` <span class="conv-hint">(${b.keys.length} مسارات)</span>` : ""}<div class="conv-inline">${dayChoices(state.groupWeekdays[b.keys[0]], "conv-gd-" + i, `data-gday="${i}"`)}</div></div>`).join("")}`
-            : `<div class="conv-inline">${dayChoices(state.datesWeekdays, "conv-gd-all", `data-day-all="1"`)}</div>`}
+               ${lastDayBuckets.map((b, i) => `<div class="conv-group-days"><b>${esc(b.label)}</b>${b.n && b.keys.length > 1 ? ` <span class="conv-hint">(${b.keys.length} مسارات)</span>` : ""}${dayControl(b, i)}</div>`).join("")}`
+            : dayControl(lastDayBuckets[0], 0)}
         ` : ""}
       </div>`;
       }
@@ -2142,17 +2154,15 @@
       case "conv-sort": state.sortRowsBy = t.value; setSticky("sort", t.value); return;
       default:
         if (t.dataset.gday != null) {
-          const days = DAY_PRESETS.find((p) => p.id === t.value).days;
-          lastDayBuckets[Number(t.dataset.gday)].keys.forEach((k) => { state.groupWeekdays[k] = days.slice(); });
-          state.datesManualEnd = false;
-          saveDates();
-          renderResult();
+          const b = lastDayBuckets[Number(t.dataset.gday)], preset = DAY_PRESETS.find((p) => p.id === t.value);
+          if (preset) { customDays.delete(b.id); setBucketDays(b, preset.days); }
+          else { customDays.add(b.id); renderResult(); }
           return;
         }
-        if (t.dataset.dayAll != null) {
-          state.datesWeekdays = DAY_PRESETS.find((p) => p.id === t.value).days.slice();
-          state.datesManualEnd = false;
-          saveDates();
+        if (t.dataset.gbox != null) {
+          const b = lastDayBuckets[Number(t.dataset.gbox)], day = Number(t.dataset.day), now = daysOfBucket(b);
+          customDays.add(b.id);
+          setBucketDays(b, t.checked ? [...now, day].sort() : now.filter((d) => d !== day));
           return;
         }
         return;
