@@ -891,6 +891,30 @@ async function suite() {
     if (old === null) localStorage.removeItem(key); else localStorage.setItem(key, old);
   }
 
+  // دوام المجموعتين: خياران يُطبَّقان على كل المسارات
+  {
+    const D = App.converter._dates, st = D.state(), key = "tamkeen-admin:conv-sticky", old = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    const file = async (rows, name) => { const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("s"); rows.forEach((r) => ws.addRow(r)); return new File([await wb.xlsx.writeBuffer()], name); };
+    const put = (id, f) => { const dt = new DataTransfer(); dt.items.add(f); document.getElementById(id).files = dt.files; document.getElementById(id).dispatchEvent(new Event("change", { bubbles: true })); };
+    document.querySelector('.nav button[data-view="converter"]').click(); await wait(200);
+    st.mode = "upload"; st.mergedData = null;
+    put("conv-template-file", await file([["اسم الطالب", "المسار"]], "قالب.xlsx"));
+    put("conv-data-file", await file([["اسم الطالب", "المسار", "المجموعة"], ["أ", "مسار الحلاقة", "S3G1"], ["ب", "مسار الحلاقة", "S3G2"], ["ج", "مسار التطريز", "S3G1"], ["د", "مسار التطريز", "S3G2"]], "بيانات.xlsx"));
+    document.getElementById("conv-parse").click(); await wait(900);
+    const set = async (id, v) => { const el = document.getElementById(id); if (el.type === "checkbox") el.checked = v; else el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); };
+    await set("conv-group1", "المسار"); await set("conv-group2", "المجموعة"); await set("conv-dates", true);
+    const rows = () => [...document.querySelectorAll(".conv-group-days")];
+    const two = rows().map((r) => r.querySelector("b").textContent).join("|"), choices = rows()[0] ? rows()[0].querySelectorAll('input[type="radio"]').length : 0;
+    ok("دوام المجموعات: سطران فقط (الأولى والثانية) ولكلٍّ خياران", two === "المجموعة الأولى|المجموعة الثانية" && choices === 2, two + " " + choices);
+    if (choices === 2) { rows()[0].querySelector('input[value="sun"]').click(); await wait(100); rows()[1].querySelector('input[value="mon"]').click(); await wait(100); }
+    const g = Object.entries(st.groupWeekdays).filter(([k]) => /S3G/.test(k));
+    ok("دوام المجموعات: الاختيار يُطبَّق على كل المسارات", g.length === 4 && g.every(([k, v]) => JSON.stringify(v) === (/S3G1/.test(k) ? "[0,2,4]" : "[1,3]")), JSON.stringify(g));
+    Object.assign(st, { datesEnabled: false, datesStart: "", datesEnd: "", datesWeekdays: [], groupWeekdays: {} });
+    if (old === null) localStorage.removeItem(key); else localStorage.setItem(key, old);
+    document.querySelector('.nav button[data-view="dashboard"]').click(); await wait(100);
+  }
+
   // كشف تعهد استلام الحقيبة: الطلاب من النظام ← أوراق مرقّمة (5-1) (5-2) ← Word وطباعة
   {
     const oldRun = agent.run; let plSentStatus = "";
