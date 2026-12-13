@@ -1794,3 +1794,7 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .pl-edit{margin-bottom:10px}
 .pl-edit .pl-actions{align-items:flex-end}
 .pl-edit .field{margin:0}
+.pl-gantt .month{border-inline-start:2px solid #6b7689}
+.pl-gantt tr>th input:not([type=color]){width:190px}
+.pl-gantt input[type=color]{width:28px;height:20px;padding:0;vertical-align:middle}
+#view-plans #ple-body .pl-gantt td{min-width:18px}

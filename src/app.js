@@ -77,7 +77,7 @@
     if (view === "roster") App.roster.render();
     if (view === "office" && App.office) App.office.render();
     if (view === "events" && App.events) App.events.render();
-    if (view === "plans" && App.plans) App.plans.render();
+    if (view === "plans" && App.plans) { App.plans.render(); if (App.execPlan) App.execPlan.render(); }
     if (view === "mycount" && App.inventory) App.inventory.renderMine();
     if (view === "inventory" && App.inventory) App.inventory.render();
     if (view === "rtl") App.rtlPage.render();
