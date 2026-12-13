@@ -605,14 +605,15 @@
     return new Date(y, m - 1, d);
   }
 
-  function computeSessionDates(startDate, endDate, weekdays, maxCount = 7) {
+  function computeSessionDates(startDate, endDate, weekdays, maxCount = 7, skip) {
     const weekdaySet = new Set(weekdays);
     const end = parseIsoDateLocal(endDate);
     const cursor = parseIsoDateLocal(startDate);
     const labels = [];
     if (cursor > end) throw new Error('تاريخ البداية بعد تاريخ النهاية - تأكد من ترتيب الحقلين "من تاريخ" و"إلى تاريخ"');
     while (cursor <= end && labels.length < maxCount) {
-      if (weekdaySet.has(cursor.getDay())) {
+      const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+      if (weekdaySet.has(cursor.getDay()) && !(skip && skip(iso))) {
         const dd = String(cursor.getDate()).padStart(2, "0");
         const mm = String(cursor.getMonth() + 1).padStart(2, "0");
         labels.push(`${dd}/${mm}\n${ARABIC_WEEKDAY_NAMES[cursor.getDay()]}`);
@@ -680,6 +681,23 @@
       buckets.get(key).push(row);
     }
     return order.map((key) => buckets.get(key));
+  }
+
+  /* لكل مجموعة أن تبدأ من اليوم التالي لآخر ما طُبع لها */
+  function resolveGroupStart(sessionDates, groupByColumns, groupRow) {
+    const key = groupByColumns && groupByColumns.length ? computeGroupKey(groupByColumns, groupRow || {}) : undefined;
+    return (key && sessionDates.startByGroup && sessionDates.startByGroup[key]) || sessionDates.startDate;
+  }
+
+  /* عدد خانات التاريخ في القالب */
+  async function dateSlots(templateBuffer) {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(templateBuffer);
+    const sheet = workbook.worksheets[0];
+    if (!sheet) return 0;
+    const columnCount = Math.max(sheet.columnCount, sheet.getRow(1).cellCount);
+    const row = findDateRowNumber(sheet, columnCount, findHeaderRowNumber(sheet, columnCount));
+    return row == null ? 0 : dateRowTargetColumns(sheet, row, columnCount).length;
   }
 
   function resolveGroupWeekdays(sessionDates, groupByColumns, groupRow) {
@@ -871,8 +889,9 @@
       let letterheadExtra = {};
       if (dateRowNumber != null && options.sessionDates) {
         const weekdays = resolveGroupWeekdays(options.sessionDates, options.groupByColumns, dataRows[0]);
-        const dateLabels = computeSessionDates(options.sessionDates.startDate, options.sessionDates.endDate, weekdays, dateColumnCount);
-        letterheadExtra = sessionDatePlaceholders(options.sessionDates.startDate, weekdays);
+        const start = resolveGroupStart(options.sessionDates, options.groupByColumns, dataRows[0]);
+        const dateLabels = computeSessionDates(start, options.sessionDates.endDate, weekdays, dateColumnCount, options.sessionDates.skip);
+        letterheadExtra = sessionDatePlaceholders(start, weekdays);
         applyDatesToRow(sheet, dateRowNumber, columnCount, dateLabels);
       }
       for (let r = 1; r <= letterheadEndRow; r++) {
@@ -885,8 +904,9 @@
       let dateLabels = null;
       if (options.sessionDates && perGroupDates) {
         const weekdays = resolveGroupWeekdays(options.sessionDates, options.groupByColumns, groupRows[0]);
-        dateLabels = computeSessionDates(options.sessionDates.startDate, options.sessionDates.endDate, weekdays, dateColumnCount);
-        extraPlaceholders = sessionDatePlaceholders(options.sessionDates.startDate, weekdays);
+        const start = resolveGroupStart(options.sessionDates, options.groupByColumns, groupRows[0]);
+        dateLabels = computeSessionDates(start, options.sessionDates.endDate, weekdays, dateColumnCount, options.sessionDates.skip);
+        extraPlaceholders = sessionDatePlaceholders(start, weekdays);
       }
 
       if (index === 0) {
@@ -1506,6 +1526,6 @@
     addAgeColumn, preferAge, guessBirthColumn, ageFrom, AGE_COLUMN,
     readTemplateTextFields,
     // للاختبار
-    computeSessionDates, fillXlsxTemplate, fillDocxTemplate, extractHeadersFromDocxTable,
+    computeSessionDates, dateSlots, fillXlsxTemplate, fillDocxTemplate, extractHeadersFromDocxTable,
   };
 })(window.App = window.App || {});
