@@ -1560,9 +1560,36 @@
     return [...seen.entries()].map(([key, label]) => ({ key, label }));
   }
 
-  const weekdayBoxes = (checked, attrs) => WEEKDAY_DISPLAY_ORDER.map((day) =>
-    `<label class="conv-check"><input type="checkbox" ${attrs(day)} ${checked.includes(day) ? "checked" : ""}> ${WEEKDAY_NAMES[day]}</label>`
+  /* دوام التدريب نمطان لا غير، فيُختار أحدهما بضغطة */
+  const DAY_PRESETS = [{ id: "sun", days: [0, 2, 4], label: "الأحد - الثلاثاء - الخميس" }, { id: "mon", days: [1, 3], label: "الاثنين - الأربعاء" }];
+  const presetOf = (days) => { const p = DAY_PRESETS.find((x) => x.days.join() === (days || []).join()); return p ? p.id : ""; };
+  const dayChoices = (days, name, attrs) => DAY_PRESETS.map((p) =>
+    `<label class="conv-check"><input type="radio" name="${name}" value="${p.id}" ${attrs} ${presetOf(days) === p.id ? "checked" : ""}> ${p.label}</label>`
   ).join("");
+  /* رقم المجموعة من رمزها (S3G2) أو من اسمها «الأولى / الثانية»؛ ما لا رقم له يبقى بسطر خاص به */
+  function groupNumber(label) {
+    const s = String(label), code = s.match(/G\s*0*([12])(?![0-9])/i);
+    if (code) return +code[1];
+    if (/(المجموعة\s*|(^|- )\s*)(الأولى|الاولى)(\s*$|\s*-)|المجموعة\s*(الأولى|الاولى|1)(?![0-9])/.test(s)) return 1;
+    if (/(المجموعة\s*|(^|- )\s*)(الثانية)(\s*$|\s*-)|المجموعة\s*(الثانية|2)(?![0-9])/.test(s)) return 2;
+    return 0;
+  }
+  /* كل المسارات في المجموعة الواحدة تأخذ الأيام نفسها. إن اختلفت المحفوظة سابقاً أُفرغت ليختار من جديد */
+  function dayBuckets(groups) {
+    const map = new Map();
+    for (const g of groups) {
+      const n = groupNumber(g.label), id = n ? "g" + n : g.key;
+      if (!map.has(id)) map.set(id, { id, n, label: n ? (n === 1 ? "المجموعة الأولى" : "المجموعة الثانية") : g.label, keys: [], tracks: [] });
+      map.get(id).keys.push(g.key);
+    }
+    const buckets = [...map.values()].sort((a, b) => (a.n || 9) - (b.n || 9));
+    for (const b of buckets) {
+      const found = [...new Set(b.keys.map((k) => presetOf(state.groupWeekdays[k])).filter(Boolean))];
+      const days = found.length === 1 ? DAY_PRESETS.find((p) => p.id === found[0]).days : null;
+      b.keys.forEach((k) => { if (days) state.groupWeekdays[k] = days.slice(); else delete state.groupWeekdays[k]; });
+    }
+    return buckets;
+  }
 
   /* نصوص القالب القابلة للتعبئة: اليوم والتاريخ واسم المسار وما شابهها */
   const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -1858,9 +1885,9 @@
           </div>
           <p class="conv-hint">يمكن تحديد أي مدى (مثلاً نصف الشهر الأول) - يحسب أول 7 تواريخ داخل المدى توافق الأيام المحددة، ويستبدل بها صف التواريخ الموجود في القالب.</p>
           ${dg.length > 0
-            ? `<p class="conv-label">حدد أيام الأسبوع الخاصة بكل مجموعة موجودة فعلياً في ملف البيانات:</p>
-               ${dg.map((g, gi) => `<div class="conv-group-days"><b>${esc(g.label)}</b><div class="conv-inline">${weekdayBoxes(state.groupWeekdays[g.key] || [], (d) => `data-gday="${gi}" data-day="${d}"`)}</div></div>`).join("")}`
-            : `<div class="conv-inline">${weekdayBoxes(state.datesWeekdays, (d) => `data-day-all="${d}"`)}</div>`}
+            ? `<p class="conv-label">اختر دوام كل مجموعة، ويُطبَّق على كل المسارات فيها:</p>
+               ${(lastDayBuckets = dayBuckets(dg)).map((b, i) => `<div class="conv-group-days"><b>${esc(b.label)}</b>${b.n && b.keys.length > 1 ? ` <span class="conv-hint">(${b.keys.length} مسارات)</span>` : ""}<div class="conv-inline">${dayChoices(state.groupWeekdays[b.keys[0]], "conv-gd-" + i, `data-gday="${i}"`)}</div></div>`).join("")}`
+            : `<div class="conv-inline">${dayChoices(state.datesWeekdays, "conv-gd-all", `data-day-all="1"`)}</div>`}
         ` : ""}
       </div>`;
       }
@@ -1887,10 +1914,9 @@
       <button type="button" class="btn secondary" id="conv-profile-save" title="الربط والتجميع والترقيم والترتيب ومصدر التقدير والمدربين — تُطبَّق تلقائياً مع هذا القالب"><span class="material-symbols-outlined btn-ico">save</span>اعتماد هذه الإعدادات كافتراضية لهذا القالب</button>
     </div>`;
     box.innerHTML = html;
-    lastDistinctGroups = distinctGroups();
   }
 
-  let lastDistinctGroups = [];
+  let lastDayBuckets = [];
 
   async function handleGenerate() {
     const p = state.parsed;
@@ -2069,16 +2095,13 @@
       case "conv-sort": state.sortRowsBy = t.value; setSticky("sort", t.value); return;
       default:
         if (t.dataset.gday != null) {
-          const key = lastDistinctGroups[Number(t.dataset.gday)].key;
-          const day = Number(t.dataset.day);
-          const current = state.groupWeekdays[key] || [];
-          state.groupWeekdays[key] = t.checked ? [...current, day].sort() : current.filter((d) => d !== day);
+          const days = DAY_PRESETS.find((p) => p.id === t.value).days;
+          lastDayBuckets[Number(t.dataset.gday)].keys.forEach((k) => { state.groupWeekdays[k] = days.slice(); });
           saveDates();
           return;
         }
         if (t.dataset.dayAll != null) {
-          const day = Number(t.dataset.dayAll);
-          state.datesWeekdays = t.checked ? [...state.datesWeekdays, day].sort() : state.datesWeekdays.filter((d) => d !== day);
+          state.datesWeekdays = DAY_PRESETS.find((p) => p.id === t.value).days.slice();
           saveDates();
           return;
         }
