@@ -2467,6 +2467,19 @@ async function suite() {
                 ok("خطة المرحلة: وضع التعديل يلوّن ويمحو بالضغط", document.querySelector('#pl-body .pl-gantt td[data-k="a"][data-i="0"]').getAttribute("style") !== was && !!document.querySelector("#pl-body .pl-edit"), String(was));
                 document.querySelector('#pl-body [data-pl="edit"]').click(); await wait(80);
                 App.store.get().stagePlans = [p]; App.store.save(); App.plans.dashboard(); }
+              { const X = App.execPlan, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("ورقة1"), d = (m) => new Date(Date.UTC(2026, m, 1)), solid = (c) => ({ type: "pattern", pattern: "solid", fgColor: { argb: c } });
+                ws.getCell("A1").value = "الخطة التنفيذية المحدثة للمشروع"; ws.getCell("A3").value = "الرقم"; ws.getCell("C3").value = "الأنشطة";
+                for (let i = 0; i < 8; i++) { ws.getCell(3, 4 + i).value = d(i < 4 ? 10 : 11); ws.getCell(4, 4 + i).value = (i % 4) + 1; }
+                ws.getCell("A5").value = 1; ws.getCell("C5").value = "مرحلة التحضير"; [4, 5, 6].forEach((c) => { ws.getCell(5, c).fill = solid("FFC65911"); });
+                ws.getCell("A6").value = 2; ws.getCell("B6").value = "مهني"; ws.getCell("C6").value = "مسار تجريبي"; [8, 9, 10, 11].forEach((c) => { ws.getCell(6, c).fill = solid("FFFF0000"); });
+                await X.importXlsx(await wb.xlsx.writeBuffer()); const q = X.get(), mid = new Date(2026, 10, 16);
+                ok("الخطة التنفيذية: استيراد الأشهر والأسابيع والأنشطة، وما يجري هذا الأسبوع", q.months.length === 2 && q.rows.length === 2 && JSON.stringify(q.rows[0].r) === "[[0,2]]" && q.rows[1].k === "FF0000" && X.weekIndex(q, mid) === 2 && X.now(q, mid).running[0] === "مرحلة التحضير" && X.now(q, mid).starting[0][0] === "مسار تجريبي", JSON.stringify(q) + " " + X.weekIndex(q, mid));
+                X.paint(0, 7, true); const painted = JSON.stringify(X.get().rows[0].r); X.undoLast(); X.addMonth();
+                const back = await X.parseXlsx(await X.xlsx(q));
+                ok("الخطة التنفيذية: التعديل والتراجع وإضافة شهر، والتصدير يعود كما هو", painted === "[[0,2],[7,7]]" && JSON.stringify(X.get().rows[0].r) === "[[0,2]]" && X.get().months.length === 3 && JSON.stringify(back.rows) === JSON.stringify(q.rows) && back.months.length >= 2, painted + " " + JSON.stringify(back).slice(0, 300));
+                document.querySelector('.nav button[data-view="plans"]').click(); await wait(100); X.open(); await wait(100);
+                ok("الخطة التنفيذية: تظهر في تبويبها ولها بطاقة في اللوحة", !document.getElementById("ple-body").hidden && document.getElementById("pl-body").hidden && document.querySelectorAll("#ple-body tbody tr").length === 2 && /الخطة التنفيذية للمشروع/.test(X.card()), document.getElementById("ple-body").textContent.slice(0, 80));
+                document.querySelector('#view-plans [data-pltab="stage"]').click(); delete App.store.get().projectPlan; App.store.save(); }
               const sample = new JSZip(), W = (t) => "<w:p><w:r><w:t>" + t + "</w:t></w:r></w:p>", TR = (a) => "<w:tr>" + a.map((x) => "<w:tc>" + W(x) + "</w:tc>").join("") + "</w:tr>";
               sample.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + W("1. مسار التجميل النسائي") + "<w:tbl>" + TR(["اليوم", "تصنيف الساعات", "محتوى اليوم التدريبي"]) + TR(["1", "مهارات", "مقدمة تجريبية"]) + "</w:tbl></w:body></w:document>");
               ok("خطة المرحلة: اسم مسار الإكسسوارات يُطابَق بصيغتيه", PL.trackKey("مسار الأكسسورات والأشغال اليدوية") === PL.trackKey("مسار صناعة الاكسسوارات والأشغال اليدوية"), PL.trackKey("مسار الأكسسورات"));

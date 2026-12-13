@@ -263,8 +263,8 @@
         + (soon.length ? "<h4>خلال أسبوعين</h4><ul>" + soon.map((x) => "<li><b>" + WD[at(x.date).getDay()] + " " + dmy(x.date) + "</b> — " + esc(x.text) + (gap(today(), x.date) ? " (بعد " + gap(today(), x.date) + " يوماً)" : " (اليوم)") + "</li>").join("") + "</ul>" : "")
         + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + "</p>" : "")
         + '<button type="button" class="btn secondary small" data-pl-open="' + p.id + '">افتح المخطط</button></div>';
-    }).join("");
-    if (!host.dataset.ready) { host.dataset.ready = "1"; host.addEventListener("click", (e) => { const b = e.target.closest("[data-pl-open]"); if (!b) return; curId = b.dataset.plOpen; const nav = document.querySelector('.nav button[data-view="plans"]'); if (nav) nav.click(); }); }
+    }).join("") + (App.execPlan ? App.execPlan.card() : "");
+    if (!host.dataset.ready) { host.dataset.ready = "1"; host.addEventListener("click", (e) => { const b = e.target.closest("[data-pl-open]"); if (!b) return; const exec = b.dataset.plOpen === "exec"; if (!exec) curId = b.dataset.plOpen; const nav = document.querySelector('.nav button[data-view="plans"]'); if (nav) nav.click(); if (App.execPlan) { if (exec) App.execPlan.open(); else { const t = document.querySelector('#view-plans [data-pltab="stage"]'); if (t) t.click(); } } }); }
   }
 
   function editor(p) {
@@ -492,5 +492,5 @@
     host.dataset.ready = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange);
   }
 
-  App.plans = { render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
+  App.plans = { cells: { colorOf, val, txt }, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
 })(window.App = window.App || {});
