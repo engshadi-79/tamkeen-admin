@@ -65,7 +65,7 @@
     });
     openGroupOf(view);
     paintCrumb(view);
-    if (view === "dashboard") App.dashboard.render();
+    if (view === "dashboard") { App.dashboard.render(); if (App.plans && App.profile && App.profile.isAdmin()) App.plans.dashboard(); }
     if (view === "reportsguide" && App.reportGuide) App.reportGuide.render();
     if (view === "admreports" && App.admReports) App.admReports.render();
     if (view === "staffatt" && App.staffAtt) App.staffAtt.render();
@@ -255,7 +255,7 @@
 
     // تحديث الأقسام التي لا تحتوي على حقول قيد التحرير
     store.onChange(() => {
-      App.dashboard.render();
+      { App.dashboard.render(); if (App.plans && App.profile && App.profile.isAdmin()) App.plans.dashboard(); }
       App.tasks.render();
     });
 

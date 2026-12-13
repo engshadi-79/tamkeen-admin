@@ -1785,3 +1785,12 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .pl-gantt .off{background:#d9d9d9}
 .pl-gantt tr .now{box-shadow:inset 0 0 0 2px #1f3864}
 .pl-gantt tr .flip{border-inline-start:3px solid #e00}
+.pl-gantt td.press{cursor:pointer}
+.pl-gantt td.press:hover{filter:brightness(.85)}
+.pl-warn{border:1px solid #e0a100;background:#fff7db;color:#5c4300;border-radius:8px;padding:8px 12px}
+.pl-day{margin:8px 0}
+.pl-day ul,.pl-today ul{margin:6px 0;padding-inline-start:20px}
+.pl-today{margin-bottom:12px}
+.pl-edit{margin-bottom:10px}
+.pl-edit .pl-actions{align-items:flex-end}
+.pl-edit .field{margin:0}

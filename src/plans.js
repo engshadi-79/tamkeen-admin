@@ -78,14 +78,14 @@
     return { days, flip: "", groups, rows };
   }
 
-  function gantt(m) {
+  function gantt(m, edit) {
     const now = today(), months = [];
     m.days.forEach((d) => { const k = MONTHS[at(d).getMonth()] + " " + at(d).getFullYear(); if (months.length && months[months.length - 1][0] === k) months[months.length - 1][1]++; else months.push([k, 1]); });
     const cls = (d) => (isOff(d) ? "off " : "") + (d === now ? "now " : "") + (d === m.flip ? "flip" : "");
-    const row = (name, kind, cell) => '<tr class="' + kind + '"><th>' + esc(name) + "</th>" + m.days.map((d) => { const c = cell(d); return '<td class="' + cls(d) + '"' + (c.bg ? ' style="background:#' + c.bg + '"' : "") + ">" + (c.v || "") + "</td>"; }).join("") + "</tr>";
+    const row = (name, kind, r, cell) => '<tr class="' + kind + '"><th>' + esc(name) + "</th>" + m.days.map((d, i) => { const c = cell(d), press = edit || (kind === "g" && c.v); return '<td class="' + cls(d) + (press ? " press" : "") + '"' + (press ? ' data-pl="cell" data-k="' + kind + '" data-i="' + r + '" data-d="' + i + '"' : "") + (c.bg ? ' style="background:#' + c.bg + '"' : "") + ">" + (c.v || "") + "</td>"; }).join("") + "</tr>";
     return '<div class="pl-gantt"><table><thead><tr><th>الشهر</th>' + months.map((x) => '<th colspan="' + x[1] + '">' + x[0] + "</th>").join("") + "</tr><tr><th>اليوم</th>" + m.days.map((d) => '<th class="d ' + cls(d) + '">' + WD[at(d).getDay()].replace(/^ال/, "") + "</th>").join("") + "</tr><tr><th>التاريخ</th>" + m.days.map((d) => '<th class="' + cls(d) + '">' + at(d).getDate() + "</th>").join("") + "</tr></thead><tbody>"
-      + m.groups.map((g) => row(g.label, "g", (d) => { const i = g.dates.indexOf(d); return i < 0 ? {} : { v: g.nums[i], bg: g.color }; })).join("")
-      + m.rows.map((r) => row(r.name, "a", (d) => (r.on.has(d) ? { bg: r.color } : {}))).join("")
+      + m.groups.map((g, gi) => row(g.label, "g", gi, (d) => { const i = g.dates.indexOf(d); return i < 0 ? {} : { v: g.nums[i], bg: g.color }; })).join("")
+      + m.rows.map((r, ri) => row(r.name, "a", ri, (d) => (r.on.has(d) ? { bg: r.color } : {}))).join("")
       + "</tbody></table></div>";
   }
 
@@ -160,24 +160,141 @@
   /* استيراد الملف نفسه مرة ثانية يحدّث خطته ولا يكررها */
   async function importXlsx(buf, fileName) {
     const p = await parseXlsx(buf, fileName), all = list(), i = all.findIndex((x) => x.id === p.id);
-    if (i >= 0) all[i] = p; else all.push(p);
+    if (i >= 0) { if (all[i].edited && !window.confirm("«" + all[i].stage + "» عُدّلت في الموقع. استبدالها بما في الملف؟")) { curId = all[i].id; return all[i]; } all[i] = p; } else all.push(p);
     all.sort((a, b) => String(b.start).localeCompare(String(a.start)));
     curId = p.id; save(); return p;
+  }
+
+  /* ===== التعديل في الموقع: المخطط المعدَّل يُحفظ بصيغة المستورَد نفسها ===== */
+  let editing = false, undo = [], last = null, picked = null;
+  const ranges = (idx) => [...idx].sort((a, b) => a - b).reduce((out, i) => { const l = out[out.length - 1]; if (l && l[1] === i - 1) l[1] = i; else out.push([i, i]); return out; }, []);
+  const expand = (r) => new Set(r.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, k) => a + k)));
+  /* خطة محسوبة من القواعد: تُثبَّت تواريخها قبل أول تعديل */
+  function freeze(p) {
+    if (p.file) return p.file;
+    const m = model(p); if (!m) return null;
+    const at0 = (d) => m.days.indexOf(d), daily = num(p.daily, 5), intro = num(p.intro, 10), prac = num(p.practical, 40), total = num(p.total, 130);
+    const hours = [["المهارات الحياتية وريادة الأعمال", intro], ["التدريب التخصصي المهني/التقني", total - intro - prac], ["التدريب العملي التطبيقي", prac], ["الإجمالي", total]].map(([t, h]) => [t, h, daily, h / daily]);
+    p.file = { name: "", computed: true, from: m.days[0], n: m.days.length, flip: -1, groups: m.groups.map((g) => ({ l: g.label, d: g.dates.map(at0), v: g.nums })), rows: m.rows.map((r) => ({ n: r.name, c: r.cat, k: r.color, r: ranges(m.days.map((d, i) => (r.on.has(d) ? i : -1)).filter((i) => i >= 0)) })), hours };
+    return p.file;
+  }
+  function change(p, fn) {
+    const before = JSON.stringify({ file: p.file || null, edited: !!p.edited });
+    const f = freeze(p); if (!f) return false;
+    if (fn(f) === false) { restore(p, before); return false; }
+    undo.push({ id: p.id, before }); if (undo.length > 50) undo.shift();
+    p.edited = true; save(); return true;
+  }
+  function restore(p, before) { const s = JSON.parse(before); if (s.file) p.file = s.file; else delete p.file; p.edited = s.edited; }
+  function undoLast(p) { const u = undo.pop(); if (!u || u.id !== p.id) return false; restore(p, u.before); save(); return true; }
+
+  function paint(p, i, day, value) {
+    return change(p, (f) => { const row = f.rows[i]; if (!row) return false; const on = expand(row.r); if (value) on.add(day); else on.delete(day); row.r = ranges(on); });
+  }
+  /* يوم تدريبي: الترقيم يتبع الموضع، فنقل يوم لا يغيّر الأرقام، وزيادة يوم تضيف الرقم التالي */
+  function toggleDay(p, gi, day) {
+    return change(p, (f) => {
+      const g = f.groups[gi]; if (!g) return false;
+      g.v = g.v || g.d.map((x, k) => k + 1);
+      const k = g.d.indexOf(day);
+      if (k >= 0) { g.d.splice(k, 1); g.v.pop(); }
+      else { g.d.push(day); g.d.sort((a, b) => a - b); g.v.push((g.v[g.v.length - 1] || 0) + 1); }
+    });
+  }
+  function grow(f, n) {
+    if (n <= f.n) return;
+    f.rows.forEach((r) => { const l = r.r[r.r.length - 1]; if (l && l[1] === f.n - 1) l[1] = n - 1; });
+    f.n = n;
+  }
+  /* تأجيل: يُحذف اليوم ويُضاف يوم بعد آخر دوام للمجموعة على أيامها الأخيرة، فتنزاح أرقام ما بعده */
+  function postpone(p, dates) {
+    let moved = 0;
+    const ok = change(p, (f) => {
+      f.groups.forEach((g) => {
+        const all = g.d.map((i) => addDays(f.from, i)), hit = all.filter((d) => dates.includes(d));
+        if (!hit.length) return;
+        const keep = all.filter((d) => !dates.includes(d)), week = new Set(all.slice(-4).map((d) => at(d).getDay()));
+        let s = all[all.length - 1];
+        for (let k = 0, guard = 0; k < hit.length && guard++ < 400;) { s = next(s); if (week.has(at(s).getDay()) && !isOff(s) && !dates.includes(s)) { keep.push(s); k++; moved++; } }
+        g.d = keep.map((d) => gap(f.from, d));
+        grow(f, g.d[g.d.length - 1] + 1);
+      });
+      return moved > 0;
+    });
+    return ok ? moved : 0;
+  }
+  /* أيام تدريب قادمة وقعت في عطلة سُجّلت بعد اعتماد الخطة */
+  const conflicts = (p) => (p.file ? [...new Set(calendar(p).flatMap((g) => g.dates).filter((d) => d >= today() && isOff(d)))].sort() : []);
+
+  /* ===== متابعة التنفيذ ===== */
+  const content = (t, k) => lines(contents()[trackKey(t)])[k] || "";
+  function dayInfo(p, date) {
+    const cal = calendar(p);
+    return cal.map((g, i) => { const k = g.dates.indexOf(date); return k < 0 ? null : { group: i, k, num: g.nums ? g.nums[k] : k + 1, type: typeOf(p, k + 1) }; }).filter(Boolean);
+  }
+  function dayPanel(p, info, date) {
+    const tracks = lines(p.tracks);
+    return info.map((x) => { const rows = tracks.map((t) => [t, content(t, x.k)]).filter((r) => r[1]);
+      return '<div class="pl-day"><b>المجموعة ' + ord[x.group] + "</b> — " + WD[at(date).getDay()] + " " + dmy(date) + " — اليوم التدريبي " + (x.k + 1) + " (" + x.type + ")"
+        + (rows.length ? "<ul>" + rows.map((r) => "<li><b>" + esc(r[0]) + ":</b> " + esc(r[1]) + "</li>").join("") + "</ul>" : '<p class="cc-note">لا محتوى محفوظ لهذا اليوم. استورده من خطة Word في «محتوى المسارات».</p>') + "</div>"; }).join("");
+  }
+  /* المواعيد خلال مدة قادمة: قلب الشفت، وبدء الأنشطة وانتهاؤها، ونهاية التدريب */
+  function upcoming(p, days) {
+    const m = model(p); if (!m) return [];
+    const now = today(), until = addDays(now, days), out = [], first = m.days[0], end = m.days[m.days.length - 1];
+    const add = (date, text) => { if (date >= now && date <= until) out.push({ date, text }); };
+    if (m.flip) add(m.flip, "قلب المجموعتين (الشفت)");
+    add(first, "بداية المرحلة"); add(end, "نهاية المرحلة");
+    /* صفوف المسارات تتقطّع بأيام التدريب، فلا تُعدّ بدايةً ونهاية */
+    m.rows.filter((r) => !r.cat).forEach((r) => { m.days.forEach((d, i) => { if (!r.on.has(d)) return; if (i && !r.on.has(m.days[i - 1])) add(d, "يبدأ: " + r.name); if (i < m.days.length - 1 && !r.on.has(m.days[i + 1])) add(d, "ينتهي: " + r.name); }); });
+    m.groups.forEach((g, i) => { if (g.dates.length) add(g.dates[g.dates.length - 1], "آخر يوم تدريبي للمجموعة " + ord[i]); });
+    return out.sort((a, b) => a.date.localeCompare(b.date));
+  }
+  const running = () => list().filter((p) => { if (!p.start && !p.file) return false; const m = model(p); return m && m.days[0] <= addDays(today(), 14) && m.days[m.days.length - 1] >= today(); });
+
+  function dashboard() {
+    const host = $("pl-dash"); if (!host) return;
+    const ps = running();
+    host.innerHTML = ps.map((p) => {
+      const info = dayInfo(p, today()), soon = upcoming(p, 14), clash = conflicts(p);
+      const nexts = calendar(p).map((g, i) => { const d = g.dates.find((x) => x > today()); return d ? "المجموعة " + ord[i] + ": " + WD[at(d).getDay()] + " " + dmy(d) : ""; }).filter(Boolean);
+      return '<div class="card pl-today"><h3>' + esc(p.stage) + " — اليوم</h3>"
+        + (info.length ? dayPanel(p, info, today()) : '<p class="cc-note">لا تدريب اليوم.' + (nexts.length ? " القادم — " + nexts.join("، ") : "") + "</p>")
+        + (soon.length ? "<h4>خلال أسبوعين</h4><ul>" + soon.map((x) => "<li><b>" + WD[at(x.date).getDay()] + " " + dmy(x.date) + "</b> — " + esc(x.text) + (gap(today(), x.date) ? " (بعد " + gap(today(), x.date) + " يوماً)" : " (اليوم)") + "</li>").join("") + "</ul>" : "")
+        + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + "</p>" : "")
+        + '<button type="button" class="btn secondary small" data-pl-open="' + p.id + '">افتح المخطط</button></div>';
+    }).join("");
+    if (!host.dataset.ready) { host.dataset.ready = "1"; host.addEventListener("click", (e) => { const b = e.target.closest("[data-pl-open]"); if (!b) return; curId = b.dataset.plOpen; const nav = document.querySelector('.nav button[data-view="plans"]'); if (nav) nav.click(); }); }
+  }
+
+  function editor(p) {
+    const f = p.file, rows = f ? f.rows : [];
+    return '<div class="pl-edit"><p class="cc-note">اضغط أي خانة لتلوينها أو محوها، ومع Shift تمتدّ من آخر ضغطة. الضغط على صف المجموعة يضيف يوماً تدريبياً أو يحذفه.</p><div class="pl-actions">'
+      + '<button type="button" class="btn secondary small" data-pl="undo">↶ تراجع</button><button type="button" class="btn secondary small" data-pl="week">+ أسبوع</button><button type="button" class="btn secondary small" data-pl="addrow">+ نشاط</button>'
+      + '<label class="field"><span>أجّل يوم التدريب</span><input type="date" id="pl-post"></label><button type="button" class="btn secondary small" data-pl="postpone">أجّل</button>'
+      + '<label class="field"><span>تاريخ قلب الشفت</span><input type="date" id="pl-flip" value="' + (f && f.flip >= 0 ? addDays(f.from, f.flip) : "") + '"></label>'
+      + (f && f.computed ? '<button type="button" class="btn secondary small" data-pl="recalc">أعد الحساب من القواعد</button>' : "") + "</div>"
+      + (rows.length ? '<table class="ar-grid"><thead><tr><th>النشاط</th><th>مهني/تقني</th><th>اللون</th><th></th></tr></thead><tbody>' + rows.map((r, i) => '<tr><td><input data-pl-r="' + i + '|n" value="' + esc(r.n) + '"></td><td><input data-pl-r="' + i + '|c" value="' + esc(r.c) + '"></td><td><input type="color" data-pl-r="' + i + '|k" value="#' + esc(r.k) + '"></td><td><button type="button" class="conv-link" data-pl="delrow" data-i="' + i + '">✕</button></td></tr>').join("") + "</tbody></table>" : "") + "</div>";
   }
 
   /* ===== الصفحة ===== */
   function render() {
     const host = $("pl-body"); if (!host) return;
     const all = list(), p = cur(); if (p) curId = p.id;
+    const old = host.querySelector(".pl-gantt"), keep = old && { id: host.dataset.plan, x: old.scrollLeft, y: old.scrollTop };
+    host.dataset.plan = p ? p.id : "";
     const bar = '<div class="pl-bar"><select id="pl-sel">' + all.map((x) => '<option value="' + x.id + '"' + (x.id === curId ? " selected" : "") + ">" + esc(x.stage) + "</option>").join("") + '</select><button type="button" class="btn" data-pl="new">خطة جديدة</button><label class="btn secondary">📥 استيراد مخطط Excel<input type="file" id="pl-xl" accept=".xlsx" multiple hidden></label>' + (p ? '<button type="button" class="btn secondary" data-pl="copy">مرحلة جديدة من هذه</button><button type="button" class="btn secondary" data-pl="del">حذف</button>' : "") + "</div>";
     if (!p) { host.innerHTML = bar + '<div class="card"><p class="cc-note">لا خطط بعد. اضغط «خطة جديدة».</p></div>'; return; }
     const F = (k, label, type) => '<label class="field"><span>' + label + '</span><input data-pl-f="' + k + '" type="' + (type || "text") + '" value="' + esc(p[k]) + '"></label>';
     const m = p.start || p.file ? model(p) : null, cal = m ? calendar(p) : [], tracks = lines(p.tracks), C = contents(), total = daysOf(p);
-    const board = m ? '<div class="card"><h3>' + esc(p.stage) + "</h3>" + status(m) + gantt(m) + '<div class="pl-actions"><button type="button" class="btn" data-pl="xlsx">تصدير المخطط Excel</button>' + (cal.length ? '<button type="button" class="btn" data-pl="docx">تصدير الخطة التدريبية Word</button>' : "") + "</div>"
+    const clash = m ? conflicts(p) : [], info = picked && picked.id === p.id ? dayInfo(p, picked.date).filter((x) => x.group === picked.group) : [];
+    const board = m ? '<div class="card"><h3>' + esc(p.stage) + "</h3>" + status(m)
+      + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + ' <button type="button" class="btn small" data-pl="fixoff">أجّلها</button></p>' : "")
+      + (editing ? editor(p) : "") + gantt(m, editing) + (info.length ? dayPanel(p, info, picked.date) : "") + '<div class="pl-actions"><button type="button" class="btn secondary" data-pl="edit">' + (editing ? "✓ إنهاء التعديل" : "✏ تعديل المخطط") + '</button><button type="button" class="btn" data-pl="xlsx">تصدير المخطط Excel</button>' + (cal.length ? '<button type="button" class="btn" data-pl="docx">تصدير الخطة التدريبية Word</button>' : "") + "</div>"
       + (p.file && p.file.hours.length ? '<table class="ar-grid"><thead><tr><th>البند</th><th>عدد الساعات</th><th>ساعات اليوم</th><th>أيام التدريب</th></tr></thead><tbody>' + p.file.hours.map((h) => "<tr>" + [0, 1, 2, 3].map((k) => "<td>" + esc(h[k]) + "</td>").join("") + "</tr>").join("") + "</tbody></table>" : "") + "</div>"
       : '<div class="card"><p class="cc-note">أدخل «تاريخ البداية» ليُحسب المخطط.</p></div>';
     const setup = p.file
-      ? '<div class="card"><h3>بيانات المرحلة</h3><p class="cc-note">مستوردة من ملف Excel: التواريخ والأنشطة كما في الملف. لتعديلها عدّل الملف واستورده من جديد.</p><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + '</div><label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
+      ? '<div class="card"><h3>بيانات المرحلة</h3><p class="cc-note">تواريخ هذه الخطة وأنشطتها ثابتة كما في المخطط. للتغيير اضغط «تعديل المخطط».</p><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + '</div><label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
       : null;
     host.innerHTML = bar + board + (setup || '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
       + '<p class="cc-note">المجموعة الأولى تبدأ بـ<b>' + patName(p.first) + "</b>، والثانية بالأيام الأخرى. <button type=\"button\" class=\"conv-link\" data-pl=\"swapg\">بدّل</button></p>"
@@ -193,7 +310,8 @@
         + Array.from({ length: Math.max(...cal.map((g) => g.dates.length)) }, (_, x) => "<tr><td>" + (x + 1) + "</td>" + cal.map((g) => "<td>" + (g.dates[x] ? WD[at(g.dates[x]).getDay()] + " " + dmy(g.dates[x]) : "—") + "</td>").join("") + "<td>" + typeOf(p, x + 1) + "</td></tr>").join("") + "</tbody></table></div></details>" : "");
     /* يمرَّر المخطط وحده إلى اليوم، دون تحريك الصفحة */
     const box = host.querySelector(".pl-gantt"), now = box && box.querySelector("th.now");
-    if (now) { const b = box.getBoundingClientRect(), c = now.getBoundingClientRect(); box.scrollLeft += c.left + c.width / 2 - (b.left + b.width / 2); }
+    if (box && keep && keep.id === p.id) { box.scrollLeft = keep.x; box.scrollTop = keep.y; }
+    else if (now) { const b = box.getBoundingClientRect(), c = now.getBoundingClientRect(); box.scrollLeft += c.left + c.width / 2 - (b.left + b.width / 2); }
   }
 
   function newPlan(from) {
@@ -307,7 +425,30 @@
     if (act === "new") return void newPlan();
     if (!p) return;
     if (act === "copy") return void newPlan(p);
-    if (act === "del") { if (!window.confirm("حذف «" + p.stage + "»؟")) return; list().splice(list().indexOf(p), 1); curId = ""; }
+    if (act === "edit") { editing = !editing; last = null; return void render(); }
+    if (act === "cell") {
+      const kind = b.dataset.k, i = +b.dataset.i, day = +b.dataset.d;
+      if (!editing) { const date = model(p).days[day]; picked = { id: p.id, group: i, date }; return void render(); }
+      if (kind === "g") toggleDay(p, i, day);
+      else {
+        const m = model(p), value = !m.rows[i].on.has(m.days[day]);
+        if (e.shiftKey && last && last.i === i && last.id === p.id) change(p, (f) => { const on = expand(f.rows[i].r); for (let d = Math.min(last.day, day); d <= Math.max(last.day, day); d++) if (last.value) on.add(d); else on.delete(d); f.rows[i].r = ranges(on); });
+        else { paint(p, i, day, value); last = { id: p.id, i, day, value }; }
+      }
+      return void render();
+    }
+    if (act === "undo") { if (!undoLast(p)) App.ui.toast("لا شيء للتراجع عنه"); return void render(); }
+    if (act === "week") { change(p, (f) => grow(f, f.n + 7)); return void render(); }
+    if (act === "addrow") { change(p, (f) => { f.rows.push({ n: "نشاط جديد", c: "", k: "C9C9FF", r: [] }); }); return void render(); }
+    if (act === "delrow") { change(p, (f) => { f.rows.splice(+b.dataset.i, 1); }); return void render(); }
+    if (act === "recalc") { if (!window.confirm("تُلغى تعديلاتك على المخطط ويُحسب من جديد من القواعد. متابعة؟")) return; delete p.file; p.edited = false; undo = []; }
+    else if (act === "postpone" || act === "fixoff") {
+      const date = $("pl-post") && $("pl-post").value, dates = act === "fixoff" ? conflicts(p) : date ? [date] : [];
+      if (!dates.length) return void App.ui.toast("اختر تاريخ اليوم المراد تأجيله");
+      const n = postpone(p, dates); App.ui.toast(n ? "أُجّل " + n + " يوم تدريبي" : "لا تدريب في هذا التاريخ");
+      return void render();
+    }
+    else if (act === "del") { if (!window.confirm("حذف «" + p.stage + "»؟")) return; list().splice(list().indexOf(p), 1); curId = ""; }
     else if (act === "swapg") p.first = p.first === "mw" ? "stt" : "mw";
     else if (act === "addact") (p.acts = p.acts || []).push({ name: "", from: "", to: "" });
     else if (act === "delact") p.acts.splice(+b.dataset.i, 1);
@@ -336,6 +477,9 @@
       return void render();
     }
     if (!p) return;
+    if (el.id === "pl-post") return;
+    if (el.id === "pl-flip") { change(p, (f) => { const i = el.value ? gap(f.from, el.value) : -1; if (i >= f.n) return false; f.flip = i < 0 ? -1 : i; }); return void render(); }
+    if (el.dataset.plR) { const [i, k] = el.dataset.plR.split("|"); change(p, (f) => { if (!f.rows[i]) return false; f.rows[i][k] = k === "k" ? el.value.slice(1).toUpperCase() : el.value; }); return void render(); }
     if (el.dataset.plF) p[el.dataset.plF] = el.value;
     else if (el.dataset.plA) { const [i, k] = el.dataset.plA.split("|"); if (p.acts[i]) p.acts[i][k] = el.value; }
     else if (el.dataset.plC) contents()[el.dataset.plC] = el.value;
@@ -348,5 +492,5 @@
     host.dataset.ready = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange);
   }
 
-  App.plans = { render: () => { init(); render(); }, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
+  App.plans = { render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
 })(window.App = window.App || {});
