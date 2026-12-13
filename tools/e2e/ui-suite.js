@@ -2452,6 +2452,21 @@ async function suite() {
                 const iq = App.store.get().stagePlans.find((x) => x.file), dx = await (await JSZip.loadAsync(await PL.docx(iq))).file("word/document.xml").async("string"), nw = PL.create(iq);
                 ok("خطة المرحلة: Word للخطة المستوردة يذكر مجموعتيها كما في الملف، والمرحلة الجديدة منها ترث ترتيب الأيام", dx.includes("وبعد اليوم 13 ") && !nw.file && nw.first === p.first && nw.acts.length === 4, nw.first + " " + p.first);
                 App.store.get().stagePlans = [p]; App.store.save(); }
+              { const now = new Date(), iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), back = (n) => { const d = new Date(now); d.setDate(d.getDate() - n); return iso(d); };
+                const q = PL.create(); q.stage = "مرحلة المتابعة"; q.start = back(14); q.tracks = "مسار التجميل النسائي"; q.acts = [{ name: "تأمين الحقائب", from: back(-3), to: back(-6) }];
+                const d0 = PL.calendar(q)[0].dates, days = PL.model(q).days, idx = days.indexOf(d0[20]);
+                PL.paint(q, 1, 0, true); PL.paint(q, 1, 0, false);
+                ok("خطة المرحلة: التعديل يثبّت المخطط ويتراجع عنه", !!q.file && q.edited && PL.calendar(q)[0].dates.length === d0.length && PL.undoLast(q) && PL.model(q).rows[1].on.has(days[0]), JSON.stringify((q.file || {}).rows && q.file.rows[1].r));
+                const moved = PL.postpone(q, [d0[20]]), after = PL.calendar(q)[0].dates;
+                ok("خطة المرحلة: تأجيل يوم تدريبي يزيح ما بعده ويضيف يوماً في آخر المرحلة بلا جمعة وسبت", moved >= 1 && after.length === d0.length && !after.includes(d0[20]) && after[25] > d0[25] && ![5, 6].includes(new Date(after[25] + "T12:00:00").getDay()) && idx >= 0, moved + " " + after[25] + " " + d0[25]);
+                const soon = PL.upcoming(q, 14).map((x) => x.text).join("|");
+                App.plans.dashboard(); const dash = document.getElementById("pl-dash").textContent;
+                ok("خطة المرحلة: بطاقة اليوم في اللوحة والمواعيد القريبة", /يبدأ: تأمين الحقائب/.test(soon) && !/يبدأ: مسار/.test(soon) && /مرحلة المتابعة — اليوم/.test(dash) && /خلال أسبوعين/.test(dash), soon + " / " + dash.slice(0, 120));
+                PL.render(); document.querySelector('#pl-body [data-pl="edit"]').click(); await wait(100);
+                const cell = document.querySelector('#pl-body .pl-gantt td[data-k="a"][data-i="0"]'), was = cell.getAttribute("style"); cell.click(); await wait(100);
+                ok("خطة المرحلة: وضع التعديل يلوّن ويمحو بالضغط", document.querySelector('#pl-body .pl-gantt td[data-k="a"][data-i="0"]').getAttribute("style") !== was && !!document.querySelector("#pl-body .pl-edit"), String(was));
+                document.querySelector('#pl-body [data-pl="edit"]').click(); await wait(80);
+                App.store.get().stagePlans = [p]; App.store.save(); App.plans.dashboard(); }
               const sample = new JSZip(), W = (t) => "<w:p><w:r><w:t>" + t + "</w:t></w:r></w:p>", TR = (a) => "<w:tr>" + a.map((x) => "<w:tc>" + W(x) + "</w:tc>").join("") + "</w:tr>";
               sample.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + W("1. مسار التجميل النسائي") + "<w:tbl>" + TR(["اليوم", "تصنيف الساعات", "محتوى اليوم التدريبي"]) + TR(["1", "مهارات", "مقدمة تجريبية"]) + "</w:tbl></w:body></w:document>");
               ok("خطة المرحلة: اسم مسار الإكسسوارات يُطابَق بصيغتيه", PL.trackKey("مسار الأكسسورات والأشغال اليدوية") === PL.trackKey("مسار صناعة الاكسسوارات والأشغال اليدوية"), PL.trackKey("مسار الأكسسورات"));
