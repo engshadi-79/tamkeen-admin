@@ -910,7 +910,13 @@ async function suite() {
     if (choices === 2) { rows()[0].querySelector('input[value="sun"]').click(); await wait(100); rows()[1].querySelector('input[value="mon"]').click(); await wait(100); }
     const g = Object.entries(st.groupWeekdays).filter(([k]) => /S3G/.test(k));
     ok("دوام المجموعات: الاختيار يُطبَّق على كل المسارات", g.length === 4 && g.every(([k, v]) => JSON.stringify(v) === (/S3G1/.test(k) ? "[0,2,4]" : "[1,3]")), JSON.stringify(g));
-    Object.assign(st, { datesEnabled: false, datesStart: "", datesEnd: "", datesWeekdays: [], groupWeekdays: {} });
+    // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
+    { await set("conv-dates-start", "2026-12-13");
+      const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));
+      ok("الفترة تلقائياً: «إلى تاريخ» يكتمل به عدد خانات التاريخ لكل مجموعة", rows[0].dates.length === 7 && rows[1].dates.length === 7 && st.datesEnd === rows[1].dates[6] && rows[0].dates[6] === "2026-12-27" && rows[1].dates[6] === "2027-01-04", JSON.stringify(rows.map((r) => r.dates)) + " " + st.datesEnd);
+      D.remember(); const after = D.plan(rows.map((r) => ({ id: r.id, label: r.label, keys: r.keys })));
+      ok("الفترة تلقائياً: الطبعة التالية تبدأ بعد آخر تاريخ طُبع لكل مجموعة", after[0].start === "2026-12-28" && after[1].start === "2027-01-05" && st.datesStart === "2026-12-28" && after[0].dates[0] === "2026-12-29", JSON.stringify(after.map((r) => [r.start, r.dates[0]]))); }
+    Object.assign(st, { datesEnabled: false, datesStart: "", datesEnd: "", datesWeekdays: [], groupWeekdays: {}, datesManualStart: false, datesManualEnd: false });
     if (old === null) localStorage.removeItem(key); else localStorage.setItem(key, old);
     document.querySelector('.nav button[data-view="dashboard"]').click(); await wait(100);
   }

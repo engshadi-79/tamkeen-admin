@@ -408,9 +408,9 @@
   /* إعدادات توليد تواريخ الحضور تُحفظ على هذا الجهاز وتعود في كل مرة، وتُعدَّل متى شئت.
      أيام المجموعات تُحفظ مجمَّعة لكل المجموعات التي ضُبطت قبلاً، فتعود عند رجوع المجموعة في ملف آخر. */
   const savedDates = () => { const d = getSticky().dates; return d && typeof d === "object" ? d : {}; };
-  function saveDates() {
+  function saveDates(done) {
     const old = savedDates();
-    setSticky("dates", { enabled: !!state.datesEnabled, start: state.datesStart || "", end: state.datesEnd || "", weekdays: state.datesWeekdays || [], gdays: Object.assign({}, old.gdays, state.groupWeekdays) });
+    setSticky("dates", { printed: done || old.printed || {}, enabled: !!state.datesEnabled, start: state.datesStart || "", end: state.datesEnd || "", weekdays: state.datesWeekdays || [], gdays: Object.assign({}, old.gdays, state.groupWeekdays) });
   }
   function restoreDates() {
     const d = savedDates();
@@ -1875,6 +1875,12 @@
 
       if (state.outputFormat === "xlsx") {
         const dg = distinctGroups();
+        lastDayBuckets = dg.length ? dayBuckets(dg) : [{ id: "all", label: "الكشف", keys: [] }];
+        const plan = state.datesEnabled ? datePlan(lastDayBuckets) : [];
+        if (state.datesEnabled && state.slotsOf !== p) {
+          state.slotsOf = p;
+          core().dateSlots(p.templateBuffer).then((n) => { if (n && n !== (state.dateSlots || 7)) { state.dateSlots = n; renderResult(); } }).catch(() => {});
+        }
         html += `
       <div class="conv-section conv-boxed">
         <label class="conv-check strong"><input type="checkbox" id="conv-dates" ${state.datesEnabled ? "checked" : ""}> توليد تواريخ الحضور تلقائياً (اختياري)</label>
@@ -1883,10 +1889,12 @@
             <label class="conv-check">من تاريخ <input type="date" id="conv-dates-start" value="${esc(state.datesStart)}"></label>
             <label class="conv-check">إلى تاريخ <input type="date" id="conv-dates-end" value="${esc(state.datesEnd)}"></label>
           </div>
-          <p class="conv-hint">يمكن تحديد أي مدى (مثلاً نصف الشهر الأول) - يحسب أول 7 تواريخ داخل المدى توافق الأيام المحددة، ويستبدل بها صف التواريخ الموجود في القالب.</p>
+          <p class="conv-hint">تبدأ الفترة تلقائياً بعد آخر كشف نزّلته، وتنتهي حين تكتمل خانات التاريخ في القالب (${state.dateSlots || 7}). غيّر التاريخين متى شئت.</p>
+          ${plan.some((r) => r.dates.length) ? `<ul class="conv-hint conv-plan">${plan.filter((r) => r.dates.length).map((r) => { const inRange = r.dates.filter((d) => d <= state.datesEnd); return `<li><b>${esc(r.label)}:</b> ${inRange.length ? `${dm(inRange[0])} ← ${dm(inRange[inRange.length - 1])} (${inRange.length} أيام)` : "لا أيام في المدى"}${r.last ? ` — آخر ما طُبع ${dm(r.last)}` : ""}</li>`; }).join("")}</ul>` : ""}
+          ${Object.keys(printed()).length ? `<button type="button" class="conv-link" id="conv-dates-redo">↺ أعد فترة آخر كشف</button>` : ""}
           ${dg.length > 0
             ? `<p class="conv-label">اختر دوام كل مجموعة، ويُطبَّق على كل المسارات فيها:</p>
-               ${(lastDayBuckets = dayBuckets(dg)).map((b, i) => `<div class="conv-group-days"><b>${esc(b.label)}</b>${b.n && b.keys.length > 1 ? ` <span class="conv-hint">(${b.keys.length} مسارات)</span>` : ""}<div class="conv-inline">${dayChoices(state.groupWeekdays[b.keys[0]], "conv-gd-" + i, `data-gday="${i}"`)}</div></div>`).join("")}`
+               ${lastDayBuckets.map((b, i) => `<div class="conv-group-days"><b>${esc(b.label)}</b>${b.n && b.keys.length > 1 ? ` <span class="conv-hint">(${b.keys.length} مسارات)</span>` : ""}<div class="conv-inline">${dayChoices(state.groupWeekdays[b.keys[0]], "conv-gd-" + i, `data-gday="${i}"`)}</div></div>`).join("")}`
             : `<div class="conv-inline">${dayChoices(state.datesWeekdays, "conv-gd-all", `data-day-all="1"`)}</div>`}
         ` : ""}
       </div>`;
@@ -1918,6 +1926,43 @@
 
   let lastDayBuckets = [];
 
+  /* ===== الفترة تلقائياً: من اليوم التالي لآخر ما طُبع، وحتى يكتمل عدد خانات القالب ===== */
+  const isoOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const addIso = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
+  const dm = (s) => { const d = new Date(s + "T12:00:00"); return d.getDate() + "/" + (d.getMonth() + 1); };
+  const isHoliday = (s) => !!(App.staffAtt && App.staffAtt.holiday(s));
+  const printed = () => savedDates().printed || {};
+  function sheetDates(start, days, count) {
+    const out = [];
+    for (let s = start, i = 0; out.length < count && i < 400; s = addIso(s, 1), i++) if (days.includes(new Date(s + "T12:00:00").getDay()) && !isHoliday(s)) out.push(s);
+    return out;
+  }
+  const daysOfBucket = (b) => (b.id === "all" ? state.datesWeekdays : state.groupWeekdays[b.keys[0]]) || [];
+  function datePlan(buckets) {
+    const count = state.dateSlots || 7, last = state.datesManualStart ? {} : printed();
+    const known = buckets.filter((b) => last[b.id]).map((b) => addIso(last[b.id].last, 1)).sort();
+    const base = known[0] || state.datesStart;
+    const rows = buckets.map((b) => {
+      const start = last[b.id] ? addIso(last[b.id].last, 1) : base, days = daysOfBucket(b);
+      return { id: b.id, label: b.label, keys: b.keys, start, dates: start && days.length ? sheetDates(start, days, count) : [], last: last[b.id] ? last[b.id].last : "" };
+    });
+    const starts = rows.map((r) => r.start).filter(Boolean).sort();
+    if (starts.length) state.datesStart = starts[0];
+    const ends = rows.map((r) => r.dates[r.dates.length - 1]).filter(Boolean).sort();
+    if (ends.length && !state.datesManualEnd) state.datesEnd = ends[ends.length - 1];
+    return rows;
+  }
+  /* بعد التنزيل: يُسجَّل آخر تاريخ لكل مجموعة، فتبدأ الطبعة التالية بعده */
+  function rememberPrinted() {
+    const done = Object.assign({}, printed());
+    datePlan(lastDayBuckets).forEach((r) => {
+      const inRange = r.dates.filter((d) => d <= state.datesEnd);
+      if (inRange.length) done[r.id] = { start: r.start, last: inRange[inRange.length - 1] };
+    });
+    state.datesManualStart = state.datesManualEnd = false;
+    saveDates(done);
+  }
+
   async function handleGenerate() {
     const p = state.parsed;
     if (!p) return;
@@ -1928,7 +1973,8 @@
     let sessionDates;
     if (sameFormat && state.datesEnabled && state.outputFormat === "xlsx") {
       if (!state.datesStart || !state.datesEnd) { setError("حدد تاريخ البداية وتاريخ النهاية لتوليد التواريخ"); return; }
-      sessionDates = { startDate: state.datesStart, endDate: state.datesEnd };
+      sessionDates = { startDate: state.datesStart, endDate: state.datesEnd, skip: isHoliday, startByGroup: {} };
+      if (!state.datesManualStart) datePlan(lastDayBuckets).forEach((r) => r.keys.forEach((k) => { sessionDates.startByGroup[k] = r.start; }));
       if (groups.length > 0) sessionDates.weekdaysByGroup = state.groupWeekdays;
       else if (state.datesWeekdays.length > 0) sessionDates.weekdays = state.datesWeekdays;
     }
@@ -2000,6 +2046,7 @@
         ui.download(`قوالب ${ui.fmt(extras.length + 1)} - ${ui.todayISO()}.zip`, await zip.generateAsync({ type: "blob" }));
         ui.toast(`تم توليد ${ui.fmt(extras.length + 1)} ملف`);
       }
+      if (sessionDates) { rememberPrinted(); renderResult(); }
     } catch (e) {
       console.error(e);
       setError(e && e.message ? e.message : "تعذّر توليد الملف");
@@ -2089,19 +2136,22 @@
       case "conv-group2": state.groupBy2 = t.value; restoreGroupDays(); break;
       case "conv-fit": state.fitGroupToOnePage = t.checked; return;
       case "conv-dates": state.datesEnabled = t.checked; saveDates(); break;
-      case "conv-dates-start": state.datesStart = t.value; saveDates(); return;
-      case "conv-dates-end": state.datesEnd = t.value; saveDates(); return;
+      case "conv-dates-start": if (t.value && t.value < "2000") return; state.datesStart = t.value; state.datesManualStart = true; state.datesManualEnd = false; saveDates(); break;
+      case "conv-dates-end": if (t.value && t.value < "2000") return; state.datesEnd = t.value; state.datesManualEnd = true; saveDates(); break;
       case "conv-autonum": state.autoNumberHeader = t.value; setSticky("auto", t.value); break;
       case "conv-sort": state.sortRowsBy = t.value; setSticky("sort", t.value); return;
       default:
         if (t.dataset.gday != null) {
           const days = DAY_PRESETS.find((p) => p.id === t.value).days;
           lastDayBuckets[Number(t.dataset.gday)].keys.forEach((k) => { state.groupWeekdays[k] = days.slice(); });
+          state.datesManualEnd = false;
           saveDates();
+          renderResult();
           return;
         }
         if (t.dataset.dayAll != null) {
           state.datesWeekdays = DAY_PRESETS.find((p) => p.id === t.value).days.slice();
+          state.datesManualEnd = false;
           saveDates();
           return;
         }
@@ -2128,6 +2178,13 @@
     if (!t) return;
     if (t.dataset.out) { state.outputFormat = t.dataset.out; renderResult(); return; }
     if (t.id === "conv-export-xlsx") { exportPickedXlsx(); return; }
+    if (t.id === "conv-dates-redo") {
+      /* تعود بداية كل مجموعة إلى ما كانت عليه في آخر كشف */
+      const back = Object.assign({}, printed());
+      Object.keys(back).forEach((k) => { back[k] = { start: back[k].start, last: addIso(back[k].start, -1) }; });
+      state.datesManualStart = state.datesManualEnd = false;
+      saveDates(back); renderResult(); return;
+    }
     if (t.id === "conv-generate") { handleGenerate(); return; }
     if (t.id === "conv-profile-save") { saveProfile(); return; }
     if (t.id === "conv-profile-delete") { deleteProfile(); return; }
@@ -2364,5 +2421,5 @@
     $("conv-parse").scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  App.converter = { init, render: renderSource, refresh: refreshSaved, useData, fixedFields, _dates: { state: () => state, save: saveDates, restore: restoreDates, restoreGroupDays } };
+  App.converter = { init, render: renderSource, refresh: refreshSaved, useData, fixedFields, _dates: { state: () => state, save: saveDates, restore: restoreDates, restoreGroupDays, plan: datePlan, remember: rememberPrinted } };
 })(window.App = window.App || {});
