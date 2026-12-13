@@ -1127,6 +1127,22 @@ ${notes}`,
   const whenOf = (text, wk) => (/الإشراف|الاشراف|سير العملية|انتظام العملية|سير وانتظام/.test(text) ? (wk || "طوال الأسبوع") : /التقرير.*اليومي|التقارير الإدارية/.test(text) ? "كل يوم" : "هذا الأسبوع");
   const unitOf = (text) => (/رابط/.test(text) ? "رابط" : /بطاقة/.test(text) ? "بطاقة" : /المسارات|مسارات/.test(text) ? (trackNames().length || 5) + " مسارات" : "");
   const splitDash = (v) => (" " + String(v || "")).split(/\s+[-–]\s+(?=\S)|\n+/).map((x) => clean1(x.replace(/^\s*[-–•*]+\s*/, ""))).filter(Boolean);
+  /* ما صحّحتَه واعتمدتَه سابقاً يغلب التخمين: المسؤول والموعد من أقرب بند مشابه في التقارير الأسبوعية المعتمدة (الأحدث أولاً) */
+  function learned(text) {
+    const w = wordsOf(text); if (w.size < 3) return {};
+    let best = 0, out = {};
+    Object.values(ARCH()).filter((e) => /-F02$/.test(e.id) && isApproved(e.d)).sort((a, b) => b.date.localeCompare(a.date)).forEach((e) => {
+      (e.id === "AR-F02" ? tblOf(e, "t1").map((r) => [r[1], r[2], r[3]]) : tblOf(e, "t2").map((r) => [r[1], r[3], r[4]])).forEach(([work, who, when]) => {
+        const v = wordsOf(work), s = v.size < 3 || !clean1(who) ? 0 : overlap(w, v);
+        if (s >= 0.7 && s > best) { best = s; out = { who: clean1(who), when: /\d/.test(when || "") ? "" : clean1(when) }; }
+      });
+    });
+    return out;
+  }
+  /* أولويات «الأسبوع القادم» في آخر تقرير إداري أسبوعي قبل هذا التاريخ */
+  const prevPriorities = (before) => { const p = Object.values(ARCH()).filter((e) => e.id === "AR-F02" && e.date < before).sort((a, b) => b.date.localeCompare(a.date))[0]; return p ? splitDash((((p.d || {}).fields || {})["2:أولويات الأسبوع القادم"]) || "") : []; };
+  const uniqTopics = (arr) => arr.filter((x, i) => !arr.slice(0, i).some((y) => overlap(wordsOf(x), wordsOf(y)) >= 0.6));
+  const planRow = (x) => { const L = learned(x); return ["", x, unitOf(x), L.who || ownerOf(x), L.when || whenOf(x, "طوال أيام الأسبوع")]; };
   const pctCol = (rows) => rows.forEach((r) => { const tg = numOf(r[3]), ac = numOf(r[4]); if (tg > 0 && ac != null && !clean1(r[5])) r[5] = Math.round((ac / tg) * 100) + "%"; });
   /* ملاحظات الأنشطة: «الغياب: ن بسبب كذا» يُختصر إلى السبب مرة واحدة، وغيرها بند لكل نشاط */
   function notesDigest(acts) {
@@ -1147,12 +1163,14 @@ ${notes}`,
       srcs: ["AR-F01"], label: "التقارير الإدارية اليومية", title: "التقارير اليومية المؤرشفة", hint: "البنود والإنجازات والمعيقات وأولويات القادم وملخص الدوام",
       fill(es) {
         const items = adminItems(es), tables = {}, fields = {};
-        tables.t1 = items.map((i) => ["", i.work, ownerOf(i.work + " " + i.action), whenOf(i.work), i.status, i.follow || (isDone(i.status) ? "" : "متابعة الإنجاز")]);
+        tables.t1 = items.map((i) => { const L = learned(i.work); return ["", i.work, L.who || ownerOf(i.work + " " + i.action), L.when || whenOf(i.work), i.status, i.follow || (isDone(i.status) ? "" : "متابعة الإنجاز")]; });
         const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
         fields["2:المعيقات والقرارات المطلوبة"] = bullets(digest(day("2:المعيقات / المستجدات")).concat(digest(day("2:طلبات الدعم والقرارات")).map((x) => "طلب/قرار: " + x)));
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
-        fields["2:أولويات الأسبوع القادم"] = bullets(lastPri ? splitDash(lastPri) : dedupLines(items.map((i) => i.follow)));
-        const by = (re) => dedupLines(items.filter((i) => re.test(i.work + " " + i.action)).map((i) => "- " + i.work)).join("\n");
+        /* أولوية الأسبوع السابق التي ظهر بندها ولم يُنجز تُرحَّل */
+        const carry = arguments[3] ? prevPriorities(arguments[3]).filter((p) => { const m = items.find((i) => overlap(wordsOf(p), wordsOf(i.work)) >= 0.6); return m && !isDone(m.status); }) : [];
+        fields["2:أولويات الأسبوع القادم"] = bullets(uniqTopics((lastPri ? splitDash(lastPri) : dedupLines(items.map((i) => i.follow))).concat(carry)));
+        const by = (re) => bullets(headlines([bullets(items.filter((i) => re.test(i.work + " " + i.action)).map((i) => i.work))]));   // عنوان البند فقط؛ تفصيله في جدول المتابعة
         fields["0:المراسلات والاجتماعات"] = by(/اجتماع|مراسل|مخاطب|زيارة|لقاء|معرض|تنسيق|اتصال/);
         fields["0:المشتريات واللوجستيات"] = by(/شراء|مشتري|توريد|مواد|لوجست|أقمشة|نقل|استلام/);
         fields["0:السلامة والمرافق"] = by(/سلامة|وقاية|صيانة|مرفق|نظافة|كهرباء|مولد|حريق|السحايا|تدابير/);
@@ -1200,7 +1218,7 @@ ${notes}`,
           fields["1:الانحرافات وأسباب التأخير"] = bullets(digest(obs));
           fields["1:التصحيح والدعم المطلوب"] = bullets(digest(reqs, true));
           const lastRaw = [...es].reverse().map((e) => (((e.d || {}).fields || {})["2:مستهدفات اليوم التالي"]) || "").find((x) => clean1(x));
-          if (lastRaw) tables.t2 = splitDash(lastRaw).map((x) => ["", x, unitOf(x), ownerOf(x), whenOf(x, "طوال أيام الأسبوع")]);
+          if (lastRaw) tables.t2 = splitDash(lastRaw).map(planRow);
           return { tables, fields, n: acts.size, days: es.length };
         }
         const items = adminItems(es);
@@ -1210,7 +1228,7 @@ ${notes}`,
         const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
         fields["1:التصحيح والدعم المطلوب"] = bullets(digest(day("2:المعيقات / المستجدات")).concat(digest(day("2:طلبات الدعم والقرارات"))));
         const lastPri = [...es].reverse().map((e) => fldOf(e, "2:أولويات اليوم التالي")).find(Boolean);
-        if (lastPri) tables.t2 = splitDash(lastPri).map((x) => ["", x, unitOf(x), ownerOf(x), whenOf(x, "طوال أيام الأسبوع")]);
+        if (lastPri) tables.t2 = splitDash(lastPri).map(planRow);
         return { tables, fields, n: items.length, days: es.length };
       }
     },
@@ -1420,7 +1438,7 @@ ${notes}`,
     const ab = $("ar-approve"); if (ab && d) { ab.textContent = isApproved(d) ? "✔ معتمد (إلغاء)" : "✔ اعتمد التقرير"; ab.classList.toggle("secondary", !isApproved(d)); }
     const el = $("ar-checks"); if (!el) return;
     const w = warnings(); el.hidden = !w.length;
-    el.innerHTML = w.length ? "<b>⚠️ راجع الأرقام (" + w.length + ") — لا يُغيَّر شيء من عندنا:</b><ul>" + w.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "";
+    el.innerHTML = w.length ? "<b>⚠️ راجع قبل التصدير (" + w.length + ") — لا يُغيَّر شيء من عندنا:</b><ul>" + w.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "";
   }
   const okToExport = () => { const w = warnings(); return !w.length || window.confirm("في التقرير ما يحتاج انتباهك:\n\n• " + w.slice(0, 8).join("\n• ") + (w.length > 8 ? "\n… و" + (w.length - 8) + " غيرها" : "") + "\n\nهل تصدّره كما هو؟"); };
   function toggleApprove() {
@@ -1629,7 +1647,7 @@ ${notes}`,
     renderArchive();
     return true;
   }
-  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 

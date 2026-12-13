@@ -28,10 +28,30 @@
     if (a && b != null && String(p[2]).trim() !== "" && (b / a) * 100 < min) out.push("تنبيه: الحضور " + b + " من " + a + " (" + Math.round((b / a) * 100) + "%) أقل من " + min + "%؛ تأكد أن التسجيل اكتمل في نظام المركز");
   }
 
+  /* فحص محتوى الأسبوعيين: تنبيه فقط */
+  function contentCheck(t, d, out) {
+    const core = App.admReports && App.admReports._core, ar = t.id === "AR-F02", cut = (v) => "«" + norm(v).slice(0, 45) + "»";
+    const rows = (((d.tables || {})[ar ? "t1" : "t2"]) || []).filter((r) => norm(r[1]));
+    const [who, when] = ar ? [2, 3] : [3, 4], tb = ar ? "المتابعة" : "مستهدفات الأسبوع القادم";
+    const blank = rows.filter((r) => !norm(r[who]) || !norm(r[when]));
+    if (blank.length) out.push(tb + ": " + blank.length + " بند بلا مسؤول أو موعد، أولها " + cut(blank[0][1]));
+    if (core && core.sameTopic) rows.forEach((r, i) => { const o = rows.slice(0, i).find((x) => core.sameTopic(x[1], r[1])); if (o) out.push(tb + ": قد يكونان بنداً واحداً: " + cut(o[1]) + " و" + cut(r[1])); });
+    if (ar) rows.filter((r) => /^(منجز|تمت|مكتمل)/.test(norm(r[4])) && /^متابعة (ال)?[إا]نجاز/.test(norm(r[5]))).forEach((r) => out.push("المتابعة: " + cut(r[1]) + " منجز وإجراؤه التالي «متابعة الإنجاز»"));
+    const text = Object.values(d.fields || {}).concat(rows.map((r) => r[1])).join("\n"), day = text.match(/(ليوم|يوم) (الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الخميس)|هذا اليوم|(^|\s)(أمس|غداً)(\s|$)/m);
+    if (day) out.push("عبارة يوم واحد في تقرير أسبوعي: «" + day[0].trim() + "»");
+    const wk = LAT((d.head || {}).week || "").match(/\d{4}-\d{2}-\d{2}/);
+    if (ar && wk && core && core.prevPriorities) core.prevPriorities(wk[0]).forEach((p) => {
+      const m = rows.find((r) => core.sameTopic(p, r[1]));
+      if (!m) out.push("من أولويات الأسبوع السابق ولم يرد في المتابعة: " + cut(p));
+      else if (!/^(منجز|تمت|مكتمل)/.test(norm(m[4]))) out.push("من أولويات الأسبوع السابق ولم يُنجز: " + cut(p));
+    });
+  }
+
   /* ===== الفحص ===== */
   function check(t, d) {
     const out = [], T = (id) => ((d.tables || {})[id] || []);
     if (/-F03$/.test(t.id)) periodCheck(d, out);
+    if (/-F02$/.test(t.id)) contentCheck(t, d, out);
     if (t.id === "PR-F01") lowCheck(d, out);
     if (t.id === "PR-F01") {
       let tg = 0, dn = 0, tracks = 0, whole = true;
