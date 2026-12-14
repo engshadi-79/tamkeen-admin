@@ -136,7 +136,8 @@
     document.querySelectorAll("#view-plans [data-pltab]").forEach((b) => b.classList.toggle("secondary", b.dataset.pltab !== name));
     if ($("pl-body")) $("pl-body").hidden = name !== "stage";
     if ($("ple-body")) $("ple-body").hidden = name !== "exec";
-    if (name === "exec") render(); else App.plans.render();
+    if ($("plg-body")) $("plg-body").hidden = name !== "guide";
+    if (name === "exec") render(); else if (name === "stage") App.plans.render();
   }
 
   async function onClick(e) {

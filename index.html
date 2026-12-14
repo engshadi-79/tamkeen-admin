@@ -17,7 +17,7 @@
   <!-- قالب Gentelella v4 كاملاً (مجمَّع من مصدره)، ثم تنسيقنا فوقه للغة والتخطيط -->
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles/gentelella.css?v=340">
-  <link rel="stylesheet" href="styles/theme.css?v=436">
+  <link rel="stylesheet" href="styles/theme.css?v=437">
   <!-- هوية «تمكين التنفيذية»: طبقة الصبغ النهائية فوق كل ما سبق -->
   <link rel="stylesheet" href="styles/executive.css?v=406">
   <!-- هوية «منجز» منقولة من D:i\Mahamm: تأخذ البنية من السابق وتستبدل الصبغة -->
@@ -1065,9 +1065,33 @@
       <!-- ===== مكتب المركز (للمدير) ===== -->
       <section class="view" id="view-plans">
         <div class="page-head"><div><h2>الخطط</h2><p>خطة المرحلة: تقويم المجموعتين، ومخطط Excel، والخطة التدريبية Word.</p></div></div>
-        <div class="pl-bar"><button type="button" class="btn" data-pltab="stage">خطة المرحلة</button><button type="button" class="btn secondary" data-pltab="exec">الخطة التنفيذية للمشروع</button></div>
+        <div class="pl-bar"><button type="button" class="btn" data-pltab="stage">خطة المرحلة</button><button type="button" class="btn secondary" data-pltab="exec">الخطة التنفيذية للمشروع</button><button type="button" class="btn secondary" data-pltab="guide">دليل إعداد الخطة</button></div>
         <div id="pl-body"></div>
         <div id="ple-body" hidden></div>
+        <div id="plg-body" class="plg" hidden>
+          <p class="cc-note">خطوات متعارف عليها في إدارة المشاريع، تصلح لأي مشروع. اضغط الخطوة لتفاصيلها، وللمشروع الصغير ادمج الخطوات المتقاربة.</p>
+          <h3>أولاً: البدء</h3>
+          <details class="conv-section plg-step"><summary><b>1. تحديد الفكرة وتحليل الاحتياج</b></summary><ul><li>ما المشكلة أو الفرصة؟ ولماذا الآن؟</li><li>اجمع معلومات: استبانة أو مقابلات أو بيانات سابقة.</li><li>حدّد الفئة المستهدفة وحجم احتياجها.</li></ul><p><b>المخرَج:</b> ملخص احتياج من صفحة واحدة.</p><p class="cc-note">مثال: عدد المتقدمين لكل مسار ونسبة من لا مصدر دخل لهم.</p></details>
+          <details class="conv-section plg-step"><summary><b>2. أصحاب المصلحة</b></summary><ul><li>من يطلب المشروع، ومن يموّله، ومن ينفذه، ومن يستفيد، ومن قد يعطّله.</li><li>حدّد لكلٍّ: ماذا ينتظر، ومدى تأثيره.</li></ul><p><b>المخرَج:</b> جدول أصحاب المصلحة.</p><p class="cc-note">مثال: الإدارة، الجهة الداعمة، المدربون، المتدربات، أولياء الأمور.</p></details>
+          <details class="conv-section plg-step"><summary><b>3. الأهداف</b></summary><ul><li>هدف عام واحد، ثم أهداف تفصيلية بصيغة SMART: محدد، قابل للقياس، ممكن، مرتبط بالاحتياج، ومحدد بزمن.</li></ul><p><b>المخرَج:</b> قائمة أهداف لكلٍّ منها مقياس.</p><p class="cc-note">مثال: تخريج 80 متدربة بنسبة حضور لا تقل عن 85% قبل 25/1.</p></details>
+          <details class="conv-section plg-step"><summary><b>4. النطاق والمخرجات</b></summary><ul><li>اكتب ما يشمله المشروع وما لا يشمله صراحةً.</li><li>عدّد المخرجات الملموسة التي ستُسلَّم.</li><li>سجّل القيود والافتراضات.</li></ul><p><b>المخرَج:</b> بيان النطاق.</p><p class="cc-note">مثال: يشمل التدريب والتقييم، ولا يشمل شراء أدوات شخصية للمتدربين.</p></details>
+          <h3>ثانياً: التخطيط</h3>
+          <details class="conv-section plg-step"><summary><b>5. تقسيم العمل (WBS)</b></summary><ul><li>قسّم المشروع إلى مراحل، وكل مرحلة إلى حزم عمل، وكل حزمة إلى مهام يمكن تكليف شخص بها وتقدير مدتها.</li></ul><p><b>المخرَج:</b> هيكل مراحل ومهام.</p><p class="cc-note">مثال: التحضير ← التسجيل ← التدريب ← التقييم ← التخريج.</p></details>
+          <details class="conv-section plg-step"><summary><b>6. التسلسل والمدد</b></summary><ul><li>رتّب المهام: ما الذي لا يبدأ قبل انتهاء غيره؟</li><li>قدّر مدة كل مهمة ممن ينفذها، وأضف هامشاً.</li><li>حدّد المسار الحرج: المهام التي يؤخّر تأخرها المشروع كله.</li></ul><p><b>المخرَج:</b> قائمة مهام بمددها واعتمادياتها.</p><p class="cc-note">مثال: المقابلات لا تبدأ قبل إغلاق التسجيل.</p></details>
+          <details class="conv-section plg-step"><summary><b>7. الجدول الزمني والمعالم</b></summary><ul><li>ضع المهام على تقويم بمخطط جانت.</li><li>استثنِ العطل والإجازات.</li><li>حدّد معالم رئيسية بتاريخ لكلٍّ منها.</li></ul><p><b>المخرَج:</b> مخطط جانت ومعالم.</p><p class="cc-note">مثال: بدء التدريب، قلب الشفت، الاختبارات، حفل التخرج.</p></details>
+          <details class="conv-section plg-step"><summary><b>8. الفريق والموارد والمسؤوليات</b></summary><ul><li>ما تحتاجه: أشخاص، قاعات، أجهزة، مواد.</li><li>وزّع المسؤوليات بمصفوفة RACI: منفّذ، مسؤول أول (واحد فقط)، يُستشار، يُبلَّغ.</li></ul><p><b>المخرَج:</b> جدول موارد ومصفوفة مسؤوليات.</p><p class="cc-note">مثال: لكل مسار مدرب وقاعة ومشرف متابعة.</p></details>
+          <details class="conv-section plg-step"><summary><b>9. الميزانية</b></summary><ul><li>قدّر كلفة كل حزمة عمل: رواتب، مواد، تجهيزات، ضيافة، طباعة.</li><li>أضف احتياطياً للطوارئ (عادة 5–10%).</li></ul><p><b>المخرَج:</b> ميزانية تقديرية وجدول صرف.</p><p class="cc-note">مثال: مكافآت المدربين، حقائب العدّة، طباعة الشهادات.</p></details>
+          <details class="conv-section plg-step"><summary><b>10. المخاطر</b></summary><ul><li>اكتب ما قد يعطّل المشروع، وقيّم احتماله وأثره.</li><li>لكل خطر كبير: إجراء وقاية، وخطة بديلة، ومسؤول.</li></ul><p><b>المخرَج:</b> سجل المخاطر.</p><p class="cc-note">مثال: تغيّب مدرب ← مدرب بديل معتمد مسبقاً.</p></details>
+          <details class="conv-section plg-step"><summary><b>11. خطة التواصل</b></summary><ul><li>من يحتاج أن يعرف ماذا، ومتى، وبأي وسيلة، ومن يرسله.</li></ul><p><b>المخرَج:</b> جدول تواصل.</p><p class="cc-note">مثال: تقرير يومي للمسؤول، وأسبوعي وشهري للإدارة.</p></details>
+          <details class="conv-section plg-step"><summary><b>12. الجودة ومؤشرات الأداء</b></summary><ul><li>حدّد معايير قبول كل مخرج.</li><li>اختر مؤشرات قليلة تقيس الأهداف، مع قيمة مستهدفة وموعد قياس.</li></ul><p><b>المخرَج:</b> جدول المؤشرات.</p><p class="cc-note">مثال: نسبة الحضور، نسبة النجاح، رضا المتدربين.</p></details>
+          <details class="conv-section plg-step"><summary><b>13. المراجعة والاعتماد</b></summary><ul><li>راجع الخطة مع المنفذين قبل رفعها.</li><li>خذ اعتماداً مكتوباً؛ النسخة المعتمدة هي خط الأساس للمقارنة.</li></ul><p><b>المخرَج:</b> خطة معتمدة بتاريخ ورقم نسخة.</p><p class="cc-note">مثال: توقيع مدير المركز على الخطة قبل فتح التسجيل.</p></details>
+          <h3>ثالثاً: التنفيذ والمتابعة</h3>
+          <details class="conv-section plg-step"><summary><b>14. التنفيذ والمتابعة وضبط التغيير</b></summary><ul><li>قارن الفعلي بالمخطط دورياً: الوقت والكلفة والجودة.</li><li>أي تغيير على النطاق أو الموعد يُكتب ويُقيَّم أثره ويُعتمد قبل تنفيذه.</li></ul><p><b>المخرَج:</b> تقارير متابعة وسجل تغييرات.</p><p class="cc-note">مثال: تأجيل يوم تدريب لعطلة طارئة، وتحديث المخطط.</p></details>
+          <h3>رابعاً: الإغلاق</h3>
+          <details class="conv-section plg-step"><summary><b>15. الإغلاق والدروس المستفادة</b></summary><ul><li>سلّم المخرجات واحصل على استلام.</li><li>قيّم: ما تحقق من الأهداف؟ ما نجح وما تعثّر؟</li><li>أرشف الملفات ووثّق توصيات للمشروع القادم.</li></ul><p><b>المخرَج:</b> تقرير ختامي.</p><p class="cc-note">مثال: تقرير المرحلة وتوصيات المرحلة التالية.</p></details>
+          <h3>قبل رفع الخطة للاعتماد تأكد من</h3><ul><li>لكل هدف مقياس وموعد.</li><li>ما خارج النطاق مكتوب.</li><li>لكل مهمة مسؤول واحد ومدة.</li><li>العطل مستثناة من الجدول.</li><li>الميزانية فيها احتياطي.</li><li>للمخاطر الكبيرة خطط بديلة.</li><li>الخطة معتمدة ومؤرخة.</li></ul>
+          <h3>أخطاء شائعة</h3><ul><li>البدء بالمهام قبل الاتفاق على الأهداف.</li><li>مدد متفائلة دون هامش.</li><li>مسؤولية مشتركة لا يملكها أحد.</li><li>خطة تُكتب ثم لا تُراجع.</li></ul>
+        </div>
       </section>
       <section class="view" id="view-events">
         <div class="page-head"><div><h2>الاحتفالات</h2><p>بيانات الحفل ولجانه وخطواته قبل الحفل ويومه وبعده، مع متابعة الإنجاز والطباعة.</p></div></div>
@@ -1718,7 +1742,7 @@
   <script src="src/office3d.js?v=3"></script>
   <script src="src/events.js?v=2"></script>
   <script src="src/plans.js?v=9"></script>
-  <script src="src/plans-exec.js?v=1"></script>
+  <script src="src/plans-exec.js?v=2"></script>
   <script src="src/staff-att.js?v=11"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>

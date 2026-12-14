@@ -1798,3 +1798,9 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .pl-gantt tr>th input:not([type=color]){width:190px}
 .pl-gantt input[type=color]{width:28px;height:20px;padding:0;vertical-align:middle}
 #view-plans #ple-body .pl-gantt td{min-width:18px}
+
+/* دليل إعداد الخطة */
+.plg { max-width: 860px; line-height: 1.9; }
+.plg h3 { margin: 18px 0 8px; }
+.plg-step { margin-bottom: 8px; }
+.plg-step summary { cursor: pointer; }

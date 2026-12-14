@@ -942,6 +942,11 @@ async function suite() {
       const g1 = Object.entries(st.groupWeekdays).filter(([k]) => /S3G1/.test(k)).map(([, v]) => JSON.stringify(v));
       ok("أيام أخرى: تفتح أيام الأسبوع وتُطبَّق على كل مسارات المجموعة", open === 7 && g1.length === 2 && g1.every((v) => v === "[0,2,6]") && rows()[0].querySelector('input[value="other"]').checked && box(6).checked, open + " " + g1.join());
       rows()[0].querySelector('input[value="sun"]').click(); await wait(150); }
+    { document.querySelector('.nav button[data-view="plans"]').click(); await wait(200);
+      const t = document.querySelector('#view-plans [data-pltab="guide"]'); t.click(); await wait(100);
+      const g = document.getElementById("plg-body"), one = !g.hidden && document.getElementById("pl-body").hidden && document.getElementById("ple-body").hidden && g.querySelectorAll(".plg-step").length === 15;
+      document.querySelector('#view-plans [data-pltab="stage"]').click(); await wait(100);
+      ok("الخطط: تبويب «دليل إعداد الخطة» يعرض 15 خطوة ثم يعود لخطة المرحلة", one && g.hidden && !document.getElementById("pl-body").hidden, one + " " + g.hidden);; document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");
       const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));
