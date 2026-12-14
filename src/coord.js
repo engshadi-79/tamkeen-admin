@@ -103,8 +103,8 @@
       const c = App.dashboard.centre(), age = c.at ? " — قراءة " + dmy(c.at) : "";
       const low = c.tracks.filter((t) => t.attendance != null && t.attendance < c.threshold);
       if (low.length) add("المتدربون", "bad", low.length + " مساراً حضورها دون " + c.threshold + "%", low.map((t) => t.track).join("، ") + age, "#screen");
-      if (c.stats.noPledge) add("المتدربون", "warn", c.stats.noPledge + " متدرباً بلا تعهد", age.replace(" — ", ""), "#reports");
-      if (c.stats.noSurvey) add("المتدربون", "warn", c.stats.noSurvey + " متدرباً لم يعبّئوا استبياناً", age.replace(" — ", ""), "#reports");
+      if (c.stats.noPledge) add("المتدربون", "warn", c.stats.noPledge + " متدرباً بلا تعهد", age.replace(" — ", ""), "#screen");
+      if (c.stats.noSurvey) add("المتدربون", "warn", c.stats.noSurvey + " متدرباً لم يعبّئوا استبياناً", age.replace(" — ", ""), "#screen");
     });
     const rk = risk();
     if (rk) { const open = rk.list.filter(needsCall).length; if (open) add("المتدربون", "bad", open + " متغيّباً لم تتابعهم", "من قراءة " + rk.ago + " — تبويب «المتغيّبون»", "#coord"); }

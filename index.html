@@ -144,7 +144,6 @@
           <button type="button" class="nav-head">الأرشيف</button>
           <ul>
             <li><button data-view="sheets"><span class="ico material-symbols-outlined">table_chart</span><span class="nav-text">جداول البيانات</span></button></li>
-            <li><button data-view="reports"><span class="ico material-symbols-outlined">bar_chart_4_bars</span><span class="nav-text">منشئ التقارير</span></button></li>
           </ul>
         </li>
       </ul>
@@ -1173,52 +1172,6 @@
         <div id="sc-body"></div>
       </section>
 
-      <section class="view gt" id="view-reports">
-        <div class="page-head">
-          <div><h2>منشئ التقارير</h2><p id="rep-meta" class="conv-hint"></p></div>
-          <div class="btn-row no-print">
-            <button class="btn navy" id="rep-excel"><span class="material-symbols-outlined btn-ico">download</span>تصدير Excel</button>
-            <button class="btn secondary" id="rep-print"><span class="material-symbols-outlined btn-ico">print</span>طباعة</button>
-          </div>
-        </div>
-        <!-- ثلاث وظائف لا واحدة: تقرير تبنيه، ونموذج رسمي تعبّئه، ومصادر تغذّيهما -->
-        <div class="conv-tabs rep-tabs no-print" id="rep-tabs">
-          <button type="button" data-rep-tab="report" class="active">التقرير</button>
-          <button type="button" data-rep-tab="form">تعبئة نموذج رسمي</button>
-          <button type="button" data-rep-tab="sources">مصادر البيانات</button>
-        </div>
-
-        <div class="rep-pane" id="rep-pane-report">
-          <details class="card rep-pick no-print" id="rep-pick">
-            <summary><b>الحقول</b> <span class="rep-pick-sum" id="rep-pick-sum"></span></summary>
-            <div id="rep-fields" class="rep-fields"></div>
-            <div id="rep-calc" class="rep-calc"></div>
-          </details>
-          <!-- تقارير محفوظة: الاختيار والفلاتر باسم، تُزامَن فيراها الجميع -->
-          <div class="rep-presets no-print">
-            <label class="sc-f"><span>تقرير محفوظ</span><select id="rep-preset"></select></label>
-            <input type="text" id="rep-preset-name" placeholder="اسم التقرير الجديد" maxlength="60">
-            <button type="button" class="btn small" id="rep-preset-save"><span class="material-symbols-outlined btn-ico">save</span>احفظ الحالي</button>
-            <button type="button" class="btn small secondary" id="rep-preset-del" hidden>حذف</button>
-            <span class="conv-hint" id="rep-preset-note"></span>
-          </div>
-          <div class="rep-bar no-print">
-            <div class="sc-filters" id="rep-filters"></div>
-            <button type="button" class="conv-link" id="rep-clear"><span class="material-symbols-outlined btn-ico">restart_alt</span>تصفير</button>
-          </div>
-          <div id="rep-body"></div>
-        </div>
-
-        <div class="rep-pane" id="rep-pane-form" hidden>
-          <section class="card no-print"><div id="rep-form"></div></section>
-        </div>
-
-        <div class="rep-pane" id="rep-pane-sources" hidden>
-          <section class="card no-print"><div id="rep-sources"></div></section>
-          <div id="rep-diag-body"></div>
-        </div>
-      </section>
-
       <!-- ===== سجل التعديلات ===== -->
       <section class="view" id="view-history">
         <div class="page-head">
@@ -1732,7 +1685,7 @@
   <script src="src/tracks.js?v=340"></script>
   <script src="src/tasks.js?v=340"></script>
   <script src="src/report-guide.js?v=6"></script>
-  <script src="src/dashboard.js?v=415"></script>
+  <script src="src/dashboard.js?v=416"></script>
   <script src="src/docx.js?v=348"></script>
   <script src="src/ai.js?v=346"></script>
   <script src="src/doc-render.js?v=348"></script>
@@ -1754,7 +1707,6 @@
   <script src="src/meetings.js?v=340"></script>
   <script src="src/report.js?v=340"></script>
   <script src="src/screen.js?v=405"></script>
-  <script src="src/reports.js?v=340"></script>
   <script src="src/letters.js?v=341"></script>
   <script src="src/adm-stat.js?v=3"></script>
   <script src="src/adm-check.js?v=6"></script>
@@ -1798,8 +1750,8 @@
   <script src="src/search.js?v=341"></script>
   <script src="src/whatsapp.js?v=403"></script>
   <script src="src/realtime.js?v=340"></script>
-  <script src="src/coord.js?v=2"></script>
+  <script src="src/coord.js?v=3"></script>
   <script src="src/nav-order.js?v=452"></script>
-  <script src="src/app.js?v=468"></script>
+  <script src="src/app.js?v=469"></script>
 </body>
 </html>
