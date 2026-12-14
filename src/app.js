@@ -1,7 +1,7 @@
 /* نقطة التشغيل: التنقل بين الأقسام، النسخ الاحتياطي، وربط الوحدات */
 (function (App) {
   const { store, ui } = App;
-  const VIEWS = ["dashboard", "coord", "office", "events", "plans", "staffeval", "mycount", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "screen", "reports", "tasks", "history", "admin", "inventory"];
+  const VIEWS = ["dashboard", "coord", "office", "events", "plans", "staffeval", "mycount", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "screen", "tasks", "history", "admin", "inventory"];
 
   /* مسار التنقّل: يُشتق من القائمة الجانبية، فيكفي بناؤه مرة واحدة لكل صفحة */
   /* «المزيد»: أزرار الترويسة الثانوية (data-more) تُنقل كما هي إلى قائمة منسدلة، فتبقى أحداثها وصلاحياتها كما كانت */
@@ -91,7 +91,6 @@
     if (view === "sheets") App.sheets.render();
     if (view === "screen") App.screen.show();
     else if (App.screen) App.screen.hide();
-    if (view === "reports" && App.reports) App.reports.render();
     if (view === "history") App.history.render();
     if (view === "admin") App.admin.render();
     if (location.hash.slice(1) !== view) history.replaceState(null, "", "#" + view);
@@ -234,7 +233,6 @@
     initTheme();
     App.registry.init();
     if (App.screen) App.screen.init();
-    if (App.reports) App.reports.init();
     showVersion();
     if (App.watch) App.watch.init();
     App.roster.init();

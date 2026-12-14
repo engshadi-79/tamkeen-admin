@@ -149,8 +149,8 @@
   /* قائمة واحدة مرتّبة بالأهم بدل ثلاث لوحات متفرّقة */
   function actionItems(c, tracks, overdue) {
     const out = [];
-    if (c.noPledge) out.push({ n: c.noPledge, tone: "danger", text: "طالباً لم يوقّعوا التعهد", href: "#reports", action: "التقارير" });
-    if (c.noSurvey) out.push({ n: c.noSurvey, tone: "warn", text: "طالباً لم يعبّئوا استبياناً", href: "#reports", action: "التقارير" });
+    if (c.noPledge) out.push({ n: c.noPledge, tone: "danger", text: "طالباً لم يوقّعوا التعهد", href: "#screen", action: "الشاشة" });
+    if (c.noSurvey) out.push({ n: c.noSurvey, tone: "warn", text: "طالباً لم يعبّئوا استبياناً", href: "#screen", action: "الشاشة" });
     if (c.unapproved) out.push({ n: c.unapproved, tone: "warn", text: "درجة غير معتمدة", href: "#screen", action: "الشاشة" });
     const low = tracks.filter((t) => t.attendance != null && t.attendance < ATTENDANCE_THRESHOLD);
     if (low.length) out.push({ n: low.length, tone: "danger", text: `مساراً حضورها دون ${ATTENDANCE_THRESHOLD}% (${ui.esc(low.map((t) => t.track).slice(0, 2).join("، "))}${low.length > 2 ? "…" : ""})`, href: "#screen", action: "الشاشة" });
