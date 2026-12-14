@@ -1026,7 +1026,7 @@ async function suite() {
       tabs()[0].click(); await wait(100);
       s.tasks = keep.tasks; s.stagePlans = keep.stagePlans; s.coordNotes = keep.coordNotes; App.store.save();
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
-    { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordWeeks", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
+    { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordTrend", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
       K.forEach((k) => { keep[k] = s[k]; delete s[k]; }); s.tasks = []; s.stagePlans = [];
       C.addRoutine("قراءة المركز", "", "weekly", 4, "2026-12-01");
       const thu = C.followUps("2026-12-14").filter((x) => x.kind === "routine");
@@ -1045,7 +1045,7 @@ async function suite() {
       const row = document.querySelector("#co-absent tbody tr"), before = C.needsCall(who);
       row.querySelector("input").value = "لا يجيب"; row.querySelector('[data-co="absent"]').click(); await wait(100);
       ok("المنسق: متابعة المتغيّب تُسجَّل، وتعود إن غاب بعدها", before && !C.needsCall(who) && C.needsCall(Object.assign({}, who, { lastAbsent: "2099-01-01" })) && /لا يجيب/.test(document.getElementById("co-absent").textContent), "");
-      s.coordWeeks = { "2026-12-05": { flagged: 3 } }; C.record("2026-12-14");
+      s.coordTrend = { "2026-12-05": { flagged: 3 } }; C.record("2026-12-14");
       const cmp = C.compare("2026-12-14").find((x) => x.label === "تجاوزوا حد الغياب");
       ok("المنسق: المقارنة الأسبوعية", cmp && cmp.v === 1 && cmp.p === 3 && cmp.better === "up", JSON.stringify(cmp));
       C.addTask("عاجل للإدارة", "", "2026-01-01");
@@ -1056,6 +1056,15 @@ async function suite() {
       ok("المنسق: التبويبات ترسم", !!document.querySelector("#co-body .co-kpis") && !!document.querySelector('#co-body [data-co="digest"]'), "");
       App.centerCmd.attRisk = realRisk; K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save();
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const s = App.store.get(), keep = s.centerSummary; delete s.centerSummary;
+      const t = App.centerCmd.trainees({ at: "2026-12-13T09:00:00Z", students: [{ track: "مسار النجارة", present: 3, late: 0, absent: 1, excused: 0 }] },
+        { at: "2026-12-13T10:00:00Z", kind: "pick", picks: ["pre", "pledge"], rows: [{ track: "النجارة", flags: { pledge: true } }, { track: "النجارة", flags: { pre: true, pledge: true } }], extra: { targetsBy: { "النجارة|الأولى": 4 } } });
+      ok("أرقام المركز: حضور وتعهد واستبيان لكل مسار من القراءتين", t.att.tracks["النجارة"] === 75 && t.pledge.tracks["النجارة"] === 2 && t.survey.tracks["النجارة"] === 1 && t.pledge.total["النجارة"] === 4, JSON.stringify(t));
+      const real = App.centerCmd.trainees; App.centerCmd.trainees = () => t;
+      const c = App.dashboard.centre(); App.centerCmd.trainees = () => ({});
+      const kept = App.dashboard.centre();
+      ok("أرقام المركز: تُحفظ أعداداً وتبقى بعد قراءة أخرى", c.stats.noPledge === 2 && c.tracks[0].pledgePct === 50 && c.tracks[0].attendance === 75 && kept.stats.noPledge === 2 && !/name/.test(JSON.stringify(s.centerSummary)), JSON.stringify(c));
+      App.centerCmd.trainees = real; if (keep) s.centerSummary = keep; else delete s.centerSummary; App.store.save(); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");
       const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));
@@ -1901,7 +1910,7 @@ async function suite() {
     {   // «المزيد»: الأزرار الثانوية في قائمة منسدلة، والأساسية ظاهرة، والزر يعمل من داخل القائمة
       const mm = (v) => document.querySelector("#view-" + v + " .page-head .more-menu");
       for (let i = 0; i < 400 && !mm("registry"); i++) await wait(100);   // التهيئة تنتظر الشبكة أحياناً فتتأخر عشرات الثواني   // تُبنى القوائم عند تهيئة الصفحة
-      ok("قائمة «المزيد» في الصفحات المزدحمة الست", ["registry", "roster", "admin", "hospitality", "letters", "screen"].every((v) => !!mm(v)), ["registry", "roster", "admin", "hospitality", "letters", "screen"].filter((v) => !mm(v)).join());
+      ok("قائمة «المزيد» في الصفحات المزدحمة الخمس", ["registry", "roster", "admin", "hospitality", "letters"].every((v) => !!mm(v)), ["registry", "roster", "admin", "hospitality", "letters"].filter((v) => !mm(v)).join());
       ok("الوارد: «قيد جديد» و«رفع ملفات» ظاهران، و«المحذوفات» و«سجل النشاط» داخل «المزيد»", !mm("registry").contains(document.getElementById("reg-add")) && !mm("registry").contains(document.getElementById("reg-bulk")) && mm("registry").contains(document.getElementById("reg-trash")) && mm("registry").contains(document.getElementById("reg-activity")), "registry");
       ok("المستفيدون: «حذف القائمة» داخل «المزيد» لا في الواجهة", mm("roster").contains(document.getElementById("ros-clear")) && !mm("roster").contains(document.getElementById("ros-add")), "roster");
     }

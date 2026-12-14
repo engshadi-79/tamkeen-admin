@@ -1848,3 +1848,6 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .co-down { color: #d64545; }
 .co-log { display: flex; gap: 6px; flex-wrap: wrap; }
 .co-log input { min-width: 130px; flex: 1; }
+
+.co-snap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin-bottom: 12px; }
+.co-snap span { flex: 1 1 220px; }
