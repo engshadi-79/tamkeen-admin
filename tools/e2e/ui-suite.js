@@ -1008,6 +1008,24 @@ async function suite() {
       ok("الدوام: البطاقات الجديدة ظاهرة", !!document.getElementById("sa-period") && !!document.getElementById("sa-r-name") && !!document.getElementById("sa-imp") && !!document.getElementById("sa-meta"), "");
       Object.assign(H, { staff: keep.staff, staffMeta: keep.staffMeta, workStart: keep.workStart, leaveDays: keep.leaveDays }); App.store.get().staffDays = keep.days; App.store.save();
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const C = App.coord, s = App.store.get(), keep = { tasks: s.tasks, stagePlans: s.stagePlans, coordNotes: s.coordNotes };
+      s.tasks = []; s.stagePlans = [];
+      C.addTask("تكليف متأخر", "موظف أ", "2026-01-01");
+      ok("المنسق: المهمة المتأخرة تظهر في «يحتاجني اليوم»", C.needs().some((x) => x.title === "تكليف متأخر" && x.tone === "bad"), JSON.stringify(C.needs().slice(0, 3)));
+      ok("المنسق: رسالة الواتساب بمهام المسؤول", /تكليف متأخر/.test(C.messageFor("موظف أ")) && /متأخر\)/.test(C.messageFor("موظف أ")), C.messageFor("موظف أ"));
+      document.querySelector('.nav button[data-view="coord"]').click(); await wait(200);
+      const tabs = () => [...document.querySelectorAll("#co-body [data-co-tab]")];
+      tabs()[1].click(); await wait(100);
+      document.getElementById("co-text").value = "تكليف من اللوحة"; document.querySelector('#co-body [data-co="add"]').click(); await wait(100);
+      ok("المنسق: إضافة تكليف من اللوحة", s.tasks.length === 2 && /تكليف من اللوحة/.test(document.getElementById("co-list").textContent), "");
+      document.querySelector('#co-body [data-co="done"]').click(); await wait(100);
+      ok("المنسق: «تم» ينجز المهمة", s.tasks.filter((t) => t.done).length === 1, JSON.stringify(s.tasks.map((t) => t.done)));
+      tabs()[2].click(); await wait(100);
+      const doc = await (await window.JSZip.loadAsync(await C.report("2026-01-01", "2027-01-01", "مشكلة تجريبية"))).file("word/document.xml").async("string");
+      ok("المنسق: تقرير Word بأقسامه", ["تنفيذ الخطة", "دوام الموظفين", "المتدربون", "المهام والمتابعات", "مشكلة تجريبية"].every((x) => doc.includes(x)), "");
+      tabs()[0].click(); await wait(100);
+      s.tasks = keep.tasks; s.stagePlans = keep.stagePlans; s.coordNotes = keep.coordNotes; App.store.save();
+      document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");
       const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));

@@ -1824,3 +1824,15 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 /* دوام الموظفين: النماذج */
 .sa-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 #sa-meta input { min-width: 130px; }
+
+/* لوحة المنسق */
+.co-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.co-grid .card { margin: 0; }
+.co-card ul { list-style: none; margin: 0; padding: 0; }
+.co-card li a { display: flex; flex-direction: column; padding: 7px 9px; border-inline-start: 3px solid transparent; color: inherit; text-decoration: none; }
+.co-card li a:hover { background: rgba(127,127,127,.08); }
+.co-card li.co-bad a { border-inline-start-color: #d64545; }
+.co-card li.co-warn a { border-inline-start-color: #e0a100; }
+.co-card li small { opacity: .75; }
+.sa-form .co-wide { flex: 1 1 260px; }
+.co-grid + * { margin-top: 14px; }
