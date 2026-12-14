@@ -226,6 +226,17 @@
   /* أيام تدريب قادمة وقعت في عطلة سُجّلت بعد اعتماد الخطة */
   const conflicts = (p) => (p.file ? [...new Set(calendar(p).flatMap((g) => g.dates).filter((d) => d >= today() && isOff(d)))].sort() : []);
 
+  /* تواريخ كشوف الحضور: أيام المجموعتين من خطة المرحلة الجارية عند «from» (أو القريبة منه) */
+  function sheetDates(from) {
+    const day = from || today();
+    for (const p of list()) {
+      if (!p.start && !p.file) continue;
+      const cal = calendar(p), sp = span(cal);
+      if (cal.length === 2 && sp && sp[0] <= addDays(day, 14) && sp[1] >= day) return { stage: p.stage, groups: cal.map((g) => g.dates) };
+    }
+    return null;
+  }
+
   /* ===== متابعة التنفيذ ===== */
   const content = (t, k) => lines(contents()[trackKey(t)])[k] || "";
   function dayInfo(p, date) {
@@ -539,5 +550,5 @@
     host.dataset.ready = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange);
   }
 
-  App.plans = { cells: { colorOf, val, txt }, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
+  App.plans = { cells: { colorOf, val, txt }, sheetDates, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
 })(window.App = window.App || {});

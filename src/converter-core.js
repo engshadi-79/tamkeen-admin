@@ -689,6 +689,14 @@
     return (key && sessionDates.startByGroup && sessionDates.startByGroup[key]) || sessionDates.startDate;
   }
 
+  /* تواريخ مجموعة واحدة: إن كانت لها أيام محددة من خطة المرحلة (onlyByGroup) لم يُكتب غيرها */
+  function groupDateLabels(sessionDates, groupByColumns, groupRow, weekdays, maxCount) {
+    const key = groupByColumns && groupByColumns.length ? computeGroupKey(groupByColumns, groupRow || {}) : undefined;
+    const only = key && sessionDates.onlyByGroup ? sessionDates.onlyByGroup[key] : undefined;
+    const skip = (iso) => !!(sessionDates.skip && sessionDates.skip(iso)) || !!(only && !only.includes(iso));
+    return computeSessionDates(resolveGroupStart(sessionDates, groupByColumns, groupRow), sessionDates.endDate, weekdays, maxCount, skip);
+  }
+
   /* عدد خانات التاريخ في القالب */
   async function dateSlots(templateBuffer) {
     const workbook = new ExcelJS.Workbook();
@@ -890,7 +898,7 @@
       if (dateRowNumber != null && options.sessionDates) {
         const weekdays = resolveGroupWeekdays(options.sessionDates, options.groupByColumns, dataRows[0]);
         const start = resolveGroupStart(options.sessionDates, options.groupByColumns, dataRows[0]);
-        const dateLabels = computeSessionDates(start, options.sessionDates.endDate, weekdays, dateColumnCount, options.sessionDates.skip);
+        const dateLabels = groupDateLabels(options.sessionDates, options.groupByColumns, dataRows[0], weekdays, dateColumnCount);
         letterheadExtra = sessionDatePlaceholders(start, weekdays);
         applyDatesToRow(sheet, dateRowNumber, columnCount, dateLabels);
       }
@@ -905,7 +913,7 @@
       if (options.sessionDates && perGroupDates) {
         const weekdays = resolveGroupWeekdays(options.sessionDates, options.groupByColumns, groupRows[0]);
         const start = resolveGroupStart(options.sessionDates, options.groupByColumns, groupRows[0]);
-        dateLabels = computeSessionDates(start, options.sessionDates.endDate, weekdays, dateColumnCount, options.sessionDates.skip);
+        dateLabels = groupDateLabels(options.sessionDates, options.groupByColumns, groupRows[0], weekdays, dateColumnCount);
         extraPlaceholders = sessionDatePlaceholders(start, weekdays);
       }
 
@@ -1526,6 +1534,6 @@
     addAgeColumn, preferAge, guessBirthColumn, ageFrom, AGE_COLUMN,
     readTemplateTextFields,
     // للاختبار
-    computeSessionDates, dateSlots, fillXlsxTemplate, fillDocxTemplate, extractHeadersFromDocxTable,
+    computeSessionDates, groupDateLabels, dateSlots, fillXlsxTemplate, fillDocxTemplate, extractHeadersFromDocxTable,
   };
 })(window.App = window.App || {});

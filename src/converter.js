@@ -1568,9 +1568,10 @@
   /* خياران جاهزان، و«أيام أخرى» تفتح أيام الأسبوع إن تغيّر الدوام */
   const customDays = new Set();
   function dayControl(b, i) {
-    const days = daysOfBucket(b), custom = customDays.has(b.id) || (days.length > 0 && !presetOf(days));
+    const days = daysOfBucket(b), plan = planOf(b, state.datesStart), fromPlan = !!plan && !manualDays()[b.id];
+    const custom = !fromPlan && (customDays.has(b.id) || (days.length > 0 && !presetOf(days)));
     const radio = (value, label, on) => `<label class="conv-check"><input type="radio" name="conv-gd-${i}" value="${value}" data-gday="${i}" ${on ? "checked" : ""}> ${label}</label>`;
-    return `<div class="conv-inline">${DAY_PRESETS.map((p) => radio(p.id, p.label, !custom && presetOf(days) === p.id)).join("")}${radio("other", "أيام أخرى", custom)}</div>`
+    return `<div class="conv-inline">${plan ? radio("plan", `حسب خطة ${esc(plan.stage)}`, fromPlan) : ""}${DAY_PRESETS.map((p) => radio(p.id, p.label, !fromPlan && !custom && presetOf(days) === p.id)).join("")}${radio("other", "أيام أخرى", custom)}</div>`
       + (custom ? `<div class="conv-inline">${WEEKDAY_DISPLAY_ORDER.map((d) => `<label class="conv-check"><input type="checkbox" data-gbox="${i}" data-day="${d}" ${days.includes(d) ? "checked" : ""}> ${WEEKDAY_NAMES[d]}</label>`).join("")}</div>` : "");
   }
   function setBucketDays(b, days) {
@@ -1954,13 +1955,23 @@
     return out;
   }
   const daysOfBucket = (b) => (b.id === "all" ? state.datesWeekdays : state.groupWeekdays[b.keys[0]]) || [];
+  /* خطة المرحلة هي الأصل للمجموعتين؛ ومن اختار الأيام بيده يبقى على اختياره */
+  const manualDays = () => getSticky().manualDays || {};
+  const setManualDays = (id, on) => { const m = Object.assign({}, manualDays()); if (on) m[id] = true; else delete m[id]; setSticky("manualDays", m); };
+  function planOf(b, from) {
+    const n = b.id === "g1" ? 0 : b.id === "g2" ? 1 : -1;
+    const plan = n >= 0 && App.plans && App.plans.sheetDates ? App.plans.sheetDates(from) : null;
+    return plan ? { stage: plan.stage, dates: plan.groups[n] } : null;
+  }
   function datePlan(buckets) {
     const count = state.dateSlots || 7, last = state.datesManualStart ? {} : printed();
     const known = buckets.filter((b) => last[b.id]).map((b) => addIso(last[b.id].last, 1)).sort();
     const base = known[0] || state.datesStart;
     const rows = buckets.map((b) => {
       const start = last[b.id] ? addIso(last[b.id].last, 1) : base, days = daysOfBucket(b);
-      return { id: b.id, label: b.label, keys: b.keys, start, dates: start && days.length ? sheetDates(start, days, count) : [], last: last[b.id] ? last[b.id].last : "" };
+      const plan = manualDays()[b.id] ? null : planOf(b, start);
+      const dates = !start ? [] : plan ? plan.dates.filter((d) => d >= start && !isHoliday(d)).slice(0, count) : days.length ? sheetDates(start, days, count) : [];
+      return { id: b.id, label: b.label, keys: b.keys, start, dates, plan, last: last[b.id] ? last[b.id].last : "" };
     });
     const starts = rows.map((r) => r.start).filter(Boolean).sort();
     if (starts.length) state.datesStart = starts[0];
@@ -1989,9 +2000,15 @@
     let sessionDates;
     if (sameFormat && state.datesEnabled && state.outputFormat === "xlsx") {
       if (!state.datesStart || !state.datesEnd) { setError("حدد تاريخ البداية وتاريخ النهاية لتوليد التواريخ"); return; }
-      sessionDates = { startDate: state.datesStart, endDate: state.datesEnd, skip: isHoliday, startByGroup: {} };
-      if (!state.datesManualStart) datePlan(lastDayBuckets).forEach((r) => r.keys.forEach((k) => { sessionDates.startByGroup[k] = r.start; }));
-      if (groups.length > 0) sessionDates.weekdaysByGroup = state.groupWeekdays;
+      sessionDates = { startDate: state.datesStart, endDate: state.datesEnd, skip: isHoliday, startByGroup: {}, onlyByGroup: {} };
+      var planDays = {};   // أيام الأسبوع للمجموعات المأخوذة تواريخها من الخطة
+      datePlan(lastDayBuckets).forEach((r) => r.keys.forEach((k) => {
+        if (!state.datesManualStart) sessionDates.startByGroup[k] = r.start;
+        if (!r.plan) return;
+        sessionDates.onlyByGroup[k] = r.plan.dates;
+        planDays[k] = [...new Set(r.dates.map((d) => new Date(d + "T12:00:00").getDay()))];
+      }));
+      if (groups.length > 0) sessionDates.weekdaysByGroup = Object.assign({}, state.groupWeekdays, planDays);
       else if (state.datesWeekdays.length > 0) sessionDates.weekdays = state.datesWeekdays;
     }
 
@@ -2159,6 +2176,8 @@
       default:
         if (t.dataset.gday != null) {
           const b = lastDayBuckets[Number(t.dataset.gday)], preset = DAY_PRESETS.find((p) => p.id === t.value);
+          setManualDays(b.id, t.value !== "plan");
+          if (t.value === "plan") { customDays.delete(b.id); state.datesManualEnd = false; saveDates(); renderResult(); return; }
           if (preset) { customDays.delete(b.id); setBucketDays(b, preset.days); }
           else { customDays.add(b.id); renderResult(); }
           return;
@@ -2166,6 +2185,7 @@
         if (t.dataset.gbox != null) {
           const b = lastDayBuckets[Number(t.dataset.gbox)], day = Number(t.dataset.day), now = daysOfBucket(b);
           customDays.add(b.id);
+          setManualDays(b.id, true);
           setBucketDays(b, t.checked ? [...now, day].sort() : now.filter((d) => d !== day));
           return;
         }
