@@ -1015,16 +1015,46 @@ async function suite() {
       ok("المنسق: رسالة الواتساب بمهام المسؤول", /تكليف متأخر/.test(C.messageFor("موظف أ")) && /متأخر\)/.test(C.messageFor("موظف أ")), C.messageFor("موظف أ"));
       document.querySelector('.nav button[data-view="coord"]').click(); await wait(200);
       const tabs = () => [...document.querySelectorAll("#co-body [data-co-tab]")];
-      tabs()[1].click(); await wait(100);
+      tabs().find((b) => b.dataset.coTab === "follow").click(); await wait(100);
       document.getElementById("co-text").value = "تكليف من اللوحة"; document.querySelector('#co-body [data-co="add"]').click(); await wait(100);
       ok("المنسق: إضافة تكليف من اللوحة", s.tasks.length === 2 && /تكليف من اللوحة/.test(document.getElementById("co-list").textContent), "");
       document.querySelector('#co-body [data-co="done"]').click(); await wait(100);
       ok("المنسق: «تم» ينجز المهمة", s.tasks.filter((t) => t.done).length === 1, JSON.stringify(s.tasks.map((t) => t.done)));
-      tabs()[2].click(); await wait(100);
+      tabs().find((b) => b.dataset.coTab === "report").click(); await wait(100);
       const doc = await (await window.JSZip.loadAsync(await C.report("2026-01-01", "2027-01-01", "مشكلة تجريبية"))).file("word/document.xml").async("string");
       ok("المنسق: تقرير Word بأقسامه", ["تنفيذ الخطة", "دوام الموظفين", "المتدربون", "المهام والمتابعات", "مشكلة تجريبية"].every((x) => doc.includes(x)), "");
       tabs()[0].click(); await wait(100);
       s.tasks = keep.tasks; s.stagePlans = keep.stagePlans; s.coordNotes = keep.coordNotes; App.store.save();
+      document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordWeeks", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
+      K.forEach((k) => { keep[k] = s[k]; delete s[k]; }); s.tasks = []; s.stagePlans = [];
+      C.addRoutine("قراءة المركز", "", "weekly", 4, "2026-12-01");
+      const thu = C.followUps("2026-12-14").filter((x) => x.kind === "routine");
+      ok("المنسق: المهمة الأسبوعية تظهر بموعد آخر خميس", thu.length === 1 && thu[0].due === "2026-12-10", JSON.stringify(thu));
+      C.finish("routine", thu[0].id);
+      ok("المنسق: «تم» يخفي المتكررة إلى موعدها التالي", !C.followUps().some((x) => x.kind === "routine") && C.occurrence(s.coordRoutines[0], "2030-01-05") === "2030-01-03", "");
+      C.addIssue("مشكلة المكيّف", "", "أُبلغت الصيانة");
+      ok("المنسق: المشكلة المفتوحة تظهر وتختفي بحلّها", C.needs().some((x) => x.group === "المشكلات") && (C.setIssue(s.coordIssues[0].id, "status", "solved"), !C.needs().some((x) => x.group === "المشكلات")) && !!s.coordIssues[0].solvedAt, "");
+      C.addTask("يؤجَّل", "", "2026-01-01");
+      const key = C.needs().find((x) => x.title === "يؤجَّل").key; C.snooze(key);
+      ok("المنسق: «أجّل للغد» يخفي السطر اليوم ويعيده غداً", !C.needs().some((x) => x.key === key) && C.needs("2099-01-01").some((x) => x.key === key), key);
+      const who = { stu: "900", name: "متدرب تجريبي", track: "النجارة", count: 5, lastAbsent: "2026-12-10" };
+      App.centerCmd.attRisk = () => ({ thr: 3, ago: "قبل ساعة", at: "2026-12-13", list: [who] });
+      document.querySelector('.nav button[data-view="coord"]').click(); await wait(200);
+      document.querySelector('#co-body [data-co-tab="absent"]').click(); await wait(100);
+      const row = document.querySelector("#co-absent tbody tr"), before = C.needsCall(who);
+      row.querySelector("input").value = "لا يجيب"; row.querySelector('[data-co="absent"]').click(); await wait(100);
+      ok("المنسق: متابعة المتغيّب تُسجَّل، وتعود إن غاب بعدها", before && !C.needsCall(who) && C.needsCall(Object.assign({}, who, { lastAbsent: "2099-01-01" })) && /لا يجيب/.test(document.getElementById("co-absent").textContent), "");
+      s.coordWeeks = { "2026-12-05": { flagged: 3 } }; C.record("2026-12-14");
+      const cmp = C.compare("2026-12-14").find((x) => x.label === "تجاوزوا حد الغياب");
+      ok("المنسق: المقارنة الأسبوعية", cmp && cmp.v === 1 && cmp.p === 3 && cmp.better === "up", JSON.stringify(cmp));
+      C.addTask("عاجل للإدارة", "", "2026-01-01");
+      ok("المنسق: خلاصة اليوم", /خلاصة يوم/.test(C.digest()) && /عاجل للإدارة/.test(C.digest()), C.digest());
+      const doc = await (await window.JSZip.loadAsync(await C.report("2026-01-01", "2027-01-01", ""))).file("word/document.xml").async("string");
+      ok("المنسق: التقرير يضم المتغيّبين والمشكلات", doc.includes("متدرب تجريبي") && doc.includes("مشكلة المكيّف") && doc.includes("المقارنة الأسبوعية"), "");
+      for (const t of ["issues", "follow", "today"]) { document.querySelector('#co-body [data-co-tab="' + t + '"]').click(); await wait(80); }
+      ok("المنسق: التبويبات ترسم", !!document.querySelector("#co-body .co-kpis") && !!document.querySelector('#co-body [data-co="digest"]'), "");
+      App.centerCmd.attRisk = realRisk; K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save();
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");

@@ -5864,7 +5864,16 @@
     const o = cands.find((x) => x && x.students && x.from === date && x.to === date);
     return o ? attDaySummary(o, date, opts) : null;
   }
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  /* للوحة المنسق: من تجاوزوا حد الغياب في آخر قراءة محفوظة (بلا قراءة جديدة) */
+  function attRisk() {
+    const o = state.att.out || (snapData && snapData.data && snapData.data.att);
+    if (!o || !o.students) return null;
+    const thr = Number(state.att.thr || 3), count = (e) => e.absent + (state.att.excused ? e.excused : 0), when = new Date(o.at);
+    return { thr, ago: agoText(o.at), at: isNaN(when) ? "" : when.getFullYear() + "-" + String(when.getMonth() + 1).padStart(2, "0") + "-" + String(when.getDate()).padStart(2, "0"),
+      list: o.students.filter((e) => count(e) > thr).map((e) => ({ stu: e.stu || "", name: e.name || "", track: e.track || "", group: e.group || "", count: count(e), lastAbsent: e.lastAbsent || "" })) };
+  }
+
+  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attRisk, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
