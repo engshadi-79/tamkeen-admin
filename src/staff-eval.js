@@ -83,6 +83,67 @@
     return html + "</div>";
   }
 
+  /* ===== استيراد من Excel: صفّ فيه أسماء الموظفين، وتحت كل اسم ملاحظاته ===== */
+  let pending = null;
+  const norm = (s) => String(s || "").replace(/[ً-ْ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/عبد\s+/g, "عبد").replace(/\s+/g, " ").trim();
+  /* الاسم المختصر في الملف يطابق الكامل إن وردت فيه كل أجزائه، ولا يطابق اثنين */
+  function matchName(name, list) {
+    const parts = norm(name).split(" ").filter((p) => p && p !== "ابو");
+    const hit = list.filter((full) => { const f = norm(full).split(" "); return parts.length && parts.every((p) => f.includes(p)); });
+    return hit.length === 1 ? hit[0] : "";
+  }
+  const HEALTH = /اكتئاب|مريض|مرض نفسي|حامل|إعاقته|إعاقتها/;
+  const axisOf = (t) => /متدرب|المتقدم|طالب/.test(t) ? AXES[4] : /محاضر|الخط[ةه]|الماد[ةه]|قصص/.test(t) ? AXES[1] : /فقدان|النظافة|لا ترتقي/.test(t) ? AXES[2] : /مشكل|خلاف|تصادم|الموظفين/.test(t) ? AXES[3] : AXES[0];
+  function dateOf(text, fallback) {
+    const m = String(text).match(/(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{4}))?/);
+    if (m && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) return { date: (m[3] || fallback.slice(0, 4)) + "-" + String(+m[2]).padStart(2, "0") + "-" + String(+m[1]).padStart(2, "0"), found: true };
+    return { date: fallback, found: false };
+  }
+  const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  const cellText = (c) => { const v = c.value; if (v == null) return ""; if (v.richText) return v.richText.map((r) => r.text).join("").trim(); if (v instanceof Date) return iso(v); return String(v.result != null ? v.result : v).trim(); };
+  async function parseXlsx(buffer, fallback) {
+    const wb = new window.ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    const ws = wb.worksheets[0];
+    const texts = (r) => { const out = []; ws.getRow(r).eachCell((c, n) => { const t = cellText(c); if (n > 1 && t && !/^\d+$/.test(t)) out.push([n, t]); }); return out; };
+    let head = 1;
+    for (let r = 2; r <= Math.min(ws.rowCount, 12); r++) if (texts(r).length > texts(head).length) head = r;
+    return texts(head).map(([col, name]) => {
+      const items = [];
+      for (let r = head + 1; r <= ws.rowCount; r++) {
+        const text = cellText(ws.getRow(r).getCell(col));
+        if (!text) continue;
+        const d = dateOf(text, fallback), health = HEALTH.test(text);
+        items.push({ text, date: d.date, found: d.found, axis: axisOf(text), type: TYPES[1], health, on: !health });
+      }
+      return { name, items };
+    }).filter((x) => x.items.length);
+  }
+  const notesFrom = (groups) => [...new Map(rowsFrom(groups).map((n) => [n.id, n])).values()];
+  const rowsFrom = (groups) => groups.flatMap((g) => g.items.filter((x) => x.on).map((x) => ({
+    id: "imp" + hash(norm(g.name) + "|" + x.text), kind: "note", person: g.person, date: x.date, type: x.type, axis: x.axis,
+    text: x.text + (x.found ? "" : " (التاريخ غير مذكور في الملف)"), action: "", done: false,
+  })));
+
+  function importHtml() {
+    if (!pending) return "";
+    const list = staff(), n = notesFrom(pending).length;
+    return '<div class="card"><h3>معاينة الاستيراد — لم يُحفظ شيء بعد</h3><p class="cc-note">تأكد من اسم كل موظف كما في «دوام الموظفين» (منه يُؤخذ الحضور والغياب)، وأزل العلامة عمّا لا تريده. ما لا تاريخ له في الملف أخذ التاريخ الذي اخترته.</p>'
+      + pending.map((g, i) => '<details class="conv-section plg-step"' + (g.matched && !g.items.some((x) => x.health) ? "" : " open") + '><summary><b>' + esc(g.name) + "</b> (" + g.items.length + ")" + (g.matched ? "" : ' <span class="pl-warn">راجع الاسم</span>') + "</summary>"
+        + '<label class="field"><span>الموظف</span><select data-se-name="' + i + '">' + options([...new Set(list.concat(g.name))], g.person) + "</select></label>"
+        + g.items.map((x, k) => '<p><label><input type="checkbox" data-se-item="' + i + "|" + k + '"' + (x.on ? " checked" : "") + "> " + dmy(x.date) + " — " + esc(x.axis) + " — " + esc(x.text) + "</label>"
+          + (x.health ? ' <span class="pl-warn">معلومة صحية: لا أنصح بتسجيلها في ملف أداء</span>' : "") + "</p>").join("") + "</details>").join("")
+      + '<button type="button" class="btn" data-se="import">حفظ ' + n + ' ملاحظة</button> <button type="button" class="btn secondary" data-se="dropimport">إلغاء</button></div>';
+  }
+  async function readFile(file) {
+    const fallback = ($("se-default") || {}).value || iso(new Date());
+    const groups = await parseXlsx(await file.arrayBuffer(), fallback), list = staff();
+    if (!groups.length) throw new Error("لم أجد صفّ أسماء وتحته ملاحظات");
+    groups.forEach((g) => { g.matched = matchName(g.name, list); g.person = g.matched || g.name; });
+    pending = groups;
+    draw();
+  }
+
   /* reportOnly: لا يُعاد رسم النموذج فيضيع ما يُكتب فيه */
   function draw(reportOnly) {
     const host = $("se-body"); if (!host) return;
@@ -90,7 +151,9 @@
     if (!all) { host.innerHTML = '<p class="cc-note">جارٍ التحميل…</p>'; return; }
     const box = $("se-report"), typed = $("se-summary"), keep = typed && typed.dataset.of === summaryId(person) && typed.value !== typed.defaultValue ? typed.value : null;
     if (reportOnly && box) box.innerHTML = reportHtml();
-    else host.innerHTML = formHtml() + '<div id="se-report">' + reportHtml() + "</div>";
+    else host.innerHTML = formHtml()
+      + '<div class="card"><div class="se-form"><label class="field"><span>تاريخ ما لا تاريخ له</span><input type="date" id="se-default" value="2026-09-01"></label><label class="btn secondary">📥 استيراد من Excel<input type="file" id="se-file" accept=".xlsx" hidden></label></div></div>'
+      + importHtml() + '<div id="se-report">' + reportHtml() + "</div>";
     if (keep !== null && $("se-summary")) $("se-summary").value = keep;
   }
 
@@ -142,6 +205,15 @@
       else if (act === "del") {
         if (!window.confirm("حذف هذه الملاحظة نهائياً؟")) return;
         await App.cloud.staffNoteDelete(b.dataset.id); all = all.filter((n) => n.id !== b.dataset.id);
+      } else if (act === "dropimport") pending = null;
+      else if (act === "import") {
+        const list = notesFrom(pending);
+        b.disabled = true;
+        for (let i = 0; i < list.length; i++) { b.textContent = "جارٍ الحفظ " + (i + 1) + " من " + list.length; await save(list[i]); }
+        pending = null;
+        const dates = list.map((x) => x.date).sort();
+        if (dates.length) { from = dates[0]; to = dates[dates.length - 1] > to ? dates[dates.length - 1] : to; }
+        App.ui.toast("حُفظت " + list.length + " ملاحظة");
       } else if (act === "open") person = b.dataset.name;
       else if (act === "summary") { await save({ id: summaryId(person), kind: "summary", person, from, to, text: $("se-summary").value.trim() }); App.ui.toast("حُفظت الخلاصة"); }
       else if (act === "word") {
@@ -156,6 +228,18 @@
   }
   async function onChange(e) {
     const el = e.target;
+    if (el.id === "se-file") {
+      const f = el.files && el.files[0]; el.value = "";
+      if (f) try { await readFile(f); } catch (err) { App.ui.toast("تعذّر الاستيراد: " + err.message); }
+      return;
+    }
+    if (el.dataset.seName !== undefined) { pending[+el.dataset.seName].person = el.value; return; }
+    if (el.dataset.seItem !== undefined) {
+      const [i, k] = el.dataset.seItem.split("|").map(Number);
+      pending[i].items[k].on = el.checked;
+      const btn = document.querySelector('#view-staffeval [data-se="import"]'); if (btn) btn.textContent = "حفظ " + notesFrom(pending).length + " ملاحظة";
+      return;
+    }
     if (el.id === "se-from" && el.value > "2000") from = el.value;
     else if (el.id === "se-to" && el.value > "2000") to = el.value;
     else if (el.id === "se-who") person = el.value;
@@ -175,8 +259,8 @@
     load();
   }
   /* الخروج من الحساب يمسح ما في الذاكرة */
-  const forget = () => { all = null; editing = person = ""; if ($("se-body")) $("se-body").innerHTML = ""; };
+  const forget = () => { all = pending = null; editing = person = ""; if ($("se-body")) $("se-body").innerHTML = ""; };
   if (App.cloud && App.cloud.onAuth) App.cloud.onAuth(() => { if (!(App.profile && App.profile.isAdmin())) forget(); });
 
-  App.staffEval = { render, report, docx, forget };
+  App.staffEval = { render, report, docx, forget, parseXlsx, matchName, notesFrom };
 })(window.App = window.App || {});

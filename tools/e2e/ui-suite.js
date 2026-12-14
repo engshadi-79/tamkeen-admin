@@ -962,6 +962,12 @@ async function suite() {
       const r = E.report("موظف أ"), bytes = await E.docx(["موظف أ"]), doc = await (await window.JSZip.loadAsync(bytes)).file("word/document.xml").async("string");
       ok("التقييم: خادم بلا الأوامر يمنع الإدخال، وبعدها تُحفظ الملاحظة وتظهر في التقرير وملف Word", blocked && sent.length === 1 && r.counts[0] === 1 && doc.includes("سلّم الكشوف قبل موعدها") && !/درجة/.test(doc), blocked + " " + sent.length + " " + JSON.stringify(r.counts));
       ok("التقييم: لا تُكتب الملاحظات في تخزين الجهاز، ومن لا ملاحظة له يُذكر", !Object.keys(localStorage).some((k) => localStorage.getItem(k).includes("سلّم الكشوف قبل موعدها")) && /لم تُسجَّل ملاحظة.*موظف ب/.test(document.getElementById("se-report").textContent), "");
+      const wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("s");
+      ws.addRow(["م", "الاسم"]); ws.addRow([1, "عبد الله المثال", "موظف ب"]); ws.addRow([2, "تأخر في تقديم الخطة 14/9/2026", "اكتئاب"]); ws.addRow([3, "استخدام الجوال"]);
+      const groups = await E.parseXlsx(await wb.xlsx.writeBuffer(), "2026-09-01");
+      groups.forEach((g) => { g.person = g.name; });
+      const made = E.notesFrom(groups);
+      ok("التقييم: استيراد Excel يقرأ الأعمدة والتواريخ، ويستثني المعلومة الصحية، ولا يكرّر", groups.length === 2 && made.length === 2 && made[0].date === "2026-09-14" && made[1].date === "2026-09-01" && /غير مذكور/.test(made[1].text) && groups[1].items[0].health && E.notesFrom(groups)[0].id === made[0].id && E.matchName("عبد الله المثال", ["عبدالله عبدالفتاح محمد المثال"]) !== "" && E.matchName("محمد", ["محمد أ", "محمد ب"]) === "", JSON.stringify(made));
       E.forget(); C.staffNotes = keep[0]; C.staffNoteSave = keep[1]; App.store.get().admHeader = keep[2];
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
