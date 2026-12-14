@@ -915,6 +915,21 @@ async function suite() {
       box().querySelector("summary").click(); await wait(120); await set("conv-dates-end", "2027-01-20");
       ok("الكشوف: ربط الأعمدة والحقول اليدوية مطويّة عند التحليل، وما فُتح يبقى مفتوحاً", closed && box().open, closed + " " + box().open);
       box().querySelector("summary").click(); await wait(80); }
+    // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
+    { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
+      const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
+      const cal = App.plans.calendar(pl), sticky = JSON.parse(localStorage.getItem(key) || "{}"); delete sticky.manualDays; localStorage.setItem(key, JSON.stringify(sticky));
+      await set("conv-dates-start", "2026-12-13");
+      const radio = rows()[0].querySelector('input[value="plan"]');
+      const got = D.plan([{ id: "g1", label: "الأولى", keys: ["a"] }, { id: "g2", label: "الثانية", keys: ["b"] }]);
+      ok("الكشف من خطة المرحلة: الخيار مُختار تلقائياً وتواريخه أيام الخطة للمجموعتين", !!radio && radio.checked && got[0].dates.join() === cal[0].dates.filter((d) => d >= "2026-12-13").slice(0, 7).join() && got[1].dates.join() === cal[1].dates.filter((d) => d >= "2026-12-13").slice(0, 7).join(), (!!radio && radio.checked) + " " + JSON.stringify(got.map((r) => r.dates)));
+      const wd = [...new Set(got[0].dates.map((d) => new Date(d + "T12:00:00").getDay()))];
+      const labels = App.converterCore.groupDateLabels({ startDate: "2026-12-13", endDate: "2027-01-31", onlyByGroup: { "S3G1": cal[0].dates } }, ["g"], { g: "S3G1" }, wd, 7);
+      const want = got[0].dates.map((d) => d.slice(8) + "/" + d.slice(5, 7));
+      ok("الكشف من خطة المرحلة: الملف يكتب تواريخ الخطة وحدها رغم تغيّر أيام الأسبوع", labels.map((x) => x.split("\n")[0]).join() === want.join(), labels.map((x) => x.split("\n")[0]).join() + " / " + want.join());
+      rows()[0].querySelector('input[value="mon"]').click(); await wait(150);
+      ok("الكشف: اختيار الأيام يدوياً يتغلّب على الخطة", rows()[0].querySelector('input[value="mon"]').checked && !D.plan([{ id: "g1", label: "الأولى", keys: [Object.keys(st.groupWeekdays)[0]] }])[0].plan, "");
+      App.store.get().stagePlans = keepPlans; App.store.save(); await set("conv-dates-end", "2027-01-20"); rows()[0].querySelector('input[value="sun"]').click(); await wait(150); }
     // أيام أخرى: تُختار يدوياً وتُطبَّق على كل المسارات وتبقى
     { rows()[0].querySelector('input[value="other"]').click(); await wait(150);
       const box = (d) => rows()[0].querySelector('input[data-day="' + d + '"]');
