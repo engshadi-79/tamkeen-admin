@@ -1,35 +1,97 @@
-/* لوحة المنسق: ما يحتاجني اليوم، ومتابعة موحّدة للتكليفات، وتقرير المنسق.
+/* لوحة المنسق: ما يحتاجني اليوم، ومتابعة موحّدة للتكليفات والمهام المتكررة، ومتابعة المتغيّبين، وسجل المشكلات، وتقرير المنسق.
    تجمع من بيانات النظام ومما قُرئ سابقاً من نظام المركز، ولا تقرأ من المركز شيئاً بنفسها. */
 (function (App) {
   const $ = (id) => document.getElementById(id);
   const esc = (v) => App.ui.esc(v == null ? "" : String(v));
   const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const today = () => iso(new Date());
-  const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
+  const at = (s) => new Date(s + "T12:00:00");
+  const addDays = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); return iso(d); };
   const dmy = (s) => { if (!s) return "—"; const [y, m, d] = String(s).slice(0, 10).split("-"); return +d + "/" + +m + "/" + y; };
   const store = () => App.store.get();
+  const listOf = (k) => (store()[k] = Array.isArray(store()[k]) ? store()[k] : []);
+  const mapOf = (k) => (store()[k] = store()[k] && typeof store()[k] === "object" ? store()[k] : {});
+  const save = () => App.store.save();
   const plans = () => (store().stagePlans || []).filter((p) => p.start || p.file);
   /* جزء معطوب من البيانات لا يُسقط الصفحة كلها */
   const safe = (fn, or) => { try { return fn(); } catch (e) { console.warn("coord", e); return or; } };
   const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const WD = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
   const planActs = (day) => plans().flatMap((p) => safe(() => App.planTrack.activities(p, App.plans.model(p), day).map((a) => Object.assign({ plan: p }, a)), []));
 
+  /* ===== المهام المتكررة: لا تُنشأ مهام فعلية، بل يُحسب موعدها الأخير وهل أُنجز ===== */
+  function occurrence(r, day) {
+    if (r.freq === "daily") { const w = at(day).getDay(); return w === 5 || w === 6 ? "" : day; }
+    for (let i = 0; i < 62; i++) {
+      const d = at(addDays(day, -i));
+      if (r.freq === "weekly" ? d.getDay() === +r.day : d.getDate() === +r.day) return iso(d);
+    }
+    return "";
+  }
+  const dueRoutines = (day) => (store().coordRoutines || []).map((r) => ({ r, occ: occurrence(r, day) }))
+    .filter((x) => x.occ && x.occ >= x.r.since && (x.r.done || "") < x.occ);
+  const freqText = (r) => (r.freq === "daily" ? "كل يوم دوام" : r.freq === "weekly" ? "كل " + WD[+r.day] : "يوم " + r.day + " من كل شهر");
+  function addRoutine(text, owner, freq, day, since) {
+    listOf("coordRoutines").push({ id: App.store.uid(), text, owner: owner || "", freq, day: +day || 0, since: since || today(), done: "" });
+    save();
+  }
+
+  /* ===== المشكلات ===== */
+  const ISSUE = { open: "مفتوحة", raised: "رُفعت للإدارة", solved: "حُلّت" };
+  const openIssues = () => (store().coordIssues || []).filter((x) => x.status !== "solved");
+  function addIssue(text, owner, action, date) {
+    listOf("coordIssues").push({ id: App.store.uid(), date: date || today(), text, owner: owner || "", action: action || "", status: "open", solvedAt: "" });
+    save();
+  }
+  function setIssue(id, key, value) {
+    const x = listOf("coordIssues").find((i) => i.id === id);
+    if (!x) return;
+    x[key] = value;
+    if (key === "status") x.solvedAt = value === "solved" ? today() : "";
+    save();
+  }
+
+  /* ===== المتغيّبون ===== */
+  const ACTIONS = ["اتصلت به", "وعد بالعودة", "عذر مقبول", "لا يرد", "انسحب"];
+  const riskKey = (e) => e.stu || e.name + "|" + e.track;
+  const lastOf = (e) => ((store().absentLog || {})[riskKey(e)] || []).slice(-1)[0] || null;
+  /* يحتاج متابعة: لم يُسجَّل له شيء، أو غاب من جديد بعد آخر متابعة */
+  const needsCall = (e) => { const l = lastOf(e); return !l || (l.what !== "انسحب" && !!e.lastAbsent && String(e.lastAbsent).slice(0, 10) > l.at.slice(0, 10)); };
+  const risk = () => safe(() => App.centerCmd.attRisk(), null);
+  function logAbsent(key, what, note) {
+    const all = mapOf("absentLog"), l = (all[key] = all[key] || []);
+    l.push({ at: today(), what, note: note || "" });
+    if (l.length > 20) l.shift();
+    save();
+  }
+
   /* ===== ما يحتاجني اليوم ===== */
+  const snoozed = (key, day) => ((store().coordSnooze || {})[key] || "") > day;
+  function snooze(key, day) {
+    const all = mapOf("coordSnooze"), now = day || today();
+    Object.keys(all).forEach((k) => { if (all[k] <= now) delete all[k]; });
+    all[key] = addDays(now, 1);
+    save();
+  }
   function needs(now) {
     const day = now || today(), week = addDays(day, 7), out = [];
-    const add = (group, tone, title, sub, href) => out.push({ group, tone, title, sub: sub || "", href });
+    const add = (group, tone, title, sub, href, done) => { const key = group + "|" + title; if (!snoozed(key, day)) out.push({ group, tone, title, sub: sub || "", href, done: done || null, key }); };
     safe(() => plans().forEach((p) => {
       const f = App.plans.flipNotice(p, day);
       if (f) add("الخطة", "bad", "قلب الدوام " + dmy(f.flip) + ": اطبع كشوف الحضور", p.stage, "#converter");
     }));
     planActs(day).forEach((a) => {
-      const who = a.owner ? " — " + a.owner : " — بلا مسؤول";
-      if (a.state === "late" || a.state === "check") add("الخطة", a.state === "late" ? "bad" : "warn", a.name, (a.state === "late" ? "متأخر" : "انتهى موعده " + dmy(a.to) + "، أكّد تنفيذه") + who, "#plans");
+      const who = a.owner ? " — " + a.owner : " — بلا مسؤول", done = { kind: "plan", id: a.plan.id, name: a.name };
+      if (a.state === "late" || a.state === "check") add("الخطة", a.state === "late" ? "bad" : "warn", a.name, (a.state === "late" ? "متأخر" : "انتهى موعده " + dmy(a.to) + "، أكّد تنفيذه") + who, "#plans", done);
       else if (a.from >= day && a.from <= week && a.state !== "done") add("الخطة", "info", a.name, "يبدأ " + dmy(a.from) + who, "#plans");
     });
-    followUps(day).filter((x) => x.kind !== "plan" && x.due && x.due <= addDays(day, 3))
-      .forEach((x) => add(x.kind === "registry" ? "الوارد" : "المهام", x.due < day ? "bad" : "warn", x.text, (x.due < day ? "متأخر منذ " : "موعده ") + dmy(x.due) + (x.owner ? " — " + x.owner : ""), x.kind === "registry" ? "#registry" : "#tasks"));
+    followUps(day).filter((x) => x.kind !== "plan" && x.due && x.due <= addDays(day, 3)).forEach((x) => {
+      const group = x.kind === "registry" ? "الوارد" : x.kind === "routine" ? "المتكررة" : "المهام";
+      add(group, x.due < day ? "bad" : "warn", x.text, (x.due < day ? "متأخر منذ " : "موعده ") + dmy(x.due) + (x.owner ? " — " + x.owner : ""), x.kind === "registry" ? "#registry" : x.kind === "routine" ? "#coord" : "#tasks",
+        x.kind === "registry" ? null : { kind: x.kind, id: x.id });
+    });
+    openIssues().forEach((x) => add("المشكلات", x.status === "raised" ? "info" : "warn", x.text, ISSUE[x.status] + " منذ " + dmy(x.date) + (x.owner ? " — " + x.owner : ""), "#coord", { kind: "issue", id: x.id }));
     safe(() => (App.admReports.lateList(day) || []).slice(0, 6).forEach((x) => add("التقارير", "warn", x.text, "", "#admreports")));
     safe(() => { const n = App.reportGuide.nextDue(); if (n && n.left <= 3) add("التقارير", n.left < 0 ? "bad" : "warn", n.title, n.text + " (" + n.done + " من " + n.total + ")", "#reportsguide"); });
     safe(() => {
@@ -44,7 +106,8 @@
       if (c.stats.noPledge) add("المتدربون", "warn", c.stats.noPledge + " متدرباً بلا تعهد", age.replace(" — ", ""), "#reports");
       if (c.stats.noSurvey) add("المتدربون", "warn", c.stats.noSurvey + " متدرباً لم يعبّئوا استبياناً", age.replace(" — ", ""), "#reports");
     });
-    safe(() => { const a = App.centerCmd.attBrief(); if (a && a.flagged) add("المتدربون", "bad", a.flagged + " متدرباً تجاوزوا حد الغياب", "قراءة " + a.ago, "#center"); });
+    const rk = risk();
+    if (rk) { const open = rk.list.filter(needsCall).length; if (open) add("المتدربون", "bad", open + " متغيّباً لم تتابعهم", "من قراءة " + rk.ago + " — تبويب «المتغيّبون»", "#coord"); }
     safe(() => {
       const inv = App.inventory.alerts();
       if (inv.bad.length) add("الجرد", "warn", inv.bad.length + " صنفاً ناقصاً أو معطلاً في المسارات", "", "#inventory");
@@ -58,19 +121,32 @@
     const rank = { bad: 0, warn: 1, info: 2 };
     return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
   }
+  /* رسالة قصيرة للإدارة: المهم فقط، ودوام الموظفين عدداً بلا أسماء */
+  function digest(now) {
+    const day = now || today(), list = needs(day).filter((x) => x.tone !== "info");
+    let text = "خلاصة يوم " + WD[at(day).getDay()] + " " + dmy(day) + "\n";
+    GROUPS.forEach((g) => {
+      const items = list.filter((x) => x.group === g);
+      if (!items.length) return;
+      if (g === "الموظفون") { text += "\n*" + g + "*: " + items.length + " غياب أو إجازة\n"; return; }
+      text += "\n*" + g + "*\n" + items.slice(0, 4).map((x) => "• " + x.title + (x.sub ? " (" + x.sub + ")" : "")).join("\n") + (items.length > 4 ? "\n• و" + (items.length - 4) + " غيرها" : "") + "\n";
+    });
+    return text + (list.length ? "" : "\nلا شيء عاجل.");
+  }
 
-  /* ===== المتابعة الموحّدة: المهام (ومنها قرارات الاجتماعات) والوارد وأنشطة الخطة ===== */
+  /* ===== المتابعة الموحّدة ===== */
   function followUps(now) {
     const day = now || today(), out = [];
     (store().tasks || []).filter((t) => !t.done).forEach((t) => out.push({ kind: "task", src: t.meetingId ? "اجتماع" : "مهمة", id: t.id, text: t.text, owner: t.owner || "", due: t.dueDate || "" }));
     safe(() => App.registry.followUps().forEach((x) => out.push({ kind: "registry", src: "وارد", id: x.rec.id, text: (x.rec.number ? x.rec.number + " — " : "") + (x.rec.subject || "معاملة"), owner: "", due: x.rec.dueDate })));
     planActs(day).filter((a) => a.state !== "done" && a.from && a.from <= addDays(day, 7))
       .forEach((a) => out.push({ kind: "plan", src: "الخطة", id: a.plan.id, name: a.name, text: a.name, owner: a.owner, due: a.to }));
+    dueRoutines(day).forEach(({ r, occ }) => out.push({ kind: "routine", src: "متكررة", id: r.id, text: r.text, owner: r.owner, due: occ }));
     return out.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   }
   function addTask(text, owner, due) {
-    (store().tasks = store().tasks || []).push({ id: App.store.uid(), text, owner, dueDate: due || null, done: false, createdAt: new Date().toISOString() });
-    App.store.save();
+    listOf("tasks").push({ id: App.store.uid(), text, owner, dueDate: due || null, done: false, createdAt: new Date().toISOString() });
+    save();
   }
   function finish(kind, id, name) {
     if (kind === "task") {
@@ -79,14 +155,44 @@
     } else if (kind === "plan") {
       const p = plans().find((x) => x.id === id);
       if (p) App.planTrack.setInfo(p, name, "s", "done");
-    }
-    App.store.save();
+    } else if (kind === "routine") {
+      const r = listOf("coordRoutines").find((x) => x.id === id);
+      if (r) r.done = today();
+    } else if (kind === "issue") return setIssue(id, "status", "solved");
+    save();
   }
   function messageFor(owner, now) {
     const day = now || today(), list = followUps(day).filter((x) => x.owner === owner);
     return "السلام عليكم " + owner + "،\nالمطلوب منك حتى تاريخه:\n"
       + list.map((x, i) => i + 1 + ". " + x.text + (x.due ? " — الموعد " + dmy(x.due) + (x.due < day ? " (متأخر)" : "") : "")).join("\n")
       + "\nمع الشكر.";
+  }
+
+  /* ===== المقارنة الأسبوعية: تُحفظ أرقام كل أسبوع (يبدأ السبت) ===== */
+  const weekOf = (day) => addDays(day, -((at(day).getDay() + 1) % 7));
+  const METRICS = [["att", "حضور المتدربين", "%", 1], ["pledge", "وقّعوا التعهد", "%", 1], ["survey", "عبّأوا الاستبيان", "%", 1], ["plan", "تنفيذ الخطة", "%", 1], ["flagged", "تجاوزوا حد الغياب", "", -1]];
+  function record(now) {
+    const day = now || today(), weeks = mapOf("coordWeeks"), before = JSON.stringify(weeks);
+    const put = (d, k, v) => { if (v == null || !d) return; const w = weekOf(d); (weeks[w] = weeks[w] || {})[k] = Math.round(v); };
+    safe(() => {
+      const c = App.dashboard.centre(), total = c.tracks.reduce((a, t) => a + t.n, 0);
+      const mean = (k) => { const l = c.tracks.filter((t) => t[k] != null), n = l.reduce((a, t) => a + t.n, 0); return n ? l.reduce((a, t) => a + t[k] * t.n, 0) / n : null; };
+      if (total) { put(c.at, "att", mean("attendance")); put(c.at, "pledge", mean("pledgePct")); put(c.at, "survey", mean("surveyPct")); }
+    });
+    const rk = risk();
+    if (rk) put(rk.at, "flagged", rk.list.length);
+    safe(() => { const a = planActs(day).filter((x) => x.from && x.from <= day); if (a.length) put(day, "plan", (a.filter((x) => x.state === "done").length / a.length) * 100); });
+    Object.keys(weeks).sort().slice(0, -30).forEach((k) => delete weeks[k]);
+    if (JSON.stringify(weeks) !== before) save();
+  }
+  function compare(now) {
+    const day = now || today(), weeks = store().coordWeeks || {}, keys = Object.keys(weeks).filter((k) => k <= weekOf(day)).sort();
+    return METRICS.map(([k, label, unit, good]) => {
+      const have = keys.filter((w) => weeks[w][k] != null), last = have[have.length - 1], prev = have[have.length - 2];
+      if (!last) return null;
+      const v = weeks[last][k], p = prev ? weeks[prev][k] : null;
+      return { label, unit, week: last, v, p, diff: p == null ? 0 : v - p, better: p == null || v === p ? "" : (v - p) * good > 0 ? "up" : "down" };
+    }).filter(Boolean);
   }
 
   /* ===== تقرير المنسق ===== */
@@ -109,78 +215,142 @@
       ? K.para("حسب آخر قراءة من نظام المركز بتاريخ " + dmy(c.at) + " — عدد المتدربين: " + c.stats.students)
         + K.table([["المسار", "المتدربون", "الحضور", "وقّعوا التعهد", "عبّأوا الاستبيان"]].concat(c.tracks.map((t) => [t.track, String(t.n), t.attendance == null ? "—" : Math.round(t.attendance) + "%", t.pledgePct == null ? "—" : Math.round(t.pledgePct) + "%", t.surveyPct == null ? "—" : Math.round(t.surveyPct) + "%"])), [3600, 1400, 1300, 1600, 1700])
       : none("لا قراءة محفوظة من نظام المركز.");
+    const rk = risk();
+    if (rk && rk.list.length) {
+      body += K.para("متابعة المتغيّبين: " + rk.list.length + " — منهم لم يُتابَع: " + rk.list.filter(needsCall).length, { bold: true })
+        + K.table([["المتدرب", "المسار", "الغياب", "آخر إجراء"]].concat(rk.list.map((e) => { const l = lastOf(e); return [e.name, e.track || "—", String(e.count), l ? l.what + " (" + dmy(l.at) + ")" + (l.note ? " — " + l.note : "") : "لم يُتابَع"]; })), [3300, 2200, 900, 3200]);
+    }
+    const cmp = compare(to);
+    if (cmp.length) body += head("رابعاً: المقارنة الأسبوعية") + K.table([["المؤشر", "آخر أسبوع", "الأسبوع السابق"]].concat(cmp.map((x) => [x.label, x.v + x.unit, x.p == null ? "—" : x.p + x.unit])), [4800, 2400, 2400]);
     const done = (store().tasks || []).filter((t) => t.done && String(t.doneAt || "").slice(0, 10) >= from && String(t.doneAt || "").slice(0, 10) <= to);
     const open = followUps(today()).filter((x) => x.kind !== "plan");
-    body += head("رابعاً: المهام والمتابعات") + K.para("أُنجز في الفترة: " + done.length + " — ما زال مفتوحاً: " + open.length + " — منه متأخر: " + open.filter((x) => x.due && x.due < today()).length, { bold: true });
+    body += head((cmp.length ? "خامساً" : "رابعاً") + ": المهام والمتابعات") + K.para("أُنجز في الفترة: " + done.length + " — ما زال مفتوحاً: " + open.length + " — منه متأخر: " + open.filter((x) => x.due && x.due < today()).length, { bold: true });
     body += open.length ? K.table([["المهمة", "المسؤول", "الموعد"]].concat(open.map((x) => [x.text, x.owner || "—", dmy(x.due)])), [6000, 2000, 1600]) : none();
     const missing = safe(() => App.admReports.lateList(), []) || [];
-    body += head("خامساً: تقارير إدارية ناقصة أو غير معتمدة") + (missing.length ? missing.map((x) => K.para("• " + x.text)).join("") : none());
-    body += head("سادساً: المشكلات وملاحظات المنسق") + (String(notes || "").trim() ? String(notes).split(/\n+/).map((x) => K.para(x)).join("") : none());
+    body += head("تقارير إدارية ناقصة أو غير معتمدة") + (missing.length ? missing.map((x) => K.para("• " + x.text)).join("") : none());
+    const issues = (store().coordIssues || []).filter((x) => x.date <= to && (x.status !== "solved" || x.solvedAt >= from));
+    body += head("المشكلات وملاحظات المنسق");
+    body += issues.length ? K.table([["المشكلة", "التاريخ", "الإجراء", "المسؤول", "الحالة"]].concat(issues.map((x) => [x.text, dmy(x.date), x.action || "—", x.owner || "—", ISSUE[x.status]])), [3300, 1300, 2400, 1300, 1300]) : none("لا مشكلات مسجّلة.");
+    if (String(notes || "").trim()) body += String(notes).split(/\n+/).map((x) => K.para(x)).join("");
     body += K.para(" ") + K.para("منسق المشروع: ........................          التوقيع: ........................");
     return K.file(body);
   }
 
   /* ===== الصفحة ===== */
   let tab = "today", owner = "";
-  const GROUPS = ["الخطة", "المهام", "الوارد", "التقارير", "الموظفون", "المتدربون", "الجرد", "الاحتفالات"];
+  const GROUPS = ["الخطة", "المتكررة", "المهام", "الوارد", "المشكلات", "التقارير", "الموظفون", "المتدربون", "الجرد", "الاحتفالات"];
   const TONE = { bad: "⛔", warn: "⚠️", info: "•" };
+  const names = () => [...new Set((App.staffAtt ? App.staffAtt.roster() : []).concat(followUps().map((x) => x.owner).filter(Boolean)))];
+  const datalist = (list) => '<datalist id="co-names">' + list.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>";
+  const field = (label, html, wide) => '<label class="field' + (wide ? " co-wide" : "") + '"><span>' + label + "</span>" + html + "</label>";
+  const input = (id, type, value) => '<input type="' + (type || "text") + '" id="' + id + '"' + (id === "co-owner" || id === "co-r-owner" || id === "co-i-owner" ? ' list="co-names"' : "") + (value ? ' value="' + esc(value) + '"' : "") + ">";
+  const table = (id, heads, rows) => '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="' + id + '"><thead><tr>' + heads.map((h) => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+
+  function compareHtml() {
+    const cmp = compare();
+    if (!cmp.length) return "";
+    return '<div class="co-kpis">' + cmp.map((x) => '<div class="card co-kpi"><small>' + x.label + "</small><b>" + x.v + x.unit + "</b>"
+      + (x.p == null ? "<small>أول أسبوع محفوظ</small>" : '<small class="co-' + x.better + '">' + (x.diff > 0 ? "▲ " : x.diff < 0 ? "▼ " : "= ") + Math.abs(x.diff) + " عن " + x.p + x.unit + "</small>") + "</div>").join("") + "</div>";
+  }
   function todayHtml() {
     const list = needs();
-    if (!list.length) return '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
-    return '<div class="co-grid">' + GROUPS.map((g) => {
+    const top = compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
+    if (!list.length) return top + '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
+    return top + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
       if (!items.length) return "";
-      return '<div class="card co-card"><h3>' + g + " <small>(" + items.length + ")</small></h3><ul>" + items.slice(0, 8).map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"><span>' + TONE[x.tone] + " <b>" + esc(x.title) + "</b></span>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</a></li>").join("")
+      return '<div class="card co-card"><h3>' + g + " <small>(" + items.length + ")</small></h3><ul>" + items.slice(0, 8).map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"' + (x.href === "#coord" ? ' data-co-goto="' + (g === "المشكلات" ? "issues" : g === "المتدربون" ? "absent" : "follow") + '"' : "") + "><span>" + TONE[x.tone] + " <b>" + esc(x.title) + "</b></span>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</a>"
+        + '<span class="co-acts">' + (x.done ? '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.done.kind + '" data-id="' + esc(x.done.id) + '" data-name="' + esc(x.done.name || "") + '">✓ تم</button>' : "")
+        + '<button type="button" class="btn secondary small" data-co="snooze" data-key="' + esc(x.key) + '">أجّل للغد</button></span></li>').join("")
         + "</ul>" + (items.length > 8 ? '<p class="cc-note">و' + (items.length - 8) + " غيرها في صفحتها.</p>" : "") + "</div>";
     }).join("") + "</div>";
   }
   function followHtml() {
-    const all = followUps(), names = [...new Set((App.staffAtt ? App.staffAtt.roster() : []).concat(all.map((x) => x.owner).filter(Boolean)))];
-    const list = all.filter((x) => !owner || (owner === "-" ? !x.owner : x.owner === owner)), day = today();
-    return '<div class="card"><h3>تكليف جديد</h3><div class="sa-form">'
-      + '<label class="field co-wide"><span>المطلوب</span><input type="text" id="co-text"></label>'
-      + '<label class="field"><span>المسؤول</span><input type="text" id="co-owner" list="co-names"></label><datalist id="co-names">' + names.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>"
-      + '<label class="field"><span>الموعد</span><input type="date" id="co-due"></label><button type="button" class="btn small" data-co="add">أضف</button></div></div>'
-      + '<div class="card"><div class="sa-form"><label class="field"><span>المسؤول</span><select id="co-filter"><option value="">الجميع</option><option value="-"' + (owner === "-" ? " selected" : "") + ">بلا مسؤول</option>" + names.map((n) => "<option" + (n === owner ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select></label>"
+    const all = followUps(), who = names(), day = today();
+    const list = all.filter((x) => !owner || (owner === "-" ? !x.owner : x.owner === owner));
+    const routines = store().coordRoutines || [];
+    return '<div class="card"><h3>تكليف جديد</h3><div class="sa-form">' + field("المطلوب", input("co-text"), true) + field("المسؤول", input("co-owner")) + field("الموعد", input("co-due", "date"))
+      + '<button type="button" class="btn small" data-co="add">أضف</button></div></div>' + datalist(who)
+      + '<div class="card"><div class="sa-form">' + field("المسؤول", '<select id="co-filter"><option value="">الجميع</option><option value="-"' + (owner === "-" ? " selected" : "") + ">بلا مسؤول</option>" + who.map((n) => "<option" + (n === owner ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select>")
       + (owner && owner !== "-" ? '<button type="button" class="btn secondary small" data-co="copy">📋 انسخ مهامه لواتساب</button>' : "") + "</div>"
-      + (list.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="co-list"><thead><tr><th>المصدر</th><th>المطلوب</th><th>المسؤول</th><th>الموعد</th><th></th></tr></thead><tbody>'
-        + list.map((x) => "<tr" + (x.due && x.due < day ? ' class="sa-warn"' : "") + "><td>" + x.src + "</td><td>" + esc(x.text) + "</td><td>" + esc(x.owner || "—") + "</td><td>" + dmy(x.due) + "</td><td>"
-          + (x.kind === "registry" ? '<a class="btn secondary small" href="#registry">افتح السجل</a>' : '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.kind + '" data-id="' + esc(x.id) + '" data-name="' + esc(x.name || "") + '">✓ تم</button>') + "</td></tr>").join("")
-        + "</tbody></table></div>" : '<p class="cc-note">لا تكليفات مفتوحة.</p>') + "</div>";
+      + (list.length ? table("co-list", ["المصدر", "المطلوب", "المسؤول", "الموعد", ""], list.map((x) => "<tr" + (x.due && x.due < day ? ' class="sa-warn"' : "") + "><td>" + x.src + "</td><td>" + esc(x.text) + "</td><td>" + esc(x.owner || "—") + "</td><td>" + dmy(x.due) + "</td><td>"
+        + (x.kind === "registry" ? '<a class="btn secondary small" href="#registry">افتح السجل</a>' : '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.kind + '" data-id="' + esc(x.id) + '" data-name="' + esc(x.name || "") + '">✓ تم</button>') + "</td></tr>").join("")) : '<p class="cc-note">لا تكليفات مفتوحة.</p>') + "</div>"
+      + '<div class="card"><h3>المهام المتكررة</h3><p class="cc-note">تعرّفها مرة، فتظهر في موعدها إلى أن تعلّمها «تم».</p><div class="sa-form">'
+      + field("المطلوب", input("co-r-text"), true) + field("المسؤول", input("co-r-owner"))
+      + field("التكرار", '<select id="co-r-freq"><option value="weekly">أسبوعياً</option><option value="monthly">شهرياً</option><option value="daily">كل يوم دوام</option></select>')
+      + field("اليوم", '<select id="co-r-wd">' + [6, 0, 1, 2, 3, 4].map((i) => '<option value="' + i + '"' + (i === 4 ? " selected" : "") + ">" + WD[i] + "</option>").join("") + "</select>")
+      + field("يوم الشهر", '<input type="number" id="co-r-md" min="1" max="28" value="1">')
+      + '<button type="button" class="btn small" data-co="routine">أضف</button></div>'
+      + (routines.length ? table("co-routines", ["المطلوب", "المسؤول", "التكرار", "آخر إنجاز", ""], routines.map((r) => "<tr><td>" + esc(r.text) + "</td><td>" + esc(r.owner || "—") + "</td><td>" + freqText(r) + "</td><td>" + dmy(r.done) + '</td><td><button type="button" class="btn secondary small" data-co="delroutine" data-id="' + esc(r.id) + '">حذف</button></td></tr>').join("")) : "") + "</div>";
+  }
+  function absentHtml() {
+    const rk = risk();
+    if (!rk) return '<div class="card"><p>لا قراءة حضور محفوظة. اقرأ الحضور من «أوامر نظام المركز»، ثم ارجع إلى هنا.</p><a class="btn secondary small" href="#center">أوامر نظام المركز</a></div>';
+    const list = rk.list.slice().sort((a, b) => needsCall(b) - needsCall(a) || b.count - a.count);
+    return '<div class="card"><h3>من تجاوزوا حد الغياب (أكثر من ' + rk.thr + ")</h3><p class=\"cc-note\">من قراءة " + esc(rk.ago) + " — العدد " + list.length + "، لم تتابع منهم " + list.filter(needsCall).length + ".</p>"
+      + (list.length ? table("co-absent", ["المتدرب", "المسار", "الغياب", "آخر غياب", "آخر إجراء", "سجّل متابعة"], list.map((e) => {
+        const l = lastOf(e);
+        return "<tr" + (needsCall(e) ? ' class="sa-warn"' : "") + "><td>" + esc(e.name) + "</td><td>" + esc(e.track || "—") + "</td><td>" + e.count + "</td><td>" + dmy(e.lastAbsent) + "</td><td>" + (l ? esc(l.what) + "<br><small>" + dmy(l.at) + (l.note ? " — " + esc(l.note) : "") + "</small>" : "—")
+          + '</td><td class="co-log"><select aria-label="الإجراء">' + ACTIONS.map((a) => "<option>" + a + "</option>").join("") + '</select><input type="text" placeholder="ملاحظة" aria-label="ملاحظة"><button type="button" class="btn secondary small" data-co="absent" data-key="' + esc(riskKey(e)) + '">سجّل</button></td></tr>';
+      }).join("")) : "<p>✔ لا أحد تجاوز الحد.</p>") + "</div>";
+  }
+  function issuesHtml() {
+    const all = (store().coordIssues || []).slice().sort((a, b) => (a.status === "solved") - (b.status === "solved") || b.date.localeCompare(a.date));
+    return '<div class="card"><h3>مشكلة جديدة</h3><div class="sa-form">' + field("المشكلة", input("co-i-text"), true) + field("الإجراء المتخذ", input("co-i-action"), true) + field("المسؤول", input("co-i-owner")) + field("التاريخ", input("co-i-date", "date", today()))
+      + '<button type="button" class="btn small" data-co="issue">أضف</button></div></div>' + datalist(names())
+      + '<div class="card">' + (all.length ? table("co-issues", ["التاريخ", "المشكلة", "الإجراء", "المسؤول", "الحالة", ""], all.map((x) => "<tr><td>" + dmy(x.date) + "</td><td>" + esc(x.text) + '</td><td><input type="text" data-co-issue="action" data-id="' + esc(x.id) + '" value="' + esc(x.action) + '"></td><td>' + esc(x.owner || "—")
+        + '</td><td><select data-co-issue="status" data-id="' + esc(x.id) + '">' + Object.keys(ISSUE).map((k) => '<option value="' + k + '"' + (x.status === k ? " selected" : "") + ">" + ISSUE[k] + "</option>").join("") + '</select></td><td><button type="button" class="btn secondary small" data-co="delissue" data-id="' + esc(x.id) + '">حذف</button></td></tr>').join("")) : '<p class="cc-note">لا مشكلات مسجّلة.</p>') + "</div>";
   }
   function reportHtml() {
     const day = today();
-    return '<div class="card"><h3>تقرير المنسق</h3><p class="cc-note">يجمع تنفيذ الخطة، ودوام الموظفين، والمتدربين من آخر قراءة محفوظة، والمهام المفتوحة، والتقارير الناقصة.</p><div class="sa-form">'
-      + '<label class="field"><span>من</span><input type="date" id="co-from" value="' + addDays(day, -6) + '"></label><label class="field"><span>إلى</span><input type="date" id="co-to" value="' + day + '"></label></div>'
-      + '<label class="field"><span>المشكلات وملاحظاتك (تُحفظ)</span><textarea id="co-notes" rows="5">' + esc(store().coordNotes || "") + "</textarea></label>"
+    return '<div class="card"><h3>تقرير المنسق</h3><p class="cc-note">يجمع تنفيذ الخطة، ودوام الموظفين، والمتدربين والمتغيّبين من آخر قراءة محفوظة، والمقارنة الأسبوعية، والمهام المفتوحة، والتقارير الناقصة، وسجل المشكلات.</p><div class="sa-form">'
+      + field("من", input("co-from", "date", addDays(day, -6))) + field("إلى", input("co-to", "date", day)) + "</div>"
+      + '<label class="field"><span>ملاحظات إضافية (تُحفظ)</span><textarea id="co-notes" rows="4">' + esc(store().coordNotes || "") + "</textarea></label>"
       + '<button type="button" class="btn" data-co="report">⤓ تقرير Word</button></div>';
   }
   function render() {
     const host = $("co-body");
     if (!host) return;
     if (!host.dataset.bound) { host.dataset.bound = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange); }
-    const TABS = [["today", "ما يحتاجني اليوم"], ["follow", "المتابعة"], ["report", "تقرير المنسق"]];
+    safe(() => record());
+    const TABS = [["today", "ما يحتاجني اليوم", todayHtml], ["follow", "المتابعة", followHtml], ["absent", "المتغيّبون", absentHtml], ["issues", "المشكلات", issuesHtml], ["report", "تقرير المنسق", reportHtml]];
     host.innerHTML = '<div class="pl-bar">' + TABS.map(([k, t]) => '<button type="button" class="btn' + (tab === k ? "" : " secondary") + '" data-co-tab="' + k + '">' + t + "</button>").join("") + "</div>"
-      + (tab === "today" ? todayHtml() : tab === "follow" ? followHtml() : reportHtml());
+      + TABS.find((t) => t[0] === tab)[2]();
   }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); App.ui.toast("نُسخت الرسالة، الصقها في واتساب"); }
+    catch (err) { window.prompt("انسخ الرسالة:", text); }
+  }
+  const val = (id) => $(id).value.trim();
   async function onClick(e) {
-    const t = e.target.closest("[data-co-tab]");
-    if (t) { tab = t.dataset.coTab; return void render(); }
+    const goto = e.target.closest("[data-co-goto], [data-co-tab]");
+    if (goto) { e.preventDefault(); tab = goto.dataset.coTab || goto.dataset.coGoto; return void render(); }
     const b = e.target.closest("[data-co]");
     if (!b) return;
-    const act = b.dataset.co;
+    const act = b.dataset.co, id = b.dataset.id;
     if (act === "add") {
-      const text = $("co-text").value.trim();
-      if (!text) return void $("co-text").focus();
-      addTask(text, $("co-owner").value.trim(), $("co-due").value);
+      if (!val("co-text")) return void $("co-text").focus();
+      addTask(val("co-text"), val("co-owner"), val("co-due"));
       App.ui.toast("أُضيف التكليف");
-    } else if (act === "done") finish(b.dataset.kind, b.dataset.id, b.dataset.name);
-    else if (act === "copy") {
-      try { await navigator.clipboard.writeText(messageFor(owner)); App.ui.toast("نُسخت الرسالة، الصقها في واتساب"); }
-      catch (err) { window.prompt("انسخ الرسالة:", messageFor(owner)); }
-      return;
-    } else if (act === "report") {
-      const from = $("co-from").value, to = $("co-to").value;
+    } else if (act === "routine") {
+      if (!val("co-r-text")) return void $("co-r-text").focus();
+      const freq = val("co-r-freq");
+      addRoutine(val("co-r-text"), val("co-r-owner"), freq, freq === "monthly" ? Math.min(28, Math.max(1, +val("co-r-md") || 1)) : val("co-r-wd"));
+    } else if (act === "issue") {
+      if (!val("co-i-text")) return void $("co-i-text").focus();
+      addIssue(val("co-i-text"), val("co-i-owner"), val("co-i-action"), val("co-i-date"));
+    } else if (act === "done") finish(b.dataset.kind, id, b.dataset.name);
+    else if (act === "snooze") snooze(b.dataset.key);
+    else if (act === "absent") { const td = b.closest("td"); logAbsent(b.dataset.key, td.querySelector("select").value, td.querySelector("input").value.trim()); }
+    else if (act === "delroutine" || act === "delissue") {
+      if (!window.confirm("حذف هذا البند؟")) return;
+      const k = act === "delroutine" ? "coordRoutines" : "coordIssues";
+      store()[k] = listOf(k).filter((x) => x.id !== id);
+      save();
+    } else if (act === "copy") return copy(messageFor(owner));
+    else if (act === "digest") return copy(digest());
+    else if (act === "report") {
+      const from = val("co-from"), to = val("co-to");
       if (!from || !to || from > to) return void App.ui.toast("اختر الفترة");
       try { App.ui.download("تقرير المنسق " + from + " - " + to + ".docx", new Blob([await report(from, to, $("co-notes").value)], { type: DOCX })); }
       catch (err) { App.ui.toast("تعذّر التقرير: " + err.message); }
@@ -191,8 +361,9 @@
   function onChange(e) {
     const el = e.target;
     if (el.id === "co-filter") { owner = el.value; render(); }
-    else if (el.id === "co-notes") { store().coordNotes = el.value; App.store.save(); }
+    else if (el.id === "co-notes") { store().coordNotes = el.value; save(); }
+    else if (el.dataset.coIssue) { setIssue(el.dataset.id, el.dataset.coIssue, el.value); if (el.dataset.coIssue === "status") render(); }
   }
 
-  App.coord = { render, needs, followUps, addTask, finish, messageFor, report };
+  App.coord = { render, needs, digest, followUps, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
 })(window.App = window.App || {});

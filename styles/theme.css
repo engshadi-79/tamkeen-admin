@@ -1836,3 +1836,15 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .co-card li small { opacity: .75; }
 .sa-form .co-wide { flex: 1 1 260px; }
 .co-grid + * { margin-top: 14px; }
+
+.co-card li { display: flex; align-items: center; gap: 6px; }
+.co-card li a { flex: 1 1 auto; min-width: 0; }
+.co-acts { display: flex; flex-direction: column; gap: 4px; }
+.co-acts .btn { font-size: 11px; padding: 2px 8px; white-space: nowrap; }
+.co-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.co-kpis .co-kpi { margin: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px; }
+.co-kpi b { font-size: 22px; }
+.co-up { color: #2e9e6b; }
+.co-down { color: #d64545; }
+.co-log { display: flex; gap: 6px; flex-wrap: wrap; }
+.co-log input { min-width: 130px; flex: 1; }
