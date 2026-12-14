@@ -989,6 +989,25 @@ async function suite() {
       ok("مشروع جديد: يُعبّأ ويرسم مخططه ويصدّر Word وينبّه للناقص", App.planWizard.weeks(d).cols.length === 3 && !!document.querySelector("#pln-body .pl-gantt") && doc.includes("هدف تجريبي") && doc.includes("تحضير") && App.planWizard.missing(d).includes("مهام بلا مسؤول"), JSON.stringify(App.planWizard.missing(d)));
       document.querySelector('#view-plans [data-pltab="stage"]').click(); App.store.get().stagePlans = keepPlans; App.store.get().projectDrafts = keepDrafts; App.store.save();
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const A = App.staffAtt, H = App.admReports._core.HDR(), keep = { staff: H.staff, staffMeta: H.staffMeta, workStart: H.workStart, leaveDays: H.leaveDays, days: App.store.get().staffDays };
+      H.staff = "موظف أ\nموظف ب\nموظف ج"; H.staffMeta = {}; H.leaveDays = "14"; H.workStart = "08:00"; App.store.get().staffDays = [];
+      A.setMeta("موظف ج", "from", "2026-12-07"); A.setMeta("موظف ب", "to", "2026-12-08");
+      ok("الدوام: من لم ينضم بعد أو غادر لا يُحتسب", A.activeOn("2026-12-06").join() === "موظف أ,موظف ب" && A.activeOn("2026-12-10").join() === "موظف أ,موظف ج" && A.namesOf("2026-12-06").length === 2, A.activeOn("2026-12-06").join());
+      const state = 2, n = A.range("موظف أ", state, "2026-12-06", "2026-12-12"), per = A.perPerson("2026-12-06", "2026-12-10").find((x) => x.n === "موظف أ"), v = A.leaveOf("موظف أ", "2026");
+      ok("الدوام: إجازة لعدة أيام تتخطّى العطل وتُخصم من الرصيد", n === 5 && per.o === 5 && v.used === 5 && v.left === 9, n + " " + JSON.stringify(per) + " " + JSON.stringify(v));
+      const soon = A.days("2026-12-01", "2099-01-01").length; A.range("موظف أ", state, "2030-01-06", "2030-01-06");
+      ok("الدوام: إجازة قادمة لا تُحتسب قبل موعدها", A.days("2026-12-01", "2099-01-01").length === soon && !!A.get("2030-01-06"), "");
+      A.put("2026-12-13", { "موظف أ": { s: "تأخير", r: "", t: "08:25" } }, "");
+      ok("الدوام: دقائق التأخير من ساعة الحضور", A.perPerson("2026-12-13", "2026-12-13").find((x) => x.n === "موظف أ").mins === 25, "");
+      App.store.get().staffDays = [];
+      const wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("s");
+      ws.addRow(["كشف دوام الموظفين — أيلول 2026"]); ws.addRow(["رموز"]); ws.addRow(["#", "اسم الموظف", 1, 2, 3, "الحضور"]); ws.addRow([1, "موظف أ", "✓", "غ", "ت"]); ws.addRow([2, "غريب", "✓", "", ""]);
+      const parsed = await A.parseSheet(await wb.xlsx.writeBuffer()), done = A.applySheet(parsed), sep = A.perPerson("2026-09-01", "2026-09-30").find((x) => x.n === "موظف أ");
+      ok("الدوام: استيراد كشف شهر سابق يظهر في الملخص", done === 3 && parsed.unknown.join() === "غريب" && sep.p === 2 && sep.a === 1 && sep.l === 1, done + " " + JSON.stringify(sep) + " " + parsed.unknown.join());
+      document.querySelector('.nav button[data-view="staffatt"]').click(); await wait(200);
+      ok("الدوام: البطاقات الجديدة ظاهرة", !!document.getElementById("sa-period") && !!document.getElementById("sa-r-name") && !!document.getElementById("sa-imp") && !!document.getElementById("sa-meta"), "");
+      Object.assign(H, { staff: keep.staff, staffMeta: keep.staffMeta, workStart: keep.workStart, leaveDays: keep.leaveDays }); App.store.get().staffDays = keep.days; App.store.save();
+      document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");
       const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));
