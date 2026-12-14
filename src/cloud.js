@@ -181,6 +181,9 @@
   }
 
   const sync = (records, deleted, mark) => call("sync", { records, deleted, mark: mark || "" });
+  const staffNotes = async () => (await call("staffNotes")).notes || [];
+  const staffNoteSave = (note) => call("staffNoteSave", { note });
+  const staffNoteDelete = (id) => call("staffNoteDelete", { id });
   const syncAll = (cols, marks) => call("syncAll", { cols, marks: marks || {} });
   const people = async () => (await call("people")).people || [];
   const ocr = (data, mime, name) => call("ocr", { data, mime, name });
@@ -210,7 +213,7 @@
 
   App.cloud = {
     settings, saveSettings, ready, user, status, login, setup, logout, refreshUser, changePassword,
-    listUsers, saveUser, deleteUser, upload, download, sync, syncAll, people, ocr, digest, reserve, search, backups, events, forgot, reset, logoutAll,
+    listUsers, saveUser, deleteUser, staffNotes, staffNoteSave, staffNoteDelete, upload, download, sync, syncAll, people, ocr, digest, reserve, search, backups, events, forgot, reset, logoutAll,
     toBase64, isTrial, useServer, defaultUrl: DEFAULT_URL, oldUrl: OLD_URL, consumeMovedNotice, exportUsers, importUsers, adopt, backupDays, restoreDay, history, revert, legacyCopy, stats, statsKey, setStatsPeriod, imports, putImport, dropImport, waStatus, waConfig, waSend,
     onAuth: (fn) => listeners.push(fn),
   };

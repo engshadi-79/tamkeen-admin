@@ -67,6 +67,19 @@
   /* مرات التأخير في الفترة؛ null إن لم تُحتسب فيها أيام */
   const lateCount = (from, to) => { const d = uniq(days(from, to).concat(autoDays(from, to))); return d.length ? d.reduce((p, x) => p + count(recOf(x), "تأخير"), 0) : null; };
 
+  /* غياب موظف وإجازاته وتأخّره في فترة (لتقرير التقييم) */
+  function personStats(name, from, to) {
+    const d = uniq(days(from, to).concat(autoDays(from, to))).sort(), out = { days: 0, "غياب": [], "إجازة": [], "تأخير": [] };
+    d.forEach((x) => {
+      const r = recOf(x);
+      if (!r || !r.names.includes(name)) return;
+      out.days++;
+      const mk = r.marks[name] || {};
+      if (out[mk.s] && Array.isArray(out[mk.s])) out[mk.s].push({ date: x, r: mk.r || "" });
+    });
+    return out;
+  }
+
   /* ===== الصفحة ===== */
   let date = "", month = "";
   /* حالات جاهزة بضغطة بدل كتابة الملاحظة: تُسجَّل النوع (غياب/إجازة) وسببه الجاهز، فتظهر في التقرير نصاً */
@@ -217,5 +230,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  App.staffAtt = { render, sheetRows, excel, get, put, remove, row, apply, who, keyOf, days, autoDays, lateCount, holiday, reasons, namesOf, roster, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
+  App.staffAtt = { render, sheetRows, excel, get, put, remove, row, apply, who, keyOf, days, autoDays, lateCount, holiday, reasons, namesOf, roster, personStats, _date: (d) => { date = d; month = d.slice(0, 7); render(); } };
 })();

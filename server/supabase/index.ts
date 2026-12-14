@@ -45,7 +45,7 @@ const db = createClient(
   { auth: { persistSession: false } },
 );
 
-const VERSION = 29;
+const VERSION = 30;
 const SESSION_DAYS = 30;
 const RESURRECT_MS = 24 * 3600 * 1000;
 const TOMBSTONE_DAYS = 90;   // شواهد الحذف تُنظّف بعدها
@@ -388,6 +388,25 @@ function searchText(data: any) {
 }
 
 const COL_NAME = /^[A-Za-z][A-Za-z0-9]{2,24}$/;
+
+/* ملاحظات تقييم الموظفين: لا تمرّ بالمزامنة أبداً (لا قراءة ولا كتابة)، بل بأوامر staffNote* بعد فحص المدير */
+const PRIVATE_COLS = new Set(["staffNotes"]);
+const NOTE_FIELDS = ["kind", "person", "date", "type", "axis", "text", "action", "from", "to"];
+async function staffNoteSave(note: any, user: any) {
+  const n = note || {};
+  const id = String(n.id || "").slice(0, 80);
+  if (!id || !String(n.person || "").trim()) throw new Error("اختر الموظف");
+  const data: any = { id, done: !!n.done, by: user.name, updatedAt: new Date().toISOString() };
+  for (const k of NOTE_FIELDS) data[k] = String(n[k] || "").slice(0, 4000);
+  const { error } = await db.from("records").upsert({ col: "staffNotes", id, owner: user.name, stamp: data.updatedAt, data, search: "", updated_at: data.updatedAt }, { onConflict: "col,id" });
+  if (error) throw new Error(error.message);
+  return { note: data };
+}
+async function staffNoteDelete(id: unknown) {
+  const { error } = await db.from("records").delete().eq("col", "staffNotes").eq("id", String(id || ""));
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
 
 /* الطلبات تُقسَّم دفعات: قائمة معرّفات طويلة تتجاوز حدّ طول الرابط */
 function chunk<T>(list: T[], size: number) {
@@ -832,7 +851,7 @@ async function readColMarked(col: string, known: unknown) {
 async function syncAll(cols: Record<string, any>, user: any, marks: Record<string, unknown> = {}) {
   const result: Record<string, unknown> = {};
   for (const name of Object.keys(cols || {})) {
-    if (!COL_NAME.test(name)) continue;
+    if (!COL_NAME.test(name) || PRIVATE_COLS.has(name)) continue;
     const c = cols[name] || {};
     const recs = c.records || [];
     const del = c.deleted || {};
@@ -850,7 +869,7 @@ async function adopt(cols: Record<string, any>, user: any, replace = false) {
   const adopted: Record<string, number> = {};
   const removed: Record<string, number> = {};
   for (const name of Object.keys(cols || {})) {
-    if (!COL_NAME.test(name)) continue;
+    if (!COL_NAME.test(name) || PRIVATE_COLS.has(name)) continue;
     const recs = (cols[name].records || []).filter((r: any) => r && r.id);
     const ids = recs.map((r: any) => String(r.id));
     adopted[name] = 0;
@@ -1266,6 +1285,9 @@ Deno.serve(async (httpReq) => {
         return json({ users: (data || []).map(publicUser) });
       }
       case "saveUser": return json(await saveUser(req.user, user));
+      case "staffNotes": return json({ notes: (await readCol("staffNotes")).records });
+      case "staffNoteSave": return json(await staffNoteSave(req.note, user));
+      case "staffNoteDelete": return json(await staffNoteDelete(req.id));
       case "adopt": return json(await adopt(req.cols || {}, user, req.replace === true));
       case "exportUsers": return json(await exportUsers());
       case "backupDays": return json(await backupDays());

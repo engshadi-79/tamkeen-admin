@@ -1804,3 +1804,10 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .plg h3 { margin: 18px 0 8px; }
 .plg-step { margin-bottom: 8px; }
 .plg-step summary { cursor: pointer; }
+
+/* تقييم الموظفين */
+.se-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.se-form .se-wide { flex: 1 1 100%; }
+.se-note { border-bottom: 1px solid #e3e8ee; padding: 8px 0; }
+.se-note p { margin: 4px 0; white-space: pre-wrap; }
+.se-done { opacity: .6; }
