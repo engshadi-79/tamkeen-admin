@@ -137,6 +137,8 @@
     if ($("pl-body")) $("pl-body").hidden = name !== "stage";
     if ($("ple-body")) $("ple-body").hidden = name !== "exec";
     if ($("plg-body")) $("plg-body").hidden = name !== "guide";
+    if ($("pln-body")) $("pln-body").hidden = name !== "new";
+    if (name === "new" && App.planWizard) App.planWizard.open();
     if (name === "exec") render(); else if (name === "stage") App.plans.render();
   }
 

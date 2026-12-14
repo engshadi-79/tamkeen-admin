@@ -82,10 +82,10 @@
     const now = today(), months = [];
     m.days.forEach((d) => { const k = MONTHS[at(d).getMonth()] + " " + at(d).getFullYear(); if (months.length && months[months.length - 1][0] === k) months[months.length - 1][1]++; else months.push([k, 1]); });
     const cls = (d) => (isOff(d) ? "off " : "") + (d === now ? "now " : "") + (d === m.flip ? "flip" : "");
-    const row = (name, kind, r, cell) => '<tr class="' + kind + '"><th>' + esc(name) + "</th>" + m.days.map((d, i) => { const c = cell(d), press = edit || (kind === "g" && c.v); return '<td class="' + cls(d) + (press ? " press" : "") + '"' + (press ? ' data-pl="cell" data-k="' + kind + '" data-i="' + r + '" data-d="' + i + '"' : "") + (c.bg ? ' style="background:#' + c.bg + '"' : "") + ">" + (c.v || "") + "</td>"; }).join("") + "</tr>";
+    const row = (name, kind, r, cell, mark) => '<tr class="' + kind + '"><th>' + (mark || "") + esc(name) + "</th>" + m.days.map((d, i) => { const c = cell(d), press = edit || (kind === "g" && c.v); return '<td class="' + cls(d) + (press ? " press" : "") + '"' + (press ? ' data-pl="cell" data-k="' + kind + '" data-i="' + r + '" data-d="' + i + '"' : "") + (c.bg ? ' style="background:#' + c.bg + '"' : "") + ">" + (c.v || "") + "</td>"; }).join("") + "</tr>";
     return '<div class="pl-gantt"><table><thead><tr><th>الشهر</th>' + months.map((x) => '<th colspan="' + x[1] + '">' + x[0] + "</th>").join("") + "</tr><tr><th>اليوم</th>" + m.days.map((d) => '<th class="d ' + cls(d) + '">' + WD[at(d).getDay()].replace(/^ال/, "") + "</th>").join("") + "</tr><tr><th>التاريخ</th>" + m.days.map((d) => '<th class="' + cls(d) + '">' + at(d).getDate() + "</th>").join("") + "</tr></thead><tbody>"
       + m.groups.map((g, gi) => row(g.label, "g", gi, (d) => { const i = g.dates.indexOf(d); return i < 0 ? {} : { v: g.nums[i], bg: g.color }; })).join("")
-      + m.rows.map((r, ri) => row(r.name, "a", ri, (d) => (r.on.has(d) ? { bg: r.color } : {}))).join("")
+      + m.rows.map((r, ri) => row(r.name, "a", ri, (d) => (r.on.has(d) ? { bg: r.color } : {}), r.mark)).join("")
       + "</tbody></table></div>";
   }
 
@@ -183,10 +183,13 @@
     const f = freeze(p); if (!f) return false;
     if (fn(f) === false) { restore(p, before); return false; }
     undo.push({ id: p.id, before }); if (undo.length > 50) undo.shift();
+    if (App.planTrack) App.planTrack.describe(JSON.parse(before).file || fromModel(p, before), p.file).forEach((t) => App.planTrack.log(p, t));
     p.edited = true; save(); return true;
   }
+  /* أول تعديل على خطة محسوبة: المقارنة بصورتها قبل التجميد */
+  function fromModel(p, before) { const q = JSON.parse(JSON.stringify(p)); restore(q, before); return freeze(q); }
   function restore(p, before) { const s = JSON.parse(before); if (s.file) p.file = s.file; else delete p.file; p.edited = s.edited; }
-  function undoLast(p) { const u = undo.pop(); if (!u || u.id !== p.id) return false; restore(p, u.before); save(); return true; }
+  function undoLast(p) { const u = undo.pop(); if (!u || u.id !== p.id) return false; restore(p, u.before); if (App.planTrack) App.planTrack.log(p, "تراجع عن آخر تعديل"); save(); return true; }
 
   function paint(p, i, day, value) {
     return change(p, (f) => { const row = f.rows[i]; if (!row) return false; const on = expand(row.r); if (value) on.add(day); else on.delete(day); row.r = ranges(on); });
@@ -286,6 +289,7 @@
       const info = dayInfo(p, today()), soon = upcoming(p, 14), clash = conflicts(p);
       const nexts = calendar(p).map((g, i) => { const d = g.dates.find((x) => x > today()); return d ? "المجموعة " + ord[i] + ": " + WD[at(d).getDay()] + " " + dmy(d) : ""; }).filter(Boolean);
       return '<div class="card pl-today"><h3>' + esc(p.stage) + " — اليوم</h3>" + flipCard(p)
+        + (App.planTrack ? App.planTrack.weekCard(p, model(p)) : "")
         + (info.length ? dayPanel(p, info, today()) : '<p class="cc-note">لا تدريب اليوم.' + (nexts.length ? " القادم — " + nexts.join("، ") : "") + "</p>")
         + (soon.length ? "<h4>خلال أسبوعين</h4><ul>" + soon.map((x) => "<li><b>" + WD[at(x.date).getDay()] + " " + dmy(x.date) + "</b> — " + esc(x.text) + (gap(today(), x.date) ? " (بعد " + gap(today(), x.date) + " يوماً)" : " (اليوم)") + "</li>").join("") + "</ul>" : "")
         + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + "</p>" : "")
@@ -314,6 +318,7 @@
     if (!p) { host.innerHTML = bar + '<div class="card"><p class="cc-note">لا خطط بعد. اضغط «خطة جديدة».</p></div>'; return; }
     const F = (k, label, type) => '<label class="field"><span>' + label + '</span><input data-pl-f="' + k + '" type="' + (type || "text") + '" value="' + esc(p[k]) + '"></label>';
     const m = p.start || p.file ? model(p) : null, cal = m ? calendar(p) : [], tracks = lines(p.tracks), C = contents(), total = daysOf(p);
+    if (m && App.planTrack) m.rows.forEach((r) => { r.mark = App.planTrack.markOf(p, m, r); });
     const clash = m ? conflicts(p) : [], info = picked && picked.id === p.id ? dayInfo(p, picked.date).filter((x) => x.group === picked.group) : [];
     const board = m ? '<div class="card"><h3>' + esc(p.stage) + "</h3>" + status(m)
       + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + ' <button type="button" class="btn small" data-pl="fixoff">أجّلها</button></p>' : "")
@@ -323,7 +328,7 @@
     const setup = p.file
       ? '<div class="card"><h3>بيانات المرحلة</h3><p class="cc-note">تواريخ هذه الخطة وأنشطتها ثابتة كما في المخطط. للتغيير اضغط «تعديل المخطط».</p><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + '</div><label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
       : null;
-    host.innerHTML = bar + board + (setup || '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
+    host.innerHTML = bar + board + (m && App.planTrack ? App.planTrack.panel(p, m) : "") + (setup || '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
       + '<p class="cc-note">المجموعة الأولى تبدأ بـ<b>' + patName(p.first) + "</b>، والثانية بالأيام الأخرى. <button type=\"button\" class=\"conv-link\" data-pl=\"swapg\">بدّل</button></p>"
       + '<label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
       + '<div class="card"><h3>الأنشطة المرافقة</h3><p class="cc-note">اترك التاريخين فارغين ليمتد النشاط طول المرحلة.</p><table class="ar-grid"><thead><tr><th>النشاط</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>'
@@ -421,6 +426,14 @@
     const b = (t) => "<w:" + t + ' w:val="single" w:sz="4" w:space="0" w:color="9BB8B3"/>';
     return '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="' + widths.reduce((a, x) => a + x, 0) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>' + ["top", "left", "bottom", "right", "insideH", "insideV"].map(b).join("") + "</w:tblBorders></w:tblPr><w:tblGrid>" + widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join("") + "</w:tblGrid>"
       + rows.map((r, i) => "<w:tr>" + (!i ? "<w:trPr><w:tblHeader/></w:trPr>" : "") + r.map((c, j) => { const f = !i ? "0F4C5C" : (fillOf ? fillOf(i, j, r) : j === 0 ? "DCE9E7" : ""); return '<w:tc><w:tcPr><w:tcW w:w="' + widths[j] + '" w:type="dxa"/>' + (f ? '<w:shd w:val="clear" w:color="auto" w:fill="' + f + '"/>' : "") + '<w:vAlign w:val="center"/></w:tcPr>' + para(c, { after: 0, size: 26, bold: !i || j === 0, center: !i || String(c).length < 22, color: !i ? "FFFFFF" : "" }) + "</w:tc>"; }).join("") + "</w:tr>").join("") + "</w:tbl>" + para("", { after: 0, size: 16 });
+  }
+  /* ملف Word بسيط من فقرات وجداول */
+  function plainDocx(body) {
+    const zip = new window.JSZip();
+    zip.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+    zip.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+    zip.file("word/document.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="900" w:bottom="1000" w:left="900"/><w:bidi/></w:sectPr></w:body></w:document>');
+    return zip.generateAsync({ type: "uint8array" });
   }
   const TYPE_FILL = (t) => (/حياتية/.test(t) ? "FBF3E3" : /عملي/.test(t) ? "FDECEC" : "E8F3F1");
   /* ترويسة بالشعارين واسم المركز، تتكرر في كل صفحة */
@@ -538,6 +551,8 @@
   async function onChange(e) {
     const el = e.target, p = cur();
     if (el.id === "pl-sel") { curId = el.value; return void render(); }
+    if (el.dataset.trk) { if (p && App.planTrack.onChange(p, el) && el.dataset.trk !== "note") render(); return; }
+    if (el.id === "trk-from" || el.id === "trk-to") return;
     if (el.id === "pl-xl") {
       const done = [], bad = [];
       for (const f of el.files || []) { try { done.push((await importXlsx(await f.arrayBuffer(), f.name)).stage); } catch (err) { bad.push(f.name + ": " + err.message); } }
@@ -554,6 +569,7 @@
     if (el.id === "pl-post") return;
     if (el.id === "pl-flip") { change(p, (f) => { const i = el.value ? gap(f.from, el.value) : -1; if (i >= f.n) return false; f.flip = i < 0 ? -1 : i; }); return void render(); }
     if (el.dataset.plR) { const [i, k] = el.dataset.plR.split("|"); change(p, (f) => { if (!f.rows[i]) return false; f.rows[i][k] = k === "k" ? el.value.slice(1).toUpperCase() : el.value; }); return void render(); }
+    if (App.planTrack && el.dataset.plF && el.dataset.plF !== "to" && String(p[el.dataset.plF]) !== el.value) App.planTrack.log(p, "تعديل بيانات المرحلة");
     if (el.dataset.plF) p[el.dataset.plF] = el.value;
     else if (el.dataset.plA) { const [i, k] = el.dataset.plA.split("|"); if (p.acts[i]) p.acts[i][k] = el.value; }
     else if (el.dataset.plC) contents()[el.dataset.plC] = el.value;
@@ -564,7 +580,9 @@
   function init() {
     const host = $("pl-body"); if (!host || host.dataset.ready) return;
     host.dataset.ready = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange);
+    host.addEventListener("click", async (e) => { const p = cur(); if (p && App.planTrack && e.target.closest("[data-trk-act]") && await App.planTrack.onClick(p, model(p), e)) render(); });
+    host.addEventListener("toggle", (e) => { if (e.target.id === "pl-track") App.planTrack.toggled(e.target.open); }, true);
   }
 
-  App.plans = { cells: { colorOf, val, txt }, sheetDates, flipNotice, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
+  App.plans = { kit: { para: (t, o) => para(t, o), table: (r, w) => table(r, w), file: (body) => plainDocx(body) }, cells: { colorOf, val, txt }, sheetDates, flipNotice, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
 })(window.App = window.App || {});

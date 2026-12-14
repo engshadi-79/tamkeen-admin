@@ -970,6 +970,25 @@ async function suite() {
       ok("التقييم: استيراد Excel يقرأ الأعمدة والتواريخ، ويستثني المعلومة الصحية، ولا يكرّر", groups.length === 2 && made.length === 2 && made[0].date === "2026-09-14" && made[1].date === "2026-09-01" && /غير مذكور/.test(made[1].text) && groups[1].items[0].health && E.notesFrom(groups)[0].id === made[0].id && E.matchName("عبد الله المثال", ["عبدالله عبدالفتاح محمد المثال"]) !== "" && E.matchName("محمد", ["محمد أ", "محمد ب"]) === "", JSON.stringify(made));
       E.forget(); C.staffNotes = keep[0]; C.staffNoteSave = keep[1]; App.store.get().admHeader = keep[2];
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const T = App.planTrack, keepPlans = App.store.get().stagePlans, keepDrafts = App.store.get().projectDrafts; App.store.get().stagePlans = []; App.store.get().projectDrafts = [];
+      document.querySelector('.nav button[data-view="plans"]').click(); await wait(200);
+      const pl = App.plans.create(); pl.stage = "مرحلة المتابعة"; pl.start = "2026-11-15"; App.plans.render(); await wait(100);
+      const sel = document.querySelector('#pl-track select[data-trk="s"]'), name = sel.dataset.name; sel.value = "done"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
+      const m = App.plans.model(pl), acts = T.activities(pl, m);
+      ok("المتابعة: حالة النشاط تُحفظ وتظهر في المخطط والنسبة والسجل", acts.find((a) => a.name === name).state === "done" && /✔/.test(document.querySelector("#pl-body .pl-gantt").textContent) && /تم 1 من/.test(document.querySelector("#pl-track summary").textContent) && pl.log.some((x) => x.what.includes(name)), JSON.stringify(pl.log));
+      T.snapshot(pl, m); const same = T.diffBase(pl, m).length; App.plans.paint(pl, 0, App.plans.model(pl).days.length - 1, false); const after = App.plans.model(pl);
+      ok("المتابعة: التعديل بعد الاعتماد يظهر فرقاً ويُكتب في السجل", same === 0 && T.diffBase(pl, after).length >= 1 && pl.log.some((x) => /مواعيد/.test(x.what)), same + " " + JSON.stringify(T.diffBase(pl, after)));
+      T.setInfo(pl, name, "note", "ملاحظة المتابعة");
+      const rep = await (await window.JSZip.loadAsync(await T.report(pl, after, "2026-11-01", "2027-03-01"))).file("word/document.xml").async("string");
+      ok("المتابعة: تقرير المخطط مقابل الفعلي", rep.includes("المخطط مقابل الفعلي") && rep.includes("ملاحظة المتابعة") && /يبدأ هذا الأسبوع/.test(T.weekCard(pl, after, after.days[0])), "");
+      document.querySelector('#view-plans [data-pltab="new"]').click(); await wait(150);
+      document.querySelector('#pln-body [data-pj="new"]').click(); await wait(150);
+      const put = async (s, v) => { const el = document.querySelector(s); el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(100); };
+      await put('[data-pj-f="goals"]', "هدف تجريبي"); await put('[data-pj-g="phases|0|name"]', "تحضير"); await put('[data-pj-g="phases|0|from"]', "2027-01-03"); await put('[data-pj-g="phases|0|to"]', "2027-01-20");
+      const d = App.store.get().projectDrafts[0], doc = await (await window.JSZip.loadAsync(await App.planWizard.docx(d))).file("word/document.xml").async("string");
+      ok("مشروع جديد: يُعبّأ ويرسم مخططه ويصدّر Word وينبّه للناقص", App.planWizard.weeks(d).cols.length === 3 && !!document.querySelector("#pln-body .pl-gantt") && doc.includes("هدف تجريبي") && doc.includes("تحضير") && App.planWizard.missing(d).includes("مهام بلا مسؤول"), JSON.stringify(App.planWizard.missing(d)));
+      document.querySelector('#view-plans [data-pltab="stage"]').click(); App.store.get().stagePlans = keepPlans; App.store.get().projectDrafts = keepDrafts; App.store.save();
+      document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");
       const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));
