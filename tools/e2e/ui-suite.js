@@ -920,6 +920,10 @@ async function suite() {
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
       const cal = App.plans.calendar(pl), sticky = JSON.parse(localStorage.getItem(key) || "{}"); delete sticky.manualDays; localStorage.setItem(key, JSON.stringify(sticky));
       await set("conv-dates-start", "2026-12-13");
+      // 2026-11-15 + 13 يوماً تدريبياً للمجموعة: أول يوم بعدها هو القلب
+      const flip = [cal[0].dates[13], cal[1].dates[13]].sort()[0], back = (n) => { const d = new Date(flip + "T12:00:00"); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+      let eve = 1; while ([5, 6].includes(new Date(back(eve) + "T12:00:00").getDay())) eve++;
+      ok("تذكير الكشوف: يظهر من آخر يوم عمل قبل قلب الدوام وحتى يوم القلب", !!App.plans.flipNotice(pl, back(eve)) && !!App.plans.flipNotice(pl, flip) && !App.plans.flipNotice(pl, back(eve + 1)) && !App.plans.flipNotice(pl, back(-1)), flip + " " + back(eve));
       const radio = rows()[0].querySelector('input[value="plan"]');
       const got = D.plan([{ id: "g1", label: "الأولى", keys: ["a"] }, { id: "g2", label: "الثانية", keys: ["b"] }]);
       ok("الكشف من خطة المرحلة: الخيار مُختار تلقائياً وتواريخه أيام الخطة للمجموعتين", !!radio && radio.checked && got[0].dates.join() === cal[0].dates.filter((d) => d >= "2026-12-13").slice(0, 7).join() && got[1].dates.join() === cal[1].dates.filter((d) => d >= "2026-12-13").slice(0, 7).join(), (!!radio && radio.checked) + " " + JSON.stringify(got.map((r) => r.dates)));

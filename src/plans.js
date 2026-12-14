@@ -237,6 +237,22 @@
     return null;
   }
 
+  /* تذكير بطباعة كشف الحضور والغياب: من آخر يوم عمل قبل قلب الدوام وحتى يوم القلب */
+  function flipNotice(p, day) {
+    if (!p.start && !p.file) return null;
+    const cal = calendar(p), swap = num(p.swap, 13);
+    const flip = p.file && p.file.flip >= 0 ? addDays(p.file.from, p.file.flip) : p.file ? "" : cal.map((g) => g.dates[swap]).filter(Boolean).sort()[0] || "";
+    if (!flip) return null;
+    let remind = addDays(flip, -1);
+    for (let i = 0; i < 14 && isOff(remind); i++) remind = addDays(remind, -1);
+    return day >= remind && day <= flip ? { flip, days: gap(day, flip) } : null;
+  }
+  const flipCard = (p) => {
+    const n = flipNotice(p, today());
+    return n ? '<div class="pl-warn pl-flip-note"><b>⎙ ' + (n.days === 0 ? "اليوم" : n.days === 1 ? "غداً" : "يوم " + WD[at(n.flip).getDay()]) + " قلب الدوام (" + dmy(n.flip) + ")</b> — اطبع كشوف الحضور والغياب بالأيام الجديدة. "
+      + '<button type="button" class="btn small" data-pl-sheets="1">افتح الكشوف</button></div>' : "";
+  };
+
   /* ===== متابعة التنفيذ ===== */
   const content = (t, k) => lines(contents()[trackKey(t)])[k] || "";
   function dayInfo(p, date) {
@@ -269,13 +285,13 @@
     host.innerHTML = ps.map((p) => {
       const info = dayInfo(p, today()), soon = upcoming(p, 14), clash = conflicts(p);
       const nexts = calendar(p).map((g, i) => { const d = g.dates.find((x) => x > today()); return d ? "المجموعة " + ord[i] + ": " + WD[at(d).getDay()] + " " + dmy(d) : ""; }).filter(Boolean);
-      return '<div class="card pl-today"><h3>' + esc(p.stage) + " — اليوم</h3>"
+      return '<div class="card pl-today"><h3>' + esc(p.stage) + " — اليوم</h3>" + flipCard(p)
         + (info.length ? dayPanel(p, info, today()) : '<p class="cc-note">لا تدريب اليوم.' + (nexts.length ? " القادم — " + nexts.join("، ") : "") + "</p>")
         + (soon.length ? "<h4>خلال أسبوعين</h4><ul>" + soon.map((x) => "<li><b>" + WD[at(x.date).getDay()] + " " + dmy(x.date) + "</b> — " + esc(x.text) + (gap(today(), x.date) ? " (بعد " + gap(today(), x.date) + " يوماً)" : " (اليوم)") + "</li>").join("") + "</ul>" : "")
         + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + "</p>" : "")
         + '<button type="button" class="btn secondary small" data-pl-open="' + p.id + '">افتح المخطط</button></div>';
     }).join("") + (App.execPlan ? App.execPlan.card() : "");
-    if (!host.dataset.ready) { host.dataset.ready = "1"; host.addEventListener("click", (e) => { const b = e.target.closest("[data-pl-open]"); if (!b) return; const exec = b.dataset.plOpen === "exec"; if (!exec) curId = b.dataset.plOpen; const nav = document.querySelector('.nav button[data-view="plans"]'); if (nav) nav.click(); if (App.execPlan) { if (exec) App.execPlan.open(); else { const t = document.querySelector('#view-plans [data-pltab="stage"]'); if (t) t.click(); } } }); }
+    if (!host.dataset.ready) { host.dataset.ready = "1"; host.addEventListener("click", (e) => { if (e.target.closest("[data-pl-sheets]")) { const go = document.querySelector('.nav button[data-view="converter"]'); if (go) go.click(); return; } const b = e.target.closest("[data-pl-open]"); if (!b) return; const exec = b.dataset.plOpen === "exec"; if (!exec) curId = b.dataset.plOpen; const nav = document.querySelector('.nav button[data-view="plans"]'); if (nav) nav.click(); if (App.execPlan) { if (exec) App.execPlan.open(); else { const t = document.querySelector('#view-plans [data-pltab="stage"]'); if (t) t.click(); } } }); }
   }
 
   function editor(p) {
@@ -550,5 +566,5 @@
     host.dataset.ready = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange);
   }
 
-  App.plans = { cells: { colorOf, val, txt }, sheetDates, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
+  App.plans = { cells: { colorOf, val, txt }, sheetDates, flipNotice, render: () => { init(); render(); }, dashboard, paint, toggleDay, postpone, conflicts, upcoming, dayInfo, undoLast, create: newPlan, calendar, model, parseXlsx, importXlsx, typeOf, xlsx, docx, importDocx, trackKey, _cur: cur };
 })(window.App = window.App || {});
