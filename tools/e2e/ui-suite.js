@@ -954,6 +954,9 @@ async function suite() {
       const blocked = !document.getElementById("se-text");
       C.staffNotes = async () => []; C.staffNoteSave = async (n) => { sent.push(n); return { note: n }; };
       document.querySelector('.nav button[data-view="staffeval"]').click(); await wait(200);
+      const box = document.getElementById("se-text"), list = document.getElementById("se-person");
+      box.value = "مسودة"; box.click(); list.click(); await wait(100);
+      ok("التقييم: الضغط على الحقول والقوائم لا يعيد رسم الصفحة", document.getElementById("se-text") === box && document.getElementById("se-person") === list && box.value === "مسودة", box.isConnected + " " + list.isConnected);
       document.getElementById("se-person").value = "موظف أ"; document.getElementById("se-text").value = "سلّم الكشوف قبل موعدها";
       document.querySelector('#view-staffeval [data-se="save"]').click(); await wait(200);
       const r = E.report("موظف أ"), bytes = await E.docx(["موظف أ"]), doc = await (await window.JSZip.loadAsync(bytes)).file("word/document.xml").async("string");
