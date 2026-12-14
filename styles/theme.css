@@ -1811,3 +1811,12 @@ body:has(#view-mycount.active) #wa-fab { display: none !important; }
 .se-note { border-bottom: 1px solid #e3e8ee; padding: 8px 0; }
 .se-note p { margin: 4px 0; white-space: pre-wrap; }
 .se-done { opacity: .6; }
+
+/* متابعة التنفيذ ومشروع جديد */
+.pl-track .ar-grid td { vertical-align: middle; }
+.pl-st-done td:first-child { border-inline-start: 4px solid #2e9e6b; }
+.pl-st-late td:first-child { border-inline-start: 4px solid #d64545; }
+.pl-st-check td:first-child { border-inline-start: 4px solid #e0a100; }
+#pln-body textarea, #pln-body .ar-grid input { width: 100%; }
+.pl-track select { min-width: 150px; }
+.pl-track input[type="text"] { min-width: 170px; }
