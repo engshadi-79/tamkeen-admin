@@ -645,5 +645,7 @@
   });
   // نتيجة حضور محفوظة وصلت بعد رسم اللوحة: تُحدَّث بطاقة «اليوم»
   document.addEventListener("tamkeen:att-brief", () => { const v = document.getElementById("view-dashboard"); if (v && v.classList.contains("active")) render(); });
-  App.dashboard = { render };
+  /* للوحة المنسق: أرقام آخر قراءة محفوظة */
+  const centre = () => { const s = snapshot(), stats = centreStats(); return { at: s && s.at ? String(s.at).slice(0, 10) : "", threshold: ATTENDANCE_THRESHOLD, stats: stats || {}, tracks: stats ? centreByTrack() : [] }; };
+  App.dashboard = { render, centre };
 })(window.App = window.App || {});
