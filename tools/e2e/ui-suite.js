@@ -947,6 +947,20 @@ async function suite() {
       const g = document.getElementById("plg-body"), one = !g.hidden && document.getElementById("pl-body").hidden && document.getElementById("ple-body").hidden && g.querySelectorAll(".plg-step").length === 15;
       document.querySelector('#view-plans [data-pltab="stage"]').click(); await wait(100);
       ok("الخطط: تبويب «دليل إعداد الخطة» يعرض 15 خطوة ثم يعود لخطة المرحلة", one && g.hidden && !document.getElementById("pl-body").hidden, one + " " + g.hidden);; document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const E = App.staffEval, C = App.cloud, keep = [C.staffNotes, C.staffNoteSave, App.store.get().admHeader], sent = [];
+      App.store.get().admHeader = Object.assign({}, keep[2], { staff: "موظف أ\nموظف ب" });
+      C.staffNotes = async () => { throw new Error("إجراء غير معروف"); };
+      document.querySelector('.nav button[data-view="staffeval"]').click(); await wait(150);
+      const blocked = !document.getElementById("se-text");
+      C.staffNotes = async () => []; C.staffNoteSave = async (n) => { sent.push(n); return { note: n }; };
+      document.querySelector('.nav button[data-view="staffeval"]').click(); await wait(200);
+      document.getElementById("se-person").value = "موظف أ"; document.getElementById("se-text").value = "سلّم الكشوف قبل موعدها";
+      document.querySelector('#view-staffeval [data-se="save"]').click(); await wait(200);
+      const r = E.report("موظف أ"), bytes = await E.docx(["موظف أ"]), doc = await (await window.JSZip.loadAsync(bytes)).file("word/document.xml").async("string");
+      ok("التقييم: خادم بلا الأوامر يمنع الإدخال، وبعدها تُحفظ الملاحظة وتظهر في التقرير وملف Word", blocked && sent.length === 1 && r.counts[0] === 1 && doc.includes("سلّم الكشوف قبل موعدها") && !/درجة/.test(doc), blocked + " " + sent.length + " " + JSON.stringify(r.counts));
+      ok("التقييم: لا تُكتب الملاحظات في تخزين الجهاز، ومن لا ملاحظة له يُذكر", !Object.keys(localStorage).some((k) => localStorage.getItem(k).includes("سلّم الكشوف قبل موعدها")) && /لم تُسجَّل ملاحظة.*موظف ب/.test(document.getElementById("se-report").textContent), "");
+      E.forget(); C.staffNotes = keep[0]; C.staffNoteSave = keep[1]; App.store.get().admHeader = keep[2];
+      document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
     // الفترة تلقائياً: سبع خانات، ثم الطبعة التالية بعد آخر يوم لكل مجموعة
     { await set("conv-dates-start", "2026-12-13");
       const rows = D.plan([{ id: "g1", label: "الأولى", keys: [] }, { id: "g2", label: "الثانية", keys: [] }].map((b, i) => Object.assign(b, { keys: [Object.keys(st.groupWeekdays).find((k) => (i ? /S3G2/ : /S3G1/).test(k))] })));

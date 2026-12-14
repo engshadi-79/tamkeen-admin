@@ -470,5 +470,22 @@ check("سجل الوارد: القراءة تعيد بصمة", Array.isArray(rg1
 const rg2 = await post({ action: "sync", token: T, records: [], deleted: {}, mark: rg1.mark });
 check("سجل الوارد: بالبصمة نفسها «لم يتغيّر»", rg2.same === true && rg2.records === undefined, rg2);
 
+/* ===== ملاحظات التقييم: للمدير وحده ===== */
+console.log("\n[تقييم] ملاحظات الموظفين");
+await post({ action: "saveUser", token: T, user: { username: "nada", name: "ندى", password: "nada1234" } });
+const NU = (await post({ action: "login", username: "nada", password: "nada1234" })).token;
+const sn = await post({ action: "staffNoteSave", token: T, note: { id: "n1", kind: "note", person: "موظف أ", date: "2026-12-14", type: "إيجابي", axis: "المبادرة", text: "سرّ-التقييم" } });
+check("المدير يحفظ ملاحظة ويقرؤها", sn.note?.id === "n1" && (await post({ action: "staffNotes", token: T })).notes.length === 1, sn);
+for (const action of ["staffNotes", "staffNoteSave", "staffNoteDelete"]) check("غير المدير يُرفض: " + action, !!(await post({ action, token: NU, id: "n1", note: { id: "n2", person: "x" } })).error);
+const peek = await post({ action: "syncAll", token: NU, cols: { staffNotes: { records: [], deleted: {} } } });
+check("المزامنة لا تعيد الملاحظات لغير المدير", !peek.staffNotes && !JSON.stringify(peek).includes("سرّ-التقييم"), peek);
+check("ولا للمدير: لا تنزل إلى الأجهزة", !(await post({ action: "syncAll", token: T, cols: { staffNotes: { records: [], deleted: {} } } })).staffNotes);
+await post({ action: "syncAll", token: NU, cols: { staffNotes: { records: [{ id: "n9", updatedAt: new Date().toISOString() }], deleted: { n1: new Date().toISOString() } } } });
+const still = (await post({ action: "staffNotes", token: T })).notes;
+check("المزامنة لا تضيف ولا تحذف منها", still.length === 1 && still[0].id === "n1", still);
+check("سجل العمليات لا يحوي نص الملاحظة", !JSON.stringify(await post({ action: "events", token: NU, days: 30 })).includes("سرّ-التقييم"));
+check("البحث في المحتوى لا يصل إليها", !JSON.stringify(await post({ action: "search", token: NU, q: "سرّ-التقييم" })).includes("n1"));
+check("المدير يحذف", (await post({ action: "staffNoteDelete", token: T, id: "n1" })).ok === true && (await post({ action: "staffNotes", token: T })).notes.length === 0);
+
 console.log(`\nنجح ${pass} · فشل ${fail}`);
 process.exit(fail ? 1 : 0);
