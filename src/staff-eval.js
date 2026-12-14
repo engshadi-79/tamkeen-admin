@@ -168,7 +168,8 @@
   /* يُعاد التحميل من الخادم كلما فُتحت الصفحة */
   function render() {
     const view = $("view-staffeval"); if (!view) return;
-    if (!view.dataset.se) { view.dataset.se = "1"; view.addEventListener("click", onClick); view.addEventListener("change", onChange); }
+    /* لا data-se على القسم نفسه: كانت كل ضغطة داخله تُعدّ زراً فيُعاد الرسم وتُغلق القائمة */
+    if (!view.dataset.bound) { view.dataset.bound = "1"; view.addEventListener("click", onClick); view.addEventListener("change", onChange); }
     if (!from) { const d = new Date(); from = iso(new Date(d.getFullYear(), d.getMonth(), 1)); to = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
     draw();
     load();
