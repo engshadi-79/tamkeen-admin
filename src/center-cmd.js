@@ -1093,7 +1093,8 @@
         rows.push({ name: misCell(r, x, "الاسم"), id, stu: misCell(r, x, "رقم الطالب"), phone: misCell(r, x, "الجوال"), track: trackShort(trackIds[i]), stage, group: grp || "غير موزع", note: "" });
       });
     });
-    return { rows, students, extra: { targets, pledged: pledged.size } };
+    const targetsBy = {}; students.forEach((st) => { const k = st.track + "|" + st.stage; targetsBy[k] = (targetsBy[k] || 0) + 1; });
+    return { rows, students, extra: { targets, pledged: pledged.size, targetsBy } };
   }
 
   /* التقرير الشامل: الاستبيانات الثلاثة من تقرير النظام + التعهد بالحساب، مدموجة في صف لكل طالب ينقصه شيء.
@@ -5873,7 +5874,38 @@
       list: o.students.filter((e) => count(e) > thr).map((e) => ({ stu: e.stu || "", name: e.name || "", track: e.track || "", group: e.group || "", count: count(e), lastAbsent: e.lastAbsent || "" })) };
   }
 
-  App.centerCmd = { allowed: centerAllowed, renderDash, attBrief, attRisk, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  /* للوحتين: أعداد لكل مسار من قراءتي الحضور والنواقص، بلا أسماء */
+  function trainees(att, mis) {
+    const o = att || state.att.out || (snapData && snapData.data && snapData.data.att), m = mis || state.mis.out || (snapData && snapData.data && snapData.data.mis);
+    const track = (t) => String(t || "").replace(/\s*المرحلة.*$/, "").replace(/^مسار\s*/, "").trim() || "بلا مسار";
+    const stamp = (d) => { const x = new Date(d); return isNaN(x) ? "" : x.toISOString(); };
+    const out = {};
+    if (o && o.students && stamp(o.at)) {
+      const by = {}, total = {};
+      o.students.forEach((e) => {
+        const t = track(e.track), marked = (e.present || 0) + (e.late || 0) + (e.absent || 0) + (e.excused || 0);
+        total[t] = (total[t] || 0) + 1;
+        if (!marked || e.present === undefined) return;
+        const b = by[t] || (by[t] = [0, 0]);
+        b[0] += (e.present || 0) + (e.late || 0); b[1] += marked;
+      });
+      const tracks = {}; Object.keys(by).forEach((t) => { tracks[t] = Math.round((by[t][0] / by[t][1]) * 100); });
+      out.att = { at: stamp(o.at), tracks, total };
+    }
+    if (m && m.rows && stamp(m.at)) {
+      const extra = m.extra || {}, total = {};
+      Object.keys(extra.targetsBy || {}).forEach((k) => { const t = track(k.split("|")[0]); total[t] = (total[t] || 0) + extra.targetsBy[k]; });
+      const count = (rows) => { const c = {}; Object.keys(total).forEach((t) => { c[t] = 0; }); rows.forEach((r) => { const t = track(r.track); c[t] = (c[t] || 0) + 1; }); return c; };
+      const combined = m.kind === "all" || m.kind === "risk" || m.kind === "pick", picks = m.picks || null;
+      const has = (k) => !picks || picks.includes(k), flag = (r, k) => !!(r.flags && r.flags[k]);
+      if (m.kind === "pledge" || (combined && has("pledge"))) out.pledge = { at: stamp(m.at), total, tracks: count(combined ? m.rows.filter((r) => flag(r, "pledge")) : m.rows) };
+      const kinds = combined ? ["pre", "post", "impact"].filter(has) : ["pre", "post", "impact"].includes(m.kind) ? [m.kind] : [];
+      if (kinds.length) out.survey = { at: stamp(m.at), total, kinds, tracks: count(combined ? m.rows.filter((r) => kinds.some((k) => flag(r, k))) : m.rows) };
+    }
+    return out;
+  }
+
+  App.centerCmd = { allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },

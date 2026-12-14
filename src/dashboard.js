@@ -42,61 +42,22 @@
   /* ===== حال المركز من لقطة نظام المركز =====
      الأرقام التي يعيش عليها المركز (طلاب وحضور وتعهدات واستبيانات ودرجات) تصل مع اللقطة
      نفسها التي تغذّي الشاشة ومنشئ التقارير، فتُقرأ هنا بلا طلب جديد. */
-  const snapshot = () => (App.screen && App.screen.snapshot ? App.screen.snapshot() : null);
-  const centreRows = () => { const s = snapshot(); return (s && s.data && s.data.students) || []; };
-  const numOf = (v) => { const n = Number(String(v == null ? "" : v).replace(/[^\d.]/g, "")); return isNaN(n) ? null : n; };
-  const mean = (list) => { const n = list.filter((v) => v != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; };
-  const isNo = (v) => String(v || "").trim() === "لا";
-  // «غير معتمد» تحتوي كلمة «معتمد»، فالاحتواء وحده يعدّها معتمدة: نشترط أن تبدأ بها
-  const notApproved = (r) => String(r.total || "").trim() !== "" && !/^معتمد/.test(String(r.approval || "").trim());
+  const summary = () => (App.centerSnap ? App.centerSnap.summary() : null);
 
-  /* لقطة قديمة تُقرأ كأنها اليوم: نقول عمرها، ونحذّر بعد يوم كامل */
+  /* قراءة قديمة تُقرأ كأنها اليوم: نقول تاريخها، ونحذّر بعد أسبوع */
   function snapAge() {
-    const s = snapshot();
-    const at = s && s.at ? new Date(s.at).getTime() : 0;
-    if (!at) return "";
-    const hours = (Date.now() - at) / 3600000;
-    const text = hours < 1 ? "قبل أقل من ساعة"
-      : hours < 24 ? `قبل ${ui.fmt(Math.round(hours))} ساعة`
-      : `قبل ${ui.fmt(Math.round(hours / 24))} يوم`;
-    const stale = hours >= 24;
-    return `<span class="dash-snap-age ${stale ? "stale" : ""}" title="وقت آخر قراءة من نظام المركز">${stale ? "⚠ " : ""}آخر قراءة ${text}</span>`;
+    const s = summary();
+    if (!s || !s.at) return "";
+    const days = Math.floor((Date.now() - new Date(s.at + "T12:00:00").getTime()) / 86400000);
+    const stale = days >= 7;
+    return `<span class="dash-snap-age ${stale ? "stale" : ""}" title="تاريخ آخر قراءة من نظام المركز">${stale ? "⚠ " : ""}آخر قراءة ${ui.formatDate(s.at)}</span>`;
   }
 
   function centreStats() {
-    const rows = centreRows();
-    if (!rows.length) return null;
-    return {
-      students: rows.length,
-      attendance: mean(rows.map((r) => numOf(r.attendance))),
-      noPledge: rows.filter((r) => isNo(r.pledged)).length,
-      noSurvey: rows.filter((r) => String(r.missingSurveys || "").trim()).length,
-      unapproved: rows.filter(notApproved).length,
-      phases: [...new Set(rows.map((r) => String(r.course || "").trim()).filter(Boolean))],
-    };
+    const s = summary();
+    return s && s.tracks.length ? s.stats : null;
   }
-
-  /* صف لكل مسار: طلابه ونِسبه. النسبة تُعرض رقماً وشريطاً معاً، فلا يُفهم اللون وحده. */
-  function centreByTrack() {
-    const rows = centreRows();
-    const map = new Map();
-    rows.forEach((r) => {
-      const k = String(r.track || "").trim() || "— بلا مسار —";
-      const g = map.get(k) || { track: k, n: 0, att: [], pledged: 0, survey: 0 };
-      g.n++;
-      const a = numOf(r.attendance);
-      if (a != null) g.att.push(a);
-      if (!isNo(r.pledged) && String(r.pledged || "").trim()) g.pledged++;
-      if (!String(r.missingSurveys || "").trim()) g.survey++;
-      map.set(k, g);
-    });
-    return [...map.values()].map((g) => ({
-      track: g.track, n: g.n,
-      attendance: mean(g.att),
-      pledgePct: g.n ? (g.pledged / g.n) * 100 : null,
-      surveyPct: g.n ? (g.survey / g.n) * 100 : null,
-    })).sort((a, b) => b.n - a.n);
-  }
+  const centreByTrack = () => { const s = summary(); return s ? s.tracks : []; };
 
   /* الحضور دون الحد خطر أحمر، والتعهد والاستبيان تقصير يُنبَّه عليه بالكهرماني لا بالأحمر */
   const meter = (v, warn, tone) => v == null ? "—"
@@ -109,8 +70,8 @@
     if (!c) {
       box.innerHTML = `<section class="card dash-centre-empty"><h3>حال المركز</h3>
         <p class="conv-hint">أرقام المركز (الطلاب والحضور والتعهدات والاستبيانات) تصل مع لقطة نظام المركز.
-        افتح «شاشة إحصاءات المركز» وشغّل القراءة، فتظهر هنا تلقائياً.</p>
-        <div class="btn-row"><a class="btn secondary" href="#screen">فتح شاشة الإحصاءات</a></div></section>`;
+        اقرأ «الحضور والغياب» و«النواقص» من «أوامر نظام المركز»، فتظهر هنا تلقائياً.</p>
+        <div class="btn-row"><a class="btn secondary" href="#center">أوامر نظام المركز</a></div></section>`;
       return;
     }
     const tracks = centreByTrack();
@@ -119,8 +80,8 @@
       <section class="card dash-centre-card">
         <div class="dash-section-head">
           <div><span class="dash-section-kicker">من نظام المركز</span><h3>المسارات</h3>
-            <p>${ui.fmt(c.students)} طالباً في ${ui.fmt(c.phases.length)} مراحل</p></div>
-          <span class="dash-head-side">${snapAge()}<a class="dash-text-link" href="#screen">الشاشة <span aria-hidden="true">←</span></a></span>
+            <p>${ui.fmt(c.students)} طالباً في ${ui.fmt(tracks.length)} مساراً</p></div>
+          <span class="dash-head-side">${snapAge()}<a class="dash-text-link" href="#tracks">المسارات <span aria-hidden="true">←</span></a></span>
         </div>
         <div class="table-wrap dash-table-wrap">
           <table class="dash-table dash-centre-table">
@@ -149,11 +110,10 @@
   /* قائمة واحدة مرتّبة بالأهم بدل ثلاث لوحات متفرّقة */
   function actionItems(c, tracks, overdue) {
     const out = [];
-    if (c.noPledge) out.push({ n: c.noPledge, tone: "danger", text: "طالباً لم يوقّعوا التعهد", href: "#screen", action: "الشاشة" });
-    if (c.noSurvey) out.push({ n: c.noSurvey, tone: "warn", text: "طالباً لم يعبّئوا استبياناً", href: "#screen", action: "الشاشة" });
-    if (c.unapproved) out.push({ n: c.unapproved, tone: "warn", text: "درجة غير معتمدة", href: "#screen", action: "الشاشة" });
+    if (c.noPledge) out.push({ n: c.noPledge, tone: "danger", text: "طالباً لم يوقّعوا التعهد", href: "#roster", action: "المستفيدون" });
+    if (c.noSurvey) out.push({ n: c.noSurvey, tone: "warn", text: "طالباً لم يعبّئوا استبياناً", href: "#center", action: "أوامر المركز" });
     const low = tracks.filter((t) => t.attendance != null && t.attendance < ATTENDANCE_THRESHOLD);
-    if (low.length) out.push({ n: low.length, tone: "danger", text: `مساراً حضورها دون ${ATTENDANCE_THRESHOLD}% (${ui.esc(low.map((t) => t.track).slice(0, 2).join("، "))}${low.length > 2 ? "…" : ""})`, href: "#screen", action: "الشاشة" });
+    if (low.length) out.push({ n: low.length, tone: "danger", text: `مساراً حضورها دون ${ATTENDANCE_THRESHOLD}% (${ui.esc(low.map((t) => t.track).slice(0, 2).join("، "))}${low.length > 2 ? "…" : ""})`, href: "#tracks", action: "المسارات" });
     if (overdue.length) out.push({ n: overdue.length, tone: "danger", text: "مهمة متأخرة عن موعدها", href: "#tasks", action: "المهام" });
     const late = (App.registry ? App.registry.followUps() : []).filter((x) => x.days < 0).length;
     if (late) out.push({ n: late, tone: "warn", text: "وارداً تجاوز موعد معالجته", href: "#registry", action: "السجل" });
@@ -172,10 +132,8 @@
 
     if (c) {
       // أرقام المركز الحيّة أولاً: هي ما يسأل عنه الناس
-      const byPhase = {};
-      centreRows().forEach((r) => { const k = String(r.course || "").trim() || "—"; byPhase[k] = (byPhase[k] || 0) + 1; });
       cards.push(statCard("teal", SVG.people, "طلاب المركز", ui.fmt(c.students), "",
-        `في ${ui.fmt(c.phases.length)} مراحل`, spark(Object.values(byPhase), Object.keys(byPhase))));
+        `في ${ui.fmt(centreByTrack().length)} مساراً`, spark(centreByTrack().map((t) => t.n), centreByTrack().map((t) => t.track))));
       cards.push(statCard(c.attendance != null && c.attendance >= ATTENDANCE_THRESHOLD ? "green" : "yellow", SVG.check,
         "حضور المجموعات", pct(c.attendance),
         c.attendance == null ? "" : `<span class="stat-change ${c.attendance >= ATTENDANCE_THRESHOLD ? "up" : "down"}">المستهدف ${ATTENDANCE_THRESHOLD}%</span>`,
@@ -281,7 +239,7 @@
     const pledged = c.students - c.noPledge;
     const surveyed = c.students - c.noSurvey;
     return [
-      kpiTile("gold", "طلاب المركز", ui.fmt(c.students), 100, `في ${ui.fmt(c.phases.length)} مراحل`),
+      kpiTile("gold", "طلاب المركز", ui.fmt(c.students), 100, "من آخر قراءة"),
       kpiTile("green", "الحضور التراكمي", c.attendance == null ? "—" : `${ui.fmt(c.attendance, 1)}٪`, c.attendance || 0, `المعيار ${ATTENDANCE_THRESHOLD}٪`),
       kpiTile("amber", "التعهدات الموقّعة", ui.fmt(pledged), c.students ? (pledged / c.students) * 100 : 0, `المتبقي ${ui.fmt(c.noPledge)} طالباً`),
       kpiTile("info", "الاستبيانات المكتملة", ui.fmt(surveyed), c.students ? (surveyed / c.students) * 100 : 0, `الناقص ${ui.fmt(c.noSurvey)} استبياناً`),
@@ -344,7 +302,7 @@
     const low = inv.low.slice(0, 5).map((it) => ({ label: `${ui.esc(it.name)} <small>${ui.esc(it.track)}</small>`, value: `${ui.fmt(it.qty)} / ${ui.fmt(it.min)}` }));
 
     return [
-      miniPanel("أعلى المسارات حضوراً", "ترتيب تنازلي بنسبة الحضور", "#screen", top, "لا توجد لقطة من نظام المركز بعد"),
+      miniPanel("أعلى المسارات حضوراً", "ترتيب تنازلي بنسبة الحضور", "#tracks", top, "لا توجد قراءة من نظام المركز بعد"),
       miniPanel("آخر المعاملات", "أحدث قيود الوارد والصادر", "#registry", recs, "لا قيود مسجّلة بعد"),
       miniPanel("أصناف تحتاج توريداً", "بلغت حدّها الأدنى في الجرد", "#inventory", low, "لا صنف تحت الحدّ"),
     ].join("");
@@ -646,6 +604,6 @@
   // نتيجة حضور محفوظة وصلت بعد رسم اللوحة: تُحدَّث بطاقة «اليوم»
   document.addEventListener("tamkeen:att-brief", () => { const v = document.getElementById("view-dashboard"); if (v && v.classList.contains("active")) render(); });
   /* للوحة المنسق: أرقام آخر قراءة محفوظة */
-  const centre = () => { const s = snapshot(), stats = centreStats(); return { at: s && s.at ? String(s.at).slice(0, 10) : "", threshold: ATTENDANCE_THRESHOLD, stats: stats || {}, tracks: stats ? centreByTrack() : [] }; };
+  const centre = () => { const s = summary(); return { at: s ? s.at : "", dates: s ? s.dates : {}, threshold: ATTENDANCE_THRESHOLD, stats: s ? s.stats : {}, tracks: s ? s.tracks : [] }; };
   App.dashboard = { render, centre };
 })(window.App = window.App || {});

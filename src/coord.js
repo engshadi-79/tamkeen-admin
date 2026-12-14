@@ -100,11 +100,11 @@
       r.names.forEach((n) => { const m = r.marks[n]; if (m && m.s) add("الموظفون", m.s === "غياب" ? "warn" : "info", n, m.s + (m.r ? ": " + m.r : ""), "#staffatt"); });
     });
     safe(() => {
-      const c = App.dashboard.centre(), age = c.at ? " — قراءة " + dmy(c.at) : "";
+      const c = App.dashboard.centre(), read = (d) => (d ? "قراءة " + dmy(d) : ""), age = read(c.dates.att) ? " — " + read(c.dates.att) : "";
       const low = c.tracks.filter((t) => t.attendance != null && t.attendance < c.threshold);
-      if (low.length) add("المتدربون", "bad", low.length + " مساراً حضورها دون " + c.threshold + "%", low.map((t) => t.track).join("، ") + age, "#screen");
-      if (c.stats.noPledge) add("المتدربون", "warn", c.stats.noPledge + " متدرباً بلا تعهد", age.replace(" — ", ""), "#screen");
-      if (c.stats.noSurvey) add("المتدربون", "warn", c.stats.noSurvey + " متدرباً لم يعبّئوا استبياناً", age.replace(" — ", ""), "#screen");
+      if (low.length) add("المتدربون", "bad", low.length + " مساراً حضورها دون " + c.threshold + "%", low.map((t) => t.track).join("، ") + age, "#tracks");
+      if (c.stats.noPledge) add("المتدربون", "warn", c.stats.noPledge + " متدرباً بلا تعهد", read(c.dates.pledge), "#roster");
+      if (c.stats.noSurvey) add("المتدربون", "warn", c.stats.noSurvey + " متدرباً لم يعبّئوا استبياناً", read(c.dates.survey), "#center");
     });
     const rk = risk();
     if (rk) { const open = rk.list.filter(needsCall).length; if (open) add("المتدربون", "bad", open + " متغيّباً لم تتابعهم", "من قراءة " + rk.ago + " — تبويب «المتغيّبون»", "#coord"); }
@@ -172,12 +172,12 @@
   const weekOf = (day) => addDays(day, -((at(day).getDay() + 1) % 7));
   const METRICS = [["att", "حضور المتدربين", "%", 1], ["pledge", "وقّعوا التعهد", "%", 1], ["survey", "عبّأوا الاستبيان", "%", 1], ["plan", "تنفيذ الخطة", "%", 1], ["flagged", "تجاوزوا حد الغياب", "", -1]];
   function record(now) {
-    const day = now || today(), weeks = mapOf("coordWeeks"), before = JSON.stringify(weeks);
+    const day = now || today(), weeks = mapOf("coordTrend"), before = JSON.stringify(weeks);
     const put = (d, k, v) => { if (v == null || !d) return; const w = weekOf(d); (weeks[w] = weeks[w] || {})[k] = Math.round(v); };
     safe(() => {
       const c = App.dashboard.centre(), total = c.tracks.reduce((a, t) => a + t.n, 0);
       const mean = (k) => { const l = c.tracks.filter((t) => t[k] != null), n = l.reduce((a, t) => a + t.n, 0); return n ? l.reduce((a, t) => a + t[k] * t.n, 0) / n : null; };
-      if (total) { put(c.at, "att", mean("attendance")); put(c.at, "pledge", mean("pledgePct")); put(c.at, "survey", mean("surveyPct")); }
+      if (total) { put(c.dates.att, "att", mean("attendance")); put(c.dates.pledge, "pledge", mean("pledgePct")); put(c.dates.survey, "survey", mean("surveyPct")); }
     });
     const rk = risk();
     if (rk) put(rk.at, "flagged", rk.list.length);
@@ -186,7 +186,7 @@
     if (JSON.stringify(weeks) !== before) save();
   }
   function compare(now) {
-    const day = now || today(), weeks = store().coordWeeks || {}, keys = Object.keys(weeks).filter((k) => k <= weekOf(day)).sort();
+    const day = now || today(), weeks = store().coordTrend || {}, keys = Object.keys(weeks).filter((k) => k <= weekOf(day)).sort();
     return METRICS.map(([k, label, unit, good]) => {
       const have = keys.filter((w) => weeks[w][k] != null), last = have[have.length - 1], prev = have[have.length - 2];
       if (!last) return null;
@@ -252,9 +252,16 @@
     return '<div class="co-kpis">' + cmp.map((x) => '<div class="card co-kpi"><small>' + x.label + "</small><b>" + x.v + x.unit + "</b>"
       + (x.p == null ? "<small>أول أسبوع محفوظ</small>" : '<small class="co-' + x.better + '">' + (x.diff > 0 ? "▲ " : x.diff < 0 ? "▼ " : "= ") + Math.abs(x.diff) + " عن " + x.p + x.unit + "</small>") + "</div>").join("") + "</div>";
   }
+  /* من أين أرقام المتدربين، ومتى قُرئت */
+  function snapHtml() {
+    const d = safe(() => App.dashboard.centre().dates, {}) || {};
+    const part = (label, v) => label + ": " + (v ? dmy(v) : "لم يُقرأ");
+    return '<div class="card co-snap"><span>أرقام المتدربين من «أوامر نظام المركز» — ' + [part("الحضور", d.att), part("التعهد", d.pledge), part("الاستبيانات", d.survey)].join(" · ") + "</span>"
+      + '<a class="btn secondary small" href="#center">اقرأ من المركز</a></div>';
+  }
   function todayHtml() {
     const list = needs();
-    const top = compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
+    const top = snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
     if (!list.length) return top + '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
     return top + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
@@ -364,6 +371,9 @@
     else if (el.id === "co-notes") { store().coordNotes = el.value; save(); }
     else if (el.dataset.coIssue) { setIssue(el.dataset.id, el.dataset.coIssue, el.value); if (el.dataset.coIssue === "status") render(); }
   }
+
+  /* القراءة المحفوظة تُسترجع بعد فتح الصفحة: أعد الرسم حين تصل */
+  document.addEventListener("tamkeen:att-brief", () => { const v = $("view-coord"); if (v && v.classList.contains("active")) render(); });
 
   App.coord = { render, needs, digest, followUps, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
 })(window.App = window.App || {});
