@@ -382,8 +382,10 @@
       all.slice(1, -1).forEach((tb) => {
         const grid = kids(tb, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [], old = cols.map((c) => Number(c.getAttributeNS(WNS, "w") || c.getAttribute("w:w")) || 0), sum = old.reduce((a, b) => a + b, 0);
         if (!cols.length || sum < 6000 || sum > 9800) return;
+        const isWork = cols.length === 5 && old[0] < 600;
         let W = old.map((w) => Math.round(w * TOTAL / sum));
-        if (cols.length === 5 && old[0] < 600) W = [454, 2950, 2950, 1100, 2846];   // م | العمل | الإجراء | الحالة | المتابعة
+        if (cols.length === 2) W = [2350, 7950];   // عمود العناوين الثابتة بقدر نصّها فيتّسع الشرح
+        if (isWork) W = [454, 3100, 3100, 1000, 2646];   // م | العمل | الإجراء | الحالة | المتابعة
         const fix = TOTAL - W.reduce((a, b) => a + b, 0); W[W.length - 1] += fix;
         cols.forEach((c, i) => setW(c, W[i]));
         const tw = kids(kids(tb, "tblPr")[0] || tb, "tblW")[0]; if (tw && tw.getAttributeNS(WNS, "type") !== "auto") { setW(tw, TOTAL); }
@@ -391,8 +393,9 @@
           const pr = kids(tc, "tcPr")[0], w = pr && kids(pr, "tcW")[0]; if (w) setW(w, W[i]);
           const wide = cols.length === 2 ? i === 1 : W[i] >= 1800;   // أعمدة النص لا الرقم ولا الحالة ولا عناوين البنود
           if (ri === 0 && cols.length > 2 || !wide) return;
-          kids(tc, "p").forEach((p) => { let pp = kids(p, "pPr")[0]; if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
-            kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", "both");
+          kids(tc, "p").forEach((p) => { let pp = kids(p, "pPr")[0]; const cur = pp && kids(pp, "jc")[0]; if (cur && cur.getAttributeNS(WNS, "val") === "center" && !(isWork && i === 4)) return;   // ما هو موسَّط في القالب (الأرقام) يبقى موسَّطاً
+            if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
+            kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", isWork && i === 4 ? "center" : "both");
             const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc); });
         }); });
       }); }
