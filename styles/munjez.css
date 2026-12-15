@@ -69,12 +69,12 @@ html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search:hover { border-color: 
 
 /* ===== بانر عنوان الصفحة: نيلي ← بنفسجي ← وردي ===== */
 html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) {
-  position: relative; overflow: hidden; padding: 20px 26px; border-radius: 20px; color: #fff; margin: 0 0 20px; border: 0;
+  position: relative; z-index: 3; overflow: visible; padding: 20px 26px; border-radius: 20px; color: #fff; margin: 0 0 20px; border: 0;
   background-image: linear-gradient(110deg, #4f46e5 0%, #7c3aed 42%, #a855f7 68%, #ec4899 100%); box-shadow: 0 14px 30px -14px rgba(124, 58, 237, .55);
 }
 html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro)::before { display: none; }
 html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro)::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: 0; pointer-events: none; opacity: .5;
   background: radial-gradient(circle at 12% 130%, #ffffff30 0, transparent 40%), radial-gradient(circle at 95% -20%, #ffffff26 0, transparent 35%);
 }
 html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) > * { position: relative; z-index: 1; }
@@ -167,3 +167,8 @@ html.ui2 .nav-search input[type="search"], .nav-search input { flex: 1; box-shad
   html.ui2 .sidebar:not(:hover):not(:focus-within) .nav-search input { display: none; }
 }
 .nav-search input, html.ui2 .nav-search input[type="search"] { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; box-shadow: none !important; background: transparent !important; background-image: none !important; color: #fff !important; padding: 0 !important; border-radius: 0 !important; }
+/* القوائم المنسدلة داخل البانر (المزيد…) تظهر كاملة فوق الصفحة */
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(.menu, .dropdown, .more-menu, [role="menu"], details > :not(summary)) { z-index: 50; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) .more-pop { inset-inline-end: auto; inset-inline-start: 0; top: calc(100% + 6px); max-width: min(280px, 86vw); }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) .more-pop :is(button, a):not(#mj):not(#mj2):not(#mj3):not(#mj4):not(#mj5):not(#mj6) { color: var(--mj-a700); background: transparent; border: 0; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) .more-pop :is(button, a):hover:not(#mj):not(#mj2):not(#mj3):not(#mj4):not(#mj5):not(#mj6) { background: var(--mj-a50); color: var(--mj-a700); }
