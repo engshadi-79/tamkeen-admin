@@ -1,0 +1,46 @@
+/* ترتيب صفحة أوامر نظام المركز: شريط علوي مضغوط، بحث في الأدوات، بطاقات أدوات متساوية، نموذج الأداة أنظف، وأسفلها قسم واحد مطوي */
+html:root:root .cc-app { display: flex; flex-direction: column; gap: 12px; }
+html:root:root .cc-app > * { margin-top: 0; margin-bottom: 0; }
+
+/* ١. الشريط العلوي والتنبيهات: صفوف رفيعة بنفس الشكل */
+html:root:root .cc-top { padding: 7px 14px; min-height: 0; border-radius: 12px; font-size: .86rem; gap: 10px; }
+html:root:root .cc-weekly, html:root:root .cc-app > .cc-alert { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 8px 14px; border-radius: 12px; font-size: .86rem; }
+html:root:root .cc-weekly .cc-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
+html:root:root .cc-quick, html:root:root .cc-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 6px 12px; border: 1px dashed var(--line, #e2e8f0); border-radius: 12px; background: transparent; font-size: .82rem; }
+html:root:root .cc-quick:has(> .cc-note:only-of-type) { padding-block: 4px; }
+html:root:root .cc-q-t, html:root:root .cc-saved-t { font-weight: 800; color: var(--muted); }
+
+/* ٢. قائمة الأدوات: بحث ثم خمس بطاقات متساوية */
+.cc-tsearch { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--surface, #fff); color: var(--muted); }
+.cc-tsearch:focus-within { border-color: #6366f1; box-shadow: 0 0 0 3px #6366f124; }
+.cc-tsearch .material-symbols-outlined { font-size: 20px; }
+.cc-tsearch input[type="search"] { flex: 1; min-width: 0; height: 100%; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; padding: 0 !important; font: inherit; color: var(--ink, inherit); }
+html:root:root .cc-modes:not(.collapsed) { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+html:root:root .cc-modes .cc-mgroup { margin: 0; height: 100%; }
+html:root:root .cc-modes .cc-tool[hidden], html:root:root .cc-modes .cc-mgroup[hidden] { display: none !important; }
+html:root:root .cc-modes.filtering { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+html:root:root .cc-modes button.cc-tool { min-height: 50px; }
+html:root:root .cc-curbar { margin: 0; }
+
+/* ٣. نموذج الأداة المفتوحة: النطاق ثم الخيارات ثم الأزرار ثم النتيجة، بمسافات ثابتة */
+html:root:root .cc-gbar { margin: 0; }
+html:root:root .cc-app > .cc-card { margin: 0; padding: 20px 22px; }
+html:root:root .cc-card > h3, html:root:root .cc-card > .cc-card-h { margin: 0 0 10px; }
+html:root:root .cc-card .cc-note { margin: 4px 0 10px; color: var(--muted); line-height: 1.8; }
+html:root:root .cc-card .cc-fs, html:root:root .cc-card .cc-adv { margin: 12px 0; }
+html:root:root .cc-card .cc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+html:root:root .cc-card .cc-row .btn:first-child:not(.secondary) { order: -1; }
+html:root:root .cc-card .cc-field { margin: 0 0 10px; }
+html:root:root .cc-card .cc-alert { margin: 10px 0; }
+html:root:root .cc-card .cc-table { margin-top: 8px; }
+
+/* ٤. القسم السفلي الموحّد */
+.cc-more { border: 1px solid var(--line, #e2e8f0); border-radius: 14px; background: var(--surface, #fff); }
+.cc-more > summary { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; color: var(--muted); }
+.cc-more > summary::-webkit-details-marker { display: none; }
+.cc-more > summary b { color: var(--ink, inherit); font-weight: 800; font-size: .92rem; }
+.cc-more > summary small { margin-inline-start: auto; font-size: .76rem; }
+.cc-more > summary::after { content: "⌄"; font-size: 15px; transition: transform .18s; }
+.cc-more[open] > summary::after { transform: rotate(180deg); }
+.cc-more-b { display: grid; gap: 8px; padding: 4px 16px 16px; border-top: 1px solid var(--line, #e2e8f0); }
+.cc-more-b > .cc-help { padding: 8px 12px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; }
