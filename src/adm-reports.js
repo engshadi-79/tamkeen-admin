@@ -377,7 +377,7 @@
       trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k), false, k !== norm("المشروع / الإدارة")); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
     });
     if (statWord) await statWord.images();
-    /* بقية الجداول (الأعمال والبنود) بعرض الترويسة، وأعمدة الشرح أوسع ومضبوطة الهوامش (ضبط الطرفين) */
+    /* بقية الجداول (الأعمال والبنود) بعرض الترويسة، وأعمدة الشرح أوسع ومحاذاتها لليمين */
     { const all = q(xml, "tbl"), setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v)), TOTAL = 10300;
       all.slice(1, -1).forEach((tb) => {
         const grid = kids(tb, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [], old = cols.map((c) => Number(c.getAttributeNS(WNS, "w") || c.getAttribute("w:w")) || 0), sum = old.reduce((a, b) => a + b, 0);
@@ -395,7 +395,7 @@
           if (ri === 0 && cols.length > 2 || !wide) return;
           kids(tc, "p").forEach((p) => { let pp = kids(p, "pPr")[0]; const cur = pp && kids(pp, "jc")[0]; if (cur && cur.getAttributeNS(WNS, "val") === "center" && !(isWork && i === 4)) return;   // ما هو موسَّط في القالب (الأرقام) يبقى موسَّطاً
             if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
-            kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", isWork && i === 4 ? "center" : "both");
+            kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", isWork && i === 4 ? "center" : "right");
             const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc); });
         }); });
       }); }
