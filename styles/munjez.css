@@ -71,3 +71,57 @@ html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .cc-alert.bad {
 @keyframes mj-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 html.ui2:root:root .view.active, html.ui2:root:root .view:not([hidden]) > :is(.card, .co-grid, .page-head, .page-header) { animation: mj-in .22s ease both; }
 @media (prefers-reduced-motion: reduce) { html.ui2:root:root .view * { animation: none !important; } }
+
+/* ===== بانر عنوان الصفحة (كما في منجز): تدرّج فيروزي ← كحلي، أيقونة زجاجية، إجراءات زجاجية ===== */
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) {
+  position: relative; overflow: hidden; padding: 18px 22px; border-radius: 18px; color: #fff; margin: 0 0 22px; border: 0;
+  background: radial-gradient(circle at 12% 120%, #ffffff22 0, transparent 38%), linear-gradient(to right, var(--mj-teal-dark), #1c7088 45%, var(--mj-navy));
+  box-shadow: 0 10px 24px #172b4d29;
+}
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro)::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(#ffffff55 1px, transparent 1.5px); background-size: 38px 38px; mask-image: linear-gradient(to left, #000, transparent 70%);
+}
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) > * { position: relative; z-index: 1; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(h2, h1, .page-title, .cv-intro-copy h2) { color: #fff; font-size: 22px; font-weight: 800; margin: 0 0 3px; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(p, .dash-date, small) { color: #ffffffd9; font-size: 13px; margin: 0; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) a { color: #fff; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) .ph-ico { width: 48px; height: 48px; flex-basis: 48px; border-radius: 14px; background: #ffffff2b; border: 1px solid #ffffff40; color: #fff; font-size: 22px; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(.btn, button, .conv-link):not(#mj):not(#mj2):not(#mj3) { background: #ffffff24; border: 1px solid #ffffff3d; color: #fff; box-shadow: none; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(.btn, button, .conv-link):hover:not(:disabled):not(#mj):not(#mj2) { background: #ffffff38; color: #fff; border-color: #ffffff66; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(.btn.navy, .dash-action-primary, .btn:not(.secondary)):not(#mj):not(#mj2):not(#mj3):not(#mj4) { background: #fff; color: var(--mj-navy); border-color: #fff; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(.btn.navy, .dash-action-primary, .btn:not(.secondary)):hover:not(:disabled):not(#mj):not(#mj2):not(#mj3):not(#mj4) { background: #eaf7f5; color: var(--mj-navy); }
+
+/* ===== بطاقات الأرقام (.stat) كما في منجز ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .stat { background: var(--card-bg, #fff); border: 1px solid var(--mj-line); border-radius: 15px; padding: 18px; box-shadow: 0 8px 26px rgba(25, 48, 82, .06); transition: box-shadow .2s, transform .2s; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .stat:hover { box-shadow: 0 12px 30px rgba(25, 48, 82, .1); transform: translateY(-1px); }
+html.ui2:root:root:root:root :is(#u-, .view) .stat-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--mj-teal-soft); color: #129b91; font-size: 19px; }
+html.ui2:root:root:root:root :is(#u-, .view) :is(.stat-value, .stat-number, .dash-number) { font-weight: 800; letter-spacing: -.5px; }
+html.ui2:root:root:root:root :is(#u-, .view) :is(.stat-label, .stat-subtext) { color: var(--muted); font-size: 12px; }
+
+/* ===== الشارات والأقراص: حبّة 20px بألوان منجز الهادئة ===== */
+html.ui2:root:root:root:root :is(#u-, .view) :is(.badge, .chip, .pill, .tag) { border-radius: 20px; padding: 4px 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.badge, .chip, .pill, .tag):is(.ok, .good, .success, .done, .green) { background: #e2f7ee; color: #16805f; border-color: transparent; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.badge, .chip, .pill, .tag):is(.warn, .wait, .pending, .orange) { background: #fff2dc; color: #b4771d; border-color: transparent; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.badge, .chip, .pill, .tag):is(.bad, .danger, .late, .red, .stop) { background: #ffebeb; color: #c64d4d; border-color: transparent; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.badge, .chip, .pill, .tag):is(.info, .blue) { background: #eaf1ff; color: #3d63c4; border-color: transparent; }
+
+/* ===== بطاقات لوحة الأوامر (cc-card): ترويسة بحدّ سفلي وتذييل إجراءات خفيف ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .cc-card { border-radius: 15px; border-color: var(--mj-line); box-shadow: 0 8px 26px rgba(25, 48, 82, .06); }
+html.ui2:root:root:root:root :is(#u-, .view) .cc-card-h { padding: 17px 21px; border-bottom-color: var(--mj-line); }
+html.ui2:root:root:root:root :is(#u-, .view) .cc-card-h h3 { font-size: 15px; font-weight: 750; }
+html.ui2:root:root:root:root :is(#u-, .view) .cc-card-h p { font-size: 11.5px; }
+html.ui2:root:root:root:root :is(#u-, .view) .cc-actions { border-top-color: var(--mj-line); background: #fafbfd; padding: 13px 21px; }
+html.ui2:root:root:root:root[data-theme="dark"] :is(#u-, .view) .cc-actions { background: rgba(255, 255, 255, .03); }
+html.ui2:root:root:root:root :is(#u-, .view) .cc-fs { border-color: var(--mj-line); border-radius: 12px; }
+html.ui2:root:root:root:root :is(#u-, .view) :is(.cc-note, .cc-alert) { border-radius: 12px; line-height: 1.8; }
+
+/* ===== عناوين الأقسام داخل الصفحة وحقول الملف ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .dash-section-head h3 { font-size: 15px; font-weight: 750; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.dash-tile, .dash-quick-card) { border: 1px solid var(--mj-line); border-radius: 12px; background: #fbfcfe; transition: border-color .15s, background .15s; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.dash-tile, .dash-quick-card):hover { border-color: #83d7d0; background: #f2fbf9; }
+html.ui2:root:root:root:root :is(#u-, .view) a:not(.btn):not([class*="dash-"]) { transition: color .15s; }
+/* شريط تمرير رفيع */
+html.ui2 * { scrollbar-width: thin; scrollbar-color: #c9d3e0 transparent; }
+
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro)::before { display: none; }
