@@ -1,0 +1,73 @@
+/* هوية «إدارة المخيم / منجز» فوق الشكل الجديد (html.ui2): كحلي للقائمة، فيروزي للإجراءات، بطاقات بيضاء على رمادي مزرق،
+   خط Cairo، زوايا 15px وظل ناعم، جداول برأس فاتح. تعمل مع زر «الشكل السابق» نفسه. */
+html.ui2 {
+  --mj-navy: #172b4d; --mj-navy-2: #12233e; --mj-teal: #13a89e; --mj-teal-dark: #0c928a; --mj-teal-soft: #e4f7f4;
+  --mj-line: #e8edf4; --mj-line-soft: #f0f3f7;
+}
+/* الفاتح: ألوان منجز؛ الليلي يبقى كما هو */
+html.ui2:root:root[data-theme="light"] { --bg: #f4f7fb; --surface: #fff; --text: #1c2b41; --muted: #7d8ba0; --border: #e8edf4; --card-bg: #fff; --radius: 15px; }
+html.ui2:root:root[data-theme="light"] body { background: #f4f7fb; font-size: 14px; }
+
+/* ===== القائمة الجانبية: كحلي متدرّج ===== */
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) { background: linear-gradient(180deg, var(--mj-navy), var(--mj-navy-2)); border-inline-end: 0; color: #c8d4e4; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .brand-logo-white { display: block; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .brand-logo-color { display: none; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .brand { border-bottom: 1px solid #ffffff1a; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .brand h1 { color: #fff; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .brand small { color: #b7c6d9; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .brand .accent { color: #3fd2c6; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) #mobile-menu-toggle { background: #ffffff14; color: #fff; border-color: #ffffff22; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .side-user { border-bottom-color: #ffffff1a; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .side-user-text b { color: #fff; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .side-user-text small { color: #90a4bf; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .nav .nav-head { color: #90a4bf; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .nav li > button[data-view] { color: #c8d4e4; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .nav li > button[data-view]:hover { background: #ffffff17; color: #fff; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .nav li > button[data-view].active { background: #ffffff17; color: #fff; box-shadow: inset -3px 0 var(--mj-teal); font-weight: 700; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .nav li > button[data-view].active:hover { background: #ffffff22; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .nav li > button[data-view].active :is(.ico, .nav-text) { color: #fff; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .sidebar-foot { background: #ffffff0e; border: 1px solid #ffffff16; border-radius: 13px; color: #d5e0ef; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .sidebar-foot button { background: #ffffff12; color: #d5e0ef; border-color: #ffffff1a; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .sidebar) .sidebar-foot button:hover { background: #ffffff22; color: #fff; }
+/* الليلي: النشط فيروزي هادئ بدل الممتلئ */
+html.ui2:root:root:root:root[data-theme="dark"] :is(#u-, .sidebar) .nav li > button[data-view].active { background: #ffffff17; box-shadow: inset -3px 0 var(--mj-teal); }
+
+/* ===== الشريط العلوي: أبيض بحدّ رقيق ===== */
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .topbar) { background: #fff; box-shadow: none; border-bottom: 1px solid var(--mj-line); }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .topbar) .tt-search { background: #f9fbfd; border: 1px solid var(--mj-line); border-radius: 10px; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search:hover { border-color: #83d7d0; }
+
+/* ===== البطاقات: حدّ رقيق وظل ناعم، بلا شريط جانبي في العناوين ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .card { border-color: var(--mj-line); transition: box-shadow .2s, transform .2s; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .card:hover { box-shadow: 0 10px 30px rgba(25, 48, 82, .09); }
+html.ui2:root:root:root:root :is(#u-, .view) .card > h3::before,
+html.ui2:root:root:root:root :is(#u-, .view) .card .dash-section-head h3::before { display: none; }
+html.ui2:root:root:root:root :is(#u-, .view) .card > h3 { font-size: 15px; font-weight: 750; }
+html.ui2:root:root:root:root :is(#u-, .view) .ph-ico { background: var(--mj-teal-soft); color: #129b91; border-radius: 12px; }
+
+/* ===== الأزرار ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .btn { border-radius: 9px; font-weight: 700; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .btn.secondary { background: #fff; border-color: var(--mj-line); color: var(--text); }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .btn.secondary:hover { border-color: #83d7d0; background: #f2fbf9; color: #0c928a; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .btn.navy { background: var(--mj-navy); border-color: var(--mj-navy); color: #fff; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .btn.navy:hover { background: var(--mj-navy-2); }
+
+/* ===== الجداول: رأس فاتح صغير، صفوف بحدّ علوي رقيق وتمرير خفيف ===== */
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.ar-grid, .dash-table, .cc-tbl) thead th { background: #fafbfd; color: #8290a3; font-size: 11.5px; font-weight: 600; border-bottom: 1px solid var(--mj-line); }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.ar-grid, .dash-table, .cc-tbl) tbody tr:nth-child(even) > td { background: transparent; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.ar-grid, .dash-table, .cc-tbl) tbody td { border-top: 1px solid var(--mj-line-soft); }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(.ar-grid, .dash-table, .cc-tbl) tbody tr:hover > td { background: #fbfdfd; }
+
+/* ===== الحقول والتبويبات ===== */
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) { border-color: var(--mj-line); background: #fff; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) :is(input, select, textarea):focus { border-color: var(--mj-teal); box-shadow: 0 0 0 3px #13a89e22; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .pl-bar:has([data-co-tab], [data-pltab]) { border-color: var(--mj-line); }
+/* التنبيهات الملوّنة بألوان منجز الهادئة */
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .cc-alert.ok { background: #e2f7ee; border-color: #bfe8d6; color: #16805f; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .cc-alert.warn { background: #fff2dc; border-color: #f5dba9; color: #8a5a10; }
+html.ui2:root:root:root:root[data-theme="light"] :is(#u-, .view) .cc-alert.bad { background: #ffebeb; border-color: #f3c7c7; color: #c64d4d; }
+
+/* ===== حركة خفيفة عند ظهور الصفحة ===== */
+@keyframes mj-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html.ui2:root:root .view.active, html.ui2:root:root .view:not([hidden]) > :is(.card, .co-grid, .page-head, .page-header) { animation: mj-in .22s ease both; }
+@media (prefers-reduced-motion: reduce) { html.ui2:root:root .view * { animation: none !important; } }
