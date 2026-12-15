@@ -83,6 +83,7 @@
   function refreshFixed() {
     if (!d || !d.head) return; const H = HDR(); fixedKeys(tpl()).forEach((k) => { d.head[k] = H[k]; });
     if (tpl().id === "PR-F01" && d.tables && d.tables.t2 && d.tables.t2[0]) d.tables.t2[0][1] = String(H.targetPeople);   // «العدد المستهدف» للأفراد ثابت
+    if (tpl().id === "PR-F01" && d.tables && d.tables.t2) d.tables.t2.forEach((r) => { if (r.length > 3) r[3] = H.dept || "المقر الرئيسي"; });   // «الموقع / ملاحظات» ثابت: المقر الرئيسي
     ensureFixedRows();
     if (tpl().id === "AR-F03") { migrateAR03(); ensureStat(); }
     if (tpl().id === "AR-F01" && d.fields) d.fields[BLOCK_KEY] = withFixedLine(d.fields[BLOCK_KEY]);
@@ -1002,7 +1003,7 @@ ${notes}`,
         const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + (att.fromRoster ? Math.max(0, num0(tp) - totalPresent) : att.absent) + ")" : "";
         const bl = g("2:المعيقات / المستجدات"), block = [hasFixed(bl) ? dropEcho(bl) : bl, g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
         const next = g("2:أولويات اليوم التالي") || adm.map((r) => String(r[4] || "").trim()).filter(Boolean).join("\n");
-        return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, String(totalPresent), "حضور المسارات بتاريخ " + dt], ["أسر", "", "", ""]] : null,
+        return { t1, fixedTop: sk.length, t2: att ? [["أفراد", tp, String(totalPresent), (HDR().dept || "المقر الرئيسي")], ["أسر", "", "", (HDR().dept || "المقر الرئيسي")]] : null,
           fields: { "2:أبرز الإنجازات": fmtLines([attTxt].concat(doneLines).filter(Boolean).join("\n")), "2:المعيقات والإجراء المتخذ": fmtLines(block), "2:مستهدفات اليوم التالي": fmtLines(next) },
           n: t1.length, nAdmin: 0, nTracks: att ? att.tracks.length : 0, nDone: adm.filter(done).length };
       }
