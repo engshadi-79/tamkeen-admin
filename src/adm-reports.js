@@ -377,6 +377,25 @@
       trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k), false, k !== norm("المشروع / الإدارة")); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
     });
     if (statWord) await statWord.images();
+    /* بقية الجداول (الأعمال والبنود) بعرض الترويسة، وأعمدة الشرح أوسع ومضبوطة الهوامش (ضبط الطرفين) */
+    { const all = q(xml, "tbl"), setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v)), TOTAL = 10300;
+      all.slice(1, -1).forEach((tb) => {
+        const grid = kids(tb, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [], old = cols.map((c) => Number(c.getAttributeNS(WNS, "w") || c.getAttribute("w:w")) || 0), sum = old.reduce((a, b) => a + b, 0);
+        if (!cols.length || sum < 6000 || sum > 9800) return;
+        let W = old.map((w) => Math.round(w * TOTAL / sum));
+        if (cols.length === 5 && old[0] < 600) W = [454, 2950, 2950, 1100, 2846];   // م | العمل | الإجراء | الحالة | المتابعة
+        const fix = TOTAL - W.reduce((a, b) => a + b, 0); W[W.length - 1] += fix;
+        cols.forEach((c, i) => setW(c, W[i]));
+        const tw = kids(kids(tb, "tblPr")[0] || tb, "tblW")[0]; if (tw && tw.getAttributeNS(WNS, "type") !== "auto") { setW(tw, TOTAL); }
+        kids(tb, "tr").forEach((tr, ri) => { const cs = kids(tr, "tc"); if (cs.length !== cols.length) return; cs.forEach((tc, i) => {
+          const pr = kids(tc, "tcPr")[0], w = pr && kids(pr, "tcW")[0]; if (w) setW(w, W[i]);
+          const wide = cols.length === 2 ? i === 1 : W[i] >= 1800;   // أعمدة النص لا الرقم ولا الحالة ولا عناوين البنود
+          if (ri === 0 && cols.length > 2 || !wide) return;
+          kids(tc, "p").forEach((p) => { let pp = kids(p, "pPr")[0]; if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
+            kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", "both");
+            const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc); });
+        }); });
+      }); }
     zip.file("word/document.xml", new XMLSerializer().serializeToString(xml));
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   }
