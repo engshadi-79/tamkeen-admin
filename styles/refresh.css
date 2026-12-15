@@ -1,0 +1,102 @@
+/* الشكل الجديد: طبقة واحدة فوق الأنماط القديمة، تعمل فقط حين يحمل <html> الصنف ui2 (يُبدَّل من أسفل القائمة).
+   #u- غير موجود؛ وظيفته داخل :is رفع وزن المحدِّد ليغلب الطبقات السابقة دون تعديلها. */
+html.ui2 {
+  --ui-radius: 16px;
+  --ui-radius-sm: 10px;
+  --ui-shadow: 0 1px 2px rgba(16, 32, 56, .05), 0 6px 20px -12px rgba(16, 32, 56, .18);
+  --ui-teal: #0f8b8d;
+  --ui-teal-dark: #0b6e70;
+  --ui-tint: rgba(15, 139, 141, .08);
+  --ui-font: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, sans-serif;
+}
+html.ui2:root[data-theme="dark"] { --ui-shadow: 0 1px 2px rgba(0, 0, 0, .4); --ui-tint: rgba(45, 180, 182, .14); }
+
+html.ui2:root:root body { font-family: var(--ui-font); }
+html.ui2:root:root :is(h1, h2, h3, h4, .tb-title, .page-title) { font-family: "Cairo", var(--ui-font); }
+
+/* ===== الرأس: سطر واحد ===== */
+html.ui2:root:root:root:root :is(#u-, .topbar) { min-height: 58px; height: auto; padding-block: 8px; box-shadow: var(--ui-shadow); border-bottom: 0; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tb-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tb-title { font-size: 16px; margin: 0; white-space: nowrap; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tb-chip { font-size: 11px; padding: 2px 9px; white-space: nowrap; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tb-meta { font-size: 11px; margin: 0; }
+html.ui2:root:root:root:root :is(#u-, .topbar) #tb-snap,
+html.ui2:root:root:root:root :is(#u-, .topbar) .tb-sep { display: none; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search { display: flex; align-items: center; gap: 8px; height: 38px; min-width: 0; padding: 0 12px; white-space: nowrap; overflow: hidden; border-radius: 999px; background: var(--bg); border-color: transparent; }
+html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search:hover { border-color: var(--ui-teal); }
+
+/* ===== ترويسة الصفحة: العنوان وحده، بلا مسار متكرر ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .crumb,
+html.ui2:root:root:root:root :is(#u-, .view) > .page-header .page-pretitle,
+html.ui2:root:root:root:root :is(#u-, .view) > .cv-intro .cv-eyebrow { display: none; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) { align-items: center; border: 0; padding: 0; margin: 0 0 14px; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header) :is(h2, .page-title),
+html.ui2:root:root:root:root :is(#u-, .view) > .cv-intro .cv-intro-copy h2 { font-size: 20px; margin: 0; gap: 10px; }
+html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(p, .dash-date) { font-size: 13px; margin: 2px 0 0; }
+html.ui2:root:root:root:root :is(#u-, .view) .ph-ico { width: 36px; height: 36px; flex-basis: 36px; border-radius: var(--ui-radius-sm); background: var(--ui-teal); color: #fff; font-size: 20px; }
+html.ui2:root:root:root:root :is(#u-, .main) { padding-top: 18px; padding-bottom: 90px; }
+
+/* ===== القائمة الجانبية ===== */
+html.ui2:root:root:root:root :is(#u-, .sidebar) { border-inline-end: 1px solid var(--border); }
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav .nav-head { font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 14px 14px 4px; }
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view] { margin: 1px 0; min-height: 36px; padding: 0 12px; border-radius: var(--ui-radius-sm); color: var(--text); font-size: 13.5px; transition: background .15s, color .15s; }
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view]:hover { background: var(--ui-tint); color: var(--ui-teal-dark); }
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view].active { background: var(--ui-teal); color: #fff; font-weight: 700; box-shadow: 0 6px 14px -8px rgba(15, 139, 141, .8); }
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view].active::before { display: none; }
+html.ui2:root:root[data-theme="dark"]:root:root :is(#u-, .sidebar) .nav li > button[data-view]:hover { color: #7fd6d8; }
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view].active:hover { color: #fff; background: var(--ui-teal-dark); }
+
+/* ===== البطاقات ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .card { border-radius: var(--ui-radius); border: 1px solid var(--border); box-shadow: var(--ui-shadow); }
+html.ui2:root:root:root:root :is(#u-, .view) .card > h3,
+html.ui2:root:root:root:root :is(#u-, .view) .card .dash-section-head h3 { display: flex; align-items: center; gap: 8px; }
+html.ui2:root:root:root:root :is(#u-, .view) .card > h3::before,
+html.ui2:root:root:root:root :is(#u-, .view) .card .dash-section-head h3::before { content: ""; width: 4px; height: 16px; border-radius: 4px; background: var(--ui-teal); flex: 0 0 4px; }
+
+/* ===== الأزرار والحقول ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .btn { border-radius: var(--ui-radius-sm); font-weight: 600; transition: transform .1s, box-shadow .15s, background .15s; }
+html.ui2:root:root:root:root :is(#u-, .view) .btn:not(.secondary):not(.danger):not(:disabled) { background: var(--ui-teal); border-color: var(--ui-teal); color: #fff; }
+html.ui2:root:root:root:root :is(#u-, .view) .btn:not(.secondary):not(.danger):not(:disabled):hover { background: var(--ui-teal-dark); border-color: var(--ui-teal-dark); }
+html.ui2:root:root:root:root :is(#u-, .view) .btn.secondary:hover { border-color: var(--ui-teal); color: var(--ui-teal); }
+html.ui2:root:root:root:root :is(#u-, .view) .btn:active:not(:disabled) { transform: translateY(1px); }
+html.ui2:root:root:root:root :is(#u-, .view) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) { border-radius: var(--ui-radius-sm); }
+html.ui2:root:root:root:root :is(#u-, .view) :is(input, select, textarea, button):focus-visible { outline: 2px solid var(--ui-teal); outline-offset: 2px; }
+
+/* شريط التبويبات في الخطط ولوحة المنسق: قطعة واحدة */
+html.ui2:root:root:root:root :is(#u-, .view) .pl-bar:has([data-co-tab], [data-pltab]) { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--ui-shadow); max-width: 100%; }
+html.ui2:root:root:root:root :is(#u-, .view) .pl-bar:has([data-co-tab], [data-pltab]) .btn { border: 0; box-shadow: none; }
+html.ui2:root:root:root:root :is(#u-, .view) .pl-bar:has([data-co-tab], [data-pltab]) .btn.secondary { background: transparent; }
+html.ui2:root:root:root:root :is(#u-, .view) .pl-bar:has([data-co-tab], [data-pltab]) .btn.secondary:hover { background: var(--ui-tint); }
+
+/* ===== الجداول ===== */
+html.ui2:root:root:root:root :is(#u-, .view) :is(.ar-grid, .dash-table) thead th { background: var(--ui-tint); border-bottom: 2px solid var(--ui-teal); }
+html.ui2:root:root:root:root :is(#u-, .view) :is(.ar-grid, .dash-table) tbody tr:not(.sa-warn):nth-child(even) > td { background: rgba(127, 140, 160, .05); }
+html.ui2:root:root:root:root :is(#u-, .view) :is(.ar-grid, .dash-table) tbody tr:hover > td { background: var(--ui-tint); }
+
+/* ===== لوحة المنسق ===== */
+html.ui2:root:root:root:root :is(#u-, .view) .co-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+html.ui2:root:root:root:root :is(#u-, .view) .co-card ul { display: flex; flex-direction: column; gap: 6px; }
+html.ui2:root:root:root:root :is(#u-, .view) .co-card li { padding: 4px 6px; border-radius: var(--ui-radius-sm); background: rgba(127, 140, 160, .06); }
+html.ui2:root:root:root:root :is(#u-, .view) .co-card li.co-bad { background: rgba(214, 69, 69, .08); }
+html.ui2:root:root:root:root :is(#u-, .view) .co-card li.co-warn { background: rgba(224, 161, 0, .09); }
+/* قائمة المسارات الطويلة: سطران ثم تُقطع */
+html.ui2:root:root:root:root :is(#u-, .view) .co-card li small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.ui2:root:root:root:root :is(#u-, .view) .co-kpi { border-top: 3px solid var(--ui-teal); }
+
+/* زر واتساب العائم أصغر، فلا يغطي المحتوى */
+html.ui2:root:root:root #wa-fab { width: 46px; height: 46px; }
+html.ui2:root:root:root #wa-fab svg { width: 24px; height: 24px; }
+
+@media (max-width: 760px) {
+  html.ui2:root:root:root:root :is(#u-, .topbar) .tb-chip { display: none; }
+  html.ui2:root:root:root:root :is(#u-, .view) > :is(.page-head, .page-header, .cv-intro) :is(p) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { html.ui2:root:root * { transition: none !important; } }
+
+html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view].active :is(.ico, .nav-text) { color: #fff; }
+@media (max-width: 1150px) { html.ui2:root:root:root:root :is(#u-, .topbar) .tb-chip { display: none; } }
+
+@media (max-width: 760px) {
+  html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search { justify-content: center; padding: 0; width: 42px; }
+  html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search .material-symbols-outlined { display: inline-block; }
+}
