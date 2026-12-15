@@ -256,6 +256,20 @@
     ui.toast(asPdf ? "اختر «حفظ بتنسيق PDF» ومقاس الورق Letter بدون هوامش" : "اختر الطابعة، ومقاس الورق Letter بدون هوامش");
   }
 
+  /* PDF مباشر بضغطة واحدة بلا نافذة طباعة (صور الصفحات في ملف PDF) */
+  async function downloadPdf() {
+    const root = $("print-root"); if (!root || !App.pdfDirect) return printForm(true);
+    if (document.body.classList.contains("printing")) return;
+    document.body.classList.add("printing"); const name = fileName();
+    try {
+      paginateForm(root, formNodes());
+      ui.toast("يجري إعداد ملف PDF…");
+      await App.pdfDirect.fromPages(root.querySelectorAll(".lh-page"), name);
+      ui.toast("نُزّل ملف PDF");
+    } catch (x) { ui.toast("تعذّر إنشاء PDF مباشرة: " + ((x && x.message) || x) + " — جرّب الطباعة"); }
+    finally { document.body.classList.remove("printing"); root.innerHTML = ""; }
+  }
+
   /* ===== Word: يُملأ ملف النموذج الأصلي نفسه (assets/admforms) فيبقى تنسيقه وترويسته كما هما تماماً ===== */
   const WNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const norm = (s) => String(s || "").replace(/\s+/g, " ").replace(/[إأآ]/g, "ا").trim();
@@ -1774,7 +1788,7 @@ ${notes}`,
       if (a === "row-del") { d.tables[b.dataset.t].splice(+b.dataset.r, 1); saveNow(); renderForm(); return renderPreview(); }
       if (a === "arc-open") { if (openArchived(b.dataset.k)) { ui.toast("فُتح التقرير من الأرشيف"); const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" }); } return; }
       if (a === "arc-word") { if (openArchived(b.dataset.k)) exportWord(); return; }
-      if (a === "arc-pdf") { if (openArchived(b.dataset.k) && okToExport()) printForm(true); return; }
+      if (a === "arc-pdf") { if (openArchived(b.dataset.k) && okToExport()) downloadPdf(); return; }
       if (a === "arc-del") { if (!window.confirm("يُحذف هذا التقرير من الأرشيف نهائياً. متابعة؟")) return; const A = ARCH(); delete A[b.dataset.k]; tombstone(b.dataset.k); if (d && d._arch === b.dataset.k) d._arch = null; if (store.save) store.save(); renderArchive(); return; }
       if (a === "arc-tab") { arcF.id = b.dataset.id; return fillArchiveList(); }
       if (a === "arc-digest") return addDigest();
@@ -1786,7 +1800,7 @@ ${notes}`,
       if (a === "new") { if (!window.confirm("تُمسح مسودة هذا النموذج وتبدأ مسودة جديدة (يبقى ما حُفظ منها في الأرشيف). متابعة؟")) return; archiveNow(); d = defaults(tpl()); saveNow(); renderForm(); return renderPreview(); }
       if (a === "ar-word") return okToExport() && exportWord();
       if (a === "ar-print") return okToExport() && printForm(false);
-      if (a === "ar-pdf") return okToExport() && printForm(true);
+      if (a === "ar-pdf") return okToExport() && downloadPdf();
       if (a === "ar-approve") return toggleApprove();
       if (a === "ar-upload") return $("ar-upload-file").click();
       if (a === "ar-copy") return ui.copyText(blocks().map((x) => x.text || (x.headers ? [x.headers.join(" | ")].concat(x.rows.map((r) => r.join(" | "))).join("\n") : "")).filter(Boolean).join("\n\n")).then(() => ui.toast("نُسخ نص التقرير"));
