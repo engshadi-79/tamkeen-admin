@@ -1,13 +1,13 @@
 /* الشكل الجديد: طبقة واحدة فوق الأنماط القديمة، تعمل فقط حين يحمل <html> الصنف ui2 (يُبدَّل من أسفل القائمة).
    #u- غير موجود؛ وظيفته داخل :is رفع وزن المحدِّد ليغلب الطبقات السابقة دون تعديلها. */
 html.ui2 {
-  --ui-radius: 16px;
-  --ui-radius-sm: 10px;
-  --ui-shadow: 0 1px 2px rgba(16, 32, 56, .05), 0 6px 20px -12px rgba(16, 32, 56, .18);
-  --ui-teal: #0f8b8d;
-  --ui-teal-dark: #0b6e70;
-  --ui-tint: rgba(15, 139, 141, .08);
-  --ui-font: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, sans-serif;
+  --ui-radius: 15px;
+  --ui-radius-sm: 9px;
+  --ui-shadow: 0 8px 26px rgba(25, 48, 82, .06);
+  --ui-teal: #13a89e;
+  --ui-teal-dark: #0c928a;
+  --ui-tint: rgba(19, 168, 158, .09);
+  --ui-font: "Cairo", "Segoe UI", "Segoe UI", Tahoma, sans-serif;
 }
 html.ui2:root[data-theme="dark"] { --ui-shadow: 0 1px 2px rgba(0, 0, 0, .4); --ui-tint: rgba(45, 180, 182, .14); }
 
