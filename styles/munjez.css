@@ -50,9 +50,9 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #mobile-menu-toggle { background
 @media (min-width: 900px) {
   html.ui2:root:root:root { --sidebar-w: var(--mj-rail); --rail: var(--mj-rail); --sidebar-open: var(--mj-panel); }
   html.ui2:root:root:root:root :is(#u-, .sidebar) { width: var(--mj-rail); transition: width .3s ease, box-shadow .3s; overflow-x: hidden; }
-  html.ui2:root:root:root:root :is(#u-, .sidebar):is(:hover, :focus-within) { width: var(--mj-panel); box-shadow: -18px 0 40px rgba(0, 0, 0, .35); }
-  html.ui2:root:root:root:root :is(#u-, .sidebar) ~ :is(.main, .app-main, main) { margin-inline-start: var(--mj-rail); }
-  html.ui2:root:root:root:root :is(#u-, .sidebar):is(:hover, :focus-within) ~ :is(.main, .app-main, main) { margin-inline-start: var(--mj-rail); }
+  html.ui2:root:root:root:root :is(#u-, .sidebar):is(:hover, :focus-within) { width: var(--mj-panel); box-shadow: none; }
+  html.ui2:root:root:root:root :is(#u-, .sidebar) ~ .shell { margin-inline-start: var(--mj-rail); transition: margin-inline-start .3s ease; }
+  html.ui2:root:root:root:root :is(#u-, .sidebar):is(:hover, :focus-within) ~ .shell { margin-inline-start: var(--mj-panel); }
   /* مضمومة: الأيقونات فقط */
   html.ui2:root:root:root:root :is(#u-, .sidebar):not(:hover):not(:focus-within) :is(.nav-text, .brand-copy, .side-user-text, .nav .nav-head, .sidebar-foot, .brand small, #side-user-role) { display: none; }
   html.ui2:root:root:root:root :is(#u-, .sidebar):not(:hover):not(:focus-within) .brand { padding: 18px 0; justify-content: center; }
@@ -151,3 +151,19 @@ html.ui2 * { scrollbar-width: thin; scrollbar-color: #c7d2e0 transparent; }
 html.ui2:root:root #wa-fab { background: #22c55e; }
 html.ui2:root:root:root:root :is(#u-, .sidebar) .nav .nav-head:hover, html.ui2:root:root:root:root :is(#u-, .sidebar) .nav .nav-head:focus-visible { background: transparent; color: #fff; }
 html.ui2:root:root:root:root :is(#u-, .sidebar) .nav-text { text-overflow: ellipsis; }
+
+/* بحث القائمة */
+.nav-search { display: flex; align-items: center; gap: 8px; margin: 10px 12px 2px; padding: 0 10px; height: 38px; border-radius: 11px; background: #ffffff12; border: 1px solid #ffffff1a; color: #cbd5e1; }
+.nav-search:focus-within { border-color: #818cf8; background: #ffffff1a; }
+.nav-search .material-symbols-outlined { font-size: 19px; flex: 0 0 auto; }
+html.ui2 .nav-search input[type="search"], .nav-search input { flex: 1; box-shadow: none; border: 0; border-radius: 0; min-width: 0; background: transparent !important; outline: 0; color: #fff !important; font: inherit; font-size: 13px; padding: 0; height: 100%; }
+.nav-search input::placeholder { color: #94a3b8; }
+.nav-search input::-webkit-search-cancel-button { filter: invert(1); }
+#primary-nav.searching .nav-group > ul { display: block !important; }
+#primary-nav .nav-nomatch { display: none !important; }
+#primary-nav.searching .nav-head { pointer-events: none; }
+@media (min-width: 900px) {
+  html.ui2 .sidebar:not(:hover):not(:focus-within) .nav-search { margin: 10px 11px 2px; justify-content: center; padding: 0; }
+  html.ui2 .sidebar:not(:hover):not(:focus-within) .nav-search input { display: none; }
+}
+.nav-search input, html.ui2 .nav-search input[type="search"] { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; box-shadow: none !important; background: transparent !important; background-image: none !important; color: #fff !important; padding: 0 !important; border-radius: 0 !important; }
