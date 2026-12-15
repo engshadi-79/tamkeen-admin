@@ -198,7 +198,7 @@
     const t = tpl(), h = d.head, N = [], el = (html) => { const w = document.createElement("div"); w.innerHTML = html.trim(); return w.firstElementChild; };
     N.push(el(`<div class="arf-title">${esc(t.t)}</div>`), el(`<div class="arf-code">${esc(t.code)}</div>`), el(`<div class="arf-per">الدورية: ${esc(t.per.split(" — ")[0])} | ${esc(t.purpose)}</div>`));
     const hv = t.head.map(([lb, k]) => [lb, h[k] || ""]);
-    N.push(el(`<table class="arf-t arf-head"><colgroup><col style="width:21.4%"><col style="width:28.6%"><col style="width:21.4%"><col style="width:28.6%"></colgroup><tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td${i === 0 ? "" : ' class="arf-c"'}>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td class="arf-c">${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
+    N.push(el(`<table class="arf-t arf-head"><colgroup><col style="width:17%"><col style="width:33.5%"><col style="width:17%"><col style="width:32.5%"></colgroup><tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td${i === 0 ? "" : ' class="arf-c"'}>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td class="arf-c">${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
     t.sec.forEach((s, si) => {
       N.push(el(`<div class="arf-sec">${esc(s.t)}</div>`));
       if (s.f) N.push(el(`<table class="arf-t arf-fields"><colgroup><col style="width:33%"><col style="width:67%"></colgroup><tbody>${s.f.map((lb) => `<tr><th>${esc(lb)}</th><td>${cell(fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || ""))}</td></tr>`).join("")}</tbody></table>`));
@@ -309,6 +309,21 @@
     const q = (n, tag) => [...n.getElementsByTagNameNS(WNS, tag)];
     const kids = (n, tag) => [...n.childNodes].filter((c) => c.namespaceURI === WNS && c.localName === tag);
     const txt = (n) => q(n, "t").map((x) => x.textContent).join("");
+    /* جدول الترويسة أعرض قليلاً من النص (يمتدّ نحو الهامشين) وعمودا القيم أوسع: اسم المشروع الطويل يتّسع */
+    { const tb0 = q(xml, "tbl")[0], grid = tb0 && kids(tb0, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [];
+      if (cols.length === 4) {
+        const W = [1750, 3450, 1750, 3350], setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v));
+        cols.forEach((c, i) => setW(c, W[i]));
+        kids(tb0, "tr").forEach((tr) => { const cs = kids(tr, "tc"); if (cs.length !== 4) return; cs.forEach((tc, i) => { const pr = kids(tc, "tcPr")[0], w = pr && kids(pr, "tcW")[0]; if (w) setW(w, W[i]); }); });
+      } }
+    /* جدول الإعداد والاعتماد (آخر جدول): بعرض الترويسة نفسه، وعمود المعدّ أوسع كي لا ينكسر «الاسم والتوقيع» */
+    { const all = q(xml, "tbl"), tb1 = all[all.length - 1], grid = tb1 && kids(tb1, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [];
+      if (all.length > 1 && cols.length === 3) {
+        const W = [4400, 2950, 2950], setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v));
+        cols.forEach((c, i) => setW(c, W[i]));
+        const tw = kids(kids(tb1, "tblPr")[0] || tb1, "tblW")[0]; if (tw) { setW(tw, 10300); tw.setAttributeNS(WNS, "w:type", "dxa"); }
+        kids(tb1, "tr").forEach((tr) => { const cs = kids(tr, "tc"); if (cs.length !== 3) return; cs.forEach((tc, i) => { const pr = kids(tc, "tcPr")[0], w = pr && kids(pr, "tcW")[0]; if (w) setW(w, W[i]); }); });
+      } }
     /* نص في خلية: أول فقرة فيها تحتفظ بخصائصها، وكل سطر فقرة، والخط كخط النموذج */
     function setCell(tc, text, append, center) {
       const ps = kids(tc, "p"), p0 = ps[0]; if (!p0) return;
