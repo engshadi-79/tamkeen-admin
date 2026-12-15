@@ -2945,15 +2945,18 @@
     return n;
   }
   /* عدد الذكور والإناث للجميع ولكل مسار (مستقلاً عن خيار فصل الكشف بالجنس) */
-  const pledgeSexTable = (list) => {
+  const pledgeSexData = (list) => {
     const by = {}, tot = { m: 0, f: 0, u: 0 };
     (list || []).forEach((s) => {
       const k = String(s.track || "").trim() || "بلا مسار", x = App.pledgeSheet.sexOf(s.gender), key = x === "ذكور" ? "m" : x === "إناث" ? "f" : "u";
       (by[k] = by[k] || { m: 0, f: 0, u: 0 })[key]++; tot[key]++;
     });
-    const keys = Object.keys(by).sort((a, b) => a.localeCompare(b, "ar")), anyU = tot.u > 0;
+    return { by, tot, keys: Object.keys(by).sort((a, b) => a.localeCompare(b, "ar")) };
+  };
+  const pledgeSexTable = (list) => {
+    const { by, tot, keys } = pledgeSexData(list), anyU = tot.u > 0;
     const row = (name, r, strong) => `<tr${strong ? ' style="font-weight:800"' : ""}><td>${esc(name)}</td><td>${ui.fmt(r.m)}</td><td>${ui.fmt(r.f)}</td>${anyU ? `<td>${ui.fmt(r.u)}</td>` : ""}<td>${ui.fmt(r.m + r.f + r.u)}</td></tr>`;
-    return `<details class="cc-fs" open><summary><span>عدد الذكور والإناث</span></summary><table class="cc-table"><thead><tr><th>المسار</th><th>ذكور</th><th>إناث</th>${anyU ? "<th>غير محدد</th>" : ""}<th>المجموع</th></tr></thead><tbody>${row("الجميع", tot, true)}${keys.map((k) => row(k, by[k])).join("")}</tbody></table>${anyU ? '<p class="cc-note">«غير محدد» = لم يصل جنسهم بعد؛ اضغط «اجلب الجنس من النظام» أو ارفع ملفاً فيه عمود «الجنس».</p>' : ""}</details>`;
+    return `<details class="cc-fs" open><summary><span>عدد الذكور والإناث</span></summary><div class="cc-actions"><button type="button" class="btn secondary small" data-cc="pledge-sex-xlsx">تنزيل Excel</button></div><table class="cc-table"><thead><tr><th>المسار</th><th>ذكور</th><th>إناث</th>${anyU ? "<th>غير محدد</th>" : ""}<th>المجموع</th></tr></thead><tbody>${row("الجميع", tot, true)}${keys.map((k) => row(k, by[k])).join("")}</tbody></table>${anyU ? '<p class="cc-note">«غير محدد» = لم يصل جنسهم بعد؛ اضغط «اجلب الجنس من النظام» أو ارفع ملفاً فيه عمود «الجنس».</p>' : ""}</details>`;
   };
   const pledgeUnknownSex = () => (state.pledge.students || []).filter((s) => App.pledgeSheet.sexOf(s.gender) === "غير محدد").length;
   async function pledgeGenderFetch() {
@@ -5285,6 +5288,14 @@
           const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
           App.chairNumbers.print(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false, title: "أرقام الكراسي" });
           return ui.toast("اختر الطابعة ومقاس الورق A4 بدون هوامش (" + ui.fmt(items.length) + " رقماً على " + ui.fmt(Math.ceil(items.length / 4)) + " ورقة)");
+        } else if (act === "pledge-sex-xlsx") {
+          try {
+            const { by, tot, keys } = pledgeSexData(pledgeStudents()), anyU = tot.u > 0, wb = new ExcelJS.Workbook();
+            const r = (n, x) => [n, x.m, x.f].concat(anyU ? [x.u] : [], [x.m + x.f + x.u]);
+            fmtSheet(wb.addWorksheet("الذكور والإناث"), ["المسار", "ذكور", "إناث"].concat(anyU ? ["غير محدد"] : [], ["المجموع"]), [r("الجميع", tot)].concat(keys.map((k) => r(k, by[k]))));
+            ui.download("عدد الذكور والإناث " + ui.todayISO() + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+            return ui.toast("نُزّل ملف Excel");
+          } catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); return render(); }
         } else if (act === "pledge-gender") { return pledgeGenderFetch();
         } else if (act === "enrich-now") { return enrichNow();
         } else if (act === "enrich-clear") { state.enrich = null; state.enrichErr = ""; if (state.results) state.results = Object.assign({}, state.results); return render();
