@@ -1560,15 +1560,19 @@ ${notes}`,
     });
   }
   /* تقارير متأخرة (آخر أسبوعين): يوم عمل بلا تقرير أو مسودة، وأسبوع أو شهر انتهى دون تقريره */
+  /* «اعتبره معتمداً»: تقرير يوم أو أسبوع لم يُعمل ولا يُراد عمله يُعدّ معتمداً ولو فارغاً فلا يظهر في المتأخرات */
+  const waived = () => { const st = store.get(); return (st.reportWaive = st.reportWaive && typeof st.reportWaive === "object" ? st.reportWaive : {}); };
+  function waive(id, date) { waived()[id + "|" + date] = new Date().toISOString().slice(0, 10); if (store.save) store.save(); }
   function lateList(now) {
     const A = Object.keys(ARCH()).map((k) => ARCH()[k]), today = now || iso(new Date());
     const first = A.filter((e) => e.id === "AR-F01").map((e) => e.date).sort()[0]; if (!first) return [];
     const at = (s, n) => { const x = new Date(s + "T12:00:00"); x.setDate(x.getDate() + n); return iso(x); };
     const out = [], SA = App.staffAtt;
     const need = (id, from, to, label) => {
+      if (waived()[id + "|" + from]) return;
       const e = A.filter((x) => x.id === id && x.date >= from && x.date <= to)[0], name = TPLS.find((t) => t.id === id).t;
-      if (!e) out.push({ id, date: from, text: name + " — " + label + ": لم يُعمل" });
-      else if (!isApproved(e.d)) out.push({ id, date: e.date, text: name + " — " + label + ": مسودة لم تُعتمد" });
+      if (!e) out.push({ id, date: from, from, text: name + " — " + label + ": لم يُعمل" });
+      else if (!isApproved(e.d)) out.push({ id, date: e.date, from, text: name + " — " + label + ": مسودة لم تُعتمد" });
     };
     for (let i = 1; i <= 14; i++) {
       const dt = at(today, -i), wd = new Date(dt + "T12:00:00").getDay();
@@ -1788,5 +1792,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
-  App.admReports = { lateList, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { lateList, waive, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});

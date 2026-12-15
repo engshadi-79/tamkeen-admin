@@ -92,7 +92,7 @@
         x.kind === "registry" ? null : { kind: x.kind, id: x.id });
     });
     openIssues().forEach((x) => add("المشكلات", x.status === "raised" ? "info" : "warn", x.text, ISSUE[x.status] + " منذ " + dmy(x.date) + (x.owner ? " — " + x.owner : ""), "#coord", { kind: "issue", id: x.id }));
-    safe(() => (App.admReports.lateList(day) || []).slice(0, 6).forEach((x) => add("التقارير", "warn", x.text, "", "#admreports")));
+    safe(() => (App.admReports.lateList(day) || []).slice(0, 6).forEach((x) => add("التقارير", "warn", x.text, "", "#admreports", { kind: "waive", id: x.id, name: x.from })));
     safe(() => { const n = App.reportGuide.nextDue(); if (n && n.left <= 3) add("التقارير", n.left < 0 ? "bad" : "warn", n.title, n.text + " (" + n.done + " من " + n.total + ")", "#reportsguide"); });
     safe(() => {
       const r = App.staffAtt.get(day);
@@ -158,7 +158,8 @@
     } else if (kind === "routine") {
       const r = listOf("coordRoutines").find((x) => x.id === id);
       if (r) r.done = today();
-    } else if (kind === "issue") return setIssue(id, "status", "solved");
+    } else if (kind === "waive") { App.admReports.waive(id, name); return; }
+    else if (kind === "issue") return setIssue(id, "status", "solved");
     save();
   }
   function messageFor(owner, now) {
@@ -267,7 +268,7 @@
       const items = list.filter((x) => x.group === g);
       if (!items.length) return "";
       return '<div class="card co-card"><h3>' + g + " <small>(" + items.length + ")</small></h3><ul>" + items.slice(0, 8).map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"' + (x.href === "#coord" ? ' data-co-goto="' + (g === "المشكلات" ? "issues" : g === "المتدربون" ? "absent" : "follow") + '"' : "") + "><span>" + TONE[x.tone] + " <b>" + esc(x.title) + "</b></span>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</a>"
-        + '<span class="co-acts">' + (x.done ? '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.done.kind + '" data-id="' + esc(x.done.id) + '" data-name="' + esc(x.done.name || "") + '">✓ تم</button>' : "")
+        + '<span class="co-acts">' + (x.done ? '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.done.kind + '" data-id="' + esc(x.done.id) + '" data-name="' + esc(x.done.name || "") + '">' + (x.done.kind === "waive" ? "اعتبره معتمداً" : "✓ تم") + "</button>" : "")
         + '<button type="button" class="btn secondary small" data-co="snooze" data-key="' + esc(x.key) + '">أجّل للغد</button></span></li>').join("")
         + "</ul>" + (items.length > 8 ? '<p class="cc-note">و' + (items.length - 8) + " غيرها في صفحتها.</p>" : "") + "</div>";
     }).join("") + "</div>";
