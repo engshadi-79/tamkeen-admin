@@ -971,7 +971,8 @@ ${notes}`,
   const progHtml = () => '<div class="ar-prog" id="ar-prog"' + (prog ? "" : " hidden") + ">" + progInner() + "</div>";
   function paintProg() { const e = $("ar-prog"); if (e) { e.hidden = !prog; e.innerHTML = progInner(); } }
   function progSet(stage, label, pct, o) { prog = Object.assign(prog && !prog.done ? prog : { t0: Date.now() }, { stage, label, pct, ind: false, done: false, err: false, end: 0, detail: "" }, o || {}); paintProg(); }
-  function progEnd(ok, label, detail) { clearInterval(progTimer); if (prog) { prog.done = ok; prog.err = !ok; prog.label = label; prog.detail = detail || ""; prog.end = Date.now(); } paintProg(); }
+  let lastEnd = null;   // آخر نهاية جلب: سببها يُعرض في رسالة «وزّع وأنشئ» بدل عبارة عامة
+  function progEnd(ok, label, detail) { lastEnd = { ok, label, detail: detail || "" }; clearInterval(progTimer); if (prog) { prog.done = ok; prog.err = !ok; prog.label = label; prog.detail = detail || ""; prog.end = Date.now(); } paintProg(); }
   /* جلب من نظام المركز مع تحديث الشريط من تقدّم الوكيل (نص ونسبة) أو بالزمن */
   async function gatherWithProgress(cc, mode, params, stage, label, base, span) {
     progSet(stage, label, base, { ind: true, detail: "قد يستغرق دقيقة؛ لا تغلق الصفحة." });
@@ -1647,7 +1648,7 @@ ${notes}`,
     renderArchive();
     return true;
   }
-  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => fillFromArchive({ quiet: true }), HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 
