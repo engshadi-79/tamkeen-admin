@@ -56,3 +56,26 @@
     });
   });
 })();
+
+/* قوائم «المزيد» المنسدلة: تبقى كاملة داخل الشاشة (تنقلب جهة الفتح، ثم تُزاح إن لزم) */
+(function () {
+  const fit = (d) => {
+    const pop = d.querySelector(":scope > .more-pop");
+    if (!pop || !d.open) return;
+    pop.style.insetInlineStart = ""; pop.style.insetInlineEnd = ""; pop.style.transform = "";
+    const vw = document.documentElement.clientWidth, m = 8;
+    let r = pop.getBoundingClientRect();
+    if (r.left < m || r.right > vw - m) {
+      const s = pop.style, rtl = getComputedStyle(pop).direction === "rtl";
+      s.insetInlineStart = "auto"; s.insetInlineEnd = "0";   // جهة معاكسة
+      r = pop.getBoundingClientRect();
+      if (r.left < m || r.right > vw - m) {                  // ما زالت خارجة: ازاحة أفقية
+        const dx = r.left < m ? m - r.left : (vw - m) - r.right;
+        pop.style.transform = "translateX(" + Math.round(dx) + "px)";
+      }
+      void rtl;
+    }
+  };
+  document.addEventListener("toggle", (e) => { const d = e.target; if (d && d.tagName === "DETAILS" && d.querySelector(":scope > .more-pop")) fit(d); }, true);
+  window.addEventListener("resize", () => document.querySelectorAll("details[open] > .more-pop").forEach((p) => fit(p.parentNode)));
+})();
