@@ -3014,9 +3014,16 @@
       <p class="cc-note">ارفع ملف Word فيه بطاقات الدعوة (كل بطاقة صندوق نص فيه اسم) لمسار واحد، فتُوزَّع أسماء متدربي ذلك المسار على البطاقات صفحةً بعد صفحة كدمج المراسلات. يُحفظ القالب لهذا المسار على جهازك فلا ترفعه مرة أخرى.</p>
       ${tr.length ? `<div class="cc-row"><label class="cc-field" style="min-width:16em"><span>المسار</span><select data-inv="track">${tr.map((t) => `<option value="${esc(t)}"${t === cur ? " selected" : ""}>${esc(t)}${v.have[t] ? " ✓" : ""}</option>`).join("")}</select></label>
         <label class="cc-field"><span>${have ? "استبدال القالب" : "قالب Word لهذا المسار"}</span><input type="file" id="cc-inv-file" accept=".docx"></label>
-        <button type="button" class="btn navy" data-cc="inv-word" ${have && n ? "" : "disabled"}>تنزيل بطاقات ${esc(cur)} (${ui.fmt(n)} اسماً)</button></div>
+        <button type="button" class="btn navy" data-cc="inv-word" ${have && n ? "" : "disabled"}>تنزيل بطاقات ${esc(cur)} (${ui.fmt(n)} اسماً)</button>
+        <button type="button" class="btn secondary" data-cc="inv-pdf" ${have && n ? "" : "disabled"} title="ملف PDF بصفحات من القالب نفسه (الأسماء صورة لا نص)">تنزيل PDF</button></div>
         <p class="cc-note">${have ? "القالب المحفوظ لهذا المسار: <b>" + esc(have) + "</b>." : "لم يُرفع قالب لهذا المسار بعد."}</p>` : `<p class="cc-note">اجلب الطلاب أو ارفع قائمة Excel فيها عمود المسار أولاً.</p>`}
     </fieldset>`;
+  }
+  async function invPdf() {
+    const cur = state.inv.track, names = (state.pledge.students || []).filter((s) => clean(s.track) === cur).map((s) => clean(s.name));
+    const rec = await kvGet(INV_K + cur); if (!rec || !rec.buf) { state.resultError = "ارفع قالب Word لهذا المسار أولاً."; return render(); }
+    try { ui.toast("يجري إعداد ملف PDF…"); const r = await App.inviteMerge.pdf(rec.buf, names, "بطاقات دعوة " + cur + " " + ui.todayISO()); ui.toast("نُزّل ملف PDF: " + ui.fmt(names.length) + " اسماً في " + ui.fmt(r.pages) + " صفحة"); }
+    catch (e) { state.resultError = "تعذّر إنشاء PDF: " + (e.message || e); render(); }
   }
   async function invDownload() {
     const v = state.inv, cur = v.track, names = (state.pledge.students || []).filter((s) => clean(s.track) === cur).map((s) => clean(s.name));
@@ -5250,6 +5257,7 @@
         } else if (act === "log-clear") { if (!window.confirm("يُمسح سجل الإلغاءات من هذا الجهاز (لا يتغيّر شيء في نظام المركز)، ولا يمكن استرجاعه. متابعة؟")) return; state.cancelLog = []; await logSave(); return render();
         } else if (act === "att-sel-none") { selOf("att-0").clear(); tblRefresh("att-0"); return selSync("att-0");
         } else if (act === "inv-word") { return invDownload();
+        } else if (act === "inv-pdf") { return invPdf();
         } else if (act === "pledge-chairs-word" || act === "pledge-chairs-xlsx") {
           const st = pledgeStudents(); if (!st.length) return;
           const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart), base = "أرقام الكراسي " + ui.todayISO();

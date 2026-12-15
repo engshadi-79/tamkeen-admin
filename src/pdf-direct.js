@@ -2,7 +2,8 @@
    بلا مكتبات ولا خادم؛ النص في الملف صورة (لا يُنسخ منه). */
 (function (App) {
   "use strict";
-  const PX_W = 816, PX_H = 1056, SCALE = 2;   // Letter عند 96dpi، وبدقة مضاعفة
+  const SCALE = 2;   // بدقة مضاعفة؛ المقاس الافتراضي Letter عند 96dpi (816×1056) وA4 اختياري
+  let PX_W = 816, PX_H = 1056, PT_W = 612, PT_H = 792;
 
   const blobToDataUrl = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
   const imgCache = {};
@@ -45,8 +46,8 @@
     obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
     obj(2, () => push("<< /Type /Pages /Count " + n + " /Kids [" + imgs.map((_, i) => (3 + i * 3) + " 0 R").join(" ") + "] >>"));
     imgs.forEach((im, i) => {
-      const pg = 3 + i * 3, ct = pg + 1, xi = pg + 2, content = "q 612 0 0 792 0 0 cm /Im0 Do Q";
-      obj(pg, () => push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 " + xi + " 0 R >> >> /Contents " + ct + " 0 R >>"));
+      const pg = 3 + i * 3, ct = pg + 1, xi = pg + 2, content = "q " + PT_W + " 0 0 " + PT_H + " 0 0 cm /Im0 Do Q";
+      obj(pg, () => push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PT_W + " " + PT_H + "] /Resources << /XObject << /Im0 " + xi + " 0 R >> >> /Contents " + ct + " 0 R >>"));
       obj(ct, () => push("<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream"));
       obj(xi, () => { push("<< /Type /XObject /Subtype /Image /Width " + im.w + " /Height " + im.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + im.bytes.length + " >>\nstream\n"); push(im.bytes); push("\nendstream"); });
     });
@@ -58,7 +59,8 @@
     return new Blob([all], { type: "application/pdf" });
   }
   /* pages: عناصر lh-page ظاهرة في الصفحة (داخل حاوية بعرض 8.5in) */
-  async function fromPages(pages, name) {
+  async function fromPages(pages, name, size) {
+    PX_W = (size && size.pxW) || 816; PX_H = (size && size.pxH) || 1056; PT_W = (size && size.ptW) || 612; PT_H = (size && size.ptH) || 792;
     const list = [...pages]; if (!list.length) throw new Error("لا صفحات لتحويلها");
     const imgs = []; for (const p of list) imgs.push(await pageToJpeg(p));
     const blob = buildPdf(imgs), a = document.createElement("a");
