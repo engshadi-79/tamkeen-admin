@@ -4679,13 +4679,16 @@
       ${freshBar()}
       ${planView()}
       ${mode === "write" ? writeResult() : mode === "compare" ? compareResult() : mode === "siblings" ? siblingsResult() : mode === "missing" ? missingResult() : mode === "attend" ? attResult() : mode === "sign" ? sigResult() : mode === "xl" ? xlResult() : mode === "morning" ? morningResult() : mode === "grad" ? gradResult() : mode === "monthly" ? monthlyResult() : mode === "gaps" ? gapsResult() : mode === "img" ? imgResult() : mode === "impact" ? impResult() : mode === "dq" ? dqResult() : mode === "groups" ? grpResult() : mode === "student" ? stuResult() : state.results ? `<section class="cc-results"><h3 class="cc-results-title"><span class="cv-step-tag">٢</span> النتيجة</h3>${resultsView()}</section>` : ""}
+      <details class="cc-more" data-open="more" ${state.open.more ? "open" : ""}><summary><span class="material-symbols-outlined" aria-hidden="true">tune</span><b>سجل العمليات والخصوصية والمساعدة</b><small>للاستعمال النادر</small></summary><div class="cc-more-b">
       ${logCard()}
       ${settingsCard()}
       <details class="cc-help"><summary>كيف تعمل الأوامر؟</summary><p>${viaExt
         ? "تعمل الأوامر في متصفحك عبر إضافة «وكيل تمكين». سجّل دخولك في نظام المركز مرة واحدة؛ والبحث والقوائم تُنفَّذ مباشرة، أما التسجيل فتراجع معاينته هنا وتوافق قبل أن يُكتب شيء. لا تصل كلمة مرورك أو جلستك إلى تمكين."
         : "تعمل الجلسة في نافذة Edge المحلية. سجّل الدخول فيها مرة واحدة؛ بعدها ينفّذ الوكيل البحث والقوائم والتسجيل ويعرض النتيجة هنا. أو ثبّت إضافة «وكيل تمكين» في Chrome لتعمل دون خادم محلي."}</p></details>
+      </div></details>
     </div>`;
     hideScopeDupes(box);
+    toolFilter(box);
     snapMaybeSave();
   }
 
@@ -4858,14 +4861,24 @@
     ["الطالب والتنفيذ", ["student", "ask", "write"], "person_search"],
   ];
   const MODE_FLAT = Object.fromEntries(MODE_GROUPS.flat().map(([k, t, h]) => [k, [k, t, h]]));
-  const modeBtn = (mode, [k, t, h]) => `<button type="button" role="tab" class="cc-tool${mode === k ? " on" : ""}" aria-selected="${mode === k}" data-cc="mode" data-m="${k}" data-tip-t="${esc(t)}" data-tip="${esc(MODE_TIPS[k] || h)}"><span class="cc-ico" aria-hidden="true">${MODE_ICO[k] || ""}</span><span class="cc-tool-t"><b>${esc(t)}</b><small>${esc(h)}</small></span></button>`;
+const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase().trim();
+  const modeBtn = (mode, [k, t, h]) => `<button type="button" role="tab" data-q="${esc(tnorm(t + " " + h + " " + (MODE_TIPS[k] || "")))}" class="cc-tool${mode === k ? " on" : ""}" aria-selected="${mode === k}" data-cc="mode" data-m="${k}" data-tip-t="${esc(t)}" data-tip="${esc(MODE_TIPS[k] || h)}"><span class="cc-ico" aria-hidden="true">${MODE_ICO[k] || ""}</span><span class="cc-tool-t"><b>${esc(t)}</b><small>${esc(h)}</small></span></button>`;
   /* شريط الأداة المفتوحة + بطاقات كل الأدوات: البطاقات تظهر عند فتح الصفحة، وتُطوى بعد اختيار أداة (تبقى في الصفحة مخفية) ويعيدها «كل الأدوات» */
+  /* تصفية بطاقات الأدوات بنص البحث دون إعادة رسم الصفحة (يبقى المؤشر في الخانة) */
+  function toolFilter(box) {
+    const q = tnorm(state.toolQ || "");
+    box.querySelectorAll(".cc-modes .cc-tool[data-q]").forEach((b) => { b.hidden = !!q && !b.dataset.q.includes(q); });
+    box.querySelectorAll(".cc-modes .cc-mgroup").forEach((g) => { g.hidden = !!q && !g.querySelector(".cc-tool:not([hidden])"); });
+    const nav = box.querySelector(".cc-modes"); if (nav) nav.classList.toggle("filtering", !!q);
+  }
   const modesNav = (mode) => {
     const cur = MODE_FLAT[mode], open = state.navOpen !== false, n = Object.keys(MODE_FLAT).length;
     const sec = MODE_SECTIONS.find((x) => x[1].includes(mode));
     const bar = cur ? `<div class="cc-curbar"><span class="cc-curbar-ico" aria-hidden="true">${MODE_ICO[mode] || "🧰"}</span><div class="cc-curbar-t"><small>${esc(sec ? sec[0] : "الأداة المفتوحة")}</small><b>${esc(cur[1])}</b><span>${esc(cur[2])}</span></div>
       <button type="button" class="btn ${open ? "secondary" : "navy"} small" data-cc="nav-toggle" aria-expanded="${open}"><span class="material-symbols-outlined btn-ico" aria-hidden="true">${open ? "expand_less" : "apps"}</span>${open ? "إخفاء قائمة الأدوات" : "كل الأدوات (" + ui.fmt(n) + ")"}</button></div>` : "";
-    return `${bar}<nav class="cc-modes${open ? "" : " collapsed"}" role="tablist" aria-label="أدوات نظام المركز">${MODE_SECTIONS.map(([title, keys, ico]) => { const ks = keys.filter((k) => MODE_FLAT[k]); return `<div class="cc-mgroup${ks.includes(mode) ? " has-on" : ""}" role="presentation"><div class="cc-mg-h"><span class="material-symbols-outlined cc-mg-ico" aria-hidden="true">${ico || "apps"}</span><span class="cc-mg-t">${esc(title)}</span><span class="cc-mg-n">${ui.fmt(ks.length)}</span></div><div class="cc-mg-b" role="presentation">${ks.map((k) => modeBtn(mode, MODE_FLAT[k])).join("")}</div></div>`; }).join("")}</nav>`;
+    const tq = tnorm(state.toolQ || "");
+    const search = open ? `<div class="cc-tsearch"><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" data-cc-tq placeholder="ابحث عن أداة… (مثلاً: حضور، تعهد، توقيع)" aria-label="ابحث عن أداة" autocomplete="off" value="${esc(state.toolQ || "")}"></div>` : "";
+    return `${bar}${search}<nav class="cc-modes${open ? "" : " collapsed"}" role="tablist" aria-label="أدوات نظام المركز">${MODE_SECTIONS.map(([title, keys, ico]) => { const ks = keys.filter((k) => MODE_FLAT[k]); return `<div class="cc-mgroup${ks.includes(mode) ? " has-on" : ""}" role="presentation"><div class="cc-mg-h"><span class="material-symbols-outlined cc-mg-ico" aria-hidden="true">${ico || "apps"}</span><span class="cc-mg-t">${esc(title)}</span><span class="cc-mg-n">${ui.fmt(ks.length)}</span></div><div class="cc-mg-b" role="presentation">${ks.map((k) => modeBtn(mode, MODE_FLAT[k])).join("")}</div></div>`; }).join("")}</nav>`;
   };
   /* ===== النطاق الموحّد: المسارات والمراحل والمجموعات في شريط واحد يسري على كل التبويبات ===== */
   const stageK = (t) => (STAGES.find((g) => g.t === t) || {}).k;
@@ -5518,6 +5531,14 @@
         const txt = [d.heads, ...tblRows(k)].map((r) => r.map((c) => showCell(c).replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
         try { await navigator.clipboard.writeText(txt); ui.toast("نُسخ " + ui.fmt(tblRows(k).length) + " صفاً؛ الصقه في Excel"); } catch (err) { ui.toast("تعذّر النسخ؛ استعمل زر التنزيل"); }
       }
+    });
+    box.addEventListener("input", (e) => {
+      if (e.target && e.target.matches && e.target.matches("[data-cc-tq]")) { state.toolQ = e.target.value; toolFilter(box); }
+    });
+    box.addEventListener("keydown", (e) => {
+      if (!(e.target && e.target.matches && e.target.matches("[data-cc-tq]"))) return;
+      if (e.key === "Escape") { e.target.value = ""; state.toolQ = ""; toolFilter(box); }
+      else if (e.key === "Enter") { const b = box.querySelector(".cc-modes .cc-tool:not([hidden])"); if (b) { state.toolQ = ""; b.click(); } }
     });
     box.addEventListener("toggle", (e) => {
       const d = e.target;
