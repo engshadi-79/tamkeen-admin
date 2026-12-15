@@ -1076,6 +1076,11 @@
     const iPI = pl.heads.indexOf("رقم الهوية");
     if (iPI < 0) throw new Error("تعذّر تحديد رقم الهوية في قائمة التعهدات.");
     const pledged = new Set(pl.rows.map((x) => digits(x.cells[iPI])).filter(Boolean));
+    /* قد يُسجَّل التعهد برقم هوية يختلف في الكتابة عمّا في قائمة الطلاب: نطابق أيضاً برقم الطالب وبالاسم الكامل (ثلاثة أجزاء فأكثر) */
+    const iPS = pl.heads.indexOf("رقم الطالب"), iPN = pl.heads.indexOf("الاسم");
+    const pledgedStu = new Set(iPS < 0 ? [] : pl.rows.map((x) => clean(x.cells[iPS])).filter(Boolean));
+    const pledgedName = new Set(iPN < 0 ? [] : pl.rows.map((x) => normName(x.cells[iPN])).filter((n) => n && n.split(" ").length >= 3));
+    let byAlt = 0;
     const rows = [], seen = new Set(), students = []; let targets = 0;
     res.slice(0, -1).forEach((r, i) => {
       if (!r || r.type !== "list") return;
@@ -1090,11 +1095,12 @@
         const grp = misCell(r, x, "المجموعة").replace(/^[-–—]$/, "");
         students.push({ name: misCell(r, x, "الاسم"), id, stu: misCell(r, x, "رقم الطالب"), phone: misCell(r, x, "الجوال"), track: trackShort(trackIds[i]), stage, group: grp });
         if (pledged.has(id)) return;
+        if (pledgedStu.has(misCell(r, x, "رقم الطالب")) || pledgedName.has(normName(misCell(r, x, "الاسم")))) { byAlt++; return; }
         rows.push({ name: misCell(r, x, "الاسم"), id, stu: misCell(r, x, "رقم الطالب"), phone: misCell(r, x, "الجوال"), track: trackShort(trackIds[i]), stage, group: grp || "غير موزع", note: "" });
       });
     });
     const targetsBy = {}; students.forEach((st) => { const k = st.track + "|" + st.stage; targetsBy[k] = (targetsBy[k] || 0) + 1; });
-    return { rows, students, extra: { targets, pledged: pledged.size, targetsBy } };
+    return { rows, students, extra: { targets, pledged: pledged.size, targetsBy, pledgedByAlt: byAlt } };
   }
 
   /* التقرير الشامل: الاستبيانات الثلاثة من تقرير النظام + التعهد بالحساب، مدموجة في صف لكل طالب ينقصه شيء.
