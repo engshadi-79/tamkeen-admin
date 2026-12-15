@@ -41,6 +41,7 @@
     enrich: null, enrichErr: "", enrichAuto: (() => { try { return localStorage.getItem("tamkeen:cc-enrich-auto") !== "0"; } catch (e) { return true; } })(),
     monthly: { tracks: [], stages: [], status: "", month: (new Date().toISOString().slice(0, 7)), mis: true, sig: false, out: null },
     pledge: { tracks: [], stages: [], status: "graduated", students: null, source: "", opts: null, fit: 0 },
+    inv: { track: "", have: {}, sig: "" },
     img: { files: [], fast: false, tables: null, reading: false, prog: "", failed: [], took: "" },
     grad: { from: "", to: "", maxAbs: 3, minRate: 75, countExcused: false, requireEval: false, out: null },
     morning: { mis: true },
@@ -2998,6 +2999,34 @@
     } finally { host.remove(); }
     return res;
   }
+  /* ===== بطاقات الدعوة: قالب Word لكل مسار (يُحفظ على الجهاز) تُدمج فيه أسماء ذلك المسار ===== */
+  const INV_K = "tamkeen:invite-tpl:";
+  const invTracks = () => [...new Set((state.pledge.students || []).map((s) => clean(s.track)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  function invLoad() {
+    const tr = invTracks(), sig = tr.join("|"), v = state.inv; if (v.sig === sig) return; v.sig = sig;
+    Promise.all(tr.map((t) => kvGet(INV_K + t).then((r) => [t, r && r.name]))).then((rs) => { v.have = {}; rs.forEach(([t, nm]) => { if (nm) v.have[t] = nm; }); render(); });
+  }
+  function invView() {
+    const tr = invTracks(), v = state.inv; if (tr.length) invLoad();
+    if (!tr.includes(v.track)) v.track = tr[0] || "";
+    const cur = v.track, have = v.have[cur], n = cur ? (state.pledge.students || []).filter((s) => clean(s.track) === cur).length : 0;
+    return `<fieldset class="cc-fs cc-wide"><legend>💌 بطاقات الدعوة (دمج الأسماء في قالب Word)</legend>
+      <p class="cc-note">ارفع ملف Word فيه بطاقات الدعوة (كل بطاقة صندوق نص فيه اسم) لمسار واحد، فتُوزَّع أسماء متدربي ذلك المسار على البطاقات صفحةً بعد صفحة كدمج المراسلات. يُحفظ القالب لهذا المسار على جهازك فلا ترفعه مرة أخرى.</p>
+      ${tr.length ? `<div class="cc-row"><label class="cc-field" style="min-width:16em"><span>المسار</span><select data-inv="track">${tr.map((t) => `<option value="${esc(t)}"${t === cur ? " selected" : ""}>${esc(t)}${v.have[t] ? " ✓" : ""}</option>`).join("")}</select></label>
+        <label class="cc-field"><span>${have ? "استبدال القالب" : "قالب Word لهذا المسار"}</span><input type="file" id="cc-inv-file" accept=".docx"></label>
+        <button type="button" class="btn navy" data-cc="inv-word" ${have && n ? "" : "disabled"}>تنزيل بطاقات ${esc(cur)} (${ui.fmt(n)} اسماً)</button></div>
+        <p class="cc-note">${have ? "القالب المحفوظ لهذا المسار: <b>" + esc(have) + "</b>." : "لم يُرفع قالب لهذا المسار بعد."}</p>` : `<p class="cc-note">اجلب الطلاب أو ارفع قائمة Excel فيها عمود المسار أولاً.</p>`}
+    </fieldset>`;
+  }
+  async function invDownload() {
+    const v = state.inv, cur = v.track, names = (state.pledge.students || []).filter((s) => clean(s.track) === cur).map((s) => clean(s.name));
+    const rec = await kvGet(INV_K + cur); if (!rec || !rec.buf) { state.resultError = "ارفع قالب Word لهذا المسار أولاً."; return render(); }
+    try {
+      const r = await App.inviteMerge.fill(rec.buf, names);
+      ui.download("بطاقات دعوة " + cur + " " + ui.todayISO() + ".docx", r.blob);
+      ui.toast("نُزّل ملف Word: " + ui.fmt(names.length) + " اسماً في " + ui.fmt(r.pages) + " صفحة (" + ui.fmt(r.perPage) + " بطاقات في الصفحة)");
+    } catch (e) { state.resultError = "تعذّر دمج الأسماء: " + (e.message || e); render(); }
+  }
   function pledgeView() {
     const c = state.pledge; if (!c.opts) c.opts = pledgeOpts();
     const o = c.opts, n = pledgeStudents().length, built = n ? pledgeBlocks() : null;
@@ -3038,6 +3067,7 @@
             <button type="button" class="btn secondary" data-cc="pledge-chairs-word" ${n ? "" : "disabled"} title="ملف Word بالشكل نفسه (A4، أربعة أرقام في الصفحة) لتعدّله أو تطبعه من Word">تنزيل Word</button>
             <button type="button" class="btn secondary" data-cc="pledge-chairs-xlsx" ${n ? "" : "disabled"} title="قائمة: رقم الكرسي والاسم والهوية والمسار والجنس والمجموعة والمرحلة">تنزيل Excel (القائمة)</button></div>
         </fieldset>
+        ${invView()}
       </div>
       <footer class="cc-actions"><div class="cc-sum"><b>${ui.fmt(estimateReads("run-pledge"))} أمر قراءة</b><span>${esc(scopeSummaryText())}</span></div>
         <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
@@ -5219,6 +5249,7 @@
         } else if (act === "log-sel-none") { selOf("att-log").clear(); tblRefresh("att-log"); return selSync("att-log");
         } else if (act === "log-clear") { if (!window.confirm("يُمسح سجل الإلغاءات من هذا الجهاز (لا يتغيّر شيء في نظام المركز)، ولا يمكن استرجاعه. متابعة؟")) return; state.cancelLog = []; await logSave(); return render();
         } else if (act === "att-sel-none") { selOf("att-0").clear(); tblRefresh("att-0"); return selSync("att-0");
+        } else if (act === "inv-word") { return invDownload();
         } else if (act === "pledge-chairs-word" || act === "pledge-chairs-xlsx") {
           const st = pledgeStudents(); if (!st.length) return;
           const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart), base = "أرقام الكراسي " + ui.todayISO();
@@ -5502,6 +5533,16 @@
         state.img.files.push(...add); t.value = ""; return render();
       }
       if (t.dataset.img === "speed") { state.img.fast = t.value === "fast"; return; }
+      if (t.dataset.inv === "track") { state.inv.track = t.value; return render(); }
+      if (t.id === "cc-inv-file") {
+        const f = (t.files || [])[0]; if (!f) return;
+        try {
+          const buf = await f.arrayBuffer(), chk = await App.inviteMerge.fill(buf, ["x"]);   // فحص أن الملف فيه بطاقات قبل حفظه
+          await kvPut(INV_K + state.inv.track, { name: f.name, buf }); state.inv.have[state.inv.track] = f.name; state.resultError = "";
+          ui.toast("حُفظ القالب (" + ui.fmt(chk.perPage) + " بطاقات في الصفحة)");
+        } catch (e) { state.resultError = "تعذّرت قراءة القالب: " + (e.message || e); }
+        t.value = ""; return render();
+      }
       if (t.id === "cc-pledge-file") {
         const f = (t.files || [])[0]; if (!f) return;
         try { await pledgeFromFile(f); state.resultError = ""; } catch (e) { state.resultError = "تعذّرت قراءة الملف: " + (e.message || e); }
