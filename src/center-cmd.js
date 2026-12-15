@@ -2944,6 +2944,17 @@
     (state.pledge.students || []).forEach((s) => { const e = enrichOf(digits(s.id), ""); if (!e) return; if (!s.gender && e.sex) { s.gender = e.sex; n++; } if (!s.health) s.health = enrichVal(e, "health_status"); });
     return n;
   }
+  /* عدد الذكور والإناث للجميع ولكل مسار (مستقلاً عن خيار فصل الكشف بالجنس) */
+  const pledgeSexTable = (list) => {
+    const by = {}, tot = { m: 0, f: 0, u: 0 };
+    (list || []).forEach((s) => {
+      const k = String(s.track || "").trim() || "بلا مسار", x = App.pledgeSheet.sexOf(s.gender), key = x === "ذكور" ? "m" : x === "إناث" ? "f" : "u";
+      (by[k] = by[k] || { m: 0, f: 0, u: 0 })[key]++; tot[key]++;
+    });
+    const keys = Object.keys(by).sort((a, b) => a.localeCompare(b, "ar")), anyU = tot.u > 0;
+    const row = (name, r, strong) => `<tr${strong ? ' style="font-weight:800"' : ""}><td>${esc(name)}</td><td>${ui.fmt(r.m)}</td><td>${ui.fmt(r.f)}</td>${anyU ? `<td>${ui.fmt(r.u)}</td>` : ""}<td>${ui.fmt(r.m + r.f + r.u)}</td></tr>`;
+    return `<details class="cc-fs" open><summary><span>عدد الذكور والإناث</span></summary><table class="cc-table"><thead><tr><th>المسار</th><th>ذكور</th><th>إناث</th>${anyU ? "<th>غير محدد</th>" : ""}<th>المجموع</th></tr></thead><tbody>${row("الجميع", tot, true)}${keys.map((k) => row(k, by[k])).join("")}</tbody></table>${anyU ? '<p class="cc-note">«غير محدد» = لم يصل جنسهم بعد؛ اضغط «اجلب الجنس من النظام» أو ارفع ملفاً فيه عمود «الجنس».</p>' : ""}</details>`;
+  };
   const pledgeUnknownSex = () => (state.pledge.students || []).filter((s) => App.pledgeSheet.sexOf(s.gender) === "غير محدد").length;
   async function pledgeGenderFetch() {
     state.busy = true; state.resultError = ""; render(); refreshStatus();
@@ -3059,6 +3070,7 @@
         <label class="cc-field cc-wide"><span>أو ارفع قائمة من Excel (أعمدة: الاسم، الهوية، وأيضاً المرحلة والمجموعة إن وُجدت)</span><input type="file" id="cc-pledge-file" accept=".xlsx"></label>
         <p class="cc-note">أو اختر <b>المرحلة</b> (والمسار والمجموعة) من شريط «النطاق» ثم اضغط «اجلب الطلاب من المركز».</p>
         ${n ? `<p class="cc-alert ok">${ui.fmt(n)} طالباً (${esc(c.source)}) ← ${ui.fmt(built.pages)} ${built.pages === 1 ? "ورقة" : "ورقة/أوراق"}.${o.genderSplit ? " ذكور " + ui.fmt(built.bySex["ذكور"] || 0) + " · إناث " + ui.fmt(built.bySex["إناث"] || 0) + (built.bySex["غير محدد"] ? " · غير محدد " + ui.fmt(built.bySex["غير محدد"]) : "") : ""}</p>` : ""}
+        ${n ? pledgeSexTable(c.students) : ""}
         ${n && o.genderSplit && pledgeUnknownSex() ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف جنس <b>${ui.fmt(pledgeUnknownSex())}</b> طالباً فوُضعوا في ورقة «جنس غير محدد». الجنس يأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الجنس» في ملف Excel الذي ترفعه.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الجنس من النظام</button></p>` : ""}
         ${n && o.disabledLast ? pledgeHearBox(c.students) : ""}
         ${n && o.disabledLast && !c.students.some((x) => x.health) ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف الحالة الصحية لأي طالب، فلن يُفرز ذوو الإعاقة في آخر الكشف. تأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الحالة الصحية» في ملف Excel الذي ترفعه. الجلب بضغطتك فقط.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الحالة الصحية من النظام</button></p>` : ""}
