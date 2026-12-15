@@ -20,3 +20,39 @@
     foot.appendChild(b);
   });
 })();
+
+/* بحث في القائمة الجانبية: يصفّي البنود بالاسم ويفتح الأقسام المطابقة؛ Enter يفتح أول نتيجة، وEsc يمسح */
+(function () {
+  document.addEventListener("DOMContentLoaded", () => {
+    const nav = document.getElementById("primary-nav");
+    if (!nav || document.getElementById("nav-search")) return;
+    const wrap = document.createElement("div");
+    wrap.className = "nav-search";
+    wrap.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" id="nav-search" placeholder="بحث في القائمة…" aria-label="بحث في القائمة" autocomplete="off">';
+    nav.parentNode.insertBefore(wrap, nav);
+    const inp = wrap.querySelector("input");
+    const norm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase().trim();
+    const apply = () => {
+      const q = norm(inp.value);
+      nav.classList.toggle("searching", !!q);
+      nav.querySelectorAll(".nav-group").forEach((g) => {
+        let any = false;
+        g.querySelectorAll(":scope > ul > li").forEach((li) => {
+          const b = li.querySelector("button[data-view]");
+          const ok = !q || (b && !b.hidden && norm(b.textContent).includes(q));
+          li.classList.toggle("nav-nomatch", !ok);
+          if (ok && q) any = true;
+        });
+        g.classList.toggle("nav-nomatch", !!q && !any);
+      });
+    };
+    inp.addEventListener("input", apply);
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { inp.value = ""; apply(); }
+      else if (e.key === "Enter") {
+        const b = nav.querySelector(".nav-group:not(.nav-nomatch) li:not(.nav-nomatch) button[data-view]:not([hidden])");
+        if (b) { b.click(); inp.value = ""; apply(); inp.blur(); }
+      }
+    });
+  });
+})();
