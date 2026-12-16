@@ -693,7 +693,7 @@
       const gi = groupCol(r);
       const rows = visibleRows(r);
       const gsel = gi < 0 ? "" : `<label class="cc-field cc-group"><span>المجموعة</span><select data-sel="groupFilter"><option value="">كل المجموعات</option>${groupValues(r, gi).map((g) => `<option value="${esc(g)}" ${g === state.groupFilter ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></label>`;
-      return `<article class="cc-res"><header class="cc-res-h"><div class="cc-res-t"><h4>${esc(state.labels[i] || "قائمة الطلاب")}</h4><span class="cc-badge">${ui.fmt(rows.length)}${rows.length !== r.rows.length ? " من " + ui.fmt(r.rows.length) : ""} صفاً</span></div>
+      return `<article class="cc-res"><header class="cc-res-h"><div class="cc-res-t"><h4>${esc(state.labels[i] || r.label || "قائمة الطلاب")}</h4><span class="cc-badge">${ui.fmt(rows.length)}${rows.length !== r.rows.length ? " من " + ui.fmt(r.rows.length) : ""} صفاً</span></div>
         <div class="cc-res-act">${gsel}<button type="button" class="btn secondary small" data-cc="export-list" data-i="${i}">تنزيل Excel</button></div></header>
         ${dnote(r.details)}
         ${dataTable("list" + i, ...shown(r.heads, rows.map((x) => x.cells)))}</article>`;
@@ -5249,13 +5249,13 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
           return exportBook("نتائج التسجيل.xlsx", ["الاسم", "الهوية", "النتيجة", "ملاحظة"], r.rows.map((x) => [x.name, x.nid, x.status, x.message || ""]));
         } else if (act === "export-list") {
           const r = state.results.results[i];
-          return exportBook((state.labels[i] || "قائمة الطلاب").replace(/[\\/:*?"<>|]/g, " ").slice(0, 80) + ".xlsx", ...shown(r.heads, visibleRows(r).map((x) => x.cells)));
+          return exportBook((state.labels[i] || r.label || "قائمة الطلاب").replace(/[\\/:*?"<>|]/g, " ").slice(0, 80) + ".xlsx", ...shown(r.heads, visibleRows(r).map((x) => x.cells)));
         } else if (act === "export-all") {
           /* ملف Excel مستقل لكل مسار/قائمة، مجمّعة في ملف مضغوط واحد */
           const zip = new JSZip(), used = new Set();
           for (const [k, r] of state.results.results.entries()) {
             if (r.type !== "list") continue;
-            let name = (state.labels[k] || "قائمة " + (k + 1)).replace(/^مسار\s*/, "").replace(/[\/:*?"<>|]/g, " ").trim().slice(0, 80) || "قائمة";
+            let name = (state.labels[k] || r.label || "قائمة " + (k + 1)).replace(/^مسار\s*/, "").replace(/[\/:*?"<>|]/g, " ").trim().slice(0, 80) || "قائمة";
             const base = name; let n = 2; while (used.has(name)) name = base + " " + (n++);
             used.add(name);
             const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(name.slice(0, 28).replace(/[\[\]]/g, " "));
