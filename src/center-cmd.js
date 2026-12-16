@@ -3094,7 +3094,7 @@
       <footer class="cc-actions"><div class="cc-sum"><b>${ui.fmt(estimateReads("run-pledge"))} أمر قراءة</b><span>${esc(scopeSummaryText())}</span></div>
         <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
           <button type="button" class="btn secondary" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "اجلب الطلاب من المركز"}</button>
-          <button type="button" class="btn navy" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="خمسة ملفات: تعهد استلام الحقيبة، نسخة المذيع، كشف رسائل SMS (كامل، ولكل مسار)، أرقام الكراسي">⬇ تصدير الكل (5 ملفات)</button>
+          <button type="button" class="btn navy" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="خمسة ملفات: تعهد استلام الحقيبة، نسخة المذيع، كشف رسائل SMS (كامل، ولكل مسار)، أرقام الكراسي">⬇ تصدير الكل (ملف مضغوط)</button>
           <button type="button" class="btn secondary" data-cc="pledge-sms-xlsx" ${n ? "" : "disabled"} title="كل الطلاب بأرقام جوالاتهم في ملف واحد">كشف رسائل SMS — Excel</button>
           <button type="button" class="btn navy" data-cc="pledge-all-word" ${n ? "" : "disabled"} title="كشف التوقيع ونسخة المذيع وكشف الوضع الصحي لكل المسارات، بالترتيب نفسه (السمعيون في آخر كل مسار)">كل الكشوف دفعة واحدة — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — Word</button>
@@ -3173,17 +3173,27 @@
     ui.toast("نُزّل ملفا الرسائل (" + ui.fmt(have) + " رقماً" + (st.length > have ? "، و" + ui.fmt(st.length - have) + " بلا رقم" : "") + ")");
     return true;
   }
-  /* كل الملفات دفعة واحدة: التعهد، نسخة المذيع، كشف الرسائل، أرقام الكراسي */
+  /* كل الملفات دفعة واحدة في ملف مضغوط واحد: التعهد، نسخة المذيع، ملفا الرسائل، أرقام الكراسي */
   async function pledgeBundle() {
     const st = pledgeStudents(); if (!st.length) return;
+    const real = ui.download, files = [];
+    let sms = false;
     try {
+      ui.download = (name, blob) => files.push([name, blob]);   // نجمع الملفات بدل تنزيلها واحداً واحداً
       await pledgeOutput("word");
       await pledgeOutput("word", "announcer");
-      const sms = await pledgeSmsXlsx();
+      sms = await pledgeSmsXlsx();
       const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
       ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false }));
-      ui.toast(sms ? "نُزّلت الملفات الخمسة" : "نُزّلت ثلاثة ملفات؛ ملفا الرسائل لم يُنزَّلا لعدم وجود أرقام");
-    } catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); render(); }
+    } catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); return render(); }
+    finally { ui.download = real; }
+    if (!files.length) return;
+    try {
+      const zip = new JSZip();
+      for (const [name, blob] of files) zip.file(name, await blob.arrayBuffer());
+      ui.download("ملفات حفل تسليم الحقيبة " + ui.todayISO() + ".zip", await zip.generateAsync({ type: "blob", compression: "DEFLATE" }));
+      ui.toast(sms ? "نُزّل ملف مضغوط فيه " + ui.fmt(files.length) + " ملفات" : "نُزّل الملف المضغوط بلا كشف الرسائل لعدم وجود أرقام جوالات");
+    } catch (e) { state.resultError = "تعذّر ضغط الملفات: " + (e.message || e); render(); }
   }
 
   /* ما ينقص كل طالب: صفّه في كل نموذج (وقّع/لم يوقّع/مراجعة) وقائمة النماذج التي لم يوقّعها */
