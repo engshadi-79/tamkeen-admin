@@ -79,3 +79,24 @@
   document.addEventListener("toggle", (e) => { const d = e.target; if (d && d.tagName === "DETAILS" && d.querySelector(":scope > .more-pop")) fit(d); }, true);
   window.addEventListener("resize", () => document.querySelectorAll("details[open] > .more-pop").forEach((p) => fit(p.parentNode)));
 })();
+
+/* عرض القائمة المفتوحة = أطول عنوان فيها (مع الأيقونة والحواشي)، فلا يُقصّ أي عنوان */
+(function () {
+  document.addEventListener("DOMContentLoaded", () => {
+    const sb = document.querySelector(".sidebar"), nav = document.getElementById("primary-nav");
+    if (!sb || !nav) return;
+    const cx = document.createElement("canvas").getContext("2d");
+    const fit = () => {
+      const texts = [...nav.querySelectorAll("button[data-view]:not([hidden]) .nav-text")], ref = texts.find((x) => x.getClientRects().length);
+      if (!ref) return;
+      const btn = ref.closest("button"), cs = getComputedStyle(ref), s = sb.getBoundingClientRect(), b = btn.getBoundingClientRect(), r = ref.getBoundingClientRect();
+      cx.font = "700 " + cs.fontSize + " " + cs.fontFamily;   // العنوان النشط غامق
+      const widest = Math.max(...texts.map((x) => cx.measureText(x.textContent.trim()).width));
+      const start = s.right - r.right, end = b.left - s.left + parseFloat(getComputedStyle(btn).paddingLeft);
+      document.documentElement.style.setProperty("--mj-panel", Math.round(Math.min(380, Math.max(220, widest + start + end + 6))) + "px");
+    };
+    sb.addEventListener("mouseenter", fit);
+    sb.addEventListener("focusin", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  });
+})();
