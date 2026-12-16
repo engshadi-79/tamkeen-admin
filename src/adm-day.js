@@ -222,15 +222,20 @@
   /* التوزيع الذكي: الكلام الحر ← حقول الشاشة ثم الإنشاء */
   async function splitDay() {
     const text = String(m.free || "").trim();
-    if (!text) return say("اكتب يومك في المربع أولاً");
+    /* ما اخترتَه من «الأعمال المتكررة» أو كتبتَه في الجدول يبقى، ويُدمج معه ما يستخرجه الذكاء من كلامك */
+    const keep = m.works.filter((w) => String(w.work).trim() && !w.carried);
+    if (!text) { if (keep.length) return buildDay(); return say("اكتب يومك في المربع أولاً، أو اختر أعمالاً من القائمة المتكررة"); }
     const names = lines(settings().staff), carried = m.works.filter((w) => w.carried && String(w.work).trim());
     say("يوزّع Claude كلامك على التقريرين…");
     let j;
     try { j = await core().splitNotes(text, { names, carried, date: m.date, pending: pending(m.date).filter((i) => i.age >= 1).map((i) => i.work.split(":")[0] + " (منذ " + i.age + " يوم)") }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
     const str = (v) => (Array.isArray(v) ? v.join(NL) : String(v == null ? "" : v)).trim();
     const works = (Array.isArray(j.works) ? j.works : []).map((w) => ({ work: str(w.work), action: str(w.action), status: STATUSES.includes(str(w.status)) ? str(w.status) : (DONE.test(str(w.status)) ? "منجز" : "قيد التنفيذ"), follow: str(w.follow) })).filter((w) => w.work);
-    if (!works.length) return say("لم أجد في كلامك أعمالاً أوزّعها. أضف أعمال اليوم ثم أعد المحاولة.");
-    m.works = works; m.block = str(j.block); m.ask = str(j.ask); m.next = str(j.next); m.reason = str(j.reason); m.carried = "";
+    if (!works.length && !keep.length) return say("لم أجد في كلامك أعمالاً أوزّعها. أضف أعمال اليوم ثم أعد المحاولة.");
+    /* الدمج: المختار أولاً بنصه، ثم ما استُخرج من الكلام إن لم يكن مكرراً لواحد منها */
+    const merged = keep.slice();
+    works.forEach((w) => { const same = merged.find((k) => core().similar(k.work, w.work)); if (!same) merged.push(w); else { if (!String(same.action || "").trim() && w.action) same.action = w.action; if (!String(same.follow || "").trim() && w.follow) same.follow = w.follow; } });
+    m.works = merged; m.block = str(j.block); m.ask = str(j.ask); m.next = str(j.next); m.reason = str(j.reason); m.carried = "";
     m.leave = {}; m.why = {}; m.absent = ""; m.off = "";
     Object.keys(j.why || {}).forEach((n) => { if (names.includes(n)) m.why[n] = str(j.why[n]); });
     (Array.isArray(j.leave) ? j.leave : []).forEach((n) => { const k = names.find((x) => x === str(n)); if (k) m.leave[k] = "إجازة"; });
