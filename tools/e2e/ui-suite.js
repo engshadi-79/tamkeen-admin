@@ -1996,7 +1996,7 @@ async function suite() {
         ok("عمود «الحالة» موسَّط أفقياً في المعاينة وفي Word", centered && pvSt.length >= 3 && getComputedStyle(pvSt[pvSt.length - 1]).textAlign === "center", stCells.length + " | " + pvSt.length);
         const hasJc = (tc) => [...tc.getElementsByTagNameNS(W2, "jc")].some((j) => j.getAttributeNS(W2, "val") === "center"), allTc = [...x2.getElementsByTagNameNS(W2, "tc")];
         const byTc = allTc.find((tc) => /د\.يوسف علي أبو جربوع/.test(tc.textContent) && !/الاسم والتوقيع/.test(tc.textContent)), prTc = allTc.find((tc) => /^\s*مشروع التمكين الاقتصادي للفئات/.test(tc.textContent));
-        ok("بيانات الترويسة في وسط الخلية ما عدا «المشروع / الإدارة» (Word)", !!byTc && hasJc(byTc) && !!prTc && !hasJc(prTc), (byTc ? hasJc(byTc) : "no-by") + " | " + (prTc ? hasJc(prTc) : "no-proj")); }
+        ok("بيانات الترويسة كلها في وسط الخلية (Word)", !!byTc && hasJc(byTc) && !!prTc && hasJc(prTc), (byTc ? hasJc(byTc) : "no-by") + " | " + (prTc ? hasJc(prTc) : "no-proj")); }
       ok("المعاينة بتصميم النموذج الأصلي: عنوان ورمز وجدول بترويسة خضراء على ورق المركز", !!document.querySelector("#ar-preview .arf-title") && !!document.querySelector("#ar-preview .arf-code") && !!document.querySelector("#ar-preview table thead") && !!document.querySelector("#ar-preview .lh-page"), "arf");
       try {
         const blob = await AR.fillDocx(), zz = await JSZip.loadAsync(await blob.arrayBuffer()), xx = await zz.file("word/document.xml").async("string");
@@ -2263,7 +2263,7 @@ async function suite() {
           ok("الجملة الثابتة تظهر حتى لو كان الحقل فارغاً", !!row2 && row2[1].indexOf(FX) >= 0 && row2[1].split("\n").length === 1, row2 && row2[1]);
           const sw = document.getElementById("ar-tpl"); sw.value = "PR-F01"; sw.dispatchEvent(new Event("change", { bubbles: true })); await wait(250); }
         { const hd = document.querySelector("#ar-preview table.arf-head"), tds = [...hd.querySelectorAll("td")];
-          ok("بيانات الترويسة في وسط الخلية ما عدا «المشروع / الإدارة» (المعاينة)", tds.length === 6 && !tds[0].classList.contains("arf-c") && tds.slice(1).every((x) => x.classList.contains("arf-c")), tds.map((x) => x.className).join()); }
+          ok("بيانات الترويسة كلها في وسط الخلية (المعاينة)", tds.length === 6 && tds.every((x) => getComputedStyle(x).textAlign === "center"), tds.map((x) => x.className).join()); }
         { const oc = window.confirm, og = App.centerCmd.autoGather, oa = App.centerCmd.attForDay, om = App.centerCmd.missingBrief, oi = App.centerCmd.impactDay; const ev = [];
           AR._archive()["AR-F01|2026-12-14"] = { id: "AR-F01", date: "2026-12-14", savedAt: Date.now(), d: { head: {}, notes: "", fields: {}, tables: { t1: [["", "نشاط اختباري للتحقق", "", "منجز", ""]], t2: [] } } };
           window.confirm = () => { ev.push("confirm"); return true; };
