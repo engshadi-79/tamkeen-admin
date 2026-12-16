@@ -2041,8 +2041,8 @@ async function suite() {
           const missMsg = document.getElementById("ar-ai-status").textContent;
           sdI.value = dtSrc; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(300);
           const st1 = AR._state(), t1p = st1.tables.t1, fx = st1.fixedTop;
-          ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري يضع 8 صفوف ثابتة أولاً (5 مسارات + الاستبيانات والتعهد 250 + التوقيع 250 + سير التدريبات 5) بلا نقل أعمال التقرير الإداري إلى جدول الأرقام، ويبلّغ إن لم يوجد شيء",
-            /لا يوجد/.test(missMsg) && fx === 8 && t1p[0][1] === "تدريب مسار التجميل النسائي" && t1p[4][1] === "تدريب مسار صناعة الاكسسوارات" && t1p[5][3] === "250" && t1p[6][3] === "250" && t1p[7][1] === "متابعة سير التدريبات في المسارات التدريبية" && t1p[7][3] === "5" && t1p.length === 8 && t1p.filter((r) => /متابعة تعبئة/.test(r[1])).length === 1 && /^- انقطاع الكهرباء\.$/m.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && /استلام 3 مراسلات — بديل Claude\./.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p.map((r) => r[1])));
+          ok("تقرير الإنجاز اليومي: «خذ البيانات» من التقرير الإداري يضع 6 صفوف ثابتة أولاً (5 مسارات + سير التدريبات 5، بلا صفّي الاستبيانات والتوقيع) بلا نقل أعمال التقرير الإداري إلى جدول الأرقام، ويبلّغ إن لم يوجد شيء",
+            /لا يوجد/.test(missMsg) && fx === 6 && t1p[0][1] === "تدريب مسار التجميل النسائي" && t1p[4][1] === "تدريب مسار صناعة الاكسسوارات" && t1p[5][1] === "متابعة سير التدريبات في المسارات التدريبية" && t1p[5][3] === "5" && t1p.length === 6 && !t1p.some((r) => /متابعة (تعبئة|التوقيع)/.test(r[1])) && /^- انقطاع الكهرباء\.$/m.test(st1.fields["2:المعيقات والإجراء المتخذ"] || "") && /استلام 3 مراسلات — بديل Claude\./.test(st1.fields["2:أبرز الإنجازات"] || ""), missMsg + " | " + JSON.stringify(t1p.map((r) => r[1])));
           { const tp = document.getElementById("ar-tpl"); tp.value = "AR-F01"; tp.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
             const L = AR._itemLines(["المشروع: مشروع التمكين", "1.	إعداد التقرير الشهري.", "7-	تجهيز الحقائب، وشمل ذلك تجهيز:", "1.	حقائب الخياطة.", "2.	حقائب الحلاقة.", "8. جولة ميدانية"].join(String.fromCharCode(10)));
             ok("ملاحظات اليومي: سطر المشروع ليس عملاً، والبنود الفرعية تُضم إلى صف عملها", L.length === 3 && L[1] === "تجهيز الحقائب، وشمل ذلك تجهيز: حقائب الخياطة، حقائب الحلاقة." && L[2] === "جولة ميدانية", JSON.stringify(L));
@@ -2122,6 +2122,7 @@ async function suite() {
           App.centerCmd.impactDay = (dd) => (ready && dd.indexOf("2026-12-") === 0 ? { date: dd, tracks: [{ track: "التجميل النسائي - كوافير", n: 9 }, { track: "التطريز والخياطة", n: 11 }], total: 20, at: Date.now() } : null);   // إحصائية المركز: الخياطة 11 (كشوف الحضور 12)
           App.centerCmd.autoGather = async (mode, p) => { gathered.push(mode); if (failGather) throw new Error("الإضافة غير متصلة"); ready = true; return true; };
           const sp2 = document.getElementById("ar-tpl"); sp2.value = "PR-F01"; sp2.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          { const b = document.querySelector("[data-ar-sv]"); if (!b.checked) b.click(); await wait(250); }   // المستخدم طلب الصفين في هذا التقرير
           document.getElementById("ar-src-date").value = "2026-12-09"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(600);
           const pa = AR._state(), ta = pa.tables.t1, t2a = pa.tables.t2;
           const both = gathered.join() === "impactday,prepledge" && ta.length === 8 && ta[0][1] === "تدريب مسار التجميل النسائي - كوافير" && ta[0][2] === "متدرب/ة" && ta[0][3] === "25" && ta[0][4] === "9" && ta[0][5] === "الغياب: 16" && ta[1][1] === "تدريب مسار التسويق الرقمي" && ta[1][3] === "" && ta[2][1] === "تدريب مسار التطريز والخياطة" && ta[2][3] === "25" && ta[2][4] === "11" && ta[2][5] === "الغياب: 14" && ta[5][4] === "103" && ta[5][5] === "المتبقي: 22 من 125 مسجَّلاً" && ta[5][3] === "250" && ta[7][3] === "5" && ta[7][4] === "2" && t2a[0][1] === "125" && t2a[0][2] === "20" && /^- حضور المتدربين في المسارات: 20 من 125 \(غياب 30\)\.$/m.test(pa.fields["2:أبرز الإنجازات"]) && document.querySelector('[data-ar-c="t2|0|1"]').dataset.arFx === "targetPeople";
@@ -2168,6 +2169,11 @@ async function suite() {
           ok("«خذ البيانات» يجلب من النظام في كل ضغطة ولا يعتمد على قراءة قديمة في الذاكرة: يُستدعى الجلب، وتُهمَل القراءة الأقدم مع تنبيه", calls === 1 && noOld && /لم تصل إحصائية الحضور/.test(stale), calls + " | " + stale); 
           { const pg = document.getElementById("ar-prog").textContent;
             ok("«خذ البيانات»: إن لم تصل أرقام المركز يظهر السبب في مربع التقدّم لا «انتهى الجلب»", !/انتهى الجلب/.test(pg) && /لم تصل أرقام من نظام المركز|اكتمل الجلب جزئياً|لم يكتمل الجلب/.test(pg) && /لم تصل إحصائية الحضور/.test(pg), pg.slice(0, 200)); } }
+        { const oc = window.confirm; window.confirm = () => true; const sx = document.getElementById("ar-tpl"); sx.value = "PR-F01"; sx.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+          const titles = () => AR._state().tables.t1.map((r) => r[1]), has = () => titles().filter((x) => /متابعة (تعبئة|التوقيع)/.test(x)).length;
+          const tick = async (v) => { const b = document.querySelector("[data-ar-sv]"); if (b.checked !== v) b.click(); await wait(250); };
+          await tick(false); const n0 = has() + (AR._showSv({ head: {}, tables: { t1: AR._fixedSkeleton(true) } }) ? 1 : 0); await tick(true); const n1 = has(), f1 = AR._state().fixedTop, tc = AR._trackCount(AR._state()); await tick(false); const n2 = has(), f2 = AR._state().fixedTop; window.confirm = oc;
+          ok("صفّا الاستبيانات والتوقيع: غائبان افتراضياً، يظهران بخانة الطلب ويُحذفان بإلغائها، والتقارير القديمة المعتمدة تبقى كما هي", n0 === 0 && n1 === 2 && f1 === 8 && tc === 5 && n2 === 0 && f2 === 6 && AR._showSv({ approved: true, tables: { t1: [AR._fixedSkeleton(true)[5].slice(0, 4).concat(["240", ""])] } }) && !AR._showSv({ head: { day: "2026-12-16" }, tables: { t1: [AR._fixedSkeleton(true)[5]] } }), JSON.stringify([n0, n1, f1, tc, n2, f2])); }
         { const og9 = App.ai.generate, oh9 = App.ai.hasKey; let req9 = ""; App.ai.hasKey = () => true; window.confirm = () => true;
           const A9 = AR._archive(); Object.keys(A9).filter((k) => /^AR-F02\|/.test(k)).forEach((k) => { delete A9[k]; });
           const mk9 = (date, fields, tables) => { A9["AR-F02|" + date] = { id: "AR-F02", date, savedAt: Date.now(), d: { head: {}, notes: "", fields, tables } }; };
@@ -2242,7 +2248,7 @@ async function suite() {
           document.querySelector('[data-ar-act="ai-all"]').click(); await wait(600);
           const tz = AR._state().tables.t1;
           App.ai.generate = og10; App.ai.hasKey = oh10;
-          ok("تُضاف سطور ملاحظاتك إلى جدول الإنجاز اليومي صفوفاً حتى لو لم يرجع الذكاء جدولاً (والصفوف الثابتة تبقى)", tz.length === 9 && /فحص واستلام شنط/.test(tz[8][1]) && tz[0][1] === "تدريب مسار التجميل النسائي", JSON.stringify(tz.map((r) => r[1]).slice(7))); }
+          ok("تُضاف سطور ملاحظاتك إلى جدول الإنجاز اليومي صفوفاً حتى لو لم يرجع الذكاء جدولاً (والصفوف الثابتة تبقى)", tz.length === 7 && /فحص واستلام شنط/.test(tz[6][1]) && tz[0][1] === "تدريب مسار التجميل النسائي", JSON.stringify(tz.map((r) => r[1]).slice(7))); }
         { const pvF = [...document.querySelectorAll("#ar-preview table.arf-data")].find((x) => /النشاط \/ المؤشر/.test(x.textContent)), ths = [...pvF.querySelectorAll("th")], cel = (h) => ths.find((th) => th.textContent.trim() === h);
           const row0 = pvF.querySelector("tbody tr");
           ok("أعمدة «الوحدة» و«المستهدف» و«المنجز» موسَّطة في معاينة الإنجاز اليومي (رأساً وخلايا)", ["الوحدة", "المستهدف", "المنجز"].every((h) => cel(h) && cel(h).classList.contains("arf-c")) && [2, 3, 4].every((i) => row0.children[i].classList.contains("arf-c")) && !row0.children[1].classList.contains("arf-c"), ths.map((x) => x.className).join()); }
@@ -2271,7 +2277,7 @@ async function suite() {
           App.centerCmd.autoGather = async (mode) => { ev.push("gather:" + mode); return true; };
           document.getElementById("ar-src-date").value = "2026-12-14"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
           const order = ev.join(), onlyFirst = ev[0] === "confirm" && ev.filter((x) => x === "confirm").length === 1;
-          const tl = AR._state().fixedTop === 8;
+          const tl = AR._state().fixedTop === 6;
           ev.length = 0;
           App.centerCmd.autoGather = async (mode) => { ev.push("gather:" + mode); const sx = document.getElementById("ar-tpl"); sx.value = "AR-F02"; sx.dispatchEvent(new Event("change", { bubbles: true })); await wait(50); return true; };   // يفتح المستخدم نموذجاً آخر أثناء الجلب
           document.getElementById("ar-src-date").value = "2026-12-14"; document.querySelector('[data-ar-act="arc-from"]').click(); await wait(700);
@@ -2303,19 +2309,19 @@ async function suite() {
         { const w1 = AR._workLine("فحص واستلام عدد 97 مقص", "فحص المقصات واستلام 97 مقص"), w2 = AR._workLine("استلام 3 مراسلات", "بديل Claude"); ok("إزالة التكرار في السطر: لا يُكرَّر الموضوع بعد الشرطة، وتبقى الإضافة المفيدة", w1 === "فحص واستلام عدد 97 مقص" && w2 === "استلام 3 مراسلات — بديل Claude", w1 + " | " + w2); }
         { const f = AR._fmt("-إرجاع 19 شنطة.\n- إرجاع 19 شنطة\nاستكمال تعبئة الاستبيانات والتعهدات،\n\n- استكمال تعبئة الاستبيانات والتعهدات.-");
           ok("تنسيق السطور: شرطة في أول كل سطر ونقطة في آخره، وإسقاط السطر المكرر", f === "- إرجاع 19 شنطة.\n- استكمال تعبئة الاستبيانات والتعهدات.", JSON.stringify(f)); }
-        { const sk = AR._fixedSkeleton(), skn = sk.map((r) => r[1]);
-          ok("الصفوف الثابتة في تقرير الإنجاز اليومي: 8 صفوف بترتيبها وبوحدة «متدرب/ة» والمستهدف 125 ثابتاً", sk.length === 8 && skn[0] === "تدريب مسار التجميل النسائي" && skn[1] === "تدريب مسار التسويق الرقمي" && skn[2] === "تدريب مسار التطريز والخياطة" && skn[3] === "تدريب مسار الحلاقة الرجالية" && skn[4] === "تدريب مسار صناعة الاكسسوارات" && sk[0][2] === "متدرب/ة" && sk[5][3] === "250" && sk[6][3] === "250" && sk[7][2] === "مسار" && sk[7][3] === "5", JSON.stringify(skn)); }
+        { const sk = AR._fixedSkeleton(true), sk0 = AR._fixedSkeleton(false), skn = sk.map((r) => r[1]);
+          ok("الصفوف الثابتة في تقرير الإنجاز اليومي: 6 صفوف، و8 حين يُطلب صفّا الاستبيانات والتوقيع", sk0.length === 6 && sk0[5][2] === "مسار" && sk.length === 8 && skn[0] === "تدريب مسار التجميل النسائي" && skn[1] === "تدريب مسار التسويق الرقمي" && skn[2] === "تدريب مسار التطريز والخياطة" && skn[3] === "تدريب مسار الحلاقة الرجالية" && skn[4] === "تدريب مسار صناعة الاكسسوارات" && sk[0][2] === "متدرب/ة" && sk[5][3] === "250" && sk[6][3] === "250" && sk[7][2] === "مسار" && sk[7][3] === "5", JSON.stringify(skn)); }
         { const og9 = App.ai.generate, oh9 = App.ai.hasKey; let req = ""; App.ai.hasKey = () => true; window.confirm = () => true;
           const sx = document.getElementById("ar-tpl"); sx.value = "PR-F01"; sx.dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
-          const fixedBefore = JSON.stringify(AR._state().tables.t1.slice(0, 8).map((r) => r.slice(1, 4)));
+          const fixedBefore = JSON.stringify(AR._state().tables.t1.slice(0, 6).map((r) => r.slice(1, 4)));
           App.ai.generate = async (o) => { req = o.request; o.onText(JSON.stringify({ fields: { "2:أبرز الإنجازات": "إعداد إعلان المعرض\nإعداد إعلان المعرض", "2:المعيقات والإجراء المتخذ": "", "2:مستهدفات اليوم التالي": "نشر الإعلان" }, tables: { t1: [["إعلان", "1", "1", "0"], ["محضر", "1", "1", "0"]] } })); return "end"; };
           document.getElementById("ar-notes").value = "إعداد إعلان المعرض\nكتابة محضر اجتماع الطاقم\nمتابعة سير التدريبات في المسارات التدريبية"; document.getElementById("ar-notes").dispatchEvent(new Event("input", { bubbles: true }));
           document.querySelector('[data-ar-act="ai-all"]').click(); for (let i = 0; i < 40 && !/تم/.test(document.getElementById("ar-ai-status").textContent); i++) await wait(100);
           const st = AR._state(), t1 = st.tables.t1;
-          const keep = JSON.stringify(t1.slice(0, 8).map((r) => r.slice(1, 4))) === fixedBefore && t1.length === 10 && t1[8][1] === "إعداد إعلان المعرض" && t1[8][2] === "إعلان" && t1[8][3] === "1" && t1[9][2] === "محضر" && !t1.slice(8).some((r) => /متابعة سير التدريبات/.test(r[1]));
+          const keep = JSON.stringify(t1.slice(0, 6).map((r) => r.slice(1, 4))) === fixedBefore && t1.length === 8 && t1[6][1] === "إعداد إعلان المعرض" && t1[6][2] === "إعلان" && t1[6][3] === "1" && t1[7][2] === "محضر" && !t1.slice(6).some((r) => /متابعة سير التدريبات/.test(r[1]));
           const fmt = st.fields["2:أبرز الإنجازات"] === "- إعداد إعلان المعرض." && st.fields["2:مستهدفات اليوم التالي"] === "- نشر الإعلان.";
           App.ai.generate = og9; App.ai.hasKey = oh9;
-          ok("توليد الذكاء في الإنجاز اليومي: تبقى الصفوف الثابتة الثمانية أولاً وتليها أنشطة ملاحظاتك (بلا ما يكرّر الثابت) بوحدتها وأرقامها، والفقرات بشرطة ونقطة وبلا تكرار، والطلب يشرح الوحدة والمستهدف والمنجز", keep && fmt && /الوحدة \| المستهدف \| المنجز \| الفرق/.test(req) && !/متابعة سير التدريبات/.test(req.split("المعاملات بالترتيب")[1] || ""), JSON.stringify(t1.map((r) => r.slice(1, 4))) + " | " + JSON.stringify(st.fields["2:أبرز الإنجازات"])); }
+          ok("توليد الذكاء في الإنجاز اليومي: تبقى الصفوف الثابتة الستة أولاً وتليها أنشطة ملاحظاتك (بلا ما يكرّر الثابت) بوحدتها وأرقامها، والفقرات بشرطة ونقطة وبلا تكرار، والطلب يشرح الوحدة والمستهدف والمنجز", keep && fmt && /الوحدة \| المستهدف \| المنجز \| الفرق/.test(req) && !/متابعة سير التدريبات/.test(req.split("المعاملات بالترتيب")[1] || ""), JSON.stringify(t1.map((r) => r.slice(1, 4))) + " | " + JSON.stringify(st.fields["2:أبرز الإنجازات"])); }
         ok("أرشيف التقارير: عمود اليوم يسبق التاريخ", [...document.querySelectorAll(".ar-arc thead th")].map((x) => x.textContent).slice(0, 2).join("|") === "اليوم|التاريخ" && /^(الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)$/.test((document.querySelector("#ar-arc-list tr td") || {}).textContent || ""), "day");
         { const tabs = () => [...document.querySelectorAll("#ar-arc-tabs .ar-tab")], total = document.querySelectorAll('#ar-arc-list [data-ar-act="arc-open"]').length;
           const pick = tabs().find((x) => x.dataset.id && +x.querySelector("b").textContent > 0), id = pick.dataset.id, n = +pick.querySelector("b").textContent; pick.click();
@@ -2395,7 +2401,7 @@ async function suite() {
             rep("2031-03-02", "قيد التنفيذ"); rep("2031-03-05", "قيد التنفيذ");
             const pd = App.admDay.pending("2031-03-05"), rd = App.admDay.ready("2031-03-05"), bad = rd.filter((x) => !x.ok).map((x) => x.label);
             ok("البنود المعلّقة: يُعرف عمر البند من أول ظهوره", pd.length === 1 && pd[0].age === 3, JSON.stringify(pd));
-            ok("جاهزية التقرير: تذكر ما ينقصه (أرقام المسارات والاستبيانات والطلبات)", ["حضور المسارات", "الاستبيانات والتعهدات", "طلبات الدعم والقرارات"].every((x) => bad.includes(x)) && !bad.includes("التقرير الإداري"), bad.join("|"));
+            ok("جاهزية التقرير: تذكر ما ينقصه (أرقام المسارات والطلبات) ولا تطالب بالاستبيانات ما لم تُطلب", ["حضور المسارات", "طلبات الدعم والقرارات"].every((x) => bad.includes(x)) && !bad.includes("الاستبيانات والتعهدات") && !bad.includes("التقرير الإداري"), bad.join("|"));
             document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); App.admDay.toggle(); App.admDay._load("2031-03-05"); await wait(100);
             const shown = !!document.getElementById("ar-ready") && /منذ 3 يوم/.test((document.querySelector(".ar-pend") || {}).textContent || "");
             const cb = document.querySelector('[data-day-act="close"]'); if (cb) cb.click(); await wait(100);

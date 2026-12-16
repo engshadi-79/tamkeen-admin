@@ -122,9 +122,9 @@
     const SA = App.staffAtt, a = entry("AR-F01", dt), p = entry("PR-F01", dt);
     if (SA) add(SA.row(dt) || SA.holiday(dt) || (a && String((((a.d.tables || {}).t2 || [])[0] || [])[0] || "")), "دوام الموظفين", SA.roster().length ? "لم يُحتسب لهذا اليوم (جمعة أو يوم لم يأتِ)" : "أدخل أسماء الموظفين في صفحة «دوام الموظفين»");
     add(a, "التقرير الإداري", "لم يُنشأ بعد");
-    const t1 = p ? (p.d.tables || {}).t1 || [] : [], nTr = Math.max(0, ((p && p.d.fixedTop) || 0) - 3), got = t1.slice(0, nTr).filter((r) => String(r[4] || "").trim()).length;
+    const t1 = p ? (p.d.tables || {}).t1 || [] : [], nTr = p ? App.admReports._trackCount(p.d) : 0, got = t1.slice(0, nTr).filter((r) => String(r[4] || "").trim()).length;
     add(p && nTr && got === nTr, "حضور المسارات", (nTr ? got + " من " + nTr + " مسارات" : "لا أرقام") + " — اضغط «خذ البيانات» وأنت داخل نظام المركز");
-    add(p && String(((t1[nTr] || [])[4]) || "").trim(), "الاستبيانات والتعهدات", "لم تُجلب");
+    if (p && App.admReports._showSv(p.d)) add(String(((t1[nTr] || [])[4]) || "").trim(), "الاستبيانات والتعهدات", "لم تُجلب");
     const warns = [a, p].filter(Boolean).reduce((s, e) => s.concat(core().warnings(e)), []);
     add((a || p) && !warns.length, "تطابق الأرقام", warns.length ? warns[0] + (warns.length > 1 ? " (و" + (warns.length - 1) + " غيرها)" : "") : "لا تقرير لفحصه");
     add(a && String((a.d.fields || {})[F.ask] || "").trim(), "طلبات الدعم والقرارات", "الحقل فارغ");
