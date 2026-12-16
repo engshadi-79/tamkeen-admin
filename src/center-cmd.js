@@ -3157,7 +3157,7 @@
     const title = mode === "health" ? (state.pledge.opts.healthTitle || "كشف الوضع الصحي للمتدربين") : mode === "announcer" ? (state.pledge.opts.announcerTitle || "كشف أسماء الخريجين") : (state.pledge.opts.title || "تعهد استلام الحقيبة");
     if (kind === "print") return App.docRender.print(b.blocks, title, false);
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ }
-    App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + (mode === "announcer" ? " - للمذيع" : "") + " " + ui.todayISO()));
+    await App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + (mode === "announcer" ? " - للمذيع" : "") + " " + ui.todayISO()));
   }
   /* كشف رسائل SMS: ملف كامل فيه كل المسارات، ثم ملف مستقل لكل مسار باسمه. الجوال والهوية نصّ حتى لا يضيع الصفر */
   const SMS_HEADS = ["الاسم", "رقم الهوية", "رقم الجوال", "المسار", "المرحلة"];
@@ -3207,8 +3207,11 @@
     const st = pledgeStudents(); if (!st.length) return;
     try {
       const [sms, n] = await zipDownloads("ملفات حفل تسليم الحقيبة", async () => {
-        await pledgeOutput("word");
-        await pledgeOutput("word", "announcer");
+        for (const m of [undefined, "announcer"]) {   // Word و PDF لكشف التوقيع ونسخة المذيع
+          await pledgeOutput("word", m);
+          App.docRender.pdfMode = true;
+          try { await pledgeOutput("word", m); } finally { App.docRender.pdfMode = false; }
+        }
         const ok = await pledgeSmsXlsx();
         const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
         ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false }));

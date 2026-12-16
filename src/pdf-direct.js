@@ -63,7 +63,9 @@
     PX_W = (size && size.pxW) || 816; PX_H = (size && size.pxH) || 1056; PT_W = (size && size.ptW) || 612; PT_H = (size && size.ptH) || 792;
     const list = [...pages]; if (!list.length) throw new Error("لا صفحات لتحويلها");
     const imgs = []; for (const p of list) imgs.push(await pageToJpeg(p));
-    const blob = buildPdf(imgs), a = document.createElement("a");
+    const blob = buildPdf(imgs);
+    if (size && size.silent) return blob;
+    const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = (name || "تقرير") + ".pdf"; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     return blob;
