@@ -72,3 +72,31 @@ html:root:root:root .cc-app .btn:active:not(:disabled) { transform: none; }
 html:root:root:root .cc-app .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 html:root:root:root .cc-app .cc-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 html:root:root:root .cc-app .cc-actions .cc-act { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ٧. كشف تعهد الحقيبة: خطوتان ظاهرتان، والباقي مطوي */
+html:root:root .cc-pl .cc-card-b { display: grid; gap: 14px; }
+html:root:root .cc-pl .cc-card-b > * { margin: 0; min-width: 0; }
+.cc-pl-step { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line, #e2e8f0); border-radius: 16px; background: var(--surface, #fff); }
+.cc-pl-h { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 1rem; }
+.cc-pl-num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: #fff; font-weight: 800; background: linear-gradient(135deg, #4f46e5, #a855f7); }
+.cc-pl-count { margin-inline-start: auto; padding: 4px 12px; border-radius: 999px; background: #ecfdf5; color: #15803d; font-size: .8rem; font-weight: 700; }
+.cc-pl-count.empty { background: #f1f5f9; color: #64748b; }
+html:root:root .cc-pl .cc-pl-step .cc-row { margin: 0; }
+html:root:root .cc-pl .cc-pl-step .cc-field { margin: 0; }
+html:root:root:root .cc-app .btn.cc-pl-all { min-height: 50px; font-size: .98rem; border-radius: 14px; }
+.cc-pl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.cc-pl-tile { display: grid; gap: 10px; align-content: space-between; padding: 12px; border: 1px solid var(--line, #e2e8f0); border-radius: 14px; transition: border-color .15s, box-shadow .15s; }
+.cc-pl-tile:hover { border-color: #a5b4fc; box-shadow: 0 10px 22px -16px rgba(79, 70, 229, .6); }
+.cc-pl-th { display: flex; align-items: center; gap: 10px; }
+.cc-pl-th b { display: block; font-size: .92rem; }
+.cc-pl-th small { display: block; color: var(--muted); font-size: .74rem; }
+.cc-pl-ico { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; background: #eef2ff; font-size: 18px; }
+.cc-pl-tb { display: flex; gap: 8px; }
+.cc-pl-tb .btn { flex: 1; }
+.cc-pl-data { padding: 10px 14px; border: 1px solid var(--line, #e2e8f0); border-radius: 14px; }
+.cc-pl-data > summary { cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.cc-pl-data > summary::after { content: "⌄"; margin-inline-start: auto; }
+.cc-pl-data[open] > summary::after { transform: rotate(180deg); }
+html:root[data-theme="dark"]:root .cc-pl-ico { background: #262b52; }
+html:root[data-theme="dark"]:root .cc-pl-count { background: #12351f; color: #6ee7b7; }
+html:root:root .cc-pl .cc-pl-h .cc-pl-count.cc-alert { margin: 0; margin-inline-start: auto; padding: 4px 12px; border: 0; border-radius: 999px; }
