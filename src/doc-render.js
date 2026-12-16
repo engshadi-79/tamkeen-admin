@@ -179,7 +179,28 @@
     ui.toast(asPdf ? "اختر «حفظ بتنسيق PDF» ومقاس الورق Letter بدون هوامش" : "اختر الطابعة، ومقاس الورق Letter بدون هوامش");
   }
 
+  /* PDF مباشرة بضغطة: الصفحات نفسها التي تُطبع، على الترويسة. silent = يعيد الملف دون تنزيله */
+  let queue = Promise.resolve();
+  function exportPdf(list, fileBase, silent) {
+    const run = async () => {
+      const root = document.getElementById("print-root");
+      root.innerHTML = "";
+      document.body.classList.add("printing");
+      try {
+        paginate(root, list);
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        const blob = await App.pdfDirect.fromPages([...root.children], fileBase, { silent: true });
+        if (!silent) { ui.download(fileBase + ".pdf", blob); ui.toast("نُزّل ملف PDF"); }
+        return blob;
+      } catch (e) {
+        console.error(e); ui.toast("تعذّر إنشاء ملف PDF — استعمل «طباعة» ثم «حفظ بتنسيق PDF»"); return null;
+      } finally { document.body.classList.remove("printing"); root.innerHTML = ""; }
+    };
+    const p = queue.then(run); queue = p.catch(() => null); return p;
+  }
+
   function exportWord(list, fileBase, silent) {
+    if (!silent && App.docRender.pdfMode && App.pdfDirect) return exportPdf(list, fileBase);
     try {
       const blob = App.docx.build(list);
       if (silent) return blob; // الإصدار الجماعي: تُجمع الملفات في ملف مضغوط واحد
@@ -195,5 +216,5 @@
 
   const cleanFileName = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, "").slice(0, 60).trim();
 
-  App.docRender = { paginate, pageCountLabel, print, exportWord, cleanFileName, PAGE_PT };
+  App.docRender = { paginate, pageCountLabel, print, exportWord, exportPdf, cleanFileName, PAGE_PT, pdfMode: false };
 })(window.App = window.App || {});
