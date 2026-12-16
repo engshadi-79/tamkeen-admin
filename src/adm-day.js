@@ -123,7 +123,8 @@
     if (SA) add(SA.row(dt) || SA.holiday(dt) || (a && String((((a.d.tables || {}).t2 || [])[0] || [])[0] || "")), "دوام الموظفين", SA.roster().length ? "لم يُحتسب لهذا اليوم (جمعة أو يوم لم يأتِ)" : "أدخل أسماء الموظفين في صفحة «دوام الموظفين»");
     add(a, "التقرير الإداري", "لم يُنشأ بعد");
     const t1 = p ? (p.d.tables || {}).t1 || [] : [], nTr = p ? App.admReports._trackCount(p.d) : 0, got = t1.slice(0, nTr).filter((r) => String(r[4] || "").trim()).length;
-    add(p && nTr && got === nTr, "حضور المسارات", (nTr ? got + " من " + nTr + " مسارات" : "لا أرقام") + " — اضغط «خذ البيانات» وأنت داخل نظام المركز");
+    const ge = core().gatherEnd && core().gatherEnd(), fail = ge && !ge.ok && ge.dt === dt ? ge.detail || ge.label : "";   // سبب آخر محاولة يبقى ظاهراً
+    add(p && nTr && got === nTr, "حضور المسارات", (nTr ? got + " من " + nTr + " مسارات" : "لا أرقام") + " — " + (fail ? "آخر محاولة: " + fail : "اضغط «اجلب الآن» ونظام المركز مفتوح ومسجّل دخولك فيه"));
     if (p && App.admReports._showSv(p.d)) add(String(((t1[nTr] || [])[4]) || "").trim(), "الاستبيانات والتعهدات", "لم تُجلب");
     const warns = [a, p].filter(Boolean).reduce((s, e) => s.concat(core().warnings(e)), []);
     add((a || p) && !warns.length, "تطابق الأرقام", warns.length ? warns[0] + (warns.length > 1 ? " (و" + (warns.length - 1) + " غيرها)" : "") : "لا تقرير لفحصه");
@@ -202,11 +203,14 @@
     core().withDoc("PR-F01", dt, (d) => core().setExcused(d, m.excused));
     save(); core().open("PR-F01|" + dt);
   }
+  let claimed = null;
   async function finish(dt) {
     let msg = "أُنشئ التقريران بتاريخ " + dt + ".";
     if (m.gather !== false) {
       say(msg + " يجري جلب الحضور والاستبيانات من نظام المركز…");
       try {
+        if (claimed) claimed();   // ضغطتك على زر الإنشاء تشمل هذا الجلب وإن طال التوزيع قبله
+        claimed = null;
         const r = await core().gather(), end = core().gatherEnd && core().gatherEnd(), why = end && !end.ok ? " السبب: " + end.label + (end.detail ? " — " + end.detail : "") : "";
         msg += r ? " " + r + why : " لم يكتمل جلب الحضور؛ اضغط «خذ البيانات» في تقرير الإنجاز." + (why || " لم يبدأ الجلب: تأكد أن إضافة «وكيل تمكين» متصلة وأن صفحة نظام المركز مفتوحة ومسجّل دخولك فيها.");
       } catch (e) { msg += " تعذّر جلب الحضور: " + (e.message || e); }
@@ -226,6 +230,7 @@
     const keep = m.works.filter((w) => String(w.work).trim() && !w.carried);
     if (!text) { if (keep.length) return buildDay(); return say("اكتب يومك في المربع أولاً، أو اختر أعمالاً من القائمة المتكررة"); }
     const names = lines(settings().staff), carried = m.works.filter((w) => w.carried && String(w.work).trim());
+    claimed = m.gather !== false && App.centerAgent && App.centerAgent.claim ? App.centerAgent.claim() : null;
     say("يوزّع Claude كلامك على التقريرين…");
     let j;
     try { j = await core().splitNotes(text, { names, carried, date: m.date, pending: pending(m.date).filter((i) => i.age >= 1).map((i) => i.work.split(":")[0] + " (منذ " + i.age + " يوم)") }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }

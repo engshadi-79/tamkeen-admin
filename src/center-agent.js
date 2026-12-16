@@ -43,6 +43,13 @@
   document.addEventListener("click", (e) => { if (e.isTrusted) lastClick = Date.now(); }, true);
   const authorized = () => { const t = Date.now(); return api.allowSynthetic || t - lastClick <= GRACE || t <= chainUntil; };
 
+  /* عملية بدأتَها بضغطة وتسبق قراءتَها خطوةٌ طويلة (توزيع الكلام بالذكاء): تُحجز عند الضغطة نفسها،
+     ثم تُفتح مرة واحدة عند وصولها إلى القراءة، خلال عشر دقائق على الأكثر. بلا ضغطة حقيقية لا حجز. */
+  function claim() {
+    let left = authorized() ? 1 : 0; const t0 = Date.now();
+    return () => { if (!left || Date.now() - t0 > 600000) return false; left = 0; chainUntil = Date.now() + GRACE; return true; };
+  }
+
   function run(commands, hooks) {
     hooks = hooks || {};
     if (!authorized()) return Promise.reject(new Error("لم تُقرأ أي بيانات من نظام المركز: القراءة لا تبدأ إلا بضغطة منك على زر التنفيذ."));
@@ -95,7 +102,7 @@
     chainUntil = Date.now() + GRACE;
     return fn();
   }
-  const api = { ready, run, stop, scheduled, isReady: () => !!version, version: () => version, allowSynthetic: false };
+  const api = { ready, claim, run, stop, scheduled, isReady: () => !!version, version: () => version, allowSynthetic: false };
   App.centerAgent = api;
   ready(1500);                                               // يتعرّف على الإضافة عند فتح الصفحة
 })(window.App = window.App || {});
