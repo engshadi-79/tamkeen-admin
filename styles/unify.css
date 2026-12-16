@@ -225,7 +225,7 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 
 /* الخط المعتمد للتقارير الإدارية (المعاينة والطباعة وPDF): Sakkal Majalla 14 لكل النصوص، كملف Word */
 .arf-body, .arf-body * { font-family: "Sakkal Majalla", Majalla, "Traditional Arabic", serif !important; font-size: 2.288cqw !important; }
-.arf-body .arf-t th, .arf-body .arf-t td { line-height: 1.15; }
+.arf-body .arf-t th, .arf-body .arf-t td { line-height: 1.4; }
 .arf-page .lh-body { overflow-x: visible; overflow-y: clip; }
 .arf-body .arf-t th, .arf-body .arf-head td, .arf-body .arf-ctr td { text-align: center; }
 .arf-body .arf-fields th { text-align: right; }
@@ -237,4 +237,11 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .arf-body .arf-t th, .arf-body .arf-t td { padding: .14cqw .53cqw !important; border: 1px solid #A5BDB4 !important; color: #222 !important; letter-spacing: 0 !important; }
 .arf-body .arf-t th { background: #E4EFEB !important; color: #173D35 !important; }
 .arf-body .arf-data thead th { background: #205C49 !important; color: #fff !important; }
-.arf-body .arf-t td { height: 2.8cqw; }
+.arf-body .arf-t td { height: 3.4cqw; word-spacing: -.055em; }
+.arf-body .arf-data tbody th { background: rgba(255, 255, 255, .5) !important; color: #222 !important; font-weight: 400; }
+.arf-page .lh-body { top: 21.5cqw; bottom: 12.5cqw; }
+.arf-body .arf-title, .arf-body .arf-code, .arf-body .arf-per, .arf-body .arf-sec, .arf-body .arf-note { line-height: 1.41; }
+.arf-body .arf-title { margin: 0 0 .16cqw; }
+.arf-body .arf-code, .arf-body .arf-per, .arf-body .arf-note { margin: 0 0 .49cqw; }
+.arf-body .arf-sec { margin: .33cqw 0 .16cqw; }
+.arf-body .arf-t { margin-block: 0; }

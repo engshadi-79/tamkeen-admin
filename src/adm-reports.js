@@ -194,7 +194,8 @@
       ${txa("intro1", "المقدمة")}${txa("intro2", "الفقرة الثانية من المقدمة")}${txa("note1", "تعليق «أولاً»")}${txa("note2", "تعليق «ثانياً»")}</fieldset>`;
   }
   /* ===== المعاينة بتصميم النموذج نفسه (ألوانه وجداوله وترتيبه) على صفحات الترويسة ===== */
-  const cell = (v) => esc(String(v == null ? "" : v)).replace(/\n/g, "<br>");
+  // التاريخ يُقرأ من اليمين كما يعرضه Word: 2026-12-15 ← 15-12-2026
+  const cell = (v) => esc(String(v == null ? "" : v)).replace(/\b(\d{4})([-/])(\d{1,2})\2(\d{1,2})\b/g, "$4$2$3$2$1").replace(/\n/g, "<br>");
   /* التنسيق المعتمد من ملفي المستخدم (اليومي الإداري AR واليومي للإنجاز PR، 2026-12-15)، لكل النماذج، بوحدة twips.
      الترويسة والجداول المرقّمة أعرض من هامش النص، وعمود العناوين 2350، والاعتماد 4400/2950/2950. */
   const isPR = (t) => /^PR/.test(t.id);
@@ -242,7 +243,7 @@
     if (t.note) N.push(el(`<div class="arf-note">${esc(t.note)}</div>`));
     N.push(el(`<div class="arf-sec">الإعداد والمراجعة والاعتماد</div>`));
     const sr = signRows();
-    N.push(el(`${wOpen(SIGN_W, "arf-data arf-ctr")}<thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody>${sr.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+    N.push(el(`${wOpen(SIGN_W, "arf-data arf-ctr arf-sign")}<thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody>${sr.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
     return N;
   }
   /* توزيع العناصر على صفحات الترويسة؛ الجدول الطويل يُقسَم بين الصفحات مع تكرار رأسه */
@@ -254,6 +255,9 @@
     nodes.forEach((n) => {
       body.appendChild(n);
       if (!over(body)) return;
+      if (n.classList.contains("arf-sign") && body.children.length > 2) {   // جدول الاعتماد لا ينقسم: ينتقل كله مع عنوانه
+        const sec = n.previousElementSibling; body = newPage(); pages++; if (sec && sec.classList.contains("arf-sec")) body.appendChild(sec); body.appendChild(n); return;
+      }
       if (n.tagName === "TABLE" && n.tBodies[0] && n.tBodies[0].rows.length > 1) {
         const rows = [...n.tBodies[0].rows]; n.tBodies[0].innerHTML = "";
         let cur = n;
@@ -447,7 +451,10 @@
     /* بقية الجداول بالعرض والمحاذاة المعتمدين (bodyW): الشرح مضبوط من الطرفين، وعمود العناوين ثابت */
     const setJc = (p, v) => { let pp = kids(p, "pPr")[0]; if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
       kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", v);
-      const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc); };
+      const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc);
+      // القالب يعطّل اتجاه الفقرة (bidi=0)، فالسطر القصير المضبوط يبدأ من اليسار: نعيده لليمين كما في الملف المعتمد
+      if (v === "both") kids(pp, "bidi").forEach((b) => b.setAttributeNS(WNS, "w:val", "1")); };
+    q(xml, "tbl").slice(0, 1).forEach((tb) => kids(tb, "tr").forEach((tr) => kids(tr, "tc").forEach((tc) => kids(tc, "p").forEach((p) => setJc(p, "center")))));
     const boldTitle = (tc) => { const p = kids(tc, "p")[0], r = p && kids(p, "r")[0], tx = r && kids(r, "t")[0], w = tx && workTitle(tx.textContent); if (!w) return;
       const r2 = r.cloneNode(true); kids(r2, "t")[0].textContent = w[1]; tx.textContent = w[0]; tx.setAttribute("xml:space", "preserve");
       const rp = kids(r, "rPr")[0], at = rp && [...rp.childNodes].find((x) => !["rStyle", "rFonts"].includes(x.localName));
@@ -948,11 +955,12 @@ ${notes}`,
   function fmtLines(txt) {
     const out = [];
     String(txt || "").split(/\n+/).forEach((l) => {
+      if (/^\s*[^\s\-–—•*·].{1,40}:\s*$/.test(l)) { out.push("\u0001" + l.trim()); return; }   // سطر عنوان داخل الحقل («طلبات الدعم والقرارات:»): يبقى كما هو
       const x = l.replace(/^[\s\-–—•*·]+/, "").replace(/[\s.،؛;:\-–—]+$/, "").trim();
       if (!x || out.some((o) => isDup(o, x))) return;
       out.push(x);
     });
-    return out.map((x) => "- " + x + ".").join("\n");
+    return out.map((x) => (x[0] === "\u0001" ? x.slice(1) : "- " + x + ".")).join("\n");
   }
   const LINE_KEYS = { "PR-F01": ["2:أبرز الإنجازات", "2:المعيقات والإجراء المتخذ", "2:مستهدفات اليوم التالي"] };
   /* «المعيقات / المستجدات» في الإداري اليومي: جملة ثابتة في أول الحقل دائماً، وما بعدها ما تكتبه أو يولّده الذكاء بلا تكرار لها */
