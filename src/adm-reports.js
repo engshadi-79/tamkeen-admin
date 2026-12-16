@@ -1123,7 +1123,8 @@ ${notes}`,
   let fillBusy = false;
   async function fillFromArchive(o) {
     if (fillBusy) { ui.toast("الجلب جارٍ بالفعل، انتظر انتهاءه."); return false; }
-    fillBusy = true; try { return await fillFromArchive1(o || {}); } finally { fillBusy = false; }
+    const dt = ($("ar-src-date") || {}).value || (d ? dateOf(tpl(), d.head) : ""); lastEnd = null;
+    fillBusy = true; try { return await fillFromArchive1(o || {}); } finally { fillBusy = false; if (lastEnd) lastEnd.dt = dt; }
   }
   async function fillFromArchive1(o) {
     const t = tpl(), m = FROM_ARC[t.id]; if (!m) return;
@@ -1142,7 +1143,7 @@ ${notes}`,
         try {
           const ti = await gatherWithProgress(cc, "impactday", { from: dt, to: dt }, 1, "جلب الحضور من إحصائيات المسارات لـ " + dt + "…", 5, 50);
           const got = cc.impactDay(dt);
-          if (got && got.at >= ti - 1000) imp = got; else notes.push("لم تصل إحصائية الحضور لهذا اليوم من المركز.");
+          if (got && got.at >= ti - 1000) imp = got; else notes.push(got ? "لم تصل إحصائية الحضور لهذا اليوم من المركز." : "فُتحت إحصائيات المسارات ولا حضور فيها لأي مسار بتاريخ " + dt + "؛ قد يكون حضور هذا اليوم لم يُسجَّل في نظام المركز بعد.");
         } catch (x) { notes.push("تعذّر جلب إحصائية الحضور: " + (x && x.message ? x.message : x)); }
       } else if (m.att) notes.push("الجلب التلقائي للحضور غير متاح في هذه النسخة.");
       if (imp) {

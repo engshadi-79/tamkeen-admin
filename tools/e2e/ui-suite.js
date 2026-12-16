@@ -2401,6 +2401,8 @@ async function suite() {
             rep("2031-03-02", "قيد التنفيذ"); rep("2031-03-05", "قيد التنفيذ");
             const pd = App.admDay.pending("2031-03-05"), rd = App.admDay.ready("2031-03-05"), bad = rd.filter((x) => !x.ok).map((x) => x.label);
             ok("البنود المعلّقة: يُعرف عمر البند من أول ظهوره", pd.length === 1 && pd[0].age === 3, JSON.stringify(pd));
+            { const g0 = AR._core.gatherEnd, why = (e) => { AR._core.gatherEnd = () => e; const x = App.admDay.ready("2031-03-05").find((y) => y.label === "حضور المسارات").why; AR._core.gatherEnd = g0; return x; };
+              ok("سبب فشل جلب الحضور يبقى ظاهراً في الجاهزية لليوم نفسه فقط", /آخر محاولة: الإضافة غير متصلة/.test(why({ ok: false, dt: "2031-03-05", label: "ل", detail: "الإضافة غير متصلة" })) && !/آخر محاولة/.test(why({ ok: false, dt: "2031-03-04", label: "ل", detail: "س" }))); }
             ok("جاهزية التقرير: تذكر ما ينقصه (أرقام المسارات والطلبات) ولا تطالب بالاستبيانات ما لم تُطلب", ["حضور المسارات", "طلبات الدعم والقرارات"].every((x) => bad.includes(x)) && !bad.includes("الاستبيانات والتعهدات") && !bad.includes("التقرير الإداري"), bad.join("|"));
             document.querySelector('.nav button[data-view="admreports"]').click(); await wait(250); App.admDay.toggle(); App.admDay._load("2031-03-05"); await wait(100);
             const shown = !!document.getElementById("ar-ready") && /منذ 3 يوم/.test((document.querySelector(".ar-pend") || {}).textContent || "");

@@ -5949,6 +5949,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
   /* قراءة صفحة إحصائيات المسارات بتاريخ يوم واحد؛ تتحقق أن الصفحة طبّقت التاريخ المطلوب قبل اعتماد أرقامها */
   async function runTrackAtt(date, dateTo) {
     const to = dateTo || date, per0 = date === to ? date : date + " إلى " + to;
+    if (App.centerAgent && App.centerAgent.ready && !App.centerAgent.isReady()) await App.centerAgent.ready(1500);   // قد لا تكون الإضافة عرّفت بنفسها بعد
     const v = String((App.centerAgent && App.centerAgent.isReady() && App.centerAgent.version()) || ""), n = v.split(".").map(Number);
     if (!(n.length >= 3 && (n[0] > 1 || (n[0] === 1 && (n[1] > 6 || (n[1] === 6 && (n[2] || 0) >= 2)))))) { state.resultError = "حدّث إضافة «وكيل تمكين» إلى الإصدار 1.6.2 لقراءة إحصائيات المسارات" + (v ? " (إصدارك " + v + ")." : "."); return; }
     state.busy = true; state.resultError = ""; state.progress = ""; render(); refreshStatus();
