@@ -108,7 +108,7 @@
     { const H0 = HDR(); fixedKeys(t).forEach((k) => { head[k] = H0[k]; }); }
     const tables = {};
     t.sec.forEach((s) => { if (s.tbl) tables[s.tbl.id] = (s.tbl.fixed || Array.from({ length: s.tbl.rows || 3 })).map((fx) => s.tbl.heads.map((h, ci) => (s.tbl.fixed && ci === 0 ? fx : ""))); });
-    if (t.id === "PR-F01") tables.t1 = fixedSkeleton();   // صفوف ثابتة في أول الجدول كل يوم
+    if (t.id === "PR-F01") tables.t1 = fixedSkeleton(false);   // صفوف ثابتة في أول الجدول كل يوم
     return { head, fields: {}, tables, sign: Object.assign({}, SIGN_FIXED), fixedTop: t.id === "PR-F01" ? tables.t1.length : 0, openDay: iso(new Date()) };
   }
   function load(id) {
@@ -497,7 +497,7 @@
       <div class="ar-checks" id="ar-checks" role="status" hidden></div>
       <details class="ar-fixedbox"><summary>⚙️ البيانات الثابتة للترويسة (تُطبَّق على كل التقارير)</summary><div class="grid-fields"><label class="field"><span>المشروع / الإدارة</span><input data-ar-fx="project" value="${esc(HDR().project)}"></label><label class="field"><span>اسم معدّ التقرير</span><input data-ar-fx="by" value="${esc(HDR().by)}"></label><label class="field"><span>القسم / الموقع</span><input data-ar-fx="dept" value="${esc(HDR().dept)}"></label>${t.id === "PR-F01" ? `<label class="field"><span>المستهدف اليومي للأفراد</span><input data-ar-fx="targetPeople" inputmode="numeric" value="${esc(HDR().targetPeople)}"></label><label class="field"><span>مستهدف صفّي الاستبيانات والتوقيع على الكشوف</span><input data-ar-fx="targetSurveys" inputmode="numeric" value="${esc(HDR().targetSurveys)}"></label><label class="field"><span>أيام المجموعة الأولى (لمستهدف كل مسار من كشف الطلبة)</span><select data-ar-fx="g1Days"><option value="0,2,4" ${String(HDR().g1Days || "0,2,4") === "0,2,4" ? "selected" : ""}>الأحد والثلاثاء والخميس</option><option value="6,1,3" ${HDR().g1Days === "6,1,3" ? "selected" : ""}>السبت والاثنين والأربعاء</option></select></label><label class="field"><span>نبّهني إذا قلّ الحضور عن (%)</span><input type="number" min="0" max="100" data-ar-fx="attMin" value="${esc(HDR().attMin || "70")}"></label><label class="field ar-wide"><span>المسارات الثابتة في أول جدول الإنجاز اليومي (سطر لكل مسار بالترتيب)</span><textarea rows="5" data-ar-fx="trackOrder">${esc(HDR().trackOrder)}</textarea></label>` : ""}${t.id === "AR-F01" || t.id === "PR-F01" ? `<label class="field"><span>يبدأ ترقيم التقرير اليومي من رقم</span><input data-ar-fx="seqStart" inputmode="numeric" value="${esc(HDR().seqStart)}"></label><label class="field"><span>…ابتداءً من تاريخ</span><input type="date" data-ar-fx="seqFrom" value="${esc(HDR().seqFrom)}"></label>` : ""}${t.id === "AR-F03" ? `<label class="field ar-wide"><span>المخطط الشهري لمؤشرات الأداء (سطر لكل مؤشر بالترتيب: المعاملات، التكليفات، الاجتماعات، الشراء، الغياب، التأخير)</span><textarea rows="6" data-ar-fx="plansAR03">${esc(HDR().plansAR03)}</textarea></label>` : ""}${t.id === "PR-F03" ? `<label class="field ar-wide"><span>أعداد ملتحقي المراحل السابقة (سطر لكل مرحلة بالترتيب)</span><textarea rows="3" data-ar-fx="prPhases">${esc(HDR().prPhases)}</textarea></label><label class="field"><span>خريجو المراحل المكتملة</span><input data-ar-fx="prGrads" inputmode="numeric" value="${esc(HDR().prGrads)}"></label><label class="field"><span>المستهدف الكلي للمشروع</span><input data-ar-fx="prTotal" inputmode="numeric" value="${esc(HDR().prTotal)}"></label>` : ""}${t.id === "AR-F01" ? `<label class="field ar-wide"><span>الجملة الثابتة في «المعيقات / المستجدات» (تبقى أول سطر دائماً)</span><textarea rows="3" data-ar-fx="blockerFixed">${esc(HDR().blockerFixed)}</textarea></label>` : ""}</div><p class="cc-note">تظهر هذه القيم ثابتة في ترويسة كل تقرير. غيّرها هنا أو في الحقل نفسه داخل أي تقرير، فتتغير في كل التقارير القديمة والجديدة (يبقى «الجهة / الموقع» في تقرير الزيارة و«الموقع / المنطقة» في تقرير النشاط حرّين).</p></details>
       <div class="grid-fields">${t.head.map(([label, k]) => `<label class="field"><span>${esc(label)}</span><input type="${HEAD_TYPES[k] || "text"}" data-ar-h="${k}" value="${esc(d.head[k] || "")}"${fixedKeys(t).includes(k) ? ' data-ar-fx="' + k + '" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"' : ""}></label>`).join("")}</div>
-      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب من نظام المركز لهذا اليوم: عدد الحاضرين لكل مسار من صفحة «إحصائيات المسارات» (مستهدف المسار = طلبة مجموعة اليوم في كشف الطلبة، والغياب = المستهدف − الحاضرين)، وعدد من أكمل الاستبيان القبلي والتعهد. الصفوف الثابتة (المسارات، وتعبئة الاستبيانات والتعهد، والتوقيع على الكشوف، ومتابعة سير التدريبات) تبقى في أول الجدول كل يوم وتتغير قيمها فقط، ثم تليها أنشطة التقرير الإداري المؤرشف بلا تكرار. غذِّني بملاحظاتك واضغط «توليد التقرير» لأعيد صياغة بقية الأنشطة والفقرات.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${progHtml()}</div>` : ""}
+      ${FROM_ARC[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_ARC[t.id].label)}</b><p class="cc-note">يجلب من نظام المركز لهذا اليوم: عدد الحاضرين لكل مسار من صفحة «إحصائيات المسارات» (مستهدف المسار = طلبة مجموعة اليوم في كشف الطلبة، والغياب = المستهدف − الحاضرين). الصفوف الثابتة (المسارات، ومتابعة سير التدريبات) تبقى في أول الجدول كل يوم وتتغير قيمها فقط، ثم تليها أنشطة التقرير الإداري المؤرشف بلا تكرار. غذِّني بملاحظاتك واضغط «توليد التقرير» لأعيد صياغة بقية الأنشطة والفقرات.</p><div class="ar-dg-row"><label class="field"><span>تاريخ التقرير المصدر</span><input type="date" id="ar-src-date" value="${esc(dateOf(t, d.head))}"></label><button type="button" class="btn secondary small" data-ar-act="arc-from">📥 خذ البيانات</button></div>${t.id === "PR-F01" ? `<label class="cc-chk ar-mb"><input type="checkbox" data-ar-sv ${showSv(d) ? "checked" : ""}> <span>أضف صفّي «الاستبيانات والتعهد» و«التوقيع على الكشوفات» إلى هذا التقرير</span></label>` : ""}${progHtml()}</div>` : ""}
       ${FROM_RANGE[t.id] ? `<div class="ar-from"><b>📥 خذ البيانات من ${esc(FROM_RANGE[t.id].title)}</b><p class="cc-note">يجمع من ${esc(FROM_RANGE[t.id].title)} في فترة التقرير (${esc(FROM_RANGE[t.id].label)}): ${esc(FROM_RANGE[t.id].hint)}. ما ليس فيها تكمله بنفسك.</p><div class="ar-dg-row"><label class="field"><span>من</span><input type="date" id="ar-rg-from" value="${esc(dgRange(t)[0])}"></label><label class="field"><span>إلى</span><input type="date" id="ar-rg-to" value="${esc(dgRange(t)[1])}"></label><button type="button" class="btn secondary small" data-ar-act="arc-range">📥 خذ البيانات</button></div></div>` : ""}
       <div class="ai-box ar-ai">
         <div class="ai-head"><span>✨ اكتب التقرير كاملاً بالذكاء الاصطناعي</span><button class="btn secondary small" type="button" data-ar-act="ai-settings">الإعدادات</button></div>
@@ -824,7 +824,7 @@ ${notes}`,
   const hasContent = (t, x) => {
     if (String(x.notes || "").trim() || Object.entries(x.fields || {}).some(([k, v]) => String(t.id === "AR-F01" && k === BLOCK_KEY ? stripFixedLine(v) : v || "").trim())) return true;
     if (t.id === "PR-F01") {   // الصفوف الثابتة لا تُعدّ محتوى: المحتوى قيمها المتغيرة وما بعدها
-      const r1 = (x.tables || {}).t1 || [], fx = x.fixedTop || 0, nTr = fx - 3;
+      const r1 = (x.tables || {}).t1 || [], fx = x.fixedTop || 0, nTr = trackCount(x);
       if (r1.some((r, i) => (i >= fx ? r.some((c, ci) => ci && String(c || "").trim()) : (String(r[4] || "").trim() || String(r[5] || "").trim() || (i < nTr && String(r[3] || "").trim()))))) return true;
       return ((x.tables || {}).t2 || []).some((r) => String(r[2] || "").trim() || String(r[3] || "").trim());
     }
@@ -982,14 +982,22 @@ ${notes}`,
   const fieldOut = (t, k, v) => (t.id === "AR-F01" && k === BLOCK_KEY ? withFixedLine(v) : LINE_KEYS[t.id] && LINE_KEYS[t.id].includes(k) ? fmtLines(v) : String(v == null ? "" : v));
   const trackNames = () => String(HDR().trackOrder || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
   const FIX_TITLES = { pre: "متابعة تعبئة باقي استبيانات القبلي + التعهد بالالتزام بالتدريب", sign: "متابعة التوقيع على كشوفات الموافقة على التصوير + إخلاء المسؤولية عن المتعلقات الشخصية", run: "متابعة سير التدريبات في المسارات التدريبية" };
-  function fixedSkeleton() {
+  /* صفّا «الاستبيانات والتعهد» و«التوقيع على الكشوفات» لا يظهران إلا بطلب المستخدم (خانة في بطاقة «خذ البيانات»: d.surveyRows).
+     التقارير السابقة لهذا التغيير (قبل 2026-12-16 أو المعتمدة) التي فيها أرقامهما تبقى كما حُفظت. */
+  const isSv = (r) => [FIX_TITLES.pre, FIX_TITLES.sign].some((f) => nrm(String((r || [])[1] || "")) === nrm(f));
+  const showSv = (x) => !!x && (x.surveyRows !== undefined ? !!x.surveyRows
+    : (!!x.approved || String((x.head || {}).day || "9999") < "2026-12-16") && ((x.tables || {}).t1 || []).some((r) => isSv(r) && String(r[4] || "").trim()));
+  /* عدد صفوف المسارات في أول الجدول: ما قبل صفوف المتابعة الثابتة */
+  const trackCount = (x) => (((x || {}).tables || {}).t1 || []).slice(0, (x || {}).fixedTop || 0).filter((r) => !/^متابعة (تعبئة|التوقيع|سير التدريب)/.test(String(r[1] || ""))).length;
+  function fixedSkeleton(sv) {
+    if (sv === undefined) sv = showSv(d);
     const tn = trackNames(), tp = String(HDR().targetSurveys);   // مستهدف صفّي الاستبيانات والتوقيع: 250 ثابت (غير مستهدف المستفيدين 125)
-    return tn.map((n) => ["", "تدريب مسار " + n, "متدرب/ة", "", "", ""]).concat([["", FIX_TITLES.pre, "متدرب/ة", tp, "", ""], ["", FIX_TITLES.sign, "متدرب/ة", tp, "", ""], ["", FIX_TITLES.run, "مسار", String(tn.length), "", ""]]);
+    return tn.map((n) => ["", "تدريب مسار " + n, "متدرب/ة", "", "", ""]).concat(sv ? [["", FIX_TITLES.pre, "متدرب/ة", tp, "", ""], ["", FIX_TITLES.sign, "متدرب/ة", tp, "", ""]] : [], [["", FIX_TITLES.run, "مسار", String(tn.length), "", ""]]);
   }
   /* يضمن أن أول صفوف جدول الإنجاز اليومي هي الصفوف الثابتة بترتيبها، ويحفظ قيمها المكتوبة سابقاً، وما عداها يلي بلا تكرار */
   function ensureFixedRows() {
     if (!d || !d.tables || tpl().id !== "PR-F01") return;
-    const sk = fixedSkeleton(), tn = trackNames(), nTr = tn.length, old = d.tables.t1 || [], used = new Set();
+    const sv = showSv(d), fxOld = d.fixedTop || 0, sk = fixedSkeleton(sv), tn = trackNames(), nTr = tn.length, old = (d.tables.t1 || []).filter((r, i) => sv || i >= fxOld || !isSv(r)), used = new Set();
     const find = (i, row) => { let k = -1; old.forEach((o, oi) => { if (k >= 0 || used.has(oi)) return; const txt = String(o[1] || ""); if (i < nTr ? (/مسار|تدريب/.test(txt) && nrm(txt).includes(nrm(tn[i]))) : isDup(txt, row[1], 0.6)) k = oi; }); return k; };
     const top = sk.map((row, i) => {
       const k = find(i, row); if (k < 0) return row.slice(); used.add(k); const o = old[k];
@@ -1002,7 +1010,7 @@ ${notes}`,
   /* «العدد الفعلي» للأفراد = مجموع الحاضرين (المنجز) في صفوف المسارات، فيتبع ما يجلبه النظام من الحضور اليومي أو ما تكتبه */
   function syncBeneficiaries() {
     if (!d || !d.tables || tpl().id !== "PR-F01" || !d.tables.t2 || !d.tables.t2[0]) return;
-    const fx = d.fixedTop || 0, nTr = fx - 3;
+    const fx = d.fixedTop || 0, nTr = trackCount(d);
     const nums = (d.tables.t1 || []).filter((r, i) => i < nTr || (i >= fx && /^تدريب مسار/.test(String(r[1] || "")))).map((r) => numOf(r[4])).filter((x) => x != null);
     if (!nums.length) return;
     d.tables.t2[0][2] = String(nums.reduce((p, c) => p + c, 0));
@@ -1014,7 +1022,7 @@ ${notes}`,
     const TP = ' data-ar-fx="targetPeople" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"';
     const TS = ' data-ar-fx="targetSurveys" class="ar-fixed" title="قيمة ثابتة لكل التقارير: عدّلها هنا فتتغير في كلها"';
     if (s.tbl.id === "t2") return ri === 0 && ci === 1 ? TP : "";
-    if (s.tbl.id === "t1") { const fx = d.fixedTop || 0, nTr = fx - 3; if (ri < fx) { if (ci === 1 || ci === 2) return ' readonly class="ar-fixed" title="صف ثابت كل يوم: تتغير قيمه فقط"'; if (ci === 3 && (ri === nTr || ri === nTr + 1)) return TS; if (ci === 3 && ri === nTr + 2) return ' readonly class="ar-fixed"'; } }
+    if (s.tbl.id === "t1") { const fx = d.fixedTop || 0, nTr = trackCount(d), sv = fx - nTr === 3; if (ri < fx) { if (ci === 1 || ci === 2) return ' readonly class="ar-fixed" title="صف ثابت كل يوم: تتغير قيمه فقط"'; if (ci === 3 && sv && (ri === nTr || ri === nTr + 1)) return TS; if (ci === 3 && ri === fx - 1) return ' readonly class="ar-fixed"'; } }
     return "";
   }
   const workLine = (w, a) => { const x = String(w || "").trim(), y = String(a || "").trim(); return y && !(simil(x, y) >= 0.4) ? x + " — " + y : x; };   // لا يُكرَّر الموضوع بعد الشرطة
@@ -1064,7 +1072,7 @@ ${notes}`,
         /* أعمال التقرير الإداري لا تُنقل إلى جدول الإنجاز (جدول مؤشرات بأرقام): تبقى الصفوف التي أضفتَها بنفسك بوحدة أو أرقام */
         const fx0 = d.fixedTop || 0;
         const varRows = old.filter((r, i) => i >= fx0 && String(r[1] || "").trim() && [2, 3, 4].some((c) => String(r[c] || "").trim()) && !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6)) && !/^تدريب مسار/.test(String(r[1]))).map((r) => r.slice());
-        const t1 = trackRows.concat([row6, row7, row8], extraTracks, varRows);
+        const t1 = trackRows.concat(showSv(d) ? [row6, row7] : [], [row8], extraTracks, varRows);
         const doneLines = adm.filter(done).filter((r) => !fixedTitles.some((f) => isDup(String(r[1]), f, 0.6))).map((r) => workLine(r[1], r[2]));
         const attTxt = att ? "حضور المتدربين في المسارات: " + totalPresent + " من " + tp + " (غياب " + (att.fromRoster ? Math.max(0, num0(tp) - totalPresent) : att.absent) + ")" : "";
         const bl = g("2:المعيقات / المستجدات"), block = [hasFixed(bl) ? dropEcho(bl) : bl, g("2:طلبات الدعم والقرارات") ? "طلبات الدعم والقرارات: " + g("2:طلبات الدعم والقرارات") : ""].filter(Boolean).join("\n");
@@ -1144,7 +1152,7 @@ ${notes}`,
         att = { tracks, absent: tracks.reduce((p, x) => p + x.absent, 0), fromRoster: !!reg };
       }
       // الاستبيانات القبلية والتعهدات: عدد من أكملها من المسجّلين
-      if (m.pledge && cc && cc.autoGather && cc.missingBrief) {
+      if (m.pledge && showSv(d) && cc && cc.autoGather && cc.missingBrief) {
         try {
           const t1 = await gatherWithProgress(cc, "prepledge", {}, 2, "جلب الاستبيانات القبلية والتعهدات من نظام المركز…", 60, 24);
           const b = cc.missingBrief();
@@ -1168,7 +1176,7 @@ ${notes}`,
       const parts = [];
       if (att) parts.push(out.nTracks + " مسار من إحصائيات المسارات ليوم " + dt + " (" + (out.t2 ? out.t2[0][2] : "0") + " من " + String(HDR().targetPeople) + " حاضراً)");
       if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + brief.total + " مسجَّلاً (المتبقي " + brief.missing + ")");
-      { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
+      { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg && showSv(d)) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
       /* ما لم يصل من المركز يُقال هنا بسببه، لا «انتهى الجلب» أخضر فوق جدول فارغ */
@@ -1619,7 +1627,7 @@ ${notes}`,
       base.fields = Object.assign(base.fields || {}, p.fields);
       base.tables = Object.assign(base.tables || {}, p.tables);
       if (p.stat) base.stat = Object.assign(App.admStat.ensure(base.stat || {}, trackNames(), ""), p.stat);
-      if (t.id === "PR-F01") { const i = base.tables.t1.findIndex((r) => /^متابعة سير التدريب/.test(String(r[1] || ""))); base.fixedTop = i >= 0 ? i + 1 : base.fixedTop; }
+      if (t.id === "PR-F01") { const i = base.tables.t1.findIndex((r) => /^متابعة سير التدريب/.test(String(r[1] || ""))); base.fixedTop = i >= 0 ? i + 1 : base.fixedTop; base.surveyRows = base.tables.t1.some((r) => isSv(r)); }
       base.approved = true; base.applied = String(Date.now()); delete base._arch;
       ARCH()[key] = { id: t.id, date: dt, savedAt: Date.now(), d: base };
       if (store.save) store.save();
@@ -1805,6 +1813,11 @@ ${notes}`,
         saveSoon(); return;
       }
       if (el.hasAttribute && el.hasAttribute("data-ar-fxc")) { HDR()[el.dataset.arFxc] = el.checked ? "1" : "0"; clearTimeout(fxTimer); fxTimer = setTimeout(() => { if (store.save) store.save(); }, 600); return; }
+      if (el.hasAttribute && el.hasAttribute("data-ar-sv")) {
+        if (!el.checked && (d.tables.t1 || []).some((r) => isSv(r) && String(r[4] || "").trim()) && !window.confirm("في الصفين أرقام ستُحذف من هذا التقرير. متابعة؟")) { el.checked = true; return; }
+        d.surveyRows = el.checked; ensureFixedRows(); saveSoon(); renderForm(); renderPreview();
+        aiStatus(d.surveyRows ? "أُضيف الصفان. اضغط «خذ البيانات» لجلب أرقامهما أو اكتبها بيدك." : "حُذف الصفان من هذا التقرير."); return;
+      }
       if (el.hasAttribute && el.hasAttribute("data-ar-mb")) { d.mergeBase = el.checked; saveSoon(); return; }
       if (el.id === "ar-dg-from") { dgFrom = el.value; if (!dgTo) dgTo = ($("ar-dg-to") || {}).value; return; }
       if (el.id === "ar-dg-to") { dgTo = el.value; if (!dgFrom) dgFrom = ($("ar-dg-from") || {}).value; return; }
@@ -1874,5 +1887,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
-  App.admReports = { lateList, waive, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: () => fixedSkeleton(), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { _showSv: showSv, _trackCount: trackCount, lateList, waive, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});
