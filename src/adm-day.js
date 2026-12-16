@@ -74,6 +74,44 @@
     return items.filter((i) => i.status && !DONE.test(i.status) && !/تمت/.test(i.status) && daysBetween(i.last, dt) <= 7 && !closed.some((c) => core().similar(c, i.work)))
       .map((i) => Object.assign(i, { age: daysBetween(i.first, dt) })).sort((a, b) => b.age - a.age);
   }
+  /* ===== الأعمال المتكررة: تُستخرج من تقاريرك المؤرشفة (آخر 90 يوماً)، فتختار بدل أن تكتب من جديد ===== */
+  let repCache = null;
+  function recurring() {
+    const dt = m.date, es = Object.values(core().ARCH()).filter((x) => x.id === "AR-F01" && x.date <= dt && daysBetween(x.date, dt) <= 90).sort((a, b) => a.date.localeCompare(b.date)), items = [];
+    es.forEach((e) => ((e.d.tables || {}).t1 || []).forEach((r) => {
+      const work = String(r[1] || "").trim(); if (!work || work.length < 6) return;
+      let it = items.find((x) => core().similar(x.work, work));
+      if (!it) { it = { n: 0, days: new Set() }; items.push(it); }
+      if (!it.days.has(e.date)) { it.days.add(e.date); it.n++; }
+      const act = String(r[2] || "").trim();
+      Object.assign(it, { work, action: act && act !== work ? act : "", last: e.date });
+    }));
+    return items.filter((i) => i.n >= 2).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, 14);
+  }
+  function repHtml() {
+    const all = (repCache = recurring()), have = m.works.map((w) => w.work);
+    const list = all.filter((i) => !have.some((h) => h && core().similar(h, i.work)));
+    if (!all.length) return '<p class="cc-note">🔁 الأعمال المتكررة تظهر هنا لتختار منها بدل أن تكتبها، بعد أن يتكرر العمل في يومين من تقاريرك المؤرشفة.</p>';
+    return '<div class="ar-rep"><div class="ar-rep-h"><b>🔁 أعمالك المتكررة — اضغط لتضيف</b><label class="ar-dl"><input type="checkbox" data-day="rephrase"' + (m.rephrase === false ? "" : " checked") + '> أعد صياغتها عند الإضافة</label></div>'
+      + (list.length ? '<div class="ar-chips">' + list.map((i) => '<button type="button" class="ar-st" data-day-act="rep" data-i="' + all.indexOf(i) + '" title="' + esc(i.work + (i.action ? " — " + i.action : "") + " (تكرر " + i.n + " أيام)") + '">+ ' + esc(i.work.length > 70 ? i.work.slice(0, 70) + "…" : i.work) + " <small>×" + i.n + "</small></button>").join("") + "</div>" : '<p class="cc-note">أضفتَ كل أعمالك المتكررة اليوم.</p>')
+      + "</div>";
+  }
+  /* يضيف عملاً متكرراً؛ وإن طُلبت الصياغة أُعيدت بكلمات مختلفة بالمعنى نفسه، وإلا بقي نصه كما هو */
+  async function addRecurring(i) {
+    const it = (repCache || [])[i]; if (!it) return;
+    const row = { work: it.work, action: it.action, status: "منجز", follow: "" };
+    if (m.works.length === 1 && !String(m.works[0].work).trim()) m.works.splice(0, 1);
+    m.works.push(row); m.moreZ = true; render();
+    if (m.rephrase === false || !App.ai || !App.ai.hasKey || !App.ai.hasKey()) return;
+    say("جارٍ إعادة صياغة العمل…");
+    let out = "";
+    try {
+      await App.ai.generate({ systemPrompt: "أنت محرر إداري عربي. أعد صياغة النص بكلمات مختلفة وبلغة إدارية رسمية موجزة مع الحفاظ على المعنى والأسماء والأرقام، بلا إضافة معلومة جديدة ولا مقدمات.",
+        request: "أعد صياغة العمل التالي وإجرائه. أجب بسطرين فقط: السطر الأول العمل، والسطر الثاني الإجراء المتخذ (إن لم يوجد إجراء فكرر صياغة العمل)." + "\nالعمل: " + it.work + "\nالإجراء: " + (it.action || it.work), onText: (c) => { out += c; } });
+      const ls = out.split(/\n+/).map((x) => x.replace(/^(العمل|الإجراء)\s*[:：]\s*/, "").trim()).filter(Boolean);
+      if (ls[0]) { row.work = ls[0]; row.action = ls[1] || (it.action ? "" : ""); if (!it.action && ls[1] === ls[0]) row.action = ""; render(); say("أُضيف العمل بصياغة جديدة — راجعه."); } else say("أُضيف العمل بنصه السابق.");
+    } catch (e) { say("أُضيف العمل بنصه السابق (تعذّرت الصياغة)."); }
+  }
   const NEEDS = /شراء|توريد|توفير|نشر|اعتماد|تصميم|استلام|رابط/;
   const askOf = (i) => "الإسراع في " + i.work.split(":")[0].replace(/^(متابعة|التنسيق ل|التنسيق مع)\s+/, "").replace(/[.\s]+$/, "") + ".";
   const asksFrom = (dt) => pending(dt).filter((i) => i.age >= 1 && NEEDS.test(i.work)).map(askOf);
@@ -123,7 +161,7 @@
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="split">✨ وزّع الكلام وأنشئ التقريرين</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div></fieldset>'
       + '<details class="ar-fixedbox" data-more="z"' + (m.moreZ ? " open" : "") + '><summary>مراجعة التوزيع أو الإدخال اليدوي (أعمال اليوم والدوام والمعيقات)</summary>'
       + (m.carried ? '<p class="ar-checks">🔁 ظهرت البنود التي بقيت مفتوحة في تقرير ' + esc(m.carried) + ": غيّر حالتها إلى «منجز»، أو اتركها مستمرة، أو احذفها بـ ✕.</p>" : "")
-      + '<fieldset class="ar-sec"><legend>أعمال اليوم (تظهر في الإداري، والمنجز منها في أبرز إنجازات تقرير الإنجاز)</legend><div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>العمل / المعاملة</th><th>الإجراء المتخذ</th><th>الحالة</th><th>المتابعة المطلوبة</th><th></th></tr></thead><tbody>'
+      + '<fieldset class="ar-sec"><legend>أعمال اليوم (تظهر في الإداري، والمنجز منها في أبرز إنجازات تقرير الإنجاز)</legend>' + repHtml() + '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>العمل / المعاملة</th><th>الإجراء المتخذ</th><th>الحالة</th><th>المتابعة المطلوبة</th><th></th></tr></thead><tbody>'
       + m.works.map((w, i) => "<tr" + (w.carried ? ' class="ar-carried"' : "") + "><td><textarea rows=\"2\" data-w=\"" + i + '|work">' + esc(w.work) + "</textarea></td><td>" + cell(i, "action", w.action, "يُترك فارغاً = نص العمل") + '</td><td><select data-w="' + i + '|status">' + [""].concat(STATUSES, STATUSES.includes(w.status) || !w.status ? [] : [w.status]).map((s) => '<option' + (s === w.status ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></td><td>" + cell(i, "follow", w.follow) + '</td><td><button type="button" class="conv-link" data-day-act="del" data-i="' + i + '">✕</button></td></tr>').join("")
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="add">+ عمل</button></fieldset>'
       + '<fieldset class="ar-sec"><legend>المستجدات (تُكتب مرة وتظهر في التقريرين)</legend>'
@@ -320,6 +358,7 @@
     const a = b.dataset.dayAct, i = +b.dataset.i, H = settings();
     if (a === "add") m.works.push({ work: "", action: "", status: "منجز", follow: "" });
     else if (a === "del") m.works.splice(i, 1);
+    else if (a === "rep") return addRecurring(i);
     else if (a === "phrase") { const p = lines(H.phrases)[i]; if (!lines(m.block).includes(p)) m.block = lines(m.block).concat(p).join(NL); }
     else if (a === "sup-add") { (H.supplies = H.supplies || []).push({ name: "", need: "", done: "", why: "", on: true }); save(); }
     else if (a === "sup-del") { if (!window.confirm("يُحذف البند من العدّاد (تبقى صفوفه في التقارير السابقة). متابعة؟")) return; H.supplies.splice(i, 1); save(); }
