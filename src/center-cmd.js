@@ -3095,7 +3095,7 @@
         <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
           <button type="button" class="btn secondary" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "اجلب الطلاب من المركز"}</button>
           <button type="button" class="btn navy" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="خمسة ملفات: تعهد استلام الحقيبة، نسخة المذيع، كشف رسائل SMS (كامل، ولكل مسار)، أرقام الكراسي">⬇ تصدير الكل (ملف مضغوط)</button>
-          <button type="button" class="btn secondary" data-cc="pledge-sms-xlsx" ${n ? "" : "disabled"} title="كل الطلاب بأرقام جوالاتهم في ملف واحد">كشف رسائل SMS — Excel</button>
+          <button type="button" class="btn secondary" data-cc="pledge-sms-xlsx" ${n ? "" : "disabled"} title="ملف مضغوط: كشف كل المسارات، وملف مستقل لكل مسار باسمه">كشف رسائل SMS — Excel</button>
           <button type="button" class="btn navy" data-cc="pledge-all-word" ${n ? "" : "disabled"} title="كشف التوقيع ونسخة المذيع وكشف الوضع الصحي لكل المسارات، بالترتيب نفسه (السمعيون في آخر كل مسار)">كل الكشوف دفعة واحدة — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-print" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — طباعة</button>
@@ -3151,12 +3151,8 @@
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ }
     App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + (mode === "announcer" ? " - للمذيع" : "") + " " + ui.todayISO()));
   }
-  /* كشف رسائل SMS: ملف كامل فيه كل المسارات، وملف ثانٍ فيه ورقة مستقلة لكل مسار. الجوال والهوية نصّ حتى لا يضيع الصفر */
+  /* كشف رسائل SMS: ملف كامل فيه كل المسارات، ثم ملف مستقل لكل مسار باسمه. الجوال والهوية نصّ حتى لا يضيع الصفر */
   const SMS_HEADS = ["الاسم", "رقم الهوية", "رقم الجوال", "المسار", "المرحلة"];
-  const smsSheetName = (s, used) => {
-    const base = (clean(s).replace(/[\\/?*\[\]:]/g, " ").replace(/^مسار\s+/, "") || "بلا مسار").slice(0, 28).trim();
-    let n = base, i = 2; while (used.has(n)) n = base + " " + (i++); used.add(n); return n;
-  };
   async function pledgeSmsXlsx() {
     const st = pledgeStudents(); if (!st.length) return false;
     const have = st.filter((s) => clean(s.phone)).length;
@@ -3167,33 +3163,51 @@
     const all = new ExcelJS.Workbook();
     fmtSheet(all.addWorksheet("كل المسارات"), SMS_HEADS, list.map(row));
     await save(all, "كشف رسائل SMS - كل المسارات");
-    const each = new ExcelJS.Workbook(), used = new Set();
-    [...new Set(list.map((s) => clean(s.track)))].forEach((tr) => fmtSheet(each.addWorksheet(smsSheetName(tr, used)), SMS_HEADS, list.filter((s) => clean(s.track) === tr).map(row)));
-    await save(each, "كشف رسائل SMS - كل مسار لوحده");
-    ui.toast("نُزّل ملفا الرسائل (" + ui.fmt(have) + " رقماً" + (st.length > have ? "، و" + ui.fmt(st.length - have) + " بلا رقم" : "") + ")");
+    const used = new Set();
+    for (const tr of [...new Set(list.map((s) => clean(s.track)))]) {   // ملف مستقل لكل مسار، باسم المسار
+      const base = (tr.replace(/[\\/:*?"<>|\[\]]/g, " ").trim() || "بلا مسار").slice(0, 80);
+      let name = base, k = 2; while (used.has(name)) name = base + " " + (k++); used.add(name);
+      const wb = new ExcelJS.Workbook();
+      fmtSheet(wb.addWorksheet("الأرقام"), SMS_HEADS, list.filter((s) => clean(s.track) === tr).map(row));
+      ui.download(name + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    }
+    ui.toast("جُهّزت ملفات الرسائل (" + ui.fmt(have) + " رقماً" + (st.length > have ? "، و" + ui.fmt(st.length - have) + " بلا رقم" : "") + ")");
     return true;
   }
-  /* كل الملفات دفعة واحدة في ملف مضغوط واحد: التعهد، نسخة المذيع، ملفا الرسائل، أرقام الكراسي */
-  async function pledgeBundle() {
-    const st = pledgeStudents(); if (!st.length) return;
+  /* يجمع كل ما ينزّله make في ملف مضغوط واحد بدل تنزيلات متتابعة. يعيد [نتيجة make، عدد الملفات] */
+  async function zipDownloads(zipName, make) {
     const real = ui.download, files = [];
-    let sms = false;
+    let res;
     try {
-      ui.download = (name, blob) => files.push([name, blob]);   // نجمع الملفات بدل تنزيلها واحداً واحداً
-      await pledgeOutput("word");
-      await pledgeOutput("word", "announcer");
-      sms = await pledgeSmsXlsx();
-      const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
-      ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false }));
-    } catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); return render(); }
-    finally { ui.download = real; }
-    if (!files.length) return;
-    try {
+      ui.download = (name, blob) => files.push([name, blob]);
+      res = await make();
+    } finally { ui.download = real; }
+    if (files.length) {
       const zip = new JSZip();
       for (const [name, blob] of files) zip.file(name, await blob.arrayBuffer());
-      ui.download("ملفات حفل تسليم الحقيبة " + ui.todayISO() + ".zip", await zip.generateAsync({ type: "blob", compression: "DEFLATE" }));
-      ui.toast(sms ? "نُزّل ملف مضغوط فيه " + ui.fmt(files.length) + " ملفات" : "نُزّل الملف المضغوط بلا كشف الرسائل لعدم وجود أرقام جوالات");
-    } catch (e) { state.resultError = "تعذّر ضغط الملفات: " + (e.message || e); render(); }
+      ui.download(zipName + " " + ui.todayISO() + ".zip", await zip.generateAsync({ type: "blob", compression: "DEFLATE" }));
+    }
+    return [res, files.length];
+  }
+  async function pledgeSmsZip() {
+    if (!pledgeStudents().length) return;
+    try { const [, n] = await zipDownloads("أرقام رسائل SMS", pledgeSmsXlsx); if (n) ui.toast("نُزّل ملف مضغوط فيه " + ui.fmt(n) + " ملفات: كل المسارات، ثم كل مسار باسمه"); }
+    catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); render(); }
+  }
+  /* كل الملفات دفعة واحدة: التعهد، نسخة المذيع، ملفات الرسائل، أرقام الكراسي */
+  async function pledgeBundle() {
+    const st = pledgeStudents(); if (!st.length) return;
+    try {
+      const [sms, n] = await zipDownloads("ملفات حفل تسليم الحقيبة", async () => {
+        await pledgeOutput("word");
+        await pledgeOutput("word", "announcer");
+        const ok = await pledgeSmsXlsx();
+        const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
+        ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false }));
+        return ok;
+      });
+      ui.toast(sms ? "نُزّل ملف مضغوط فيه " + ui.fmt(n) + " ملفات" : "نُزّل الملف المضغوط بلا كشف الرسائل لعدم وجود أرقام جوالات");
+    } catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); render(); }
   }
 
   /* ما ينقص كل طالب: صفّه في كل نموذج (وقّع/لم يوقّع/مراجعة) وقائمة النماذج التي لم يوقّعها */
@@ -5376,7 +5390,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
         } else if (act === "pledge-health-print") { return pledgeOutput("print", "health");
         } else if (act === "pledge-health-word") { return pledgeOutput("word", "health");
         } else if (act === "pledge-bundle") { return pledgeBundle();
-        } else if (act === "pledge-sms-xlsx") { return pledgeSmsXlsx();
+        } else if (act === "pledge-sms-xlsx") { return pledgeSmsZip();
         } else if (act === "pledge-ann-print") { return pledgeOutput("print", "announcer");
         } else if (act === "pledge-ann-word") { return pledgeOutput("word", "announcer");
         } else if (act === "pledge-reset") { state.pledge.opts.preamble = App.pledgeSheet.DEFAULTS.preamble; state.pledge.opts.title = App.pledgeSheet.DEFAULTS.title; pledgeSave(); return render();
