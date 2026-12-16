@@ -131,25 +131,25 @@
 
   /* ===== كتل المستند على الترويسة (نفس محرك المراسلات: معاينة وWord وطباعة) ===== */
   function blocks() {
-    const t = tpl(), h = d.head, out = [{ kind: "title", text: t.t }, { kind: "meta", text: t.code + " · الدورية: " + t.per + " — " + t.purpose, sizePt: 10 }];
+    const t = tpl(), h = d.head, out = [{ kind: "title", text: t.t }, { kind: "meta", text: t.code + " · الدورية: " + t.per + " — " + t.purpose, sizePt: 14 }];
     const hv = t.head.map(([label, k]) => [label, h[k] || ""]);
-    out.push({ kind: "table", headers: [hv[0][0], hv[1][0]], widths: [0.5, 0.5], rows: [[hv[0][1], hv[1][1]]], sizePt: 11 });
-    out.push({ kind: "table", headers: hv.slice(2).map((x) => x[0]), widths: [0.25, 0.25, 0.25, 0.25], rows: [hv.slice(2).map((x) => x[1])], sizePt: 11 });
+    out.push({ kind: "table", headers: [hv[0][0], hv[1][0]], widths: [0.5, 0.5], rows: [[hv[0][1], hv[1][1]]], sizePt: 14 });
+    out.push({ kind: "table", headers: hv.slice(2).map((x) => x[0]), widths: [0.25, 0.25, 0.25, 0.25], rows: [hv.slice(2).map((x) => x[1])], sizePt: 14 });
     t.sec.forEach((s, si) => {
       out.push({ kind: "bold", text: s.t });
-      if (s.f) out.push({ kind: "table", headers: ["البند", "المحتوى"], widths: [0.28, 0.72], rows: s.f.map((lb) => [lb, fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || "").trim() || "—"]), sizePt: 11 });
+      if (s.f) out.push({ kind: "table", headers: ["البند", "المحتوى"], widths: [0.28, 0.72], rows: s.f.map((lb) => [lb, fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || "").trim() || "—"]), sizePt: 14 });
       if (s.tbl) {
         let rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r)).filter((r) => r.some((c, ci) => String(c || "").trim() && !(s.tbl.fixed && ci === 0) && !(s.tbl.num && ci === 0)) || s.tbl.fixed);
         if (s.tbl.num) rows = rows.map((r, i) => [String(i + 1)].concat(r.slice(1)));
         if (!rows.length) rows = [s.tbl.heads.map((x, ci) => (ci === 0 && s.tbl.num ? "1" : "—"))];
-        out.push({ kind: "table", headers: s.tbl.heads, rows, sizePt: 10.5, align: s.tbl.heads.map((x, ci) => (ci === 0 && s.tbl.num) || /^(الوحدة|المستهدف|الفعلي|المنجز|الإنجاز %|التراكمي|تراكمي %|مستهدف|فعلي|العدد|إجمالي|الحضور|الغياب|الإجازات)/.test(x) ? "center" : null) });
+        out.push({ kind: "table", headers: s.tbl.heads, rows, sizePt: 14, align: s.tbl.heads.map((x, ci) => (ci === 0 && s.tbl.num) || /^(الوحدة|المستهدف|الفعلي|المنجز|الإنجاز %|التراكمي|تراكمي %|مستهدف|فعلي|العدد|إجمالي|الحضور|الغياب|الإجازات)/.test(x) ? "center" : null) });
       }
-      if (s.note) out.push({ kind: "para", text: s.note, sizePt: 9.5 });
+      if (s.note) out.push({ kind: "para", text: s.note, sizePt: 14 });
     });
-    if (t.note) out.push({ kind: "para", text: t.note, sizePt: 9.5 });
+    if (t.note) out.push({ kind: "para", text: t.note, sizePt: 14 });
     out.push({ kind: "bold", text: "الإعداد والمراجعة والاعتماد" });
     out.push({ kind: "table", headers: ["معدّ التقرير", "المسؤول المباشر", "جهة الاعتماد"], widths: [0.34, 0.33, 0.33], align: ["center", "center", "center"],
-      rows: signRows(), sizePt: 10.5 });
+      rows: signRows(), sizePt: 14 });
     return out;
   }
   /* ===== التقرير الإحصائي الملحق بالتقرير الشهري: جداول ونسب وفقرات ورسوم تُحسب من الأرقام المُدخَلة ===== */
@@ -195,19 +195,46 @@
   }
   /* ===== المعاينة بتصميم النموذج نفسه (ألوانه وجداوله وترتيبه) على صفحات الترويسة ===== */
   const cell = (v) => esc(String(v == null ? "" : v)).replace(/\n/g, "<br>");
+  /* التنسيق المعتمد من ملفي المستخدم (اليومي الإداري AR واليومي للإنجاز PR، 2026-12-15)، لكل النماذج، بوحدة twips.
+     الترويسة والجداول المرقّمة أعرض من هامش النص، وعمود العناوين 2350، والاعتماد 4400/2950/2950. */
+  const isPR = (t) => /^PR/.test(t.id);
+  const TPL_W = {   // عرض أعمدة القالب الأصلي: تُحفظ نسبها وتُمدّ إلى العرض المعتمد
+    "AR-F01|t1": [454, 2438, 2523, 1304, 2829], "AR-F01|t2": [1899, 1474, 1474, 1474, 3226], "AR-F02|t1": [454, 2551, 1474, 1247, 1361, 2460],
+    "AR-F04|t1": [454, 3402, 1984, 1531, 2177], "PR-F01|t1": [454, 2835, 1191, 1474, 1474, 2120], "PR-F01|t2": [1757, 2041, 2041, 3708],
+    "PR-F02|t1": [454, 2551, 1134, 1276, 1276, 1332, 1525], "PR-F02|t2": [454, 2835, 2268, 2268, 1723], "PR-F03|t1": [454, 2268, 1389, 1361, 1361, 1389, 1327],
+    "PR-F04|t1": [454, 2835, 1134, 1474, 1474, 2177], "PR-F05a|t1": [454, 2835, 1134, 1757, 1701, 1667], "PR-F05a|t2": [2551, 1871, 1984, 3141],
+    "AR-F03|t1": [3127, 1984, 1418, 4260] };
+  const headW = (t) => (isPR(t) ? [1692, 4252, 1750, 3350] : [1841, 3961, 1750, 3350]);
+  const SIGN_W = [4400, 2950, 2950];
+  const sumW = (W) => W.reduce((a, b) => a + b, 0);
+  function bodyW(t, old) {
+    if (old.length === 2) return [2350, isPR(t) ? 7950 : 8377];
+    if (old[0] >= 600) { const s = sumW(old), W = old.map((w) => Math.round(w * 10300 / s)); W[W.length - 1] += 10300 - sumW(W); return W; }
+    if (t.id === "AR-F01") return [566, 3874, 3100, 1000, 2646];
+    if (t.id === "PR-F01") return [426, 4296, 1285, 1590, 1590, 2287];
+    const n = isPR(t) ? 426 : 566, total = (isPR(t) ? 11474 : 11186) - n, s = sumW(old) - old[0];
+    const W = [n].concat(old.slice(1).map((w) => Math.round(w * total / s))); W[W.length - 1] += total + n - sumW(W); return W;
+  }
+  /* «عنوان العمل: شرحه» في التقرير الإداري اليومي: العنوان غامق */
+  const workTitle = (v) => { const m = /^([^:\n]{3,90}:)([ \t]*\S[\s\S]*)$/.exec(String(v == null ? "" : v)); return m ? [m[1], m[2]] : null; };
+  const wOpen = (W, cls) => { const s = sumW(W), over = Math.max(0, (s - 9360) / 2);
+    return `<table class="arf-t ${cls}" style="width:${(s / 122.4).toFixed(2)}cqw;margin-inline:${(-over / 122.4).toFixed(2)}cqw"><colgroup>${W.map((w) => `<col style="width:${(w * 100 / s).toFixed(2)}%">`).join("")}</colgroup>`; };
+
   function formNodes() {
     const t = tpl(), h = d.head, N = [], el = (html) => { const w = document.createElement("div"); w.innerHTML = html.trim(); return w.firstElementChild; };
     N.push(el(`<div class="arf-title">${esc(t.t)}</div>`), el(`<div class="arf-code">${esc(t.code)}</div>`), el(`<div class="arf-per">الدورية: ${esc(t.per.split(" — ")[0])} | ${esc(t.purpose)}</div>`));
     const hv = t.head.map(([lb, k]) => [lb, h[k] || ""]);
-    N.push(el(`<table class="arf-t arf-head"><colgroup><col style="width:17%"><col style="width:33.5%"><col style="width:17%"><col style="width:32.5%"></colgroup><tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td${i === 0 ? "" : ' class="arf-c"'}>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td class="arf-c">${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
+    N.push(el(`${wOpen(headW(t), "arf-head")}<tbody>${[0, 2, 4].map((i) => `<tr><th>${esc(hv[i][0])}</th><td${i === 0 ? "" : ' class="arf-c"'}>${cell(hv[i][1])}</td><th>${esc(hv[i + 1][0])}</th><td class="arf-c">${cell(hv[i + 1][1])}</td></tr>`).join("")}</tbody></table>`));
     t.sec.forEach((s, si) => {
       N.push(el(`<div class="arf-sec">${esc(s.t)}</div>`));
-      if (s.f) N.push(el(`<table class="arf-t arf-fields"><colgroup><col style="width:33%"><col style="width:67%"></colgroup><tbody>${s.f.map((lb) => `<tr><th>${esc(lb)}</th><td>${cell(fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || ""))}</td></tr>`).join("")}</tbody></table>`));
+      if (s.f) N.push(el(`${wOpen(bodyW(t, [1, 1]), "arf-fields" + (isPR(t) ? "" : " arf-ctr"))}<tbody>${s.f.map((lb) => `<tr><th>${esc(lb)}</th><td>${cell(fieldOut(t, fkey(si, lb), d.fields[fkey(si, lb)] || ""))}</td></tr>`).join("")}</tbody></table>`));
       if (s.tbl) {
         const rows = (d.tables[s.tbl.id] || []).map((r) => pctOf(s, r));
         const used = s.tbl.fixed ? rows : rows.filter((r) => cellsFilled(s, r));   // الصفوف المُدخَلة فقط: لا صفوف فارغة زائدة
         const all = s.tbl.fixed || used.length ? used : [s.tbl.heads.map(() => "")];
-        N.push(el(`<table class="arf-t arf-data"><thead><tr>${s.tbl.heads.map((x, ci) => `<th${s.tbl.num && ci === 0 ? ' class="arf-n"' : isCenterCol(x) ? ' class="arf-c"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${all.map((r, ri) => `<tr>${s.tbl.heads.map((x, ci) => (s.tbl.num && ci === 0) ? `<td class="arf-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<th>${esc(r[0])}</th>` : `<td${isCenterCol(x) ? ' class="arf-c"' : ""}>${cell(r[ci])}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+        const jst = s.tbl.num && !isPR(t), work = t.id === "AR-F01" && s.tbl.num;
+        const tcell = (v, ci) => { const w = work && ci === 1 ? workTitle(v) : null; return w ? "<b>" + cell(w[0]) + "</b>" + cell(w[1]) : cell(v); };
+        N.push(el(`${wOpen(bodyW(t, TPL_W[t.id + "|" + s.tbl.id] || s.tbl.heads.map(() => 2000)), "arf-data" + (jst ? " arf-jst" : "") + (work ? " arf-work" : ""))}<thead><tr>${s.tbl.heads.map((x, ci) => `<th${s.tbl.num && ci === 0 ? ' class="arf-n"' : isCenterCol(x) ? ' class="arf-c"' : ""}>${esc(x)}</th>`).join("")}</tr></thead><tbody>${all.map((r, ri) => `<tr>${s.tbl.heads.map((x, ci) => (s.tbl.num && ci === 0) ? `<td class="arf-n">${ri + 1}</td>` : (s.tbl.fixed && ci === 0) ? `<th>${esc(r[0])}</th>` : `<td${isCenterCol(x) ? ' class="arf-c"' : ""}>${tcell(r[ci], ci)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
       }
       if (s.note) N.push(el(`<div class="arf-note">${esc(s.note)}</div>`));
     });
@@ -215,7 +242,7 @@
     if (t.note) N.push(el(`<div class="arf-note">${esc(t.note)}</div>`));
     N.push(el(`<div class="arf-sec">الإعداد والمراجعة والاعتماد</div>`));
     const sr = signRows();
-    N.push(el(`<table class="arf-t arf-data"><thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody>${sr.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
+    N.push(el(`${wOpen(SIGN_W, "arf-data arf-ctr")}<thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody>${sr.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
     return N;
   }
   /* توزيع العناصر على صفحات الترويسة؛ الجدول الطويل يُقسَم بين الصفحات مع تكرار رأسه */
@@ -232,6 +259,11 @@
         let cur = n;
         rows.forEach((r) => {
           cur.tBodies[0].appendChild(r);
+          // الصف الأول لا يتّسع: ينتقل الجدول كله (ومعه عنوان قسمه) إلى صفحة جديدة بدل أن يُقصّ
+          if (over(body) && cur === n && cur.tBodies[0].rows.length === 1 && body.children.length > 1) {
+            const prev = n.previousElementSibling, sec = prev && prev.classList.contains("arf-sec") ? prev : null;
+            if (!sec || body.children.length > 2) { body = newPage(); pages++; if (sec) body.appendChild(sec); body.appendChild(n); }
+          }
           if (over(body) && cur.tBodies[0].rows.length > 1) { r.remove(); body = newPage(); pages++; cur = n.cloneNode(false); if (n.tHead) cur.appendChild(n.tHead.cloneNode(true)); n.querySelectorAll("colgroup").forEach((cg) => cur.insertBefore(cg.cloneNode(true), cur.firstChild)); cur.appendChild(document.createElement("tbody")); body.appendChild(cur); cur.tBodies[0].appendChild(r); }
         });
         return;
@@ -315,6 +347,25 @@
     async function images() { const figs = S.figures(st, c); for (let i = 0; i < figs.length; i++) { const bytes = await S.pngBytes(figs[i].cv()); zip.file("word/media/image" + (i + 1) + ".png", bytes); } }
     return { paragraphs, table, images };
   }
+  /* الخط المعتمد من ملفات المستخدم: Sakkal Majalla بحجم 14 لكل نص في كل تقرير (العناوين والجداول والملاحظات) */
+  function unifyFont(xml) {
+    const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const make = (name, attrs) => { const e = xml.createElementNS(W, "w:" + name); Object.keys(attrs).forEach((k) => e.setAttributeNS(W, "w:" + k, attrs[k])); return e; };
+    [...xml.getElementsByTagNameNS(W, "r")].forEach((r) => {
+      let rp = [...r.childNodes].find((x) => x.namespaceURI === W && x.localName === "rPr");
+      if (!rp) { rp = xml.createElementNS(W, "w:rPr"); r.insertBefore(rp, r.firstChild); }
+      const F = "Sakkal Majalla";
+      [["rFonts", { ascii: F, hAnsi: F, cs: F, eastAsia: F }], ["sz", { val: "28" }], ["szCs", { val: "28" }]].forEach(([name, attrs]) => {
+        const old = [...rp.childNodes].find((x) => x.namespaceURI === W && x.localName === name);
+        if (old) { Object.keys(attrs).forEach((k) => old.setAttributeNS(W, "w:" + k, attrs[k])); return; }
+        // ترتيب عناصر rPr ملزم في Word
+        const after = { rFonts: [], sz: ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "strike", "noProof", "color", "spacing", "w", "kern", "position"], szCs: ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "strike", "noProof", "color", "spacing", "w", "kern", "position", "sz"] }[name];
+        const next = name === "rFonts" ? [...rp.childNodes].find((x) => x.localName !== "rStyle") : [...rp.childNodes].find((x) => x.nodeType === 1 && !after.includes(x.localName));
+        rp.insertBefore(make(name, attrs), next || null);
+      });
+    });
+  }
+
   async function fillDocx() {
     if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
     const t = tpl(), res = await fetch("assets/admforms/" + t.id + ".docx?v=" + (t.stat ? 2 : 1));
@@ -327,7 +378,8 @@
     /* جدول الترويسة أعرض قليلاً من النص (يمتدّ نحو الهامشين) وعمودا القيم أوسع: اسم المشروع الطويل يتّسع */
     { const tb0 = q(xml, "tbl")[0], grid = tb0 && kids(tb0, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [];
       if (cols.length === 4) {
-        const W = [1750, 3450, 1750, 3350], setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v));
+        const W = headW(t), setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v));
+        const hw = kids(kids(tb0, "tblPr")[0] || tb0, "tblW")[0]; if (hw) { setW(hw, sumW(W)); hw.setAttributeNS(WNS, "w:type", "dxa"); }
         cols.forEach((c, i) => setW(c, W[i]));
         kids(tb0, "tr").forEach((tr) => { const cs = kids(tr, "tc"); if (cs.length !== 4) return; cs.forEach((tc, i) => { const pr = kids(tc, "tcPr")[0], w = pr && kids(pr, "tcW")[0]; if (w) setW(w, W[i]); }); });
       } }
@@ -385,35 +437,41 @@
       }
       // جدول الاعتماد
       if (head.join("|") === ["معدّ التقرير", "المسؤول المباشر", "جهة الاعتماد"].map(norm).join("|")) {
-        signRows().forEach((r, ri) => { if (trs[ri + 1]) cellsOf(trs[ri + 1]).forEach((c, ci) => { if (r[ci] != null) setCell(c, r[ci]); }); });
+        signRows().forEach((r, ri) => { if (trs[ri + 1]) cellsOf(trs[ri + 1]).forEach((c, ci) => { if (r[ci] != null) setCell(c, r[ci], false, true); }); });
         return;
       }
       // جداول (عنوان | قيمة): الترويسة والحقول النصية
-      trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k), false, k !== norm("المشروع / الإدارة")); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
+      trs.forEach((tr) => { const cs = cellsOf(tr); cs.forEach((c, ci) => { const k = norm(txt(c)), nx = cs[ci + 1]; if (!nx || norm(txt(nx))) return; if (hv.has(k)) setCell(nx, hv.get(k), false, true); else if (fv.has(k)) setCell(nx, fv.get(k)); }); });
     });
     if (statWord) await statWord.images();
-    /* بقية الجداول (الأعمال والبنود) بعرض الترويسة، وأعمدة الشرح أوسع ومحاذاتها لليمين */
-    { const all = q(xml, "tbl"), setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v)), TOTAL = 10300;
-      all.slice(1, -1).forEach((tb) => {
+    /* بقية الجداول بالعرض والمحاذاة المعتمدين (bodyW): الشرح مضبوط من الطرفين، وعمود العناوين ثابت */
+    const setJc = (p, v) => { let pp = kids(p, "pPr")[0]; if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
+      kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", v);
+      const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc); };
+    const boldTitle = (tc) => { const p = kids(tc, "p")[0], r = p && kids(p, "r")[0], tx = r && kids(r, "t")[0], w = tx && workTitle(tx.textContent); if (!w) return;
+      const r2 = r.cloneNode(true); kids(r2, "t")[0].textContent = w[1]; tx.textContent = w[0]; tx.setAttribute("xml:space", "preserve");
+      const rp = kids(r, "rPr")[0], at = rp && [...rp.childNodes].find((x) => !["rStyle", "rFonts"].includes(x.localName));
+      if (rp) ["b", "bCs"].forEach((n) => rp.insertBefore(xml.createElementNS(WNS, "w:" + n), at || null));
+      p.insertBefore(r2, r.nextSibling); };
+    { const all = q(xml, "tbl"), setW = (e, v) => e.setAttributeNS(WNS, "w:w", String(v));
+      all.slice(1).filter((tb) => !/معدّ التقرير/.test(txt(kids(tb, "tr")[0] || tb))).forEach((tb) => {
         const grid = kids(tb, "tblGrid")[0], cols = grid ? kids(grid, "gridCol") : [], old = cols.map((c) => Number(c.getAttributeNS(WNS, "w") || c.getAttribute("w:w")) || 0), sum = old.reduce((a, b) => a + b, 0);
-        if (!cols.length || sum < 6000 || sum > 9800) return;
+        if (!cols.length || sum < 6000 || (sum > 9800 && cols.length !== 2)) return;
         const isWork = cols.length === 5 && old[0] < 600;
-        let W = old.map((w) => Math.round(w * TOTAL / sum));
-        if (cols.length === 2) W = [2350, 7950];   // عمود العناوين الثابتة بقدر نصّها فيتّسع الشرح
-        if (isWork) W = [454, 3100, 3100, 1000, 2646];   // م | العمل | الإجراء | الحالة | المتابعة
-        const fix = TOTAL - W.reduce((a, b) => a + b, 0); W[W.length - 1] += fix;
+        const W = bodyW(t, old), num = old[0] < 600;
         cols.forEach((c, i) => setW(c, W[i]));
-        const tw = kids(kids(tb, "tblPr")[0] || tb, "tblW")[0]; if (tw && tw.getAttributeNS(WNS, "type") !== "auto") { setW(tw, TOTAL); }
+        const tw = kids(kids(tb, "tblPr")[0] || tb, "tblW")[0]; if (tw) { setW(tw, sumW(W)); tw.setAttributeNS(WNS, "w:type", "dxa"); }
         kids(tb, "tr").forEach((tr, ri) => { const cs = kids(tr, "tc"); if (cs.length !== cols.length) return; cs.forEach((tc, i) => {
           const pr = kids(tc, "tcPr")[0], w = pr && kids(pr, "tcW")[0]; if (w) setW(w, W[i]);
           const wide = cols.length === 2 ? i === 1 : W[i] >= 1800;   // أعمدة النص لا الرقم ولا الحالة ولا عناوين البنود
+          if (cols.length === 2 && i === 0) { kids(tc, "p").forEach((p) => setJc(p, isPR(t) ? "right" : "center")); return; }
           if (ri === 0 && cols.length > 2 || !wide) return;
+          if (isWork && i === 1) boldTitle(tc);
           kids(tc, "p").forEach((p) => { let pp = kids(p, "pPr")[0]; const cur = pp && kids(pp, "jc")[0]; if (cur && cur.getAttributeNS(WNS, "val") === "center" && !(isWork && i === 4)) return;   // ما هو موسَّط في القالب (الأرقام) يبقى موسَّطاً
-            if (!pp) { pp = xml.createElementNS(WNS, "w:pPr"); p.insertBefore(pp, p.firstChild); }
-            kids(pp, "jc").forEach((x) => pp.removeChild(x)); const jc = xml.createElementNS(WNS, "w:jc"); jc.setAttributeNS(WNS, "w:val", isWork && i === 4 ? "center" : "right");
-            const rpr = kids(pp, "rPr")[0]; if (rpr) pp.insertBefore(jc, rpr); else pp.appendChild(jc); });
+            setJc(p, isWork && i === 4 ? "center" : cols.length === 2 || (num && !isPR(t)) ? "both" : "right"); });
         }); });
       }); }
+    unifyFont(xml);
     zip.file("word/document.xml", new XMLSerializer().serializeToString(xml));
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   }

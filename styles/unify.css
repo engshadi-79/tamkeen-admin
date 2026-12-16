@@ -222,3 +222,19 @@ html:root:root .more-menu > .more-pop > .btn[hidden] { display: none; }
 .arf-fig img { max-width: 62%; height: auto; }
 .arf-fig div { font-size: 1.6cqw; color: #51605A; }
 .ar-stat .grid-fields { margin-bottom: .6rem; }
+
+/* الخط المعتمد للتقارير الإدارية (المعاينة والطباعة وPDF): Sakkal Majalla 14 لكل النصوص، كملف Word */
+.arf-body, .arf-body * { font-family: "Sakkal Majalla", Majalla, "Traditional Arabic", serif !important; font-size: 2.288cqw !important; }
+.arf-body .arf-t th, .arf-body .arf-t td { line-height: 1.15; }
+.arf-page .lh-body { overflow-x: visible; overflow-y: clip; }
+.arf-body .arf-t th, .arf-body .arf-head td, .arf-body .arf-ctr td { text-align: center; }
+.arf-body .arf-fields th { text-align: right; }
+.arf-body .arf-fields.arf-ctr th { text-align: center; }
+.arf-body .arf-fields td, .arf-body .arf-jst td:not(.arf-c):not(.arf-n) { text-align: justify; }
+.arf-body .arf-work td:last-child { text-align: center !important; }
+.arf-body .arf-t .arf-n { width: auto; padding-inline: 0; }
+/* ألوان النموذج وحشوته ثابتة مهما كان ثيم الموقع */
+.arf-body .arf-t th, .arf-body .arf-t td { padding: .14cqw .53cqw !important; border: 1px solid #A5BDB4 !important; color: #222 !important; letter-spacing: 0 !important; }
+.arf-body .arf-t th { background: #E4EFEB !important; color: #173D35 !important; }
+.arf-body .arf-data thead th { background: #205C49 !important; color: #fff !important; }
+.arf-body .arf-t td { height: 2.8cqw; }

@@ -103,6 +103,11 @@
      المستلَم يُحفظ في صفّ خاص (__in) بعدد الكراتين لكل يوم، ورصيد أول الشهر في (__open).
      عدد القطع في الكرتونة إعداد مشترك، والافتراضي 24. */
   const IN_KEY = "__in";
+  /* من هذا اليوم يُطلب العدد نفسه (قطعة) لا كراتين: الخانة الفارغة = مجموع المتدربين والموظفين في اليوم،
+     والرقم المكتوب (في صفّ __inp) يحلّ محلّه. الأيام قبله تبقى بالكراتين كما سُجّلت. */
+  const PIECE_KEY = "__inp";
+  const PIECES_FROM = "2026-12-16";
+  const byPiece = (dayKey) => dayKey >= PIECES_FROM;
   const DEFAULT_PER_CARTON = 24;
   const perCarton = () => {
     const n = Number((store.get().hospitalitySettings || {}).perCarton);
@@ -174,15 +179,20 @@
     const key = monthKey(year, month);
     const per = perCarton();
     const list = workdays(year, month).map((d) => {
+      const spent = spentOn(key, d.key);
+      if (byPiece(d.key)) {
+        const typed = cellValue(key, PIECE_KEY, d.key), got = typed || spent;
+        return { day: d, piece: true, typed, cartons: 0, inPieces: got, spent, balance: got - spent };
+      }
       const cartons = cartonsOn(key, d.key);
       const inPieces = Math.round(cartons * per);
-      const spent = spentOn(key, d.key);
       return { day: d, cartons, inPieces, spent, balance: inPieces - spent };
     });
     const inPieces = list.reduce((a, x) => a + x.inPieces, 0);
     const spent = list.reduce((a, x) => a + x.spent, 0);
     return {
       opening: 0, per, days: list,
+      allPiece: list.every((x) => x.piece), anyPiece: list.some((x) => x.piece),
       inCartons: list.reduce((a, x) => a + x.cartons, 0),
       inPieces, spent, closing: inPieces - spent,
     };
@@ -196,7 +206,7 @@
     if (!x) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = `<b>${esc(x.day.day)} ${esc(x.day.date)}</b>` +
-      ` · استُلم <b>${ui.fmt(x.cartons, 1)}</b> كرتونة = <b>${ui.fmt(x.inPieces)}</b> قطعة` +
+      (x.piece ? ` · المطلوب <b>${ui.fmt(x.inPieces)}</b> قطعة` : ` · استُلم <b>${ui.fmt(x.cartons, 1)}</b> كرتونة = <b>${ui.fmt(x.inPieces)}</b> قطعة`) +
       ` · صُرف <b>${ui.fmt(x.spent)}</b> قطعة` +
       ` · المتبقي من مستلَم اليوم <b class="${x.balance < 0 ? "hos-neg" : ""}">${ui.fmt(x.balance)}</b> قطعة${x.balance > 0 ? ` (${esc(asBoxes(x.balance))})` : ""}`;
   }
@@ -204,9 +214,11 @@
   /* صفوف المخزون تحت الكشف: المستلَم بالكراتين، وما يعادله قطعاً، والمتبقي بعد الصرف */
   function stockRows(month, days) {
     const st = stockOf(current.year, current.month);
-    const inCell = (d, i) => `<td class="hos-in-cell"><input type="number" min="0" step="0.5" inputmode="decimal" data-row="${IN_KEY}" data-day="${d.key}" value="${cartonsOn(month, d.key) || ""}" placeholder="—" aria-label="كراتين ${d.date}"><small data-stock="p${i}">${st.days[i].inPieces ? "= " + ui.fmt(st.days[i].inPieces) : ""}</small></td>`;
-    return `<tr class="hos-in"><th class="hos-name">المستلَم: كرتونة (× ${ui.fmt(st.per)}) = قطعة</th>${days.map(inCell).join("")}<td class="hos-total"><span data-stock="in">${st.inCartons ? ui.fmt(st.inCartons, 1) : ""}</span><small data-stock="pieces">${st.inPieces ? "= " + ui.fmt(st.inPieces) : ""}</small></td></tr>
-      <tr class="hos-bal"><th class="hos-name">المتبقي من مستلَم اليوم (قطعة)</th>${st.days.map((x, i) => `<td data-stock="b${i}" class="${x.balance < 0 ? "hos-neg" : ""}" title="${esc(asBoxes(x.balance))}">${ui.fmt(x.balance)}</td>`).join("")}<td class="hos-total ${st.closing < 0 ? "hos-neg" : ""}" data-stock="closing" title="${esc(asBoxes(st.closing))}">${ui.fmt(st.closing)}</td></tr>`;
+    const inCell = (d, i) => byPiece(d.key)
+      ? `<td class="hos-in-cell"><input type="number" min="0" step="1" inputmode="numeric" data-row="${PIECE_KEY}" data-day="${d.key}" value="${st.days[i].typed || ""}" placeholder="${st.days[i].spent || "—"}" title="فارغة = مجموع الكل" aria-label="العدد المطلوب ${d.date}"></td>`
+      : `<td class="hos-in-cell"><input type="number" min="0" step="0.5" inputmode="decimal" data-row="${IN_KEY}" data-day="${d.key}" value="${cartonsOn(month, d.key) || ""}" placeholder="—" aria-label="كراتين ${d.date}"><small data-stock="p${i}">${st.days[i].inPieces ? "= " + ui.fmt(st.days[i].inPieces) : ""}</small></td>`;
+    return `<tr class="hos-in"><th class="hos-name">${st.allPiece ? "العدد المطلوب (قطعة)" : st.anyPiece ? "المستلَم (كرتونة)، ومن 16/12 العدد المطلوب" : `المستلَم: كرتونة (× ${ui.fmt(st.per)}) = قطعة`}</th>${days.map(inCell).join("")}<td class="hos-total"><span data-stock="in">${st.inPieces ? ui.fmt(st.inPieces) : ""}</span></td></tr>
+      <tr class="hos-bal"><th class="hos-name">المتبقي من اليوم (قطعة)</th>${st.days.map((x, i) => `<td data-stock="b${i}" class="${x.balance < 0 ? "hos-neg" : ""}" title="${x.piece ? "" : esc(asBoxes(x.balance))}">${ui.fmt(x.balance)}</td>`).join("")}<td class="hos-total ${st.closing < 0 ? "hos-neg" : ""}" data-stock="closing" title="${st.anyPiece ? "" : esc(asBoxes(st.closing))}">${ui.fmt(st.closing)}</td></tr>`;
   }
   /* أرقام المخزون بعد كل إدخال، دون إعادة بناء الجدول */
   function refreshStock() {
@@ -218,22 +230,22 @@
       el.textContent = v === "" ? "" : typeof v === "string" ? v : ui.fmt(v, 1);
       if (neg !== undefined) el.classList.toggle("hos-neg", neg);
     };
-    set("in", st.inCartons || "");
-    set("pieces", st.inPieces ? "= " + ui.fmt(st.inPieces) : "");
+    set("in", st.inPieces || "");
     set("closing", st.closing, st.closing < 0);
     const closeCell = $("hos-table").querySelector('[data-stock="closing"]');
-    if (closeCell) closeCell.title = asBoxes(st.closing);
+    if (closeCell) closeCell.title = st.anyPiece ? "" : asBoxes(st.closing);
     st.days.forEach((x, i) => {
+      if (x.piece) { const inp = $("hos-table").querySelector(`input[data-row="${PIECE_KEY}"][data-day="${x.day.key}"]`); if (inp) inp.placeholder = x.spent || "—"; }
       set("p" + i, x.inPieces ? "= " + ui.fmt(x.inPieces) : "");
       set("b" + i, x.balance, x.balance < 0);
       const cell = $("hos-table").querySelector('[data-stock="b' + i + '"]');
-      if (cell) cell.title = asBoxes(x.balance); // «2 كرتونة و14 قطعة» عند مرور المؤشر
+      if (cell) cell.title = x.piece ? "" : asBoxes(x.balance); // «2 كرتونة و14 قطعة» عند مرور المؤشر
     });
     const box = $("hos-stock");
     if (box) {
-      box.innerHTML = st.inCartons || st.spent || st.opening
-        ? `📦 هذا الشهر: استُلم <b>${ui.fmt(st.inCartons, 1)}</b> كرتونة (${ui.fmt(st.inPieces)} قطعة) · صُرف <b>${ui.fmt(st.spent)}</b> قطعة · الفرق <b class="${st.closing < 0 ? "hos-neg" : ""}">${ui.fmt(st.closing)}</b>`
-        : "📦 اكتب الكراتين المستلمة في صف «المستلَم» أعلى الكشف، فيُحسب المتبقي لكل يوم.";
+      box.innerHTML = st.inPieces || st.spent || st.opening
+        ? `📦 هذا الشهر: ${st.allPiece ? "المطلوب" : "المستلَم والمطلوب"} <b>${ui.fmt(st.inPieces)}</b> قطعة${st.inCartons ? ` (منها ${ui.fmt(st.inCartons, 1)} كرتونة)` : ""} · صُرف <b>${ui.fmt(st.spent)}</b> قطعة · الفرق <b class="${st.closing < 0 ? "hos-neg" : ""}">${ui.fmt(st.closing)}</b>`
+        : "📦 العدد المطلوب لكل يوم = مجموع المتدربين والموظفين، ويمكنك كتابة عدد آخر في الصف الأول.";
     }
   }
 
@@ -279,6 +291,7 @@
     if (m === "day") renderDay();
     if ($("hos-dayline")) $("hos-dayline").hidden = true;
     $("hos-per").value = String(perCarton());
+    { const lb = $("hos-per").closest("label"); if (lb) lb.hidden = workdays(current.year, current.month).every((d) => byPiece(d.key)); }
     refreshStock();
   }
 
@@ -331,8 +344,11 @@
       <div class="hd-list">${def.tracks.map(trackCard).join("")}</div>
       <h4 class="hd-head">الموظفون — اضغط عند الاستلام</h4>
       <div class="hd-list">${def.staff.map(staffCard).join("")}</div>
-      <div class="hd-row hd-in"><span>المستلَم اليوم (كرتونة × ${ui.fmt(perCarton())})</span>
-        <input type="number" min="0" step="0.5" inputmode="decimal" data-row="${IN_KEY}" data-day="${d.key}" value="${cartonsOn(month, d.key) || ""}" placeholder="0"></div>
+      ${byPiece(d.key)
+        ? `<div class="hd-row hd-in"><span>العدد المطلوب اليوم (فارغ = مجموع الكل)</span>
+        <input type="number" min="0" step="1" inputmode="numeric" data-row="${PIECE_KEY}" data-day="${d.key}" value="${cellValue(month, PIECE_KEY, d.key) || ""}" placeholder="${spentOn(month, d.key) || 0}"></div>`
+        : `<div class="hd-row hd-in"><span>المستلَم اليوم (كرتونة × ${ui.fmt(perCarton())})</span>
+        <input type="number" min="0" step="0.5" inputmode="decimal" data-row="${IN_KEY}" data-day="${d.key}" value="${cartonsOn(month, d.key) || ""}" placeholder="0"></div>`}
       <div class="hd-total" id="hos-day-total"></div>`;
     dayTotal();
   }
@@ -347,8 +363,9 @@
     const st = sum(def.staff);
     const stock = stockOf(current.year, current.month);
     const today = stock.days.find((x) => x.day.key === pickedDay);
+    if (today && today.piece) { const inp = $("hos-day").querySelector(`input[data-row="${PIECE_KEY}"]`); if (inp) inp.placeholder = today.spent || 0; }
     el.innerHTML = `<span>المتدربون <b>${ui.fmt(tr)}</b></span><span>الموظفون <b>${ui.fmt(st)}</b></span><span>مجموع اليوم <b>${ui.fmt(tr + st)}</b></span>`
-      + (today ? `<span>المستلَم اليوم <b>${ui.fmt(today.cartons, 1)}</b> كرتونة = <b>${ui.fmt(today.inPieces)}</b> قطعة</span><span>المتبقي من مستلَم اليوم <b class="${today.balance < 0 ? "hos-neg" : ""}">${ui.fmt(today.balance)} قطعة</b></span>` : "");
+      + (today ? `${today.piece ? `<span>المطلوب اليوم <b>${ui.fmt(today.inPieces)}</b> قطعة</span>` : `<span>المستلَم اليوم <b>${ui.fmt(today.cartons, 1)}</b> كرتونة = <b>${ui.fmt(today.inPieces)}</b> قطعة</span>`}<span>المتبقي من اليوم <b class="${today.balance < 0 ? "hos-neg" : ""}">${ui.fmt(today.balance)} قطعة</b></span>` : "");
   }
 
   /* تحديث المجاميع وحدها بعد كل إدخال، دون إعادة بناء الجدول (فلا يضيع موضع الكتابة) */
@@ -508,12 +525,12 @@
       style(tot, Object.assign({ bold: true }, font), fill);
       r++;
     };
-    stockRow(`المستلَم (كرتونة × ${st.per})`, st.days.map((x) => x.cartons), "FFDDEBF7", {});
-    stockRow("المستلَم (قطعة)", st.days.map((x) => x.inPieces), "FFDDEBF7", {});
+    if (!st.allPiece) stockRow(`المستلَم (كرتونة × ${st.per})`, st.days.map((x) => x.cartons), "FFDDEBF7", {});
+    stockRow(st.allPiece ? "العدد المطلوب (قطعة)" : "المستلَم / المطلوب (قطعة)", st.days.map((x) => x.inPieces), "FFDDEBF7", {});
     // المتبقي لكل يوم من مستلَمه
     const bal = ws.getRow(r);
     bal.height = 19.5;
-    bal.getCell(1).value = "المتبقي من مستلَم اليوم";
+    bal.getCell(1).value = "المتبقي من اليوم";
     style(bal.getCell(1), { bold: true }, YELLOW);
     st.days.forEach((x, i) => { const c = bal.getCell(i + 2); c.value = x.balance; style(c, { bold: true }, YELLOW); });
     const last = bal.getCell(lastCol);
@@ -536,7 +553,7 @@
   /* طباعة الكشف وحده: صفحة A4 أفقية فيها العنوان والملاحظة والجدول فقط، في إطار مخفي */
   function printSheet() {
     const table = $("hos-table").cloneNode(true);
-    table.querySelectorAll("input").forEach((i) => { i.replaceWith(document.createTextNode(i.value || "")); });
+    table.querySelectorAll("input").forEach((i) => { i.replaceWith(document.createTextNode(i.value || (i.dataset.row === PIECE_KEY && Number(i.placeholder) ? i.placeholder : ""))); });
     table.querySelectorAll("button").forEach((b) => { b.replaceWith(document.createTextNode(b.textContent || "")); });
     table.removeAttribute("id");
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc($("hos-title").textContent)}</title>
@@ -584,7 +601,7 @@
     const title = `تقرير استلام وصرف الضيافة - ${MONTHS[current.month]} ${current.year} - ${CENTER}`;
     const rows = st.days.map((x) => `<tr>
         <td>${esc(x.day.day)}</td><td>${esc(x.day.date)}</td>
-        <td>${x.cartons ? ui.fmt(x.cartons, 1) : ""}</td><td>${x.inPieces || ""}</td>
+        ${st.allPiece ? "" : `<td>${x.cartons ? ui.fmt(x.cartons, 1) : ""}</td>`}<td>${x.inPieces || ""}</td>
         <td>${x.spent || ""}</td><td class="${x.balance < 0 ? "neg" : ""}">${ui.fmt(x.balance)}</td></tr>`).join("");
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
       <style>@page{size:A4;margin:12mm}
@@ -602,15 +619,15 @@
       </style></head><body>
       <h1>${esc(title)}</h1>
       <div class="sum">
-        <span>المستلَم <b>${ui.fmt(st.inCartons, 1)}</b> كرتونة = <b>${ui.fmt(st.inPieces)}</b> قطعة</span>
+        <span>${st.allPiece ? "المطلوب" : "المستلَم والمطلوب"} <b>${ui.fmt(st.inPieces)}</b> قطعة${st.inCartons ? ` (منها ${ui.fmt(st.inCartons, 1)} كرتونة)` : ""}</span>
         <span>المصروف <b>${ui.fmt(st.spent)}</b> (متدربون ${ui.fmt(t.sum(t.trainees))} · موظفون ${ui.fmt(t.sum(t.staff))})</span>
         <span>الفرق (مستلَم − مصروف) <b class="${st.closing < 0 ? "neg" : ""}">${ui.fmt(st.closing)}</b> قطعة</span>
-        <span>القطع في الكرتونة: ${ui.fmt(st.per)}</span>
+        ${st.allPiece ? "" : `<span>القطع في الكرتونة: ${ui.fmt(st.per)}</span>`}
       </div>
       <table>
-        <thead><tr><th>اليوم</th><th>التاريخ</th><th>المستلَم (كرتونة)</th><th>المستلَم (قطعة)</th><th>المصروف</th><th>المتبقي من اليوم (قطعة)</th></tr></thead>
+        <thead><tr><th>اليوم</th><th>التاريخ</th>${st.allPiece ? "" : "<th>المستلَم (كرتونة)</th>"}<th>المطلوب (قطعة)</th><th>المصروف</th><th>المتبقي من اليوم (قطعة)</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="2">الإجمالي</td><td>${ui.fmt(st.inCartons, 1)}</td><td>${ui.fmt(st.inPieces)}</td><td>${ui.fmt(st.spent)}</td><td>${ui.fmt(st.closing)}</td></tr></tfoot>
+        <tfoot><tr><td colspan="2">الإجمالي</td>${st.allPiece ? "" : `<td>${ui.fmt(st.inCartons, 1)}</td>`}<td>${ui.fmt(st.inPieces)}</td><td>${ui.fmt(st.spent)}</td><td>${ui.fmt(st.closing)}</td></tr></tfoot>
       </table>
       <div class="sign"><span>أمين المستودع: ..............................</span><span>مدير المركز: ..............................</span></div>
       </body></html>`;
