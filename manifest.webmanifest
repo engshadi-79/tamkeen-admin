@@ -4,7 +4,7 @@
   "description": "أداة إدارية لمشروع تمكين: المراسلات والتقارير وسجل الوارد والصادر وأرشيف المركز",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./index.html#dashboard",
+  "start_url": "./index.html#coord",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f4f6fa",

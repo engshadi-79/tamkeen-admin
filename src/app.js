@@ -47,7 +47,8 @@
   }
 
   function show(view) {
-    if (!VIEWS.includes(view)) view = "dashboard";
+    // بلا صفحة محددة: المنسق يبدأ من «ابدأ يومك»
+    if (!VIEWS.includes(view)) view = !view && App.profile && App.profile.isAdmin() ? "coord" : "dashboard";
     // صفحة ممنوعة على هذا المستخدم: يُنقل إلى أول صفحة مسموحة
     if (App.profile && !App.profile.canView(view)) view = App.profile.firstView();
     const sidebar = document.querySelector(".sidebar");
@@ -112,7 +113,7 @@
       const name = g.dataset.group;
       // عند كل فتح للموقع: «الرئيسية» و«أدوات الملفات» مفتوحتان، وبقية الأقسام مطوية.
       // القسم الذي فيه الصفحة المفتوحة يُفتح تلقائياً (openGroupOf)، والنقر على عنوان قسم يفتحه ويطويه في الجلسة الحالية.
-      if (name !== "system" && name !== "archive") g.classList.add("open");
+      if (name !== "system" && name !== "more") g.classList.add("open");
       const head = g.querySelector(".nav-head");
       if (!head) return;
       head.addEventListener("click", () => {

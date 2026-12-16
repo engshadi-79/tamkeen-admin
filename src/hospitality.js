@@ -725,5 +725,5 @@
     return days.map((d, i) => ({ date: d.date, day: d.day, trainees: t.trainees[i], staff: t.staff[i] }));
   }
 
-  App.hospitality = { init, render, workdays, printSheet, rows: rowsDef, monthTotals, MONTHS, stockOf, perCarton };
+  App.hospitality = { init, render, workdays, printSheet, rows: rowsDef, spentOn, monthTotals, MONTHS, stockOf, perCarton };
 })(window.App = window.App || {});

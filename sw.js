@@ -1,6 +1,6 @@
 /* عامل الخدمة: يخزّن ملفات الأداة نفسها حتى تفتح بسرعة وعند ضعف الإنترنت.
    البيانات لا تُخزَّن هنا؛ فهي في المتصفح وفي خادم المركز. */
-const CACHE = "tamkeen-shell-v311";
+const CACHE = "tamkeen-shell-v312";
 const SHELL = [
   "./",
   "./index.html",
@@ -29,6 +29,30 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  /* ملف برقم إصدار (src/x.js?v=7) لا يتغيّر محتواه أبداً: من المخزَّن فوراً بلا شبكة. والرقم الجديد يُجلب ويُحذف سابقه */
+  if (!/^(localhost|127\.)/.test(url.hostname) && /^\?v=\d+$/.test(url.search) && /\.(js|css)$/.test(url.pathname)) {
+    e.respondWith(caches.open(CACHE).then(async (c) => {
+      const hit = await c.match(e.request);
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      if (res.ok) {
+        const old = (await c.keys()).filter((k) => { const u = new URL(k.url); return u.pathname === url.pathname && u.search !== url.search; });
+        await Promise.all(old.map((k) => c.delete(k)));
+        c.put(e.request, res.clone()).catch(() => {});
+      }
+      return res;
+    }));
+    return;
+  }
+  /* المكتبات المحلية: من المخزَّن فوراً، وتُحدَّث في الخلفية */
+  if (/\/vendor\//.test(url.pathname)) {
+    e.respondWith(caches.open(CACHE).then(async (c) => {
+      const hit = await c.match(e.request), net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()).catch(() => {}); return r; });
+      if (hit) { net.catch(() => {}); return hit; }
+      return net;
+    }));
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {

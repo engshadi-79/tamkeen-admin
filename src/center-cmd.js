@@ -6066,8 +6066,9 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     const o = state.att.out || (snapData && snapData.data && snapData.data.att);
     if (!o || !o.students) return null;
     const thr = Number(state.att.thr || 3), count = (e) => e.absent + (state.att.excused ? e.excused : 0), when = new Date(o.at);
-    return { thr, ago: agoText(o.at), at: isNaN(when) ? "" : when.getFullYear() + "-" + String(when.getMonth() + 1).padStart(2, "0") + "-" + String(when.getDate()).padStart(2, "0"),
-      list: o.students.filter((e) => count(e) > thr).map((e) => ({ stu: e.stu || "", name: e.name || "", track: e.track || "", group: e.group || "", count: count(e), lastAbsent: e.lastAbsent || "" })) };
+    const item = (e) => ({ stu: e.stu || "", name: e.name || "", track: e.track || "", group: e.group || "", count: count(e), streak: e.streak || 0, lastAbsent: e.lastAbsent || "" });
+    return { near: o.students.filter((e) => count(e) <= thr && (count(e) === thr || (e.streak || 0) >= 2)).map(item), thr, ago: agoText(o.at), at: isNaN(when) ? "" : when.getFullYear() + "-" + String(when.getMonth() + 1).padStart(2, "0") + "-" + String(when.getDate()).padStart(2, "0"),
+      list: o.students.filter((e) => count(e) > thr).map(item) };
   }
 
   /* للوحتين: أعداد لكل مسار من قراءتي الحضور والنواقص، بلا أسماء */
