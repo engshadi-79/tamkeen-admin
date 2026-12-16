@@ -107,6 +107,7 @@
       if (c.stats.noSurvey) add("المتدربون", "warn", c.stats.noSurvey + " متدرباً لم يعبّئوا استبياناً", read(c.dates.survey), "#center");
     });
     const rk = risk();
+    if (rk && (rk.near || []).length) add("المتدربون", "warn", rk.near.length + " متدرباً اقتربوا من حد الغياب", "من قراءة " + rk.ago + " — رسائل جاهزة في تبويب «المتغيّبون»", "#coord");
     if (rk) { const open = rk.list.filter(needsCall).length; if (open) add("المتدربون", "bad", open + " متغيّباً لم تتابعهم", "من قراءة " + rk.ago + " — تبويب «المتغيّبون»", "#coord"); }
     safe(() => {
       const inv = App.inventory.alerts();
@@ -262,7 +263,7 @@
   }
   function todayHtml() {
     const list = needs();
-    const top = snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
+    const top = (App.coordDay ? safe(() => App.coordDay.html(), "") : "") + snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
     if (!list.length) return top + '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
     return top + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
@@ -291,15 +292,26 @@
       + '<button type="button" class="btn small" data-co="routine">أضف</button></div>'
       + (routines.length ? table("co-routines", ["المطلوب", "المسؤول", "التكرار", "آخر إنجاز", ""], routines.map((r) => "<tr><td>" + esc(r.text) + "</td><td>" + esc(r.owner || "—") + "</td><td>" + freqText(r) + "</td><td>" + dmy(r.done) + '</td><td><button type="button" class="btn secondary small" data-co="delroutine" data-id="' + esc(r.id) + '">حذف</button></td></tr>').join("")) : "") + "</div>";
   }
+  /* رسالة لمن تكرر غيابه، ورسالة لمدرب المسار بأسماء من يحتاجون متابعة */
+  const shortName = (n) => String(n || "").trim().split(/\s+/).slice(0, 2).join(" ");
+  const absentMsg = (e, thr) => "السلام عليكم " + shortName(e.name) + "،\nنفتقد حضوركم في تدريب " + (e.track || "المسار") + ": عدد أيام الغياب المسجّلة " + e.count + (e.lastAbsent ? "، آخرها " + dmy(e.lastAbsent) : "") + ".\n"
+    + (e.count > thr ? "تجاوز الغياب الحد المسموح (" + thr + ")، ونرجو التواصل معنا اليوم لمعرفة السبب." : "الحد المسموح " + thr + "، ونرجو الانتظام في الحضور، أو إبلاغنا مسبقاً عند وجود عذر.") + "\nإدارة مشروع التمكين الاقتصادي";
+  const trackMsg = (track, list, thr) => "السلام عليكم،\nمتدربون في مسار " + track + " يحتاجون متابعة الحضور (الحد المسموح " + thr + "):\n" + list.map((e, i) => i + 1 + ". " + e.name + " — غياب " + e.count + (e.streak >= 2 ? "، منها " + e.streak + " متتالية حتى آخر جلسة" : "")).join("\n") + "\nنرجو التواصل معهم وإفادتنا.";
+  function nearHtml(rk) {
+    const near = rk.near || [], all = rk.list.concat(near), tracks = [...new Set(all.map((e) => e.track).filter(Boolean))];
+    return '<div class="card"><h3>تنبيه مبكر: اقتربوا من الحد (' + near.length + ')</h3><p class="cc-note">بلغوا ' + rk.thr + " غيابات، أو غابوا آخر جلستين متتاليتين. تواصل معهم قبل أن يتجاوزوا الحد.</p>"
+      + (near.length ? table("co-near", ["المتدرب", "المسار", "الغياب", "متتالٍ الآن", "آخر غياب", ""], near.map((e) => "<tr><td>" + esc(e.name) + "</td><td>" + esc(e.track || "—") + "</td><td>" + e.count + "</td><td>" + (e.streak || 0) + "</td><td>" + dmy(e.lastAbsent) + '</td><td><button type="button" class="btn secondary small" data-co="absmsg" data-key="' + esc(riskKey(e)) + '">📋 رسالة له</button></td></tr>').join("")) : "<p>✔ لا أحد.</p>")
+      + (tracks.length ? '<h4>رسالة لمدرب المسار</h4><div class="btn-row">' + tracks.map((t) => '<button type="button" class="btn secondary small" data-co="trackmsg" data-name="' + esc(t) + '">📋 ' + esc(t) + " (" + all.filter((e) => e.track === t).length + ")</button>").join("") + "</div>" : "") + "</div>";
+  }
   function absentHtml() {
     const rk = risk();
     if (!rk) return '<div class="card"><p>لا قراءة حضور محفوظة. اقرأ الحضور من «أوامر نظام المركز»، ثم ارجع إلى هنا.</p><a class="btn secondary small" href="#center">أوامر نظام المركز</a></div>';
     const list = rk.list.slice().sort((a, b) => needsCall(b) - needsCall(a) || b.count - a.count);
-    return '<div class="card"><h3>من تجاوزوا حد الغياب (أكثر من ' + rk.thr + ")</h3><p class=\"cc-note\">من قراءة " + esc(rk.ago) + " — العدد " + list.length + "، لم تتابع منهم " + list.filter(needsCall).length + ".</p>"
+    return nearHtml(rk) + '<div class="card"><h3>من تجاوزوا حد الغياب (أكثر من ' + rk.thr + ")</h3><p class=\"cc-note\">من قراءة " + esc(rk.ago) + " — العدد " + list.length + "، لم تتابع منهم " + list.filter(needsCall).length + ".</p>"
       + (list.length ? table("co-absent", ["المتدرب", "المسار", "الغياب", "آخر غياب", "آخر إجراء", "سجّل متابعة"], list.map((e) => {
         const l = lastOf(e);
         return "<tr" + (needsCall(e) ? ' class="sa-warn"' : "") + "><td>" + esc(e.name) + "</td><td>" + esc(e.track || "—") + "</td><td>" + e.count + "</td><td>" + dmy(e.lastAbsent) + "</td><td>" + (l ? esc(l.what) + "<br><small>" + dmy(l.at) + (l.note ? " — " + esc(l.note) : "") + "</small>" : "—")
-          + '</td><td class="co-log"><select aria-label="الإجراء">' + ACTIONS.map((a) => "<option>" + a + "</option>").join("") + '</select><input type="text" placeholder="ملاحظة" aria-label="ملاحظة"><button type="button" class="btn secondary small" data-co="absent" data-key="' + esc(riskKey(e)) + '">سجّل</button></td></tr>';
+          + '</td><td class="co-log"><select aria-label="الإجراء">' + ACTIONS.map((a) => "<option>" + a + "</option>").join("") + '</select><input type="text" placeholder="ملاحظة" aria-label="ملاحظة"><button type="button" class="btn secondary small" data-co="absent" data-key="' + esc(riskKey(e)) + '">سجّل</button><button type="button" class="btn secondary small" data-co="absmsg" data-key="' + esc(riskKey(e)) + '">📋 رسالة له</button></td></tr>';
       }).join("")) : "<p>✔ لا أحد تجاوز الحد.</p>") + "</div>";
   }
   function issuesHtml() {
@@ -321,7 +333,8 @@
     if (!host) return;
     if (!host.dataset.bound) { host.dataset.bound = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange); }
     safe(() => record());
-    const TABS = [["today", "ما يحتاجني اليوم", todayHtml], ["follow", "المتابعة", followHtml], ["absent", "المتغيّبون", absentHtml], ["issues", "المشكلات", issuesHtml], ["report", "تقرير المنسق", reportHtml]];
+    const TABS = [["today", "ما يحتاجني اليوم", todayHtml], ["follow", "المتابعة", followHtml], ["absent", "المتغيّبون", absentHtml], ["issues", "المشكلات", issuesHtml], ["report", "تقرير المنسق", reportHtml]]
+      .concat([["trainee", "ملف المتدرب", App.traineeFile], ["close", "إقفال المرحلة", App.stageClose], ["gather", "سجل الجلب", App.gatherLog], ["backup", "النسخ الاحتياطية", App.backupBox]].filter((x) => x[2]).map(([k, t, mod]) => [k, t, () => safe(() => mod.html(), '<div class="card"><p>تعذّر عرض هذا القسم.</p></div>')]));
     host.innerHTML = '<div class="pl-bar">' + TABS.map(([k, t]) => '<button type="button" class="btn' + (tab === k ? "" : " secondary") + '" data-co-tab="' + k + '">' + t + "</button>").join("") + "</div>"
       + TABS.find((t) => t[0] === tab)[2]();
   }
@@ -357,6 +370,11 @@
       save();
     } else if (act === "copy") return copy(messageFor(owner));
     else if (act === "digest") return copy(digest());
+    else if (act === "absmsg" || act === "trackmsg") {
+      const rk = risk(); if (!rk) return;
+      const all = rk.list.concat(rk.near || []), e1 = all.find((x) => riskKey(x) === b.dataset.key);
+      return copy(act === "trackmsg" ? trackMsg(b.dataset.name, all.filter((x) => x.track === b.dataset.name), rk.thr) : absentMsg(e1, rk.thr));
+    }
     else if (act === "report") {
       const from = val("co-from"), to = val("co-to");
       if (!from || !to || from > to) return void App.ui.toast("اختر الفترة");
@@ -376,5 +394,7 @@
   /* القراءة المحفوظة تُسترجع بعد فتح الصفحة: أعد الرسم حين تصل */
   document.addEventListener("tamkeen:att-brief", () => { const v = $("view-coord"); if (v && v.classList.contains("active")) render(); });
 
-  App.coord = { render, needs, digest, followUps, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
+  document.addEventListener("tamkeen:gather-log", () => { const v = $("view-coord"); if (v && v.classList.contains("active") && (tab === "gather" || tab === "today")) render(); });
+
+  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
 })(window.App = window.App || {});

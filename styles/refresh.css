@@ -100,3 +100,25 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view].acti
   html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search { justify-content: center; padding: 0; width: 42px; }
   html.ui2:root:root:root:root :is(#u-, .topbar) .tt-search .material-symbols-outlined { display: inline-block; }
 }
+
+/* ===== «ابدأ يومك» وإقفال المرحلة وملف المتدرب ===== */
+.cd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cd-head h3 { margin: 0; }
+.cd-bar { height: 6px; border-radius: 6px; background: rgba(127, 140, 160, .2); overflow: hidden; margin: 10px 0; }
+.cd-bar > i { display: block; height: 100%; background: #0f766e; border-radius: 6px; transition: width .3s; }
+.cd-day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cd-day li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; background: rgba(127, 140, 160, .06); }
+.cd-day li > span:nth-child(2) { flex: 1; min-width: 0; }
+.cd-day li small { display: block; opacity: .75; }
+.cd-day li.ok { opacity: .7; }
+.cd-day li.no { background: rgba(224, 161, 0, .09); }
+.cd-mark { width: 22px; text-align: center; font-weight: 700; flex: none; }
+.cd-day li.ok .cd-mark { color: #0f766e; }
+.cd-chk { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; }
+.tf-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 10px 0; }
+.tf-dl > div { padding: 8px 10px; border-radius: 8px; background: rgba(127, 140, 160, .07); min-width: 0; }
+.tf-dl dt { font-size: 12px; opacity: .7; }
+.tf-dl dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.tf-card h4 { margin: 14px 0 4px; }
+/* «المزيد» مطوي حتى حين تكون القائمة أيقونات فقط؛ والبحث يفتحه */
+html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .nav-group[data-group="more"]:not(.open) > ul { display: none !important; }

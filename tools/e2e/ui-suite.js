@@ -1026,6 +1026,51 @@ async function suite() {
       tabs()[0].click(); await wait(100);
       s.tasks = keep.tasks; s.stagePlans = keep.stagePlans; s.coordNotes = keep.coordNotes; App.store.save();
       document.querySelector('.nav button[data-view="converter"]').click(); await wait(200); }
+    { const s = App.store.get(), K = ["roster", "rosterMeta", "absentLog", "stagePlans", "stageClose", "admArchive"], keep = {}; K.forEach((k) => { keep[k] = s[k] === undefined ? undefined : JSON.parse(JSON.stringify(s[k])); });
+      const cc = App.centerCmd, GL = App.gatherLog, realRisk = cc.attRisk, keepLog = localStorage.getItem("tamkeen-admin:gather-log"), keepBk = localStorage.getItem("tamkeen-admin:backup-at"), oc = window.confirm; window.confirm = () => true;
+      const tabTo = async (k) => { App.coord.go(k); await wait(80); return document.getElementById("co-body"); };
+      document.querySelector('.nav button[data-view="coord"]').click(); await wait(150);
+      { const body = await tabTo("today"), st = App.coordDay.steps("2026-12-16"), fri = App.coordDay.steps("2026-12-18");
+        ok("ابدأ يومك: الخطوات بالترتيب ولكل ناقص زر، والجمعة بلا خطوات", ["التقرير الإداري", "حضور المسارات", "الضيافة", "اعتماد التقريرين", "النسخة الاحتياطية الأسبوعية"].every((x) => st.some((y) => y.label === x)) && fri.length === 0 && !!body.querySelector(".cd-day"), st.map((x) => x.label + ":" + x.ok).join(" | ")); }
+      { localStorage.removeItem("tamkeen-admin:gather-log"); const real = cc.autoGather; let mode = "fail", calls = 0;
+        cc.autoGather = async () => { calls++; if (mode === "fail") throw new Error("لم تردّ الإضافة. تأكد"); return true; }; GL._wrap();
+        let thrown = ""; try { await cc.autoGather("missing", {}); } catch (e) { thrown = e.message; }
+        const f1 = GL.failing().length; let body = await tabTo("gather"); const shown = /فشل/.test(body.textContent) && /تأكد أن إضافة/.test(body.textContent);
+        mode = "ok"; body.querySelector('[data-gl="retry"]').click(); await wait(200);
+        ok("سجل الجلب: يسجّل الفشل وسببه وما العمل، والإعادة تنجح فيزول الإنذار", /لم تردّ/.test(thrown) && f1 === 1 && shown && calls === 2 && GL.failing().length === 0 && GL.read().length === 2, f1 + " " + shown + " " + calls + " " + JSON.stringify(GL.read()).slice(0, 200));
+        const nm = GL._nameOf([{ type: "lookup", label: "بحث محمد 901234567", items: [{ q: "محمد" }] }]), nm2 = GL._nameOf([{ type: "list", label: "طلاب 901234567", params: {} }]);
+        ok("سجل الجلب: بلا أسماء ولا هويات", nm === "بحث عن متدرب" && !/\d{7}/.test(nm2), nm + " | " + nm2); cc.autoGather = real; }
+      { s.rosterMeta = { columns: [{ key: "n", label: "الاسم" }, { key: "i", label: "رقم الهوية" }, { key: "p", label: "الجوال" }, { key: "t", label: "المسار" }, { key: "g", label: "الحالة" }] };
+        s.roster = [{ id: "a", values: { n: "سالم أحمد الأول", i: "900000001", p: "0590000001", t: "الحلاقة الرجالية", g: "مستمر" } }, { id: "b", values: { n: "سالم أحمد الأول", i: "900000002", p: "0590000002", t: "التسويق الرقمي", g: "مستمر" } }, { id: "c", values: { n: "منى خالد", i: "900000003", p: "0590000003", t: "التجميل النسائي", g: "مستمر" } }];
+        const oA = cc.state.att.out, oM = cc.state.mis.out;
+        cc.state.att.out = { at: new Date(), students: [{ name: "سالم احمد الاول", stu: "S1", track: "الحلاقة الرجالية", group: "G1", present: 5, late: 1, absent: 3, excused: 0, sessions: 9, lastAbsent: "2026-12-10", maxStreak: 2, streak: 2 }] };
+        cc.state.mis.out = { at: new Date(), kind: "all", picks: [], rows: [{ name: "منى خالد", id: "900000003", track: "التجميل النسائي", flags: { pledge: true } }] };
+        const T = App.traineeFile, a1 = T.search("900000001")[0], b1 = T.search("900000002")[0], m1 = T.search("مني خالد")[0];
+        ok("ملف المتدرب: يجمع الكشف والحضور والنواقص، ولا يخلط بين متشابهي الاسم", T.people().length === 3 && a1.att && a1.att.absent === 3 && !b1.att && T.facts(m1).mis.join() === "التعهد" && T.facts(a1).mis.length === 0 && T.search("سالم احمد").length === 2, JSON.stringify([T.people().length, !!a1.att, !!b1.att, T.facts(m1).mis]));
+        T.open(""); const body = await tabTo("trainee"), q = document.getElementById("tf-q"); q.value = "منى"; q.dispatchEvent(new Event("input", { bubbles: true })); await wait(300);
+        body.querySelector('[data-tf="open"]').click(); await wait(80);
+        ok("ملف المتدرب: البحث يفتح البطاقة وفيها زر Word وPDF", /ينقصه: التعهد/.test(document.getElementById("tf-card").textContent) && [...document.querySelectorAll("#tf-card button")].some((b) => /PDF/.test(b.textContent)), document.getElementById("tf-card").textContent.slice(0, 200));
+        const rk = cc.attRisk(); ok("تنبيه مبكر: من بلغ الحد يظهر قبل تجاوزه", rk.list.length === 0 && rk.near.length === 1 && rk.near[0].count === 3, JSON.stringify(rk));
+        const ab = await tabTo("absent"); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
+        ok("تنبيه مبكر: رسالة للمتدرب ورسالة لمدرب المسار", !!ab.querySelector("#co-near") && !!ab.querySelector('[data-co="trackmsg"]') && /3/.test(msg) && /10\/12\/2026/.test(msg) && /سالم احمد الاول — غياب 3/.test(tm), msg + " || " + tm);
+        cc.state.att.out = oA; cc.state.mis.out = oM; }
+      { s.stagePlans = [{ id: "spX", stage: "المرحلة التجريبية", start: "2031-03-01", file: { from: "2031-03-01", n: 10, flip: -1, groups: [{ l: "مجموعة 1", d: [0, 1, 2], v: [1, 2, 3] }], rows: [{ n: "تدريب", c: "", k: "C9C9FF", r: [[0, 3]] }] } }]; s.stageClose = {};
+        const A = App.admReports._core.ARCH(); A["AR-F01|2031-03-02"] = { id: "AR-F01", date: "2031-03-02", savedAt: 1, d: { head: { day: "2031-03-02" }, notes: "", approved: true, fields: {}, tables: { t1: [["", "عمل", "", "منجز", ""]], t2: [["", "", "", "", ""]] } } };
+        const body = await tabTo("close"), l = App.stageClose.checks(s.stagePlans[0], "2031-03-20");
+        const b0 = document.querySelector("#sc-card .cd-head b").textContent; body.querySelector('[data-sc-m="cert"]').click(); await wait(100); const b1 = document.querySelector("#sc-card .cd-head b").textContent;
+        ok("إقفال المرحلة: يفحص الخطة والتقارير ويحفظ ما أكّده المنسق", l.some((x) => x.label === "أنشطة الخطة" && !x.ok) && l.some((x) => x.label === "اعتماد التقارير المحفوظة" && x.ok) && parseInt(b1, 10) === parseInt(b0, 10) + 1 && !!s.stageClose.spX.manual.cert, b0 + " → " + b1 + " " + JSON.stringify(l.map((x) => [x.label, x.ok])));
+        const od = App.ui.download; let got = null; App.ui.download = (n, b) => { got = { n, b }; }; await App.stageClose.bundle();
+        const names = got ? Object.keys((await window.JSZip.loadAsync(got.b)).files) : [];
+        ok("إقفال المرحلة: الحزمة فيها التقارير وتقرير المنسق وقائمة الإقفال", names.some((n) => /^التقارير\/يومية\/.+\.docx$/.test(n)) && names.includes("تقرير المنسق للمرحلة.docx") && names.includes("قائمة الإقفال.docx"), names.join(" | ") + " " + (document.getElementById("sc-say") || {}).textContent);
+        got = null; await App.backupBox.download(); const zip = got.b; const e0 = JSON.stringify(A["AR-F01|2031-03-02"].d.tables); A["AR-F01|2031-03-02"].d.tables.t1[0][1] = "تغيّر"; const other = Object.keys(A).length;
+        App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
+        const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
+        ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const g = document.querySelector('.nav-group[data-group="more"]'), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view);
+        ok("القائمة: اليومي ظاهر والباقي تحت «المزيد»", !!g && g.querySelectorAll("button[data-view]").length >= 12 && top.includes("admreports") && top.includes("hospitality"), top.join()); }
+      K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
+      [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
+      await tabTo("today"); }
     { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordTrend", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
       K.forEach((k) => { keep[k] = s[k]; delete s[k]; }); s.tasks = []; s.stagePlans = [];
       C.addRoutine("قراءة المركز", "", "weekly", 4, "2026-12-01");
