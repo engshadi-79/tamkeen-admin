@@ -23,7 +23,48 @@
     });
     return out;
   }
+  /* ضبط الأسطر من الطرفين كلمةً كلمة: ضبط المتصفح يفرّق أحرف الكلمة العربية أحياناً عند الرسم في صورة.
+     يعمل على صفحات الطباعة المؤقتة وحدها (print-root)، ويحافظ على انكسار الأسطر كما هو. */
+  function justifyWords(page) {
+    if (!page.closest("#print-root")) return;
+    const plans = [];
+    page.querySelectorAll("td, th, div, p").forEach((el) => {
+      const cs = getComputedStyle(el);
+      if (cs.textAlign !== "justify" || parseFloat(cs.textIndent) || !el.textContent.trim()) return;
+      if ([...el.querySelectorAll("*")].some((x) => !/^(B|STRONG|BR)$/.test(x.tagName))) return;
+      const pre = /pre/.test(cs.whiteSpace), words = [], rg = document.createRange(); let glue = false;
+      const walk = (n, bold) => {
+        if (n.nodeType === 1) { if (n.tagName === "BR") { if (words.length) words[words.length - 1].end = true; else words.push({ t: "", end: true }); glue = false; } else n.childNodes.forEach((x) => walk(x, true)); return; }
+        if (n.nodeType !== 3) return;
+        const re = /\n|[^\S\n]+|\S+/g; let m;
+        while ((m = re.exec(n.data))) {
+          if (m[0] === "\n") { if (pre && words.length) words[words.length - 1].end = true; glue = false; continue; }
+          if (!m[0].trim()) { glue = false; continue; }
+          rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+          const r = rg.getClientRects()[0]; words.push({ t: m[0], bold, y: r ? r.top + r.height / 2 : 0, glue }); glue = true;
+        }
+      };
+      el.childNodes.forEach((x) => walk(x, false));
+      const lines = [], tol = parseFloat(cs.fontSize) / 2; let cur = null, prevEnd = true;
+      words.forEach((w) => { if (!cur || prevEnd || (!w.glue && Math.abs(w.y - cur.y) > tol)) { cur = { y: w.y, ws: [] }; lines.push(cur); } cur.ws.push(w); prevEnd = !!w.end; cur.end = prevEnd; });
+      if (lines.length) { lines[lines.length - 1].end = true; plans.push([el, lines]); }
+    });
+    plans.forEach(([el, lines]) => {
+      el.textContent = "";
+      lines.forEach((ln) => {
+        const d = document.createElement("div"); d.style.cssText = "white-space:nowrap;text-align:start;" + (ln.end ? "" : "display:flex;justify-content:space-between;");
+        let sp = null;
+        ln.ws.forEach((w) => {
+          if (!w.glue || !sp) { if (sp && ln.end) d.appendChild(document.createTextNode(" ")); sp = document.createElement("span"); d.appendChild(sp); }
+          if (w.bold) { const b = document.createElement("b"); b.textContent = w.t; sp.appendChild(b); } else sp.appendChild(document.createTextNode(w.t));
+        });
+        if (!d.textContent) d.innerHTML = "<br>";
+        el.appendChild(d);
+      });
+    });
+  }
   async function pageToJpeg(page) {
+    justifyWords(page);
     const clone = inlineClone(page), bg = getComputedStyle(page).backgroundImage, m = /url\(["']?([^"')]+)["']?\)/.exec(bg || "");
     clone.style.cssText += ";width:" + PX_W + "px;height:" + PX_H + "px;aspect-ratio:auto;box-shadow:none;margin:0;position:relative;";
     if (m) clone.style.backgroundImage = 'url("' + (await dataUrlOf(new URL(m[1], location.href).href)) + '")';
