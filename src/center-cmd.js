@@ -2699,7 +2699,7 @@
       <details class="cc-help cc-sigall"><summary><b>التفاصيل والأدوات</b> — المراجعة والتأكيد، ربط الأسماء غير المعروفة، البحث في النظام، والتدقيق</summary>
       ${summary}
       <details class="cc-help cc-sigall-in"><summary><b>التفاصيل والمراجعة</b> — كل المسجلين، ما يحتاج مراجعتك (${ui.fmt(review.length)})، وربط الأسماء غير المعروفة</summary>
-      <details class="cc-help" open><summary><b>جدول المتابعة</b> — كل المسجلين (${ui.fmt(o.items.length)}) بحالة توقيع كل منهم؛ يكتمل كلما أضفتَ صوراً</summary>${dataTable(K("sig-all"), sigAllHeads(), o.items.map(sigAllRow))}</details>
+      <details class="cc-help" data-open="sigfollow" ${state.open.sigfollow ? "open" : ""}><summary><b>جدول المتابعة</b> — كل المسجلين (${ui.fmt(o.items.length)}) بحالة توقيع كل منهم؛ يكتمل كلما أضفتَ صوراً</summary>${dataTable(K("sig-all"), sigAllHeads(), o.items.map(sigAllRow))}</details>
       ${miss.length ? `<div class="cc-alert err" role="alert"><span>⚠ <b>${ui.fmt(miss.length)}</b> من ${ui.fmt(o.items.length)} مسجّلاً لم يوقّعوا.</span><button type="button" class="btn secondary small" data-cc="sig-copy" data-form="${FM}">نسخ قائمة غير الموقّعين</button></div>` : '<p class="cc-alert ok">✓ كل المسجلين وقّعوا.</p>'}
       <div class="cc-stats"><span class="cc-stat"><b>${ui.fmt(o.items.length)}</b> مسجّلاً</span><span class="cc-stat"><b>${ui.fmt(cnt("signed"))}</b> وقّعوا</span>${o.resolved.length ? `<span class="cc-stat"><b>${ui.fmt(o.resolved.length)}</b> عُرفوا بالهوية/الجوال (خارج القائمة)</span>` : ""}<span class="cc-stat"><b>${ui.fmt(cnt("absent"))}</b> لا يظهرون في الأوراق</span><span class="cc-stat"><b>${ui.fmt(cnt("blank"))}</b> بلا توقيع</span><span class="cc-stat"><b>${ui.fmt(review.length)}</b> تحتاج مراجعة</span><span class="cc-stat"><b>${ui.fmt(o.orphans.length)}</b> أسماء لا تطابق أحداً</span>
         <button type="button" class="btn secondary small" data-cc="export-sig">تنزيل Excel</button></div>
@@ -2956,7 +2956,7 @@
   const pledgeSexTable = (list) => {
     const { by, tot, keys } = pledgeSexData(list), anyU = tot.u > 0;
     const row = (name, r, strong) => `<tr${strong ? ' style="font-weight:800"' : ""}><td>${esc(name)}</td><td>${ui.fmt(r.m)}</td><td>${ui.fmt(r.f)}</td>${anyU ? `<td>${ui.fmt(r.u)}</td>` : ""}<td>${ui.fmt(r.m + r.f + r.u)}</td></tr>`;
-    return `<details class="cc-fs" open><summary><span>عدد الذكور والإناث</span></summary><div class="cc-actions"><button type="button" class="btn secondary small" data-cc="pledge-sex-xlsx">تنزيل Excel</button></div><table class="cc-table"><thead><tr><th>المسار</th><th>ذكور</th><th>إناث</th>${anyU ? "<th>غير محدد</th>" : ""}<th>المجموع</th></tr></thead><tbody>${row("الجميع", tot, true)}${keys.map((k) => row(k, by[k])).join("")}</tbody></table>${anyU ? '<p class="cc-note">«غير محدد» = لم يصل جنسهم بعد؛ اضغط «اجلب الجنس من النظام» أو ارفع ملفاً فيه عمود «الجنس».</p>' : ""}</details>`;
+    return `<details class="cc-fs" data-open="sex" ${state.open.sex ? "open" : ""}><summary><span>عدد الذكور والإناث</span></summary><div class="cc-actions"><button type="button" class="btn secondary small" data-cc="pledge-sex-xlsx">تنزيل Excel</button></div><table class="cc-table"><thead><tr><th>المسار</th><th>ذكور</th><th>إناث</th>${anyU ? "<th>غير محدد</th>" : ""}<th>المجموع</th></tr></thead><tbody>${row("الجميع", tot, true)}${keys.map((k) => row(k, by[k])).join("")}</tbody></table>${anyU ? '<p class="cc-note">«غير محدد» = لم يصل جنسهم بعد؛ اضغط «اجلب الجنس من النظام» أو ارفع ملفاً فيه عمود «الجنس».</p>' : ""}</details>`;
   };
   const pledgeUnknownSex = () => (state.pledge.students || []).filter((s) => App.pledgeSheet.sexOf(s.gender) === "غير محدد").length;
   async function pledgeGenderFetch() {
@@ -3055,6 +3055,7 @@
     return `<section class="cc-card" id="cc-pledge">
       <header class="cc-card-h"><h3>كشف تعهد استلام الحقيبة</h3><p>كشف يوقّع عليه المتدربون على الترويسة الرسمية: ديباجة التعهد ثم جدول (م، الاسم، رقم الهوية، المرحلة، التوقيع). وعند تعدد الأوراق تُرقَّم (5-1) (5-2) وهكذا.</p></header>
       <div class="cc-card-b">
+        <fieldset class="cc-fs cc-wide"><legend>⚙️ إعدادات الكشف والطباعة</legend>
         <div class="cc-grid">
           <label class="cc-field cc-wide"><span>عنوان الكشف</span><input type="text" data-pl="title" value="${esc(o.title)}"></label>
           <label class="cc-field cc-wide"><span>عنوان نسخة المذيع</span><input type="text" data-pl="announcerTitle" value="${esc(o.announcerTitle)}"></label>
@@ -3070,6 +3071,7 @@
           <label class="cc-field"><span>تقسيم الأوراق</span><select data-pl="split"><option value="track"${sel("track", o.split)}>بحسب المسار (كل المراحل والمجموعات معاً)</option><option value="group"${sel("group", o.split)}>بحسب المجموعة</option><option value="none"${sel("none", o.split)}>كشف واحد للجميع</option></select></label>
         </div>
         <p class="cc-note">الرقم الأول هو عدد الأوراق يحسبه التطبيق، والثاني رقم الورقة: مجموعة من خمس أوراق تُرقَّم (5-1) إلى (5-5). الورقة الوحيدة بلا رقم. الأسماء مرتبة أبجدياً.</p>
+        </fieldset>
         <label class="cc-field cc-wide"><span>أو ارفع قائمة من Excel (أعمدة: الاسم، الهوية، وأيضاً المرحلة والمجموعة إن وُجدت)</span><input type="file" id="cc-pledge-file" accept=".xlsx"></label>
         <p class="cc-note">أو اختر <b>المرحلة</b> (والمسار والمجموعة) من شريط «النطاق» ثم اضغط «اجلب الطلاب من المركز».</p>
         ${n ? `<p class="cc-alert ok">${ui.fmt(n)} طالباً (${esc(c.source)}) ← ${ui.fmt(built.pages)} ${built.pages === 1 ? "ورقة" : "ورقة/أوراق"}.${o.genderSplit ? " ذكور " + ui.fmt(built.bySex["ذكور"] || 0) + " · إناث " + ui.fmt(built.bySex["إناث"] || 0) + (built.bySex["غير محدد"] ? " · غير محدد " + ui.fmt(built.bySex["غير محدد"]) : "") : ""}</p>` : ""}
@@ -3139,7 +3141,7 @@
     const dis = students.filter(App.pledgeSheet.isDis).sort((a, b) => clean(a.track).localeCompare(clean(b.track), "ar") || clean(a.name).localeCompare(clean(b.name), "ar"));
     if (!dis.length) return "";
     const nh = dis.filter(App.pledgeSheet.isHear).length;
-    return `<details class="cc-help cc-wide" open><summary><b>♿ ذوو الإعاقة (${ui.fmt(dis.length)}) — حدّد من إعاقته سمعية (${ui.fmt(nh)})</b></summary>
+    return `<details class="cc-help cc-wide" data-open="hear" ${state.open.hear ? "open" : ""}><summary><b>♿ ذوو الإعاقة (${ui.fmt(dis.length)}) — حدّد من إعاقته سمعية (${ui.fmt(nh)})</b></summary>
       <p class="cc-note">يُطبع غير السمعيين من ذوي الإعاقة قبل السمعيين، والسمعيون في آخر الأسماء في كل مسار، في كل الكشوف.</p>
       <div class="cc-tbl-wrap"><table class="cc-tbl"><thead><tr><th>الاسم</th><th>المسار</th><th>الحالة الصحية</th><th>إعاقة سمعية؟</th></tr></thead><tbody>${dis.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.track || "")}</td><td>${esc(s.health)}</td><td><input type="checkbox" data-hear="${esc(hearKey(s))}" ${App.pledgeSheet.isHear(s) ? "checked" : ""} aria-label="إعاقة سمعية: ${esc(s.name)}"></td></tr>`).join("")}</tbody></table></div></details>`;
   }
@@ -3257,7 +3259,7 @@
   }
   function sigWaBlock() {
     const ms = sigWaMsgs(), total = ms.reduce((n, x) => n + x.n, 0);
-    return `<details class="cc-help cc-sigwa" open><summary><b>رسالة واتساب بالنواقص</b> — ${ui.fmt(ms.length)} ${ms.length === 1 ? "مسار" : "مسارات"} · ${ui.fmt(total)} طالباً ناقصاً</summary>
+    return `<details class="cc-help cc-sigwa" data-open="sigwa" ${state.open.sigwa ? "open" : ""}><summary><b>رسالة واتساب بالنواقص</b> — ${ui.fmt(ms.length)} ${ms.length === 1 ? "مسار" : "مسارات"} · ${ui.fmt(total)} طالباً ناقصاً</summary>
       <div class="cc-grid">
         <label class="cc-field cc-wide"><span>سطر العنوان (المتغيرات: {المسار} {العدد}؛ اتركه فارغاً لحذفه)</span><input type="text" data-sigwa="head" value="${esc(sigWaHead())}"></label>
         <label class="cc-chk"><input type="checkbox" data-sigwa="detail" ${sigWaDetail() ? "checked" : ""}> <span>اذكر المسار والمرحلة والمجموعة تحت كل اسم</span></label>
@@ -4115,7 +4117,7 @@
     if (!fs.length) return "";
     const cur = (x) => (x.name in state.imp.srv ? state.imp.srv[x.name] : x.value || "");
     const grp = (x) => { const cv = x.name in state.imp.srv ? state.imp.srv[x.name] : (x.value || []); return `<fieldset class="cc-fs"><legend>${esc(x.label)}${cv.length ? ` <em>${ui.fmt(cv.length)}</em>` : ""}</legend><div class="cc-chips">${x.options.map((q) => `<label class="cc-chk"><input type="checkbox" data-impsrvc="${esc(x.name)}" value="${esc(q.v)}" ${cv.map(String).includes(String(q.v)) ? "checked" : ""}> <span>${esc(q.t)}</span></label>`).join("")}</div></fieldset>`; };
-    return `<details class="cc-adv" open><summary><span>اختر من قوائم النظام</span><small>${fs.map((x) => esc(x.label)).join("، ")}</small></summary>
+    return `<details class="cc-adv" data-open="syslist" ${state.open.syslist ? "open" : ""}><summary><span>اختر من قوائم النظام</span><small>${fs.map((x) => esc(x.label)).join("، ")}</small></summary>
       <div class="cc-grid">${fs.map((x) => x.type === "checkbox" ? grp(x) : `<label class="cc-field"><span>${esc(x.label)}</span><select data-impsrv="${esc(x.name)}">${x.options.map((q) => `<option value="${esc(q.v)}" ${String(cur(x)) === String(q.v) ? "selected" : ""}>${esc(q.t || "الكل")}</option>`).join("")}</select></label>`).join("")}</div>
       <div class="cc-row"><button type="button" class="btn navy small" data-cc="imp-apply" ${state.busy ? "disabled" : ""}>طبّق وأعد الجلب</button><span class="cc-note">يُرسَل اختيارك إلى صفحة النظام فتعيد حسابها، ويُقرأ أمر واحد.</span></div></details>`;
   }
@@ -4723,6 +4725,7 @@
     state._wasBusy = !!state.busy;
     if (state.busy && !state.progStart) { state.progStart = Date.now(); Object.keys(tblState).forEach((k) => delete tblState[k]); }
     if (!state.busy) state.progStart = 0;
+    if (state.firstMode === undefined) state.firstMode = mode;
     box.innerHTML = `<div class="cc-app">
       <div class="cc-top" data-st="${info.st}"><span class="cc-dot" aria-hidden="true"></span><span id="cc-status" role="status">${esc(info.text)}</span><button type="button" class="cc-link cc-mask-btn" data-cc="toggle-mask" aria-pressed="${state.mask}" title="يخص العرض والنسخ، لا ملفات Excel">${state.mask ? "👁 إظهار الأرقام" : "🙈 إخفاء الهوية والجوال"}</button></div>
       ${updateBanner()}
@@ -4733,12 +4736,14 @@
       ${modesNav(mode)}
       ${quickBar()}
       ${savedBar(mode)}
+      <div class="cc-work${toolShown(mode) ? "" : " shut"}">
       ${mode === "write" ? "" : groupBar()}
       ${mode === "write" ? writeView() : mode === "report" ? scriptsView() : mode === "compare" ? compareView() : mode === "siblings" ? siblingsView() : mode === "missing" ? missingView() : mode === "attend" ? attView() : mode === "sign" ? sigView() : mode === "xl" ? xlView() : mode === "morning" ? morningView() : mode === "grad" ? gradView() : mode === "pledge" ? pledgeView() : mode === "monthly" ? monthlyView() : mode === "gaps" ? gapsView() : mode === "img" ? imgView() : mode === "impact" ? impView() : mode === "dq" ? dqView() : mode === "groups" ? grpView() : mode === "student" ? stuView() : assistantView() + (state.adding === "register" ? registerBuilder() : "")}
       ${state.resultError ? `<p class="cc-alert err" role="alert">${esc(state.resultError)}</p>` : ""}
       ${freshBar()}
       ${planView()}
       ${mode === "write" ? writeResult() : mode === "compare" ? compareResult() : mode === "siblings" ? siblingsResult() : mode === "missing" ? missingResult() : mode === "attend" ? attResult() : mode === "sign" ? sigResult() : mode === "xl" ? xlResult() : mode === "morning" ? morningResult() : mode === "grad" ? gradResult() : mode === "monthly" ? monthlyResult() : mode === "gaps" ? gapsResult() : mode === "img" ? imgResult() : mode === "impact" ? impResult() : mode === "dq" ? dqResult() : mode === "groups" ? grpResult() : mode === "student" ? stuResult() : state.results ? `<section class="cc-results"><h3 class="cc-results-title"><span class="cv-step-tag">٢</span> النتيجة</h3>${resultsView()}</section>` : ""}
+      </div>
       <details class="cc-more" data-open="more" ${state.open.more ? "open" : ""}><summary><span class="material-symbols-outlined" aria-hidden="true">tune</span><b>سجل العمليات والخصوصية والمساعدة</b><small>للاستعمال النادر</small></summary><div class="cc-more-b">
       ${logCard()}
       ${settingsCard()}
@@ -4749,6 +4754,7 @@
     </div>`;
     hideScopeDupes(box);
     toolFilter(box);
+    foldSections(box, mode);
     snapMaybeSave();
   }
 
@@ -4869,7 +4875,7 @@
   /* ===== البحث الشامل (Ctrl+K): أدوات المركز، وطلاب الذاكرة المحمّلة ===== */
   function openMode(k) {
     if (!MODE_FLAT[k]) return;
-    state.mode = k; state.navOpen = false; state.adding = ""; state.proposal = null; state.autoRunRegister = false; state.reg = null; state.resultError = "";
+    state.mode = k; state.toolOpen = true; state.navOpen = false; state.adding = ""; state.proposal = null; state.autoRunRegister = false; state.reg = null; state.resultError = "";
     render();
   }
   function centerSearchIndex() {
@@ -4931,14 +4937,29 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     box.querySelectorAll(".cc-modes .cc-mgroup").forEach((g) => { g.hidden = !!q && !g.querySelector(".cc-tool:not([hidden])"); });
     const nav = box.querySelector(".cc-modes"); if (nav) nav.classList.toggle("filtering", !!q);
   }
+  /* كل شيء مغلق حتى يفتحه المستخدم: الأداة تظهر بعد اختيارها (أو حين يوجد تنفيذ/نتيجة) */
+  const toolShown = (mode) => (state.toolOpen !== undefined ? state.toolOpen || !!state.busy : mode !== state.firstMode || !!state.busy || !!state.results || !!state.resultError);
+  /* أقسام الأداة (fieldset) تُطوى؛ عنوان القسم يفتحه ويغلقه */
+  function foldSections(box, mode) {
+    box.querySelectorAll(".cc-work fieldset.cc-fs").forEach((f) => {
+      const lg = f.querySelector(":scope > legend"); if (!lg) return;
+      const key = mode + "|" + lg.textContent.trim(), open = !!(state.fsOpen || {})[key];
+      f.classList.toggle("shut", !open);
+      lg.tabIndex = 0; lg.setAttribute("role", "button"); lg.setAttribute("aria-expanded", String(open));
+      const flip = () => { const shut = f.classList.toggle("shut"); lg.setAttribute("aria-expanded", String(!shut)); (state.fsOpen = state.fsOpen || {})[key] = !shut; };
+      lg.addEventListener("click", flip);
+      lg.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+    });
+  }
   const modesNav = (mode) => {
     const cur = MODE_FLAT[mode], open = state.navOpen !== false, n = Object.keys(MODE_FLAT).length;
     const sec = MODE_SECTIONS.find((x) => x[1].includes(mode));
     const bar = cur ? `<div class="cc-curbar"><span class="cc-curbar-ico" aria-hidden="true">${MODE_ICO[mode] || "🧰"}</span><div class="cc-curbar-t"><small>${esc(sec ? sec[0] : "الأداة المفتوحة")}</small><b>${esc(cur[1])}</b><span>${esc(cur[2])}</span></div>
-      <button type="button" class="btn ${open ? "secondary" : "navy"} small" data-cc="nav-toggle" aria-expanded="${open}"><span class="material-symbols-outlined btn-ico" aria-hidden="true">${open ? "expand_less" : "apps"}</span>${open ? "إخفاء قائمة الأدوات" : "كل الأدوات (" + ui.fmt(n) + ")"}</button></div>` : "";
+      <button type="button" class="btn ${toolShown(mode) ? "secondary" : "navy"} small" data-cc="tool-toggle" aria-expanded="${toolShown(mode)}">${toolShown(mode) ? "إغلاق الأداة" : "فتح الأداة"}</button>
+      <button type="button" class="btn secondary small" data-cc="nav-toggle" aria-expanded="${open}"><span class="material-symbols-outlined btn-ico" aria-hidden="true">${open ? "expand_less" : "apps"}</span>${open ? "إخفاء قائمة الأدوات" : "كل الأدوات (" + ui.fmt(n) + ")"}</button></div>` : "";
     const tq = tnorm(state.toolQ || "");
     const search = open ? `<div class="cc-tsearch"><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" data-cc-tq placeholder="ابحث عن أداة… (مثلاً: حضور، تعهد، توقيع)" aria-label="ابحث عن أداة" autocomplete="off" value="${esc(state.toolQ || "")}"></div>` : "";
-    return `${bar}${search}<nav class="cc-modes${open ? "" : " collapsed"}" role="tablist" aria-label="أدوات نظام المركز">${MODE_SECTIONS.map(([title, keys, ico]) => { const ks = keys.filter((k) => MODE_FLAT[k]); return `<div class="cc-mgroup${ks.includes(mode) ? " has-on" : ""}" role="presentation"><div class="cc-mg-h"><span class="material-symbols-outlined cc-mg-ico" aria-hidden="true">${ico || "apps"}</span><span class="cc-mg-t">${esc(title)}</span><span class="cc-mg-n">${ui.fmt(ks.length)}</span></div><div class="cc-mg-b" role="presentation">${ks.map((k) => modeBtn(mode, MODE_FLAT[k])).join("")}</div></div>`; }).join("")}</nav>`;
+    return `${bar}${search}<nav class="cc-modes${open ? "" : " collapsed"}" role="tablist" aria-label="أدوات نظام المركز">${MODE_SECTIONS.map(([title, keys, ico]) => { const ks = keys.filter((k) => MODE_FLAT[k]); return `<div class="cc-mgroup${ks.includes(mode) ? " has-on" : ""}${(state.openGrp || {})[title] ? "" : " shut"}" role="presentation"><button type="button" class="cc-mg-h" data-cc="grp-toggle" data-g="${esc(title)}" aria-expanded="${!!(state.openGrp || {})[title]}"><span class="material-symbols-outlined cc-mg-ico" aria-hidden="true">${ico || "apps"}</span><span class="cc-mg-t">${esc(title)}</span><span class="cc-mg-n">${ui.fmt(ks.length)}</span></button><div class="cc-mg-b" role="presentation">${ks.map((k) => modeBtn(mode, MODE_FLAT[k])).join("")}</div></div>`; }).join("")}</nav>`;
   };
   /* ===== النطاق الموحّد: المسارات والمراحل والمجموعات في شريط واحد يسري على كل التبويبات ===== */
   const stageK = (t) => (STAGES.find((g) => g.t === t) || {}).k;
@@ -5303,8 +5324,12 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
         } else if (act === "refresh-mode") { const rb = box.querySelector('[data-cc="' + RUN_BTN[state.mode] + '"]'); if (!rb || rb.disabled) return; state.forceFresh = true; return rb.click();
         } else if (act === "fav-toggle") { const k = b.dataset.m, f = lsGet(FAV_KEY, []); lsSet(FAV_KEY, f.includes(k) ? f.filter((x) => x !== k) : [...f, k]); return render();
         } else if (act === "nav-toggle") { state.navOpen = state.navOpen === false; return render();
+        } else if (act === "tool-toggle") { state.toolOpen = b.getAttribute("aria-expanded") !== "true"; return render();
+        } else if (act === "grp-toggle") {   // فتح/إغلاق مجموعة أدوات بلا إعادة رسم
+          const g = b.closest(".cc-mgroup"), shut = g.classList.toggle("shut");
+          b.setAttribute("aria-expanded", String(!shut)); (state.openGrp = state.openGrp || {})[b.dataset.g] = !shut; return;
         } else if (act === "mode") {
-          state.navOpen = false;
+          state.navOpen = false; state.toolOpen = true;
           state.mode = b.dataset.m; state.adding = ""; state.proposal = null; state.autoRunRegister = false; state.reg = null; state.resultError = "";
         } else if (act === "run-stu") { return runStudent();
         } else if (act === "stu-pick") { return runStudent(state.stu.pick[i]);

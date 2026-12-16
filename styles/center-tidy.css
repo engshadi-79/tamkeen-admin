@@ -24,7 +24,7 @@ html:root:root .cc-curbar { margin: 0; }
 
 /* ٣. نموذج الأداة المفتوحة: النطاق ثم الخيارات ثم الأزرار ثم النتيجة، بمسافات ثابتة */
 html:root:root .cc-gbar { margin: 0; }
-html:root:root .cc-app > .cc-card { margin: 0; padding: 20px 22px; }
+html:root:root .cc-app .cc-work > .cc-card { margin: 0; padding: 20px 22px; }
 html:root:root .cc-card > h3, html:root:root .cc-card > .cc-card-h { margin: 0 0 10px; }
 html:root:root .cc-card .cc-note { margin: 4px 0 10px; color: var(--muted); line-height: 1.8; }
 html:root:root .cc-card .cc-fs, html:root:root .cc-card .cc-adv { margin: 12px 0; }
@@ -44,3 +44,31 @@ html:root:root .cc-card .cc-table { margin-top: 8px; }
 .cc-more[open] > summary::after { transform: rotate(180deg); }
 .cc-more-b { display: grid; gap: 8px; padding: 4px 16px 16px; border-top: 1px solid var(--line, #e2e8f0); }
 .cc-more-b > .cc-help { padding: 8px 12px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; }
+
+/* ٥. كل شيء مغلق حتى تفتحه */
+.cc-work { display: contents; }
+html:root:root .cc-work.shut { display: none; }
+html:root:root .cc-modes button.cc-mg-h { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 6px; border: 0; background: transparent; color: var(--ink, inherit); font: inherit; font-weight: 800; cursor: pointer; text-align: start; border-radius: 10px; }
+html:root:root .cc-modes button.cc-mg-h::after { content: "⌄"; margin-inline-start: auto; font-size: 17px; color: var(--muted); transition: transform .18s; }
+html:root:root .cc-modes .cc-mgroup:not(.shut) > button.cc-mg-h::after { transform: rotate(180deg); }
+html:root:root .cc-modes .cc-mgroup.shut { height: auto; }
+html:root:root .cc-modes:not(.filtering) .cc-mgroup.shut > .cc-mg-b { display: none !important; }
+html:root:root .cc-modes:not(.filtering) .cc-mgroup.shut > button.cc-mg-h { border-bottom: 0; margin: 0; }
+html:root:root .cc-work fieldset.cc-fs > legend { cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 800; }
+html:root:root .cc-work fieldset.cc-fs > legend::after { content: "⌄"; font-size: 15px; transition: transform .18s; }
+html:root:root .cc-work fieldset.cc-fs:not(.shut) > legend::after { transform: rotate(180deg); }
+html:root:root .cc-work fieldset.cc-fs.shut > :not(legend) { display: none !important; }
+html:root:root .cc-work fieldset.cc-fs.shut { padding-bottom: 4px; }
+html:root[data-theme="dark"]:root .cc-work fieldset.cc-fs > legend { background: #262b52; color: #c7d2fe; }
+
+/* ٦. الأزرار: شكل واحد واضح */
+html:root:root:root .cc-app .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 16px; border-radius: 12px; font-weight: 700; font-size: .88rem; line-height: 1.3; border: 1px solid transparent; cursor: pointer; transition: transform .15s, box-shadow .15s, background-color .15s, border-color .15s; }
+html:root:root:root .cc-app .btn.small { min-height: 34px; padding: 5px 13px; border-radius: 10px; font-size: .82rem; }
+html:root:root:root .cc-app .btn:not(.secondary):not(.danger) { background: linear-gradient(135deg, #4f46e5, #7c3aed); border-color: transparent; color: #fff; box-shadow: 0 8px 16px -9px rgba(79, 70, 229, .75); }
+html:root:root:root .cc-app .btn.secondary:not(.danger) { background: var(--surface, #fff); border-color: #c7d2fe; color: #4338ca; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+html:root:root:root[data-theme="dark"] .cc-app .btn.secondary:not(.danger) { background: #1a2038; border-color: #3b4270; color: #c7d2fe; }
+html:root:root:root .cc-app .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 20px -10px rgba(79, 70, 229, .6); }
+html:root:root:root .cc-app .btn:active:not(:disabled) { transform: none; }
+html:root:root:root .cc-app .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+html:root:root:root .cc-app .cc-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+html:root:root:root .cc-app .cc-actions .cc-act { display: flex; flex-wrap: wrap; gap: 8px; }
