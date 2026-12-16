@@ -3052,9 +3052,27 @@
     const c = state.pledge; if (!c.opts) c.opts = pledgeOpts();
     const o = c.opts, n = pledgeStudents().length, built = n ? pledgeBlocks() : null;
     const sel = (v, cur) => (v === cur ? " selected" : "");
-    return `<section class="cc-card" id="cc-pledge">
-      <header class="cc-card-h"><h3>كشف تعهد استلام الحقيبة</h3><p>كشف يوقّع عليه المتدربون على الترويسة الرسمية: ديباجة التعهد ثم جدول (م، الاسم، رقم الهوية، المرحلة، التوقيع). وعند تعدد الأوراق تُرقَّم (5-1) (5-2) وهكذا.</p></header>
+    const warns = n ? [o.genderSplit && pledgeUnknownSex(), o.disabledLast && !c.students.some((x) => x.health)].filter(Boolean).length : 0;
+    return `<section class="cc-card cc-pl" id="cc-pledge">
+      <header class="cc-card-h"><h3>🎒 كشف تعهد استلام الحقيبة</h3><p>اجلب الطلاب، ثم صدّر ما تحتاجه. بقية الأقسام مغلقة حتى تفتحها.</p></header>
       <div class="cc-card-b">
+        <div class="cc-pl-step">
+          <div class="cc-pl-h"><span class="cc-pl-num">١</span><b>الطلاب</b>${n ? `<span class="cc-pl-count cc-alert ok">${ui.fmt(n)} طالباً · ${ui.fmt(built.pages)} ${built.pages === 1 ? "ورقة" : "ورقة/أوراق"}${o.genderSplit ? " · ذكور " + ui.fmt(built.bySex["ذكور"] || 0) + " · إناث " + ui.fmt(built.bySex["إناث"] || 0) + (built.bySex["غير محدد"] ? " · غير محدد " + ui.fmt(built.bySex["غير محدد"]) : "") : ""}${c.source ? " · " + esc(c.source) : ""}</span>` : '<span class="cc-pl-count empty">لم يُجلب أحد بعد</span>'}</div>
+          <div class="cc-row"><button type="button" class="btn navy" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "⤓ اجلب الطلاب من المركز"}</button>
+            <span class="cc-note">${ui.fmt(estimateReads("run-pledge"))} أمر قراءة · ${esc(scopeSummaryText())}</span></div>
+          <label class="cc-field cc-wide"><span>أو ارفع قائمة من Excel (أعمدة: الاسم، الهوية، وأيضاً المرحلة والمجموعة إن وُجدت)</span><input type="file" id="cc-pledge-file" accept=".xlsx"></label>
+        </div>
+        <div class="cc-pl-step">
+          <div class="cc-pl-h"><span class="cc-pl-num">٢</span><b>التصدير</b></div>
+          <button type="button" class="btn navy cc-pl-all" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="تعهد استلام الحقيبة، نسخة المذيع، كشوف رسائل SMS، أرقام الكراسي">⬇ تصدير الكل في ملف مضغوط واحد</button>
+          <div class="cc-pl-tiles">
+            <div class="cc-pl-tile"><div class="cc-pl-th"><span class="cc-pl-ico" aria-hidden="true">📝</span><div><b>كشف التوقيع</b><small>تعهد استلام الحقيبة</small></div></div><div class="cc-pl-tb"><button type="button" class="btn navy" data-cc="pledge-print" ${n ? "" : "disabled"}>طباعة</button><button type="button" class="btn secondary" data-cc="pledge-word" ${n ? "" : "disabled"}>Word</button></div></div>
+            <div class="cc-pl-tile"><div class="cc-pl-th"><span class="cc-pl-ico" aria-hidden="true">🎤</span><div><b>نسخة المذيع</b><small>الأسماء بخط كبير</small></div></div><div class="cc-pl-tb"><button type="button" class="btn secondary" data-cc="pledge-ann-print" ${n ? "" : "disabled"}>طباعة</button><button type="button" class="btn secondary" data-cc="pledge-ann-word" ${n ? "" : "disabled"}>Word</button></div></div>
+            <div class="cc-pl-tile"><div class="cc-pl-th"><span class="cc-pl-ico" aria-hidden="true">🩺</span><div><b>الوضع الصحي</b><small>سليم / ذو إعاقة</small></div></div><div class="cc-pl-tb"><button type="button" class="btn secondary" data-cc="pledge-health-print" ${n ? "" : "disabled"}>طباعة</button><button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"}>Word</button></div></div>
+            <div class="cc-pl-tile"><div class="cc-pl-th"><span class="cc-pl-ico" aria-hidden="true">📱</span><div><b>رسائل SMS</b><small>كل المسارات، وكل مسار بملف</small></div></div><div class="cc-pl-tb"><button type="button" class="btn secondary" data-cc="pledge-sms-xlsx" ${n ? "" : "disabled"}>Excel</button></div></div>
+            <div class="cc-pl-tile"><div class="cc-pl-th"><span class="cc-pl-ico" aria-hidden="true">📚</span><div><b>كل الكشوف</b><small>التوقيع والمذيع والصحي</small></div></div><div class="cc-pl-tb"><button type="button" class="btn secondary" data-cc="pledge-all-word" ${n ? "" : "disabled"}>Word</button></div></div>
+          </div>
+        </div>
         <fieldset class="cc-fs cc-wide"><legend>⚙️ إعدادات الكشف والطباعة</legend>
         <div class="cc-grid">
           <label class="cc-field cc-wide"><span>عنوان الكشف</span><input type="text" data-pl="title" value="${esc(o.title)}"></label>
@@ -3071,14 +3089,14 @@
           <label class="cc-field"><span>تقسيم الأوراق</span><select data-pl="split"><option value="track"${sel("track", o.split)}>بحسب المسار (كل المراحل والمجموعات معاً)</option><option value="group"${sel("group", o.split)}>بحسب المجموعة</option><option value="none"${sel("none", o.split)}>كشف واحد للجميع</option></select></label>
         </div>
         <p class="cc-note">الرقم الأول هو عدد الأوراق يحسبه التطبيق، والثاني رقم الورقة: مجموعة من خمس أوراق تُرقَّم (5-1) إلى (5-5). الورقة الوحيدة بلا رقم. الأسماء مرتبة أبجدياً.</p>
+          <div class="cc-row"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button></div>
         </fieldset>
-        <label class="cc-field cc-wide"><span>أو ارفع قائمة من Excel (أعمدة: الاسم، الهوية، وأيضاً المرحلة والمجموعة إن وُجدت)</span><input type="file" id="cc-pledge-file" accept=".xlsx"></label>
-        <p class="cc-note">أو اختر <b>المرحلة</b> (والمسار والمجموعة) من شريط «النطاق» ثم اضغط «اجلب الطلاب من المركز».</p>
-        ${n ? `<p class="cc-alert ok">${ui.fmt(n)} طالباً (${esc(c.source)}) ← ${ui.fmt(built.pages)} ${built.pages === 1 ? "ورقة" : "ورقة/أوراق"}.${o.genderSplit ? " ذكور " + ui.fmt(built.bySex["ذكور"] || 0) + " · إناث " + ui.fmt(built.bySex["إناث"] || 0) + (built.bySex["غير محدد"] ? " · غير محدد " + ui.fmt(built.bySex["غير محدد"]) : "") : ""}</p>` : ""}
-        ${n ? pledgeSexTable(c.students) : ""}
-        ${n && o.genderSplit && pledgeUnknownSex() ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف جنس <b>${ui.fmt(pledgeUnknownSex())}</b> طالباً فوُضعوا في ورقة «جنس غير محدد». الجنس يأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الجنس» في ملف Excel الذي ترفعه.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الجنس من النظام</button></p>` : ""}
-        ${n && o.disabledLast ? pledgeHearBox(c.students) : ""}
-        ${n && o.disabledLast && !c.students.some((x) => x.health) ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف الحالة الصحية لأي طالب، فلن يُفرز ذوو الإعاقة في آخر الكشف. تأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الحالة الصحية» في ملف Excel الذي ترفعه. الجلب بضغطتك فقط.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الحالة الصحية من النظام</button></p>` : ""}
+        ${n ? `<details class="cc-pl-data" data-open="pldata" ${state.open.pldata ? "open" : ""}><summary><b>📊 البيانات والتنبيهات</b>${warns ? `<span class="cc-badge">⚠ ${ui.fmt(warns)}</span>` : ""}</summary>
+          ${n ? pledgeSexTable(c.students) : ""}
+          ${n && o.genderSplit && pledgeUnknownSex() ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف جنس <b>${ui.fmt(pledgeUnknownSex())}</b> طالباً فوُضعوا في ورقة «جنس غير محدد». الجنس يأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الجنس» في ملف Excel الذي ترفعه.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الجنس من النظام</button></p>` : ""}
+          ${n && o.disabledLast ? pledgeHearBox(c.students) : ""}
+          ${n && o.disabledLast && !c.students.some((x) => x.health) ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف الحالة الصحية لأي طالب، فلن يُفرز ذوو الإعاقة في آخر الكشف. تأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الحالة الصحية» في ملف Excel الذي ترفعه. الجلب بضغطتك فقط.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الحالة الصحية من النظام</button></p>` : ""}
+        </details>` : ""}
         <fieldset class="cc-fs cc-wide cc-chairs"><legend>🪑 أرقام الكراسي للاحتفال</legend>
           <p class="cc-note">ورقة A4 مقسّمة إلى أربعة أرباع، في كل ربع رقم كبير، بخطوط قصّ متقطّعة. الأرقام متسلسلة <b>بترتيب الكشوف نفسه</b> (المسار${o.genderSplit ? " ثم الذكور والإناث" : ""} ثم الاسم أبجدياً)، فرقم كرسي كل طالب هو ترتيبه في الكشف.</p>
           <div class="cc-row"><label class="cc-field" style="min-width:0"><span>ابدأ الترقيم من</span><input type="number" min="1" data-pl="chairStart" value="${esc(o.chairStart || 1)}" style="width:7em"></label>
@@ -3093,18 +3111,6 @@
         </fieldset>
         ${invView()}
       </div>
-      <footer class="cc-actions"><div class="cc-sum"><b>${ui.fmt(estimateReads("run-pledge"))} أمر قراءة</b><span>${esc(scopeSummaryText())}</span></div>
-        <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
-          <button type="button" class="btn secondary" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "اجلب الطلاب من المركز"}</button>
-          <button type="button" class="btn navy" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="خمسة ملفات: تعهد استلام الحقيبة، نسخة المذيع، كشف رسائل SMS (كامل، ولكل مسار)، أرقام الكراسي">⬇ تصدير الكل (ملف مضغوط)</button>
-          <button type="button" class="btn secondary" data-cc="pledge-sms-xlsx" ${n ? "" : "disabled"} title="ملف مضغوط: كشف كل المسارات، وملف مستقل لكل مسار باسمه">كشف رسائل SMS — Excel</button>
-          <button type="button" class="btn navy" data-cc="pledge-all-word" ${n ? "" : "disabled"} title="كشف التوقيع ونسخة المذيع وكشف الوضع الصحي لكل المسارات، بالترتيب نفسه (السمعيون في آخر كل مسار)">كل الكشوف دفعة واحدة — Word</button>
-          <button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — Word</button>
-          <button type="button" class="btn secondary" data-cc="pledge-health-print" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — طباعة</button>
-          <button type="button" class="btn secondary" data-cc="pledge-ann-word" ${n ? "" : "disabled"} title="الترتيب نفسه بجدول (م، الاسم، المرحلة) بخط أكبر ليقرأه المذيع">نسخة المذيع — Word</button>
-          <button type="button" class="btn secondary" data-cc="pledge-ann-print" ${n ? "" : "disabled"} title="الترتيب نفسه بجدول (م، الاسم، المرحلة) بخط أكبر ليقرأه المذيع">نسخة المذيع — طباعة</button>
-          <button type="button" class="btn secondary" data-cc="pledge-word" ${n ? "" : "disabled"}>تنزيل Word</button>
-          <button type="button" class="btn navy" data-cc="pledge-print" ${n ? "" : "disabled"}>طباعة على الترويسة</button></div></footer>
     </section>`;
   }
   async function runPledge() {
@@ -4875,7 +4881,7 @@
   /* ===== البحث الشامل (Ctrl+K): أدوات المركز، وطلاب الذاكرة المحمّلة ===== */
   function openMode(k) {
     if (!MODE_FLAT[k]) return;
-    state.mode = k; state.toolOpen = true; state.navOpen = false; state.adding = ""; state.proposal = null; state.autoRunRegister = false; state.reg = null; state.resultError = "";
+    state.mode = k; state.toolOpen = true; state.adding = ""; state.proposal = null; state.autoRunRegister = false; state.reg = null; state.resultError = "";
     render();
   }
   function centerSearchIndex() {
@@ -4959,7 +4965,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
       <button type="button" class="btn secondary small" data-cc="nav-toggle" aria-expanded="${open}"><span class="material-symbols-outlined btn-ico" aria-hidden="true">${open ? "expand_less" : "apps"}</span>${open ? "إخفاء قائمة الأدوات" : "كل الأدوات (" + ui.fmt(n) + ")"}</button></div>` : "";
     const tq = tnorm(state.toolQ || "");
     const search = open ? `<div class="cc-tsearch"><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" data-cc-tq placeholder="ابحث عن أداة… (مثلاً: حضور، تعهد، توقيع)" aria-label="ابحث عن أداة" autocomplete="off" value="${esc(state.toolQ || "")}"></div>` : "";
-    return `${bar}${search}<nav class="cc-modes${open ? "" : " collapsed"}" role="tablist" aria-label="أدوات نظام المركز">${MODE_SECTIONS.map(([title, keys, ico]) => { const ks = keys.filter((k) => MODE_FLAT[k]); return `<div class="cc-mgroup${ks.includes(mode) ? " has-on" : ""}${(state.openGrp || {})[title] ? "" : " shut"}" role="presentation"><button type="button" class="cc-mg-h" data-cc="grp-toggle" data-g="${esc(title)}" aria-expanded="${!!(state.openGrp || {})[title]}"><span class="material-symbols-outlined cc-mg-ico" aria-hidden="true">${ico || "apps"}</span><span class="cc-mg-t">${esc(title)}</span><span class="cc-mg-n">${ui.fmt(ks.length)}</span></button><div class="cc-mg-b" role="presentation">${ks.map((k) => modeBtn(mode, MODE_FLAT[k])).join("")}</div></div>`; }).join("")}</nav>`;
+    return `${bar}${search}<nav class="cc-modes${open ? "" : " collapsed"}" role="tablist" aria-label="أدوات نظام المركز">${MODE_SECTIONS.map(([title, keys, ico]) => { const ks = keys.filter((k) => MODE_FLAT[k]); return `<div class="cc-mgroup${ks.includes(mode) ? " has-on" : ""}${(state.openGrp || {})[title] !== false ? "" : " shut"}" role="presentation"><button type="button" class="cc-mg-h" data-cc="grp-toggle" data-g="${esc(title)}" aria-expanded="${(state.openGrp || {})[title] !== false}"><span class="material-symbols-outlined cc-mg-ico" aria-hidden="true">${ico || "apps"}</span><span class="cc-mg-t">${esc(title)}</span><span class="cc-mg-n">${ui.fmt(ks.length)}</span></button><div class="cc-mg-b" role="presentation">${ks.map((k) => modeBtn(mode, MODE_FLAT[k])).join("")}</div></div>`; }).join("")}</nav>`;
   };
   /* ===== النطاق الموحّد: المسارات والمراحل والمجموعات في شريط واحد يسري على كل التبويبات ===== */
   const stageK = (t) => (STAGES.find((g) => g.t === t) || {}).k;
@@ -5329,7 +5335,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
           const g = b.closest(".cc-mgroup"), shut = g.classList.toggle("shut");
           b.setAttribute("aria-expanded", String(!shut)); (state.openGrp = state.openGrp || {})[b.dataset.g] = !shut; return;
         } else if (act === "mode") {
-          state.navOpen = false; state.toolOpen = true;
+          state.toolOpen = true;
           state.mode = b.dataset.m; state.adding = ""; state.proposal = null; state.autoRunRegister = false; state.reg = null; state.resultError = "";
         } else if (act === "run-stu") { return runStudent();
         } else if (act === "stu-pick") { return runStudent(state.stu.pick[i]);

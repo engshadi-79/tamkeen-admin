@@ -2768,8 +2768,9 @@ async function suite() {
       c.state.navOpen = true; c.render();
       ok("بطاقات الأدوات: لكل أداة سطر شرح، والبطاقات ظاهرة عند فتح الصفحة", b.querySelectorAll(".cc-modes .cc-tool small").length === 19 && !b.querySelector(".cc-modes.collapsed") && /إخفاء قائمة الأدوات/.test(b.querySelector('[data-cc="nav-toggle"]').textContent), "cards");
       b.querySelector('.cc-modes button[data-m="attend"]').click(); await wait(150);
-      ok("اختيار أداة يطوي البطاقات ويُظهر شريطها باسمها ومجموعتها و«كل الأدوات (19)»", c.state.mode === "attend" && !!b.querySelector(".cc-modes.collapsed") && /الحضور والغياب/.test(b.querySelector(".cc-curbar").textContent) && /الحضور والمتابعة/.test(b.querySelector(".cc-curbar").textContent) && /كل الأدوات \(19\)/.test(b.querySelector('[data-cc="nav-toggle"]').textContent), b.querySelector(".cc-curbar") && b.querySelector(".cc-curbar").textContent);
+      ok("اختيار أداة يُبقي قائمة الأدوات مفتوحة ويُظهر شريطها باسمها ومجموعتها", c.state.mode === "attend" && !b.querySelector(".cc-modes.collapsed") && /الحضور والغياب/.test(b.querySelector(".cc-curbar").textContent) && /الحضور والمتابعة/.test(b.querySelector(".cc-curbar").textContent) && /إخفاء قائمة الأدوات/.test(b.querySelector('[data-cc="nav-toggle"]').textContent), b.querySelector(".cc-curbar") && b.querySelector(".cc-curbar").textContent);
       b.querySelector('[data-cc="nav-toggle"]').click(); await wait(150);
+      b.querySelector('[data-cc="nav-toggle"]').click(); await wait(150);   // إخفاء ثم إظهار
       ok("«كل الأدوات» يعيد البطاقات والأداة المفتوحة مميّزة في بطاقتها", !b.querySelector(".cc-modes.collapsed") && !!b.querySelector('.cc-mgroup.has-on button.on[data-m="attend"]'), "reopen");
       c.state.mode = "report"; c.state.navOpen = true; c.render(); groupsEl = [...b.querySelectorAll(".cc-modes .cc-mgroup")];
     }
