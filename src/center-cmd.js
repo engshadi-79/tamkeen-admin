@@ -3006,7 +3006,7 @@
     document.body.appendChild(host);
     let res = null;
     try {
-      for (const size of [24, 22, 20, 18, 16, 14, 13, 12, 11, 10]) {   // أكبر خط تتّسع به صفوف الورقة نفسها (الأسماء كبيرة وواضحة للمذيع)
+      for (const size of [18, 16, 14, 13, 12, 11, 10]) {   // الأسماء ثابتة 18؛ وتصغر بقية الأعمدة إن لزم لتتّسع صفوف الورقة نفسها
         res = App.pledgeSheet.build(st, Object.assign({}, o, { announcerSizePt: size }), "announcer");
         if (App.docRender.paginate(host, res.blocks) === res.pages) break;
       }
@@ -3094,6 +3094,8 @@
       <footer class="cc-actions"><div class="cc-sum"><b>${ui.fmt(estimateReads("run-pledge"))} أمر قراءة</b><span>${esc(scopeSummaryText())}</span></div>
         <div class="cc-act"><button type="button" class="btn secondary small" data-cc="pledge-reset">الديباجة الافتراضية</button>
           <button type="button" class="btn secondary" data-cc="run-pledge" ${state.busy ? "disabled" : ""}>${state.busy ? "جارٍ القراءة…" : "اجلب الطلاب من المركز"}</button>
+          <button type="button" class="btn navy" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="خمسة ملفات: تعهد استلام الحقيبة، نسخة المذيع، كشف رسائل SMS (كامل، ولكل مسار)، أرقام الكراسي">⬇ تصدير الكل (5 ملفات)</button>
+          <button type="button" class="btn secondary" data-cc="pledge-sms-xlsx" ${n ? "" : "disabled"} title="كل الطلاب بأرقام جوالاتهم في ملف واحد">كشف رسائل SMS — Excel</button>
           <button type="button" class="btn navy" data-cc="pledge-all-word" ${n ? "" : "disabled"} title="كشف التوقيع ونسخة المذيع وكشف الوضع الصحي لكل المسارات، بالترتيب نفسه (السمعيون في آخر كل مسار)">كل الكشوف دفعة واحدة — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-word" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — Word</button>
           <button type="button" class="btn secondary" data-cc="pledge-health-print" ${n ? "" : "disabled"} title="الترتيب نفسه، وعمود «الوضع الصحي» (سليم / ذو إعاقة) بدل التوقيع">كشف الوضع الصحي — طباعة</button>
@@ -3111,7 +3113,7 @@
       const results = await runCommands(sigCommands(false, c));
       const reg = sigRegistered(results);
       if (!reg.length) throw new Error("لم أجد مسجلين في المرحلة المختارة. تحقق من المرحلة والمسار وحالة الطالب.");
-      c.students = reg.map((r) => { const g = grpCode(r.group) || ""; return { name: r.name, id: r.id, group: g, course: r.course, track: pledgeTrackOf(r.course), stage: stageOf(r.course) || stageFromGroup(g) || "" }; });
+      c.students = reg.map((r) => { const g = grpCode(r.group) || ""; return { name: r.name, id: r.id, phone: r.phone || "", group: g, course: r.course, track: pledgeTrackOf(r.course), stage: stageOf(r.course) || stageFromGroup(g) || "" }; });
       c.source = "نظام المركز";
       if (c.opts && c.opts.genderSplit) {
         pledgeFillGender();
@@ -3126,10 +3128,10 @@
   async function pledgeFromFile(f) {
     const wb = await App.centerXl.readWorkbook(f);
     if (!wb.sheets.length) throw new Error("الملف فارغ.");
-    const sh = wb.sheets[0], m = App.centerXl.detect(sh.heads, sh.rows), iS = sh.heads.findIndex((h) => /مرحلة|stage/i.test(h)), iT = sh.heads.findIndex((h) => /^(ال)?مسار|track/i.test(h)), iG = sh.heads.findIndex((h) => /^(ال)?جنس$|gender|sex/i.test(clean(h))), iH = sh.heads.findIndex((h) => /صح|إعاق|اعاق|health/i.test(clean(h)));
+    const sh = wb.sheets[0], m = App.centerXl.detect(sh.heads, sh.rows), iS = sh.heads.findIndex((h) => /مرحلة|stage/i.test(h)), iT = sh.heads.findIndex((h) => /^(ال)?مسار|track/i.test(h)), iP = sh.heads.findIndex((h) => /جوال|هاتف|موبايل|phone|mobile/i.test(h)), iG = sh.heads.findIndex((h) => /^(ال)?جنس$|gender|sex/i.test(clean(h))), iH = sh.heads.findIndex((h) => /صح|إعاق|اعاق|health/i.test(clean(h)));
     if (m.name < 0) throw new Error("لم أجد عمود الاسم في الملف.");
     const get = (r, i) => (i >= 0 ? clean(r[i]) : "");
-    state.pledge.students = sh.rows.map((r) => { const g = get(r, m.group); return { name: get(r, m.name), id: get(r, m.id), group: g, course: "", track: get(r, iT), gender: get(r, iG), health: get(r, iH), stage: get(r, iS) || stageFromGroup(g) || "" }; }).filter((s) => s.name);
+    state.pledge.students = sh.rows.map((r) => { const g = get(r, m.group); return { name: get(r, m.name), id: get(r, m.id), phone: get(r, iP), group: g, course: "", track: get(r, iT), gender: get(r, iG), health: get(r, iH), stage: get(r, iS) || stageFromGroup(g) || "" }; }).filter((s) => s.name);
     state.pledge.source = "ملف " + f.name;
   }
   /* جدول ذوي الإعاقة: الحالة الصحية وبجانبها خانة «إعاقة سمعية؟» (تُحفظ بالطالب) */
@@ -3147,7 +3149,41 @@
     const title = mode === "health" ? (state.pledge.opts.healthTitle || "كشف الوضع الصحي للمتدربين") : mode === "announcer" ? (state.pledge.opts.announcerTitle || "كشف أسماء الخريجين") : (state.pledge.opts.title || "تعهد استلام الحقيبة");
     if (kind === "print") return App.docRender.print(b.blocks, title, false);
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ }
-    App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + " " + ui.todayISO()));
+    App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + (mode === "announcer" ? " - للمذيع" : "") + " " + ui.todayISO()));
+  }
+  /* كشف رسائل SMS: ملف كامل فيه كل المسارات، وملف ثانٍ فيه ورقة مستقلة لكل مسار. الجوال والهوية نصّ حتى لا يضيع الصفر */
+  const SMS_HEADS = ["الاسم", "رقم الهوية", "رقم الجوال", "المسار", "المرحلة"];
+  const smsSheetName = (s, used) => {
+    const base = (clean(s).replace(/[\\/?*\[\]:]/g, " ").replace(/^مسار\s+/, "") || "بلا مسار").slice(0, 28).trim();
+    let n = base, i = 2; while (used.has(n)) n = base + " " + (i++); used.add(n); return n;
+  };
+  async function pledgeSmsXlsx() {
+    const st = pledgeStudents(); if (!st.length) return false;
+    const have = st.filter((s) => clean(s.phone)).length;
+    if (!have) { state.resultError = "لا توجد أرقام جوالات في القائمة. اضغط «اجلب الطلاب من المركز» من جديد، أو ارفع ملف Excel فيه عمود «الجوال»."; render(); return false; }
+    const list = st.slice().sort((a, b) => clean(a.track).localeCompare(clean(b.track), "ar") || clean(a.name).localeCompare(clean(b.name), "ar"));
+    const row = (s) => [clean(s.name), String(clean(s.id)), String(clean(s.phone)), clean(s.track), clean(s.stage)];
+    const save = async (wb, name) => ui.download(name + " " + ui.todayISO() + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const all = new ExcelJS.Workbook();
+    fmtSheet(all.addWorksheet("كل المسارات"), SMS_HEADS, list.map(row));
+    await save(all, "كشف رسائل SMS - كل المسارات");
+    const each = new ExcelJS.Workbook(), used = new Set();
+    [...new Set(list.map((s) => clean(s.track)))].forEach((tr) => fmtSheet(each.addWorksheet(smsSheetName(tr, used)), SMS_HEADS, list.filter((s) => clean(s.track) === tr).map(row)));
+    await save(each, "كشف رسائل SMS - كل مسار لوحده");
+    ui.toast("نُزّل ملفا الرسائل (" + ui.fmt(have) + " رقماً" + (st.length > have ? "، و" + ui.fmt(st.length - have) + " بلا رقم" : "") + ")");
+    return true;
+  }
+  /* كل الملفات دفعة واحدة: التعهد، نسخة المذيع، كشف الرسائل، أرقام الكراسي */
+  async function pledgeBundle() {
+    const st = pledgeStudents(); if (!st.length) return;
+    try {
+      await pledgeOutput("word");
+      await pledgeOutput("word", "announcer");
+      const sms = await pledgeSmsXlsx();
+      const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
+      ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false }));
+      ui.toast(sms ? "نُزّلت الملفات الخمسة" : "نُزّلت ثلاثة ملفات؛ ملفا الرسائل لم يُنزَّلا لعدم وجود أرقام");
+    } catch (e) { state.resultError = "تعذّر التصدير: " + (e.message || e); render(); }
   }
 
   /* ما ينقص كل طالب: صفّه في كل نموذج (وقّع/لم يوقّع/مراجعة) وقائمة النماذج التي لم يوقّعها */
@@ -5329,6 +5365,8 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
         } else if (act === "pledge-all-word") { return pledgeAll("word");
         } else if (act === "pledge-health-print") { return pledgeOutput("print", "health");
         } else if (act === "pledge-health-word") { return pledgeOutput("word", "health");
+        } else if (act === "pledge-bundle") { return pledgeBundle();
+        } else if (act === "pledge-sms-xlsx") { return pledgeSmsXlsx();
         } else if (act === "pledge-ann-print") { return pledgeOutput("print", "announcer");
         } else if (act === "pledge-ann-word") { return pledgeOutput("word", "announcer");
         } else if (act === "pledge-reset") { state.pledge.opts.preamble = App.pledgeSheet.DEFAULTS.preamble; state.pledge.opts.title = App.pledgeSheet.DEFAULTS.title; pledgeSave(); return render();
