@@ -1,0 +1,56 @@
+/* مربعات الأرقام في كل الصفحات بتصميم مربعات المسارات (.ts-card): لون لكل مربع، نص أبيض، رقم في الوسط، وارتفاع عند مرور الماوس.
+   يُحمَّل أخيراً. الشاشة فقط والشكل الجديد فقط، فلا تتغيّر الطباعة ولا «الشكل السابق».
+   المربعات: .stats>.stat (الوارد، السجل، الإدارة) · .card>.stat و.mj-kpi و.dash-tile (الرئيسية) · .co-kpi (المنسق) · .ev-kpis (الفعاليات) · .stats>div (الجرد) · .cc-stat (نتائج أوامر المركز)
+   الألوان داكنة عمداً: كلها تبقي النص الأبيض فوق 4.5:1 على خلفية فاتحة. */
+@media screen {
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .dash-tile, .co-kpi, .ev-kpis > span, #view-inventory .stats > div, .cc-stats > .cc-stat:has(> b)) {
+    --a: #be185d; --b: #9d174d;
+    position: relative; min-width: 0; margin: 0; padding: 16px; border-radius: 16px; overflow: hidden; color: #fff; text-align: center;
+    border: 1px solid color-mix(in srgb, var(--a) 35%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, color-mix(in srgb, var(--a) 85%, #000) 75%, transparent), color-mix(in srgb, color-mix(in srgb, var(--b) 85%, #000) 75%, transparent));
+    box-shadow: none; filter: none; transform: none; opacity: 1;
+  }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .co-kpi, .ev-kpis > span, .stats > div, .cc-stat):nth-child(5n+2) { --a: #9a3412; --b: #7c2d12; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .co-kpi, .ev-kpis > span, .stats > div, .cc-stat):nth-child(5n+3) { --a: #075985; --b: #1e40af; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .co-kpi, .ev-kpis > span, .stats > div, .cc-stat):nth-child(5n+4) { --a: #115e59; --b: #065f46; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .co-kpi, .ev-kpis > span, .stats > div, .cc-stat):nth-child(5n+5) { --a: #4338ca; --b: #6d28d9; }
+  /* ما لونه يعني حالة يبقى على معناه: أحمر مشكلة، برتقالي تنبيه، أخضر سليم */
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-#u-, .view) :is(.dash-tile, .cc-stat, .ev-kpis > span).bad { --a: #b91c1c; --b: #991b1b; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-#u-, .view) :is(.dash-tile, .cc-stat).warn { --a: #9a3412; --b: #7c2d12; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-#u-, .view) :is(.dash-tile, .cc-stat).ok { --a: #166534; --b: #14532d; }
+
+  /* الدوائر والخطوط الزخرفية القديمة تُخفى، والنص كله أبيض */
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .card > .stat, .mj-kpi, .dash-tile, .co-kpi)::before,
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .card > .stat, .mj-kpi, .dash-tile, .co-kpi)::after { display: none; content: none; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .dash-tile, .co-kpi, .ev-kpis > span, #view-inventory .stats > div, .cc-stats > .cc-stat:has(> b)) :is(*, b) { color: #fff; opacity: 1; }
+
+  /* الرئيسية */
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .card > .stat { background: none; border: 0; border-image: none; height: 100%; justify-content: center; box-shadow: none; padding: 0; flex-direction: column; gap: 8px; overflow: visible; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .card > .stat .stat-value-row { justify-content: center; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .card > .stat .stat-spark .bar { background: #fff !important; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stat .stat-icon, .stat .stat-mark) { background: rgba(0, 0, 0, .18); }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .mj-kpi-bar { background: rgba(255, 255, 255, .35); }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .mj-kpi-bar > i { background: #fff; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .dash-tile { flex-direction: column; justify-content: center; gap: 6px; }
+
+  /* السجل والوارد والإدارة: مؤشر النسبة أبيض */
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .stats > .stat { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .stats > .stat > * { width: 100%; max-width: none; margin-inline: 0; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .stat .stat-foot { display: flex; justify-content: space-between; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .stat .stat-row { justify-content: center; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .stat .stat-meter { background: rgba(255, 255, 255, .35); }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .stat .stat-meter > i { background: #fff; }
+
+  /* الأرقام بحجم واحد */
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stat .value, .stat .stat-value, .mj-kpi-n, .dash-tile > b, .ev-kpis b, #view-inventory .stats b) { display: inline-block; font-size: 30px; font-weight: 800; line-height: 1.25; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.ev-kpis b, #view-inventory .stats b) { display: block; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) #view-inventory .stats, html.ui2:root:root:root:root:root #view-inventory#view-inventory .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+
+  /* نتائج أوامر المركز: مربعات صغيرة */
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-#u-, .view) .cc-stats > .cc-stat:has(> b) { padding: 8px 14px; border-radius: 12px; min-width: 92px; font-size: 12.5px; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) .cc-stats > .cc-stat > b { display: block; font-size: 20px; font-weight: 800; line-height: 1.3; }
+}
+@media screen and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .dash-tile, .co-kpi, .ev-kpis > span, #view-inventory .stats > div, .cc-stats > .cc-stat:has(> b)) { transition: transform .25s cubic-bezier(.2, .8, .3, 1), box-shadow .25s ease; }
+  html.ui2:root:root:root:root:root :is(#u-#u-#u-#u-, .view) :is(.stats > .stat, .card:has(> .stat), .mj-kpi, .dash-tile, .co-kpi, .ev-kpis > span, #view-inventory .stats > div, .cc-stats > .cc-stat:has(> b)):hover { transform: translateY(-5px); box-shadow: 0 14px 26px -12px var(--a); }
+}
