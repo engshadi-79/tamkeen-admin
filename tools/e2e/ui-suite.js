@@ -1052,7 +1052,15 @@ async function suite() {
         body.querySelector('[data-tf="open"]').click(); await wait(500);
         ok("ملف المتدرب: البحث يفتح البطاقة وفيها زر Word وPDF", /ينقصه: التعهد/.test(document.getElementById("tf-card").textContent) && [...document.querySelectorAll("#tf-card button")].some((b) => /PDF/.test(b.textContent)), document.getElementById("tf-card").textContent.slice(0, 200));
         const rk = cc.attRisk(); ok("تنبيه مبكر: من بلغ الحد يظهر قبل تجاوزه", rk.list.length === 0 && rk.near.length === 1 && rk.near[0].count === 3, JSON.stringify(rk));
-        const ab = await tabTo("absent"); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
+        { const T = App.trackStats, K = "tamkeen-admin:track-stats-sex", k0 = localStorage.getItem(K), sum0 = s.centerSummary, P = (name, stu, track, count) => ({ name, stu, track, count, lastAbsent: "2026-12-10", streak: 0 });
+          const st = (n, sex, track) => Array.from({ length: n }, (_, i) => ({ track, stage: "المرحلة الثالثة", sex, group: "G1", health: "سليم", stu: track[0] + sex + i, name: "طالب " + track + sex + i }));
+          const R = { thr: 3, ago: "قبل ساعة", list: [P("زيد علي", "M9", "مسار التسويق الرقمي المرحلة الثالثة", 5)], near: [P("هند علي", "", "التسويق الرقمي", 3), P("مجهول", "Z", "التسويق الرقمي", 3), P("ليلى", "Q", "التجميل النسائي", 3)] };
+          T.keep(st(2, "أنثى", "التجميل النسائي").concat(st(2, "ذكر", "التسويق الرقمي"), [{ track: "التسويق الرقمي", stage: "المرحلة الثالثة", sex: "ذكر", group: "G1", stu: "M9", name: "زيد علي" }, { track: "التسويق الرقمي", stage: "المرحلة الثالثة", sex: "أنثى", group: "G1", stu: "F9", name: "هند علي" }]));
+          const a = T.absentTracks(R), x = a[0], y = a[1], raw = localStorage.getItem(K), h = T.absentHtml(R);
+          ok("مربعات المتغيّبين: الجنس برقم الطالب أو الاسم أو من المسار ذي الجنس الواحد، والمجهول لا يُخمَّن", a.length === 2 && x.n === 3 && x.m === 1 && x.f === 1 && x.u === 1 && x.over === 1 && x.near === 2 && x.days === 11 && y.f === 1 && y.u === 0, JSON.stringify(a));
+          ok("مربعات المتغيّبين: لا أسماء في المحفوظ، وزر الجلب يظهر عند وجود مجهول فقط", !/زيد|هند/.test(raw) && /data-ts="sync"/.test(h) && !/data-ts="sync"/.test(T.absentHtml({ thr: 3, ago: "", list: [], near: [R.near[2]] })) && T.absentHtml({ thr: 3, ago: "", list: [], near: [] }) === "", raw);
+          if (k0 == null) localStorage.removeItem(K); else localStorage.setItem(K, k0); s.centerSummary = sum0; }
+        const ab = await tabTo("absent"); ok("مربعات المتغيّبين: تظهر قبل الأسماء", !!(ab.querySelector("#absent-stats").compareDocumentPosition(ab.querySelector("#co-near")) & 4)); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
         ok("تنبيه مبكر: رسالة للمتدرب ورسالة لمدرب المسار", !!ab.querySelector("#co-near") && !!ab.querySelector('[data-co="trackmsg"]') && /3/.test(msg) && /10\/12\/2026/.test(msg) && /سالم احمد الاول — غياب 3/.test(tm), msg + " || " + tm);
         cc.state.att.out = oA; cc.state.mis.out = oM; }
       { s.stagePlans = [{ id: "spX", stage: "المرحلة التجريبية", start: "2031-03-01", file: { from: "2031-03-01", n: 10, flip: -1, groups: [{ l: "مجموعة 1", d: [0, 1, 2], v: [1, 2, 3] }], rows: [{ n: "تدريب", c: "", k: "C9C9FF", r: [[0, 3]] }] } }]; s.stageClose = {};

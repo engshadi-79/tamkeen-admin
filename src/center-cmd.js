@@ -3784,7 +3784,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
           state.saved = state.saved.filter((x) => x.id !== b.dataset.id); lsSet(SV_KEY, state.saved); renderDash();
         } else if (act === "toggle-mask") {
           state.mask = !state.mask; try { localStorage.setItem(MASK_KEY, state.mask ? "1" : ""); } catch (e) { /* خاص */ }
-        } else if (act === "wipe-now") { snapClear(); kvPut(HIST_K, []); return wipeData("مُسحت بيانات هذه الشاشة والنتائج المحفوظة على هذا الجهاز (سجل الإلغاءات باقٍ حتى تمسحه منه)");
+        } else if (act === "wipe-now") { snapClear(); localStorage.removeItem("tamkeen-admin:track-stats-sex"); kvPut(HIST_K, []); return wipeData("مُسحت بيانات هذه الشاشة والنتائج المحفوظة على هذا الجهاز (سجل الإلغاءات باقٍ حتى تمسحه منه)");
         } else if (act === "snap-restore") { state.snapPaused = false; snapApply(true); await extLoad(); return render();
         } else if (act === "clear-errs") { state.errors = []; lsSet(ERR_KEY, []);
         } else if (act === "copy-errs") {
@@ -4213,7 +4213,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     try {
       requireAgent12();
       const { fresh } = await enrichFromSystem([{ params: { status: "active" }, label: "الطلاب الحاليون" }]);
-      App.trackStats.keep(fresh.list.map((e) => ({ track: e.track || e.course, stage: stageOf(e.course) || stageOf(e.track) || stageFromGroup(grpCode(e.group) || ""), sex: e.sex, group: e.group, health: enrichVal(e, "health_status") })));
+      App.trackStats.keep(fresh.list.map((e) => ({ track: e.track || e.course, stage: stageOf(e.course) || stageOf(e.track) || stageFromGroup(grpCode(e.group) || ""), sex: e.sex, group: e.group, health: enrichVal(e, "health_status"), stu: e.stu, name: e.name })));
     } catch (err) { state.resultError = err.message || String(err); }
     finally { state.enrich = before; state.busy = false; render(); refreshStatus(); }
   }

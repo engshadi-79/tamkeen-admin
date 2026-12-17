@@ -32,8 +32,22 @@
     });
     return stages;
   }
+  /* جنس كل طالب لمربعات المتغيّبين: قراءة الحضور بلا جنس. على هذا الجهاز فقط، برقم الطالب أو بصمة اسمه، بلا أسماء ولا هويات */
+  const SEX = "tamkeen-admin:track-stats-sex";
+  const fold = (v) => String(v || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+  const mark = (name) => { let a = 5381, b = 52711; for (const c of fold(name)) { a = (a * 33 ^ c.charCodeAt(0)) >>> 0; b = (b * 31 + c.charCodeAt(0)) >>> 0; } return "#" + a.toString(36) + b.toString(36); };
+  function keepSex(rows) {
+    const map = {}, put = (k, v) => { map[k] = map[k] && map[k] !== v ? "x" : v; };   // x: اسم واحد لذكر وأنثى، فلا يُعتمد
+    rows.forEach((r) => {
+      const x = App.pledgeSheet.sexOf(r.sex), v = x === "ذكور" ? "m" : x === "إناث" ? "f" : ""; if (!v) return;
+      if (r.stu) put(String(r.stu).trim(), v);
+      if (r.name) put(mark(r.name), v);
+    });
+    try { if (Object.keys(map).length) localStorage.setItem(SEX, JSON.stringify(map)); } catch (e) { /* التخزين محجوب: يبقى «غير محدد» */ }
+  }
   function keep(rows) {
     if (!rows.length) throw new Error("لم يرجع النظام أي طالب؛ بقيت الأعداد السابقة كما هي.");
+    keepSex(rows);
     const s = App.store.get();
     s.centerSummary = Object.assign({}, s.centerSummary, { sex: { at: new Date().toISOString(), stages: count(rows) } });
     App.store.save();
@@ -91,6 +105,35 @@
       + (list.length ? '<ul class="ts-grid">' + list.map((x) => card(x, col[x.track])).join("") + "</ul>" : "")
       + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + (list.every((x) => x.d != null && x.hu < x.n) ? " · ذوو الإعاقة <b>" + nf(sum("d")) + "</b>" : "") + "</p>" : "") + autoHtml() + "</section>";
   }
+  /* ===== مربعات تبويب «المتغيّبون»: لكل مسار عدد من تجاوزوا الحد أو اقتربوا منه، والذكور والإناث =====
+     الجنس من آخر تحديث للأعداد على هذا الجهاز، وإلا فمن المسار نفسه إن كان كل طلبته من جنس واحد، وإلا «غير محدد». */
+  function absentTracks(rk) {
+    const d = saved(), all = d ? tracksOf(d, ALL) : [], by = {}; let map = {};
+    try { map = JSON.parse(localStorage.getItem(SEX) || "{}") || {}; } catch (e) { /* تالف */ }
+    const add = (e, over) => {
+      const t = trackName(e.track), k = fold(t), tr = all.find((x) => fold(x.track) === k);
+      const x = by[k] = by[k] || { track: tr ? tr.track : t, m: 0, f: 0, u: 0, over: 0, near: 0, days: 0 };
+      let s = map[String(e.stu || "").trim()] || map[mark(e.name)];
+      if (s !== "m" && s !== "f") s = tr && !tr.u && tr.n ? (tr.m === tr.n ? "m" : tr.f === tr.n ? "f" : "") : "";
+      x[s || "u"]++; x[over ? "over" : "near"]++; x.days += e.count || 0;
+    };
+    rk.list.forEach((e) => add(e, true)); (rk.near || []).forEach((e) => add(e, false));
+    return Object.values(by).map((x) => Object.assign(x, { n: x.m + x.f + x.u })).sort((a, b) => b.n - a.n || a.track.localeCompare(b.track, "ar"));
+  }
+  function absentHtml(rk) {
+    const list = absentTracks(rk); if (!list.length) return "";
+    const d = saved(), col = colors((d ? tracksOf(d, ALL).map((x) => x.track) : []).concat(list.map((x) => x.track))), sum = (k) => list.reduce((a, x) => a + x[k], 0), u = sum("u");
+    const box = (t, v) => "<div><dt>" + t + "</dt><dd>" + nf(v) + "</dd></div>";
+    return '<section class="card ts" id="absent-stats"><div class="cd-head"><div><h3>المتغيّبون في المسارات</h3><small class="ts-note">من تجاوزوا حد الغياب (' + nf(rk.thr) + ") أو اقتربوا منه · من قراءة " + esc(rk.ago) + "</small></div>"
+      + (u ? '<button type="button" class="btn secondary small" data-ts="sync"' + (busy ? " disabled" : "") + ">" + (busy ? "يجلب…" : "اجلب الذكور والإناث") + "</button>" : "") + "</div>"
+      + (error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(error) + "</p>" : "")
+      + (u ? '<p class="cc-note">' + nf(u) + " لم يُعرف جنسهم، لأن قراءة الحضور لا تحمله. افتح نظام المركز ثم اضغط «اجلب الذكور والإناث».</p>" : "")
+      + '<ul class="ts-grid">' + list.map((x) => '<li class="ts-card" style="--a:' + col[x.track][0] + ";--b:" + col[x.track][1] + '"><h4>' + esc(x.track) + '</h4><p class="ts-n"><span>' + nf(x.n) + "</span> من المتغيّبين</p>"
+        + (x.m + x.f ? '<div class="ts-bar" aria-hidden="true"><i style="width:' + (x.m / (x.m + x.f)) * 100 + '%"></i></div>' : '<div class="ts-bar none" aria-hidden="true"></div>')
+        + "<dl>" + box("ذكور", x.m) + box("إناث", x.f) + (x.u ? box("غير محدد", x.u) : "") + '</dl><dl class="ts-g">' + box("تجاوزوا الحد", x.over) + box("اقتربوا منه", x.near) + "</dl>"
+        + '<p class="ts-d"><span>مجموع الغيابات</span><b>' + nf(x.days) + "</b></p></li>").join("") + "</ul>"
+      + '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (u ? " · غير محدد <b>" + nf(u) + "</b>" : "") + " · تجاوزوا الحد <b>" + nf(sum("over")) + "</b> · اقتربوا منه <b>" + nf(sum("near")) + "</b></p></section>";
+  }
   /* ===== التحديث اليومي 9 صباحاً: خيار لهذا الجهاز فقط، لأن القراءة تتم بحساب من يفتح نظام المركز فيه =====
      إن كانت الصفحة مغلقة عند التاسعة حُدّثت عند فتحها بعدها. ثلاث محاولات في اليوم على الأكثر، بينها نصف ساعة. */
   const AUTO = "tamkeen-admin:track-stats-auto", TRY = "tamkeen-admin:track-stats-try", HOUR = 9;
@@ -114,7 +157,9 @@
   function autoHtml() {
     return '<label class="cc-chk ts-auto"><input type="checkbox" data-ts-auto' + (autoOn() ? " checked" : "") + "> <span>حدّث الأعداد تلقائياً كل يوم الساعة 9 صباحاً <small>(على هذا الجهاز، والصفحة ونظام المركز مفتوحان)</small></span></label>";
   }
-  const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html(); };
+  const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html();
+    const ab = document.getElementById("absent-stats"), rk = ab && App.centerCmd.attRisk(); if (rk) ab.outerHTML = absentHtml(rk);
+  };
   async function sync(auto) {
     if (busy) return;
     busy = true; error = ""; redraw();
@@ -135,5 +180,5 @@
     App.ui.toast(autoOn() ? "ستُحدَّث الأعداد كل يوم الساعة 9 صباحاً" : "أُوقف التحديث اليومي");
   });
   setInterval(() => { tick().catch((e) => console.warn("track-stats", e)); }, 60000);
-  App.trackStats = { autoOn, _due: due, _tick: tick, _groupKey: groupKey, html, keep, count, tracksOf, colors, sync };
+  App.trackStats = { autoOn, _due: due, _tick: tick, _groupKey: groupKey, html, absentHtml, absentTracks, keep, count, tracksOf, colors, sync };
 })(window.App = window.App || {});
