@@ -1,4 +1,4 @@
-/* مربعات المسارات في لوحة المنسق: عدد الطلبة والذكور والإناث والمجموعتين في كل مسار.
+/* مربعات المسارات في لوحة المنسق: عدد الطلبة والذكور والإناث والمجموعتين وذوي الإعاقة في كل مسار.
    الأعداد من ملف تصدير الطلاب في نظام المركز، يُجلب بضغطة المستخدم فقط، وتُحفظ أعداداً بلا أسماء. */
 (function (App) {
   "use strict";
@@ -19,14 +19,16 @@
     const m = g.match(/G\s*0*(\d+)/i) || g.match(/(?:^|\s)0*(\d+)$/), n = m ? +m[1] : /الاول[ىي]/.test(g) ? 1 : /الثاني[ةه]/.test(g) ? 2 : 0;
     return n === 1 ? "g1" : n === 2 ? "g2" : "gx";
   }
-  const GK = ["g1", "g2", "gx", "g0"];
-  /* صفوف {track, stage, sex, group} ← أعداد لكل مرحلة ومسار */
+  /* d: ذوو الإعاقة، hu: من لم يُسجَّل وضعه الصحي */
+  const GK = ["g1", "g2", "gx", "g0", "d", "hu"];
+  /* صفوف {track, stage, sex, group, health} ← أعداد لكل مرحلة ومسار */
   function count(rows) {
     const stages = {};
     rows.forEach((r) => {
       const s = stages[r.stage || NONE] = stages[r.stage || NONE] || {}, t = trackName(r.track), x = App.pledgeSheet.sexOf(r.sex);
-      const c = s[t] = s[t] || { m: 0, f: 0, u: 0, g1: 0, g2: 0, gx: 0, g0: 0 };
+      const c = s[t] = s[t] || { m: 0, f: 0, u: 0, g1: 0, g2: 0, gx: 0, g0: 0, d: 0, hu: 0 };
       c[x === "ذكور" ? "m" : x === "إناث" ? "f" : "u"]++; c[groupKey(r.group)]++;
+      if (App.pledgeSheet.isDis(r)) c.d++; else if (!/[^\s\-–—]/.test(String(r.health || ""))) c.hu++;
     });
     return stages;
   }
@@ -47,8 +49,8 @@
     const by = {};
     (stage === ALL ? Object.keys(d.stages) : [stage]).forEach((s) => Object.entries(d.stages[s] || {}).forEach(([t, c]) => {
       const x = by[t] = by[t] || { track: t, m: 0, f: 0, u: 0 }; x.m += c.m; x.f += c.f; x.u += c.u;
-      /* أعداد جُلبت قبل إضافة المجموعتين: تبقى مجهولة حتى التحديث */
-      GK.forEach((k) => { x[k] = c.g1 == null || x[k] === null ? null : (x[k] || 0) + c[k]; });
+      /* أعداد جُلبت قبل إضافة المجموعتين أو الإعاقات: تبقى مجهولة حتى التحديث */
+      GK.forEach((k) => { x[k] = c[k] == null || x[k] === null ? null : (x[k] || 0) + c[k]; });
     }));
     return Object.values(by).map((x) => Object.assign(x, { n: x.m + x.f + x.u })).sort((a, b) => b.n - a.n || a.track.localeCompare(b.track, "ar"));
   }
@@ -60,12 +62,14 @@
   }
 
   function card(x, col) {
-    const known = x.m != null, grp = x.g1 != null, rest = [x.gx ? nf(x.gx) + " في مجموعات أخرى" : "", x.g0 ? nf(x.g0) + " بلا مجموعة" : ""].filter(Boolean).join(" · ");
+    const known = x.m != null, grp = x.g1 != null, rest = [x.gx ? nf(x.gx) + " في مجموعات أخرى" : "", x.g0 ? nf(x.g0) + " بلا مجموعة" : "", x.hu && x.hu < x.n ? nf(x.hu) + " وضعهم الصحي غير مسجّل" : ""].filter(Boolean).join(" · ");
     return '<li class="ts-card" style="--a:' + col[0] + ";--b:" + col[1] + '"><h4>' + esc(x.track) + '</h4><p class="ts-n"><span>' + nf(x.n) + "</span> من الطلبة</p>"
       + (known && x.m + x.f ? '<div class="ts-bar" aria-hidden="true"><i style="width:' + (x.m / (x.m + x.f)) * 100 + '%"></i></div>' : '<div class="ts-bar none" aria-hidden="true"></div>')
       + '<dl><div><dt>ذكور</dt><dd>' + (known ? nf(x.m) : "—") + "</dd></div><div><dt>إناث</dt><dd>" + (known ? nf(x.f) : "—") + "</dd></div>"
       + (x.u ? "<div><dt>غير محدد</dt><dd>" + nf(x.u) + "</dd></div>" : "") + "</dl>"
       + '<dl class="ts-g"><div><dt>المجموعة الأولى</dt><dd>' + (grp ? nf(x.g1) : "—") + "</dd></div><div><dt>المجموعة الثانية</dt><dd>" + (grp ? nf(x.g2) : "—") + "</dd></div></dl>"
+      /* لا يُعرض صفر إن لم يصل الوضع الصحي لأحد */
+      + '<p class="ts-d"><span>ذوو الإعاقة</span><b>' + (x.d == null || (x.n && x.hu === x.n) ? "—" : nf(x.d)) + "</b></p>"
       + (rest ? '<p class="ts-rest">' + rest + "</p>" : "") + "</li>";
   }
   function html() {
@@ -73,19 +77,19 @@
     let list = [], note = "", chips = "", stage = "", names = [];
     if (d) {
       stage = current(d); list = tracksOf(d, stage); names = tracksOf(d, ALL).map((x) => x.track);
-      const l = stagesOf(d), old = list.some((x) => x.g1 === null);
+      const l = stagesOf(d), old = list.some((x) => x.g1 === null || x.d === null);
       if (l.length > 1) chips = '<div class="ts-chips" role="group" aria-label="المرحلة">' + l.concat(ALL).map((s) => '<button type="button" data-ts="stage" data-stage="' + s + '" aria-pressed="' + (s === stage) + '">' + s + "</button>").join("") + "</div>";
-      note = "الطلبة الحاليون" + (l.length > 1 ? "" : stage !== ALL && stage !== NONE ? " — " + stage : "") + " · من نظام المركز " + new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d.at)) + (old ? ". اضغط «حدّث الأعداد» ليظهر عدد المجموعتين." : "");
+      note = "الطلبة الحاليون" + (l.length > 1 ? "" : stage !== ALL && stage !== NONE ? " — " + stage : "") + " · من نظام المركز " + new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d.at)) + (old ? ". اضغط «حدّث الأعداد» ليظهر عدد المجموعتين وذوي الإعاقة." : "");
     } else {
       let tr = []; try { tr = App.dashboard.centre().tracks || []; } catch (e) { /* لا قراءة محفوظة */ }
       list = tr.filter((t) => t.n).map((t) => ({ track: t.track, n: t.n, m: null })); names = list.map((x) => x.track);
-      note = list.length ? "العدد من آخر قراءة محفوظة. اجلب الأعداد ليظهر الذكور والإناث والمجموعتان." : "لا أعداد بعد. افتح نظام المركز وسجّل دخولك، ثم اضغط «اجلب الأعداد من المركز».";
+      note = list.length ? "العدد من آخر قراءة محفوظة. اجلب الأعداد ليظهر الذكور والإناث والمجموعتان وذوو الإعاقة." : "لا أعداد بعد. افتح نظام المركز وسجّل دخولك، ثم اضغط «اجلب الأعداد من المركز».";
     }
     const col = colors(names), sum = (k) => list.reduce((a, x) => a + (x[k] || 0), 0);
     return '<section class="card ts" id="track-stats"><div class="cd-head"><div><h3>الطلبة في المسارات</h3><small class="ts-note">' + note + "</small></div>" + btn + "</div>" + chips
       + (error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(error) + "</p>" : "")
       + (list.length ? '<ul class="ts-grid">' + list.map((x) => card(x, col[x.track])).join("") + "</ul>" : "")
-      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + "</p>" : "") + "</section>";
+      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + (list.every((x) => x.d != null && x.hu < x.n) ? " · ذوو الإعاقة <b>" + nf(sum("d")) + "</b>" : "") + "</p>" : "") + "</section>";
   }
   const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html(); };
   async function sync() {
