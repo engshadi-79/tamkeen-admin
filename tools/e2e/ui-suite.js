@@ -1019,6 +1019,12 @@ async function suite() {
       tabs().find((b) => b.dataset.coTab === "follow").click(); await wait(100);
       document.getElementById("co-text").value = "تكليف من اللوحة"; document.querySelector('#co-body [data-co="add"]').click(); await wait(100);
       ok("المنسق: إضافة تكليف من اللوحة", s.tasks.length === 2 && /تكليف من اللوحة/.test(document.getElementById("co-list").textContent), "");
+      { const rows = () => document.querySelectorAll("#co-list tbody tr").length, cards = () => [...document.querySelectorAll("#follow-stats .ts-card")], n0 = rows(), nums = cards().map((c) => +c.querySelector(".ts-n span").textContent);
+        const mk = (src, due, owner) => ({ src, due, owner }), st = C.followStats([mk("مهمة", "2031-01-01", "س"), mk("مهمة", "2031-01-02", ""), mk("مهمة", "2031-01-05", "س"), mk("مهمة", "", "س"), mk("وارد", "2031-01-01", "")], "2031-01-02");
+        ok("مربعات المتابعة: متأخرة واليوم وقادمة وبلا موعد لكل مصدر", st.length === 5 && [st[0].n, st[0].late, st[0].now, st[0].next, st[0].none, st[0].free].join() === "4,1,1,1,1,1" && st[2].n === 1 && st[2].late === 1 && st[1].n === 0, JSON.stringify(st.slice(0, 3)));
+        document.querySelector('#follow-stats [data-src="مهمة"]').click(); await wait(60); const n1 = rows(), only = [...document.querySelectorAll("#co-list tbody tr")].every((r) => r.cells[0].textContent === "مهمة");
+        document.querySelector('#co-body .sa-form [data-co="src"]').click(); await wait(60);
+        ok("مربعات المتابعة: مجموعها عدد القائمة، والضغط يصفّيها ثم تعود كاملة", nums.length === 5 && nums.reduce((a, b) => a + b, 0) === n0 && n1 === nums[0] && only && rows() === n0, JSON.stringify([nums, n0, n1, only, rows()])); }
       document.querySelector('#co-body [data-co="done"]').click(); await wait(100);
       ok("المنسق: «تم» ينجز المهمة", s.tasks.filter((t) => t.done).length === 1, JSON.stringify(s.tasks.map((t) => t.done)));
       tabs().find((b) => b.dataset.coTab === "report").click(); await wait(100);
