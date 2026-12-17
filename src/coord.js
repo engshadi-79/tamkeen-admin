@@ -274,6 +274,10 @@
         + "</ul>" + (items.length > 8 ? '<p class="cc-note">و' + (items.length - 8) + " غيرها في صفحتها.</p>" : "") + "</div>";
     }).join("") + "</div>";
   }
+  /* مربع بتصميم مربعات المسارات: عدد كبير، وشريط نسبة، وأربع خانات، وسطر أخير، وزر يصفّي القائمة */
+  const box = (t, v) => "<div><dt>" + t + "</dt><dd>" + v + "</dd></div>";
+  const tile = (o) => '<li class="ts-card" style="--a:' + o.a + ";--b:" + o.b + '"><h4>' + o.title + '</h4><p class="ts-n"><span>' + o.n + "</span> " + o.unit + '</p><div class="ts-bar' + (o.n ? "" : " none") + '" aria-hidden="true">' + (o.n ? '<i style="width:' + o.pct + '%"></i>' : "") + "</div><dl>" + box(...o.b1) + box(...o.b2) + '</dl><dl class="ts-g">' + box(...o.b3) + box(...o.b4) + '</dl><p class="ts-d"><span>' + o.last[0] + "</span><b>" + o.last[1] + "</b></p>"
+    + (o.n ? '<button type="button" class="ts-open" data-co="' + o.act + '" data-src="' + o.key + '" aria-pressed="' + o.on + '">' + (o.on ? "✓ معروضة في القائمة" : "اعرضها في القائمة") + "</button>" : "") + "</li>";
   /* مربعات المتابعة: التكليفات المفتوحة لكل مصدر، وموعدها. الضغط على مربع يصفّي القائمة تحته */
   let srcPick = "";
   const SRC = [["مهمة", "المهام", "#4338ca", "#6d28d9"], ["اجتماع", "قرارات الاجتماعات", "#115e59", "#065f46"], ["وارد", "الوارد", "#075985", "#1e40af"], ["الخطة", "أنشطة الخطة", "#9a3412", "#7c2d12"], ["متكررة", "المهام المتكررة", "#be185d", "#9d174d"]];
@@ -284,10 +288,9 @@
     });
   }
   function followTiles(list, day) {
-    const l = followStats(list, day), sum = (k) => l.reduce((p, x) => p + x[k], 0), box = (t, v) => "<div><dt>" + t + "</dt><dd>" + v + "</dd></div>";
+    const l = followStats(list, day), sum = (k) => l.reduce((p, x) => p + x[k], 0);
     return '<section class="card ts" id="follow-stats"><h3>التكليفات المفتوحة</h3><small class="ts-note">' + (owner === "-" ? "بلا مسؤول" : owner ? "المسؤول: " + esc(owner) : "كل المسؤولين") + ' · اضغط مربعاً لعرض تكليفاته</small><ul class="ts-grid">'
-      + l.map((x) => '<li class="ts-card" style="--a:' + x.a + ";--b:" + x.b + '"><h4>' + x.title + '</h4><p class="ts-n"><span>' + x.n + '</span> مفتوحة</p><div class="ts-bar' + (x.n ? "" : " none") + '" aria-hidden="true">' + (x.n ? '<i style="width:' + (x.late / x.n) * 100 + '%"></i>' : "") + "</div><dl>" + box("متأخرة", x.late) + box("موعدها اليوم", x.now) + '</dl><dl class="ts-g">' + box("قادمة", x.next) + box("بلا موعد", x.none) + '</dl><p class="ts-d"><span>بلا مسؤول</span><b>' + x.free + "</b></p>"
-        + (x.n ? '<button type="button" class="ts-open" data-co="src" data-src="' + x.src + '" aria-pressed="' + (srcPick === x.src) + '">' + (srcPick === x.src ? "✓ معروضة في القائمة" : "اعرضها في القائمة") + "</button>" : "") + "</li>").join("")
+      + l.map((x) => tile({ title: x.title, a: x.a, b: x.b, n: x.n, unit: "مفتوحة", pct: x.n ? (x.late / x.n) * 100 : 0, b1: ["متأخرة", x.late], b2: ["موعدها اليوم", x.now], b3: ["قادمة", x.next], b4: ["بلا موعد", x.none], last: ["بلا مسؤول", x.free], act: "src", key: x.src, on: srcPick === x.src })).join("")
       + '</ul><p class="ts-total">المجموع <b>' + sum("n") + "</b> · متأخرة <b>" + sum("late") + "</b> · موعدها اليوم <b>" + sum("now") + "</b> · بلا مسؤول <b>" + sum("free") + "</b></p></section>";
   }
   function followHtml() {
@@ -332,11 +335,30 @@
           + '</td><td class="co-log"><select aria-label="الإجراء">' + ACTIONS.map((a) => "<option>" + a + "</option>").join("") + '</select><input type="text" placeholder="ملاحظة" aria-label="ملاحظة"><button type="button" class="btn secondary small" data-co="absent" data-key="' + esc(riskKey(e)) + '">سجّل</button><button type="button" class="btn secondary small" data-co="absmsg" data-key="' + esc(riskKey(e)) + '">📋 رسالة له</button></td></tr>';
       }).join("")) : "<p>✔ لا أحد تجاوز الحد.</p>") + "</div>";
   }
+  /* مربعات المشكلات: لكل حالة عددها وعمرها وما ينقصها */
+  let issuePick = "";
+  const ISSUE_C = { open: ["#b91c1c", "#991b1b"], raised: ["#9a3412", "#7c2d12"], solved: ["#166534", "#14532d"] };
+  function issueStats(list, day) {
+    const gap = (a, b) => Math.max(0, Math.round((at(String(b).slice(0, 10)) - at(String(a).slice(0, 10))) / 86400000)), blank = (v) => !String(v || "").trim();
+    return Object.keys(ISSUE).map((k) => {
+      const l = list.filter((x) => (ISSUE[x.status] ? x.status : "open") === k), fresh = l.filter((x) => x.date && gap(x.date, day) < 7).length, t = l.filter((x) => x.date && x.solvedAt).map((x) => gap(x.date, x.solvedAt)), ages = l.filter((x) => x.date).map((x) => gap(x.date, day));
+      return { k, n: l.length, fresh, old: l.length - fresh, noOwner: l.filter((x) => blank(x.owner)).length, noAction: l.filter((x) => blank(x.action)).length, days: k === "solved" ? (t.length ? Math.round(t.reduce((a, b) => a + b, 0) / t.length) : null) : ages.length ? Math.max(...ages) : null };
+    });
+  }
+  const dayWord = (n) => (n == null ? "—" : n === 0 ? "أقل من يوم" : n === 1 ? "يوم" : n === 2 ? "يومان" : n <= 10 ? n + " أيام" : n + " يوماً");
+  function issueTiles(all) {
+    const l = issueStats(all, today());
+    return '<section class="card ts" id="issue-stats"><h3>المشكلات حسب حالتها</h3><small class="ts-note">اضغط مربعاً لعرض مشكلاته</small><ul class="ts-grid">'
+      + l.map((x) => tile({ title: ISSUE[x.k], a: ISSUE_C[x.k][0], b: ISSUE_C[x.k][1], n: x.n, unit: "من المشكلات", pct: (x.n / (all.length || 1)) * 100, b1: ["آخر 7 أيام", x.fresh], b2: ["أقدم من ذلك", x.old], b3: ["بلا مسؤول", x.noOwner], b4: ["بلا إجراء", x.noAction], last: [x.k === "solved" ? "متوسط مدة الحل" : "أقدمها منذ", dayWord(x.days)], act: "isrc", key: x.k, on: issuePick === x.k })).join("")
+      + '</ul><p class="ts-total">المجموع <b>' + all.length + "</b> · لم تُحل <b>" + (l[0].n + l[1].n) + "</b></p></section>";
+  }
   function issuesHtml() {
     const all = (store().coordIssues || []).slice().sort((a, b) => (a.status === "solved") - (b.status === "solved") || b.date.localeCompare(a.date));
-    return '<div class="card"><h3>مشكلة جديدة</h3><div class="sa-form">' + field("المشكلة", input("co-i-text"), true) + field("الإجراء المتخذ", input("co-i-action"), true) + field("المسؤول", input("co-i-owner")) + field("التاريخ", input("co-i-date", "date", today()))
+    if (issuePick && !all.some((x) => x.status === issuePick)) issuePick = "";   // تغيّرت حالة آخرها: تعود القائمة كاملة
+    const list = all.filter((x) => !issuePick || x.status === issuePick);
+    return issueTiles(all) + '<div class="card"><h3>مشكلة جديدة</h3><div class="sa-form">' + field("المشكلة", input("co-i-text"), true) + field("الإجراء المتخذ", input("co-i-action"), true) + field("المسؤول", input("co-i-owner")) + field("التاريخ", input("co-i-date", "date", today()))
       + '<button type="button" class="btn small" data-co="issue">أضف</button></div></div>' + datalist(names())
-      + '<div class="card">' + (all.length ? table("co-issues", ["التاريخ", "المشكلة", "الإجراء", "المسؤول", "الحالة", ""], all.map((x) => "<tr><td>" + dmy(x.date) + "</td><td>" + esc(x.text) + '</td><td><input type="text" data-co-issue="action" data-id="' + esc(x.id) + '" value="' + esc(x.action) + '"></td><td>' + esc(x.owner || "—")
+      + '<div class="card">' + (issuePick ? '<div class="btn-row"><button type="button" class="btn secondary small" data-co="isrc" data-src="">«' + ISSUE[issuePick] + "» فقط — اعرض الكل</button></div>" : "") + (all.length ? table("co-issues", ["التاريخ", "المشكلة", "الإجراء", "المسؤول", "الحالة", ""], list.map((x) => "<tr><td>" + dmy(x.date) + "</td><td>" + esc(x.text) + '</td><td><input type="text" data-co-issue="action" data-id="' + esc(x.id) + '" value="' + esc(x.action) + '"></td><td>' + esc(x.owner || "—")
         + '</td><td><select data-co-issue="status" data-id="' + esc(x.id) + '">' + Object.keys(ISSUE).map((k) => '<option value="' + k + '"' + (x.status === k ? " selected" : "") + ">" + ISSUE[k] + "</option>").join("") + '</select></td><td><button type="button" class="btn secondary small" data-co="delissue" data-id="' + esc(x.id) + '">حذف</button></td></tr>').join("")) : '<p class="cc-note">لا مشكلات مسجّلة.</p>') + "</div>";
   }
   function reportHtml() {
@@ -377,12 +399,13 @@
       addRoutine(val("co-r-text"), val("co-r-owner"), freq, freq === "monthly" ? Math.min(28, Math.max(1, +val("co-r-md") || 1)) : val("co-r-wd"));
     } else if (act === "issue") {
       if (!val("co-i-text")) return void $("co-i-text").focus();
-      addIssue(val("co-i-text"), val("co-i-owner"), val("co-i-action"), val("co-i-date"));
+      addIssue(val("co-i-text"), val("co-i-owner"), val("co-i-action"), val("co-i-date")); issuePick = "";   // ليظهر الجديد في القائمة
     } else if (act === "done") finish(b.dataset.kind, id, b.dataset.name);
     else if (act === "snooze") snooze(b.dataset.key);
-    else if (act === "src") {
-      srcPick = b.dataset.src === srcPick ? "" : b.dataset.src; render();
-      const f = document.querySelector('#co-body .sa-form [data-co="src"]') || document.querySelector("#follow-stats .ts-open"); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    else if (act === "src" || act === "isrc") {
+      const k = b.dataset.src; if (act === "src") srcPick = k === srcPick ? "" : k; else issuePick = k === issuePick ? "" : k;
+      render();
+      const f = document.querySelector('#co-body .btn[data-co="' + act + '"]') || document.querySelector("#co-body .ts-open"); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: "center", behavior: "smooth" }); }
       return;
     }
     else if (act === "absent") { const td = b.closest("td"); logAbsent(b.dataset.key, td.querySelector("select").value, td.querySelector("input").value.trim()); }
@@ -419,5 +442,5 @@
 
   document.addEventListener("tamkeen:gather-log", () => { const v = $("view-coord"); if (v && v.classList.contains("active") && (tab === "gather" || tab === "today")) render(); });
 
-  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, followStats, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
+  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, followStats, issueStats, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
 })(window.App = window.App || {});

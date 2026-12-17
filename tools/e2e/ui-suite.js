@@ -1019,6 +1019,14 @@ async function suite() {
       tabs().find((b) => b.dataset.coTab === "follow").click(); await wait(100);
       document.getElementById("co-text").value = "تكليف من اللوحة"; document.querySelector('#co-body [data-co="add"]').click(); await wait(100);
       ok("المنسق: إضافة تكليف من اللوحة", s.tasks.length === 2 && /تكليف من اللوحة/.test(document.getElementById("co-list").textContent), "");
+      { const i0 = s.coordIssues, I = (id, date, status, owner, action, solvedAt) => ({ id, date, text: "مشكلة " + id, status, owner, action, solvedAt: solvedAt || "" });
+        s.coordIssues = [I("a", "2031-01-01", "open", "", ""), I("b", "2031-01-19", "open", "س", "اتصال"), I("c", "2031-01-10", "raised", "", "كتاب"), I("d", "2031-01-01", "solved", "س", "تم", "2031-01-05"), I("e", "2031-01-01", "solved", "س", "تم", "2031-01-03")];
+        const st = C.issueStats(s.coordIssues, "2031-01-20"), v = st.map((x) => [x.n, x.fresh, x.old, x.noOwner, x.noAction, x.days].join());
+        ok("مربعات المشكلات: العدد والعمر وما ينقصها ومتوسط مدة الحل", v.join(" | ") === "2,1,1,1,1,19 | 1,0,1,1,0,10 | 2,0,2,0,0,3", v.join(" | "));
+        C.go("issues"); await wait(60); const R = () => document.querySelectorAll("#co-issues tbody tr").length, n0 = R(), cn = document.querySelectorAll("#issue-stats .ts-card").length;
+        document.querySelector('#issue-stats [data-src="raised"]').click(); await wait(60); const n1 = R(), sel = document.querySelector('#co-issues select'); sel.value = "solved"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+        ok("مربعات المشكلات: الضغط يصفّي، وتغيير حالة آخرها يعيد القائمة كاملة", cn === 3 && n0 === 5 && n1 === 1 && R() === 5 && [...document.querySelectorAll("#issue-stats .ts-n span")].map((x) => x.textContent).join() === "2,0,3", JSON.stringify([cn, n0, n1, R()]));
+        s.coordIssues = i0; C.go("follow"); await wait(60); }
       { const rows = () => document.querySelectorAll("#co-list tbody tr").length, cards = () => [...document.querySelectorAll("#follow-stats .ts-card")], n0 = rows(), nums = cards().map((c) => +c.querySelector(".ts-n span").textContent);
         const mk = (src, due, owner) => ({ src, due, owner }), st = C.followStats([mk("مهمة", "2031-01-01", "س"), mk("مهمة", "2031-01-02", ""), mk("مهمة", "2031-01-05", "س"), mk("مهمة", "", "س"), mk("وارد", "2031-01-01", "")], "2031-01-02");
         ok("مربعات المتابعة: متأخرة واليوم وقادمة وبلا موعد لكل مصدر", st.length === 5 && [st[0].n, st[0].late, st[0].now, st[0].next, st[0].none, st[0].free].join() === "4,1,1,1,1,1" && st[2].n === 1 && st[2].late === 1 && st[1].n === 0, JSON.stringify(st.slice(0, 3)));
