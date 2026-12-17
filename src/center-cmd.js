@@ -4169,6 +4169,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     monthly: (p) => { if (p.month) state.monthly.month = p.month; return runMonthly(); },
     /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
     /* صفحة «إحصائيات المسارات» (/admin/reports/track-attendance-statistics) بتاريخ يوم واحد: الحاضرون لكل مسار كما يحسبهم المركز نفسه (المرجع) */
+    trackcount: () => runTrackCount(),
     impactday: (p) => runTrackAtt(p.from),
     trackstat: (p) => runTrackAtt(p.from, p.to),
     prepledge: () => { const c0 = state.mis, keep = { kind: c0.kind, picks: c0.picks, tracks: c0.tracks, status: c0.status }; c0.kind = "pick"; c0.picks = ["pre", "pledge"]; c0.tracks = []; c0.status = "active"; return runMissing().finally(() => Object.assign(c0, keep)); },
@@ -4204,6 +4205,17 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
       state.trackAtt = { day: date + "|" + to, at: new Date(), tables: r0.tables || [], stats: r0.stats || [] };
     } catch (err) { state.resultError = err.message || String(err); }
     finally { state.busy = false; render(); refreshStatus(); }
+  }
+  /* أعداد الطلبة الحاليين لكل مسار بالجنس (مربعات لوحة المنسق): ملف تصدير واحد، وتُحفظ الأعداد فقط؛ ملف الإكمال الذي عند المستخدم لا يتغيّر */
+  async function runTrackCount() {
+    const before = state.enrich;
+    state.busy = true; state.resultError = ""; state.progress = ""; render(); refreshStatus();
+    try {
+      requireAgent12();
+      const { fresh } = await enrichFromSystem([{ params: { status: "active" }, label: "الطلاب الحاليون" }]);
+      App.trackStats.keep(fresh.list.map((e) => ({ track: e.track || e.course, stage: stageOf(e.course) || stageOf(e.track) || stageFromGroup(grpCode(e.group) || ""), sex: e.sex })));
+    } catch (err) { state.resultError = err.message || String(err); }
+    finally { state.enrich = before; state.busy = false; render(); refreshStatus(); }
   }
   const impactDay = (date) => impactFromOut(state.trackAtt, date);
   /* أرقام التقرير الإحصائي الشهري من صفحة إحصائيات المسارات لفترة (من/إلى): الحضور حسب الجنس لكل مسار، ثم الوضع الصحي والحالة الاجتماعية والدخل والمنطقة (بلا أسماء).

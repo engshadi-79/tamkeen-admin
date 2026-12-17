@@ -263,7 +263,7 @@
   }
   function todayHtml() {
     const list = needs();
-    const top = (App.coordDay ? safe(() => App.coordDay.html(), "") : "") + snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
+    const top = (App.trackStats ? safe(() => App.trackStats.html(), "") : "") + (App.coordDay ? safe(() => App.coordDay.html(), "") : "") + snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
     if (!list.length) return top + '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
     return top + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
