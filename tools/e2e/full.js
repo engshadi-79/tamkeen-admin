@@ -81,6 +81,7 @@ http.createServer((req, res) => {
   try {
     const ver = await waitFor(() => getJson("/json/version"), 20000, "المتصفح");
     const browser = new CDP(ver.webSocketDebuggerUrl);
+    await browser.send("Browser.setDownloadBehavior", { behavior: "deny" });   // وإلا حُفظت ملفات الاختبار في مجلد تنزيلات المستخدم
 
     // ===== أ) صفحة اختبار تستعمل center-agent.js الحقيقي =====
     const stub = await open(browser, "http://localhost:4196/");

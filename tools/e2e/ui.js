@@ -74,6 +74,7 @@ http.createServer((req, res) => {
   try {
     const ver = await waitFor(() => getJson("/json/version"), 20000, "المتصفح");
     const browser = new CDP(ver.webSocketDebuggerUrl);
+    await browser.send("Browser.setDownloadBehavior", { behavior: "deny" });   // وإلا حُفظت ملفات الاختبار في مجلد تنزيلات المستخدم
     const t = await browser.send("Target.createTarget", { url: "http://localhost:4180/" });
     const tt = await waitFor(async () => (await getJson("/json")).find((x) => x.id === t.targetId), 10000, "تبويب تمكين");
     const app = new CDP(tt.webSocketDebuggerUrl); await app.send("Runtime.enable");
