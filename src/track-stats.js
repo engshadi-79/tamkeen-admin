@@ -1,5 +1,5 @@
 /* مربعات المسارات في لوحة المنسق: عدد الطلبة والذكور والإناث والمجموعتين وذوي الإعاقة في كل مسار.
-   الأعداد من ملف تصدير الطلاب في نظام المركز، يُجلب بضغطة المستخدم فقط، وتُحفظ أعداداً بلا أسماء. */
+   الأعداد من ملف تصدير الطلاب في نظام المركز، يُجلب بضغطة المستخدم، أو يومياً 9 صباحاً إن فعّل ذلك على جهازه، وتُحفظ أعداداً بلا أسماء. */
 (function (App) {
   "use strict";
   const ALL = "كل المراحل", NONE = "بلا مرحلة", ORDER = ["المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة"];
@@ -89,14 +89,37 @@
     return '<section class="card ts" id="track-stats"><div class="cd-head"><div><h3>الطلبة في المسارات</h3><small class="ts-note">' + note + "</small></div>" + btn + "</div>" + chips
       + (error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(error) + "</p>" : "")
       + (list.length ? '<ul class="ts-grid">' + list.map((x) => card(x, col[x.track])).join("") + "</ul>" : "")
-      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + (list.every((x) => x.d != null && x.hu < x.n) ? " · ذوو الإعاقة <b>" + nf(sum("d")) + "</b>" : "") + "</p>" : "") + "</section>";
+      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + (list.every((x) => x.d != null && x.hu < x.n) ? " · ذوو الإعاقة <b>" + nf(sum("d")) + "</b>" : "") + "</p>" : "") + autoHtml() + "</section>";
+  }
+  /* ===== التحديث اليومي 9 صباحاً: خيار لهذا الجهاز فقط، لأن القراءة تتم بحساب من يفتح نظام المركز فيه =====
+     إن كانت الصفحة مغلقة عند التاسعة حُدّثت عند فتحها بعدها. ثلاث محاولات في اليوم على الأكثر، بينها نصف ساعة. */
+  const AUTO = "tamkeen-admin:track-stats-auto", TRY = "tamkeen-admin:track-stats-try", HOUR = 9;
+  const autoOn = () => { try { return localStorage.getItem(AUTO) === "1"; } catch (e) { return false; } };
+  const dayKey = (d) => d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  const tries = (now) => { let t = null; try { t = JSON.parse(localStorage.getItem(TRY) || "null"); } catch (e) { /* تالف */ } return t && t.day === dayKey(now) ? t : { day: dayKey(now), n: 0, at: 0 }; };
+  function due(now) {
+    const from = new Date(now); from.setHours(HOUR, 0, 0, 0);
+    if (!autoOn() || now < from) return false;
+    const d = saved(); if (d && new Date(d.at) >= from) return false;      // حُدّثت اليوم بعد التاسعة، من أي جهاز
+    const t = tries(now); return t.n < 3 && now - t.at >= 30 * 60000;
+  }
+  async function tick(at) {
+    const now = at || new Date(), cc = App.centerCmd, ag = App.centerAgent;
+    if (busy || !due(now) || document.body.classList.contains("locked")) return false;
+    if (!ag || !ag.isReady() || !cc || (cc.busy && cc.busy())) return false;
+    const t = tries(now); localStorage.setItem(TRY, JSON.stringify({ day: t.day, n: t.n + 1, at: now.getTime() }));   // قبل البدء، حتى لا يكررها تبويب آخر
+    await sync(true);
+    return true;
+  }
+  function autoHtml() {
+    return '<label class="cc-chk ts-auto"><input type="checkbox" data-ts-auto' + (autoOn() ? " checked" : "") + "> <span>حدّث الأعداد تلقائياً كل يوم الساعة 9 صباحاً <small>(على هذا الجهاز، والصفحة ونظام المركز مفتوحان)</small></span></label>";
   }
   const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html(); };
-  async function sync() {
+  async function sync(auto) {
     if (busy) return;
     busy = true; error = ""; redraw();
-    try { await App.centerCmd.autoGather("trackcount", {}); App.ui.toast("حُدّثت أعداد المسارات"); }
-    catch (e) { error = (e && e.message) || String(e); }
+    try { await (auto ? App.centerAgent.scheduled(null, "trackcount") : App.centerCmd.autoGather("trackcount", {})); App.ui.toast(auto ? "حُدّثت أعداد المسارات تلقائياً" : "حُدّثت أعداد المسارات"); }
+    catch (e) { error = (auto ? "لم يكتمل التحديث اليومي: " : "") + ((e && e.message) || String(e)); }
     finally { busy = false; redraw(); }
   }
   document.addEventListener("click", (e) => {
@@ -106,5 +129,11 @@
     redraw();
     const f = document.querySelector('#track-stats [aria-pressed="true"]'); if (f) f.focus();
   });
-  App.trackStats = { _groupKey: groupKey, html, keep, count, tracksOf, colors, sync };
+  document.addEventListener("change", (e) => {
+    if (!e.target.matches || !e.target.matches("[data-ts-auto]")) return;
+    try { if (e.target.checked) { localStorage.setItem(AUTO, "1"); localStorage.removeItem(TRY); } else localStorage.removeItem(AUTO); } catch (err) { App.ui.toast("المتصفح يمنع الحفظ على هذا الجهاز"); }
+    App.ui.toast(autoOn() ? "ستُحدَّث الأعداد كل يوم الساعة 9 صباحاً" : "أُوقف التحديث اليومي");
+  });
+  setInterval(() => { tick().catch((e) => console.warn("track-stats", e)); }, 60000);
+  App.trackStats = { autoOn, _due: due, _tick: tick, _groupKey: groupKey, html, keep, count, tracksOf, colors, sync };
 })(window.App = window.App || {});

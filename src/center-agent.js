@@ -94,9 +94,15 @@
   /* إيقاف التنفيذ الجاري: يحفظ الوكيل ما اكتمل ويعيده كنتائج (إضافة 1.4.0 فأحدث) */
   const stop = () => post({ type: "stop" });
 
-  /* الاستثناء الوحيد: «الجمع التلقائي في موعد» من صفحة «مراحل التقارير» — لا يعمل إلا إن فعّله المستخدم بنفسه
+  /* الاستثناء الأول: «الجمع التلقائي في موعد» من صفحة «مراحل التقارير» — لا يعمل إلا إن فعّله المستخدم بنفسه
      (reportGuide.autoSchedule.on، بعد تأكيد صريح)، ويفتح نافذة 90 ثانية لخطوة واحدة، تمتد بانتهاء كل خطوة كالحزم العادية. */
-  function scheduled(fn) {
+  /* واستثناء ثانٍ بطلب المستخدم (2026-12-17): أعداد مربعات المسارات كل يوم 9 صباحاً، إن فعّل خيارها على هذا الجهاز */
+  function scheduled(fn, kind) {
+    if (kind === "trackcount") {
+      if (!(App.trackStats && App.trackStats.autoOn())) return Promise.reject(new Error("التحديث اليومي لأعداد المسارات غير مفعّل على هذا الجهاز"));
+      chainUntil = Date.now() + GRACE;
+      return App.centerCmd.autoGather("trackcount", {});     // هذه القراءة وحدها، لا أي خطوة تُمرَّر
+    }
     const g = App.store && App.store.get && App.store.get().reportGuide;
     if (!(g && g.autoSchedule && g.autoSchedule.on)) return Promise.reject(new Error("الجمع التلقائي في موعد غير مفعّل"));
     chainUntil = Date.now() + GRACE;

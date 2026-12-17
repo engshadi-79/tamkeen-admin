@@ -901,7 +901,8 @@ async function suite() {
     st.mode = "upload"; st.mergedData = null;
     put("conv-template-file", await file([["اسم الطالب", "المسار"]], "قالب.xlsx"));
     put("conv-data-file", await file([["اسم الطالب", "المسار", "المجموعة"], ["أ", "مسار الحلاقة", "S3G1"], ["ب", "مسار الحلاقة", "S3G2"], ["ج", "مسار التطريز", "S3G1"], ["د", "مسار التطريز", "S3G2"]], "بيانات.xlsx"));
-    document.getElementById("conv-parse").click(); await wait(900);
+    document.getElementById("conv-parse").click(); await wait(900); for (let i = 0; i < 60 && !document.getElementById("conv-group1"); i++) await wait(200);
+    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
     const set = async (id, v) => { const el = document.getElementById(id); if (el.type === "checkbox") el.checked = v; else el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); };
     await set("conv-group1", "المسار"); await set("conv-group2", "المجموعة"); await set("conv-dates", true);
     const rows = () => [...document.querySelectorAll(".conv-group-days")];
@@ -1105,6 +1106,18 @@ async function suite() {
         ok("مربعات المسارات: عدد ذوي الإعاقة، و«—» إن لم يُعرف الوضع الصحي لأحد", d1 === "0/1" && /1 وضعهم الصحي غير مسجّل/.test(rest1) && d2 === "—/0", d1 + " " + rest1 + " " + d2);
         const all = g().replace(/ · 1 وضعهم الصحي غير مسجّل/, ""); s.centerSummary.sex.stages = { "المرحلة الثالثة": { "الحلاقة": { m: 3, f: 0, u: 0 } } }; App.coord.go("today"); const oldG = g();
         ok("مربعات المسارات: مربعا المجموعة الأولى والثانية، والأعداد القديمة تطلب التحديث", all === "1/01 بلا مجموعة | 0/1" && oldG === "—/—" && /ليظهر عدد المجموعتين وذوي الإعاقة/.test(box().textContent), all + " || " + oldG); }
+      { const T = App.trackStats, ag = App.centerAgent, kr = ag.isReady, ks = ag.scheduled, A = "tamkeen-admin:track-stats-auto", Y = "tamkeen-admin:track-stats-try", a0 = localStorage.getItem(A), y0 = localStorage.getItem(Y), at = (h, m) => new Date(2031, 2, 4, h, m || 0); let n = 0, fail = true;
+        localStorage.removeItem(A); localStorage.removeItem(Y); ag.isReady = () => true; cc.autoGather = async (m) => { n++; if (m !== "trackcount" || fail) throw new Error("سجّل دخولك"); s.centerSummary.sex = { at: at(9, 40).toISOString(), stages: { "المرحلة الثالثة": { "الحلاقة": { m: 1, f: 0, u: 0, g1: 1, g2: 0, gx: 0, g0: 0, d: 0, hu: 0 } } } }; };
+        s.centerSummary.sex.at = new Date(2031, 2, 3, 9, 5).toISOString(); App.coord.go("today");
+        ag.scheduled = (fn, k) => (k === "trackcount" && T.autoOn() ? cc.autoGather("trackcount", {}) : Promise.reject(new Error("غير مفعّل")));   // الوكيل هنا وهمي؛ الحارس الحقيقي في full.js
+        let refused = ""; try { await ag.scheduled(null, "trackcount"); } catch (e) { refused = e.message; }
+        const off = await T._tick(at(9, 5)), def = !box().querySelector("[data-ts-auto]").checked;
+        box().querySelector("[data-ts-auto]").click(); await wait(50);
+        const early = await T._tick(at(8, 59)), first = await T._tick(at(9, 1)), shown = /لم يكتمل التحديث اليومي/.test(box().textContent), soon = await T._tick(at(9, 10)); fail = false;
+        const second = await T._tick(at(9, 40)), again = await T._tick(at(11)), tomorrow = T._due(new Date(2031, 2, 5, 9, 0));
+        ok("مربعات المسارات: التحديث اليومي 9 صباحاً — معطّل حتى يُفعَّل، مرة في اليوم، ويعيد بعد نصف ساعة إن فشل", /غير مفعّل/.test(refused) && !off && def && !early && first && shown && !soon && second && !again && tomorrow && n === 2, [refused, off, def, early, first, shown, soon, second, again, tomorrow, n].join(" "));
+        box().querySelector("[data-ts-auto]").click(); const stopped = !T.autoOn() && !T._due(new Date(2031, 2, 5, 9, 0)); ok("مربعات المسارات: إزالة العلامة توقف التحديث اليومي", stopped);
+        ag.isReady = kr; ag.scheduled = ks; [[A, a0], [Y, y0]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }); }
       cc.autoGather = real; if (keepS) s.centerSummary = keepS; else delete s.centerSummary; App.store.save(); if (pk) localStorage.setItem("tamkeen-admin:track-stats-stage", pk); else localStorage.removeItem("tamkeen-admin:track-stats-stage"); App.coord.go("today"); }
     { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordTrend", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
       K.forEach((k) => { keep[k] = s[k]; delete s[k]; }); s.tasks = []; s.stagePlans = [];
