@@ -274,14 +274,32 @@
         + "</ul>" + (items.length > 8 ? '<p class="cc-note">و' + (items.length - 8) + " غيرها في صفحتها.</p>" : "") + "</div>";
     }).join("") + "</div>";
   }
+  /* مربعات المتابعة: التكليفات المفتوحة لكل مصدر، وموعدها. الضغط على مربع يصفّي القائمة تحته */
+  let srcPick = "";
+  const SRC = [["مهمة", "المهام", "#4338ca", "#6d28d9"], ["اجتماع", "قرارات الاجتماعات", "#115e59", "#065f46"], ["وارد", "الوارد", "#075985", "#1e40af"], ["الخطة", "أنشطة الخطة", "#9a3412", "#7c2d12"], ["متكررة", "المهام المتكررة", "#be185d", "#9d174d"]];
+  function followStats(list, day) {
+    return SRC.map(([src, title, a, b]) => {
+      const l = list.filter((x) => x.src === src), c = (f) => l.filter(f).length;
+      return { src, title, a, b, n: l.length, late: c((x) => x.due && x.due < day), now: c((x) => x.due === day), next: c((x) => x.due > day), none: c((x) => !x.due), free: c((x) => !x.owner) };
+    });
+  }
+  function followTiles(list, day) {
+    const l = followStats(list, day), sum = (k) => l.reduce((p, x) => p + x[k], 0), box = (t, v) => "<div><dt>" + t + "</dt><dd>" + v + "</dd></div>";
+    return '<section class="card ts" id="follow-stats"><h3>التكليفات المفتوحة</h3><small class="ts-note">' + (owner === "-" ? "بلا مسؤول" : owner ? "المسؤول: " + esc(owner) : "كل المسؤولين") + ' · اضغط مربعاً لعرض تكليفاته</small><ul class="ts-grid">'
+      + l.map((x) => '<li class="ts-card" style="--a:' + x.a + ";--b:" + x.b + '"><h4>' + x.title + '</h4><p class="ts-n"><span>' + x.n + '</span> مفتوحة</p><div class="ts-bar' + (x.n ? "" : " none") + '" aria-hidden="true">' + (x.n ? '<i style="width:' + (x.late / x.n) * 100 + '%"></i>' : "") + "</div><dl>" + box("متأخرة", x.late) + box("موعدها اليوم", x.now) + '</dl><dl class="ts-g">' + box("قادمة", x.next) + box("بلا موعد", x.none) + '</dl><p class="ts-d"><span>بلا مسؤول</span><b>' + x.free + "</b></p>"
+        + (x.n ? '<button type="button" class="ts-open" data-co="src" data-src="' + x.src + '" aria-pressed="' + (srcPick === x.src) + '">' + (srcPick === x.src ? "✓ معروضة في القائمة" : "اعرضها في القائمة") + "</button>" : "") + "</li>").join("")
+      + '</ul><p class="ts-total">المجموع <b>' + sum("n") + "</b> · متأخرة <b>" + sum("late") + "</b> · موعدها اليوم <b>" + sum("now") + "</b> · بلا مسؤول <b>" + sum("free") + "</b></p></section>";
+  }
   function followHtml() {
     const all = followUps(), who = names(), day = today();
-    const list = all.filter((x) => !owner || (owner === "-" ? !x.owner : x.owner === owner));
+    const mine = all.filter((x) => !owner || (owner === "-" ? !x.owner : x.owner === owner));
+    if (srcPick && !mine.some((x) => x.src === srcPick)) srcPick = "";   // أُنجز آخرها أو تغيّر المسؤول: تعود القائمة كاملة
+    const list = mine.filter((x) => !srcPick || x.src === srcPick);
     const routines = store().coordRoutines || [];
-    return '<div class="card"><h3>تكليف جديد</h3><div class="sa-form">' + field("المطلوب", input("co-text"), true) + field("المسؤول", input("co-owner")) + field("الموعد", input("co-due", "date"))
+    return followTiles(mine, day) + '<div class="card"><h3>تكليف جديد</h3><div class="sa-form">' + field("المطلوب", input("co-text"), true) + field("المسؤول", input("co-owner")) + field("الموعد", input("co-due", "date"))
       + '<button type="button" class="btn small" data-co="add">أضف</button></div></div>' + datalist(who)
       + '<div class="card"><div class="sa-form">' + field("المسؤول", '<select id="co-filter"><option value="">الجميع</option><option value="-"' + (owner === "-" ? " selected" : "") + ">بلا مسؤول</option>" + who.map((n) => "<option" + (n === owner ? " selected" : "") + ">" + esc(n) + "</option>").join("") + "</select>")
-      + (owner && owner !== "-" ? '<button type="button" class="btn secondary small" data-co="copy">📋 انسخ مهامه لواتساب</button>' : "") + "</div>"
+      + (owner && owner !== "-" ? '<button type="button" class="btn secondary small" data-co="copy">📋 انسخ مهامه لواتساب</button>' : "") + (srcPick ? '<button type="button" class="btn secondary small" data-co="src" data-src="">' + SRC.find((x) => x[0] === srcPick)[1] + " فقط — اعرض الكل</button>" : "") + "</div>"
       + (list.length ? table("co-list", ["المصدر", "المطلوب", "المسؤول", "الموعد", ""], list.map((x) => "<tr" + (x.due && x.due < day ? ' class="sa-warn"' : "") + "><td>" + x.src + "</td><td>" + esc(x.text) + "</td><td>" + esc(x.owner || "—") + "</td><td>" + dmy(x.due) + "</td><td>"
         + (x.kind === "registry" ? '<a class="btn secondary small" href="#registry">افتح السجل</a>' : '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.kind + '" data-id="' + esc(x.id) + '" data-name="' + esc(x.name || "") + '">✓ تم</button>') + "</td></tr>").join("")) : '<p class="cc-note">لا تكليفات مفتوحة.</p>') + "</div>"
       + '<div class="card"><h3>المهام المتكررة</h3><p class="cc-note">تعرّفها مرة، فتظهر في موعدها إلى أن تعلّمها «تم».</p><div class="sa-form">'
@@ -351,7 +369,7 @@
     const act = b.dataset.co, id = b.dataset.id;
     if (act === "add") {
       if (!val("co-text")) return void $("co-text").focus();
-      addTask(val("co-text"), val("co-owner"), val("co-due"));
+      addTask(val("co-text"), val("co-owner"), val("co-due")); srcPick = "";   // ليظهر الجديد في القائمة
       App.ui.toast("أُضيف التكليف");
     } else if (act === "routine") {
       if (!val("co-r-text")) return void $("co-r-text").focus();
@@ -362,6 +380,11 @@
       addIssue(val("co-i-text"), val("co-i-owner"), val("co-i-action"), val("co-i-date"));
     } else if (act === "done") finish(b.dataset.kind, id, b.dataset.name);
     else if (act === "snooze") snooze(b.dataset.key);
+    else if (act === "src") {
+      srcPick = b.dataset.src === srcPick ? "" : b.dataset.src; render();
+      const f = document.querySelector('#co-body .sa-form [data-co="src"]') || document.querySelector("#follow-stats .ts-open"); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      return;
+    }
     else if (act === "absent") { const td = b.closest("td"); logAbsent(b.dataset.key, td.querySelector("select").value, td.querySelector("input").value.trim()); }
     else if (act === "delroutine" || act === "delissue") {
       if (!window.confirm("حذف هذا البند؟")) return;
@@ -396,5 +419,5 @@
 
   document.addEventListener("tamkeen:gather-log", () => { const v = $("view-coord"); if (v && v.classList.contains("active") && (tab === "gather" || tab === "today")) render(); });
 
-  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
+  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, followStats, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
 })(window.App = window.App || {});
