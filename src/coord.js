@@ -307,7 +307,7 @@
     const rk = risk();
     if (!rk) return '<div class="card"><p>لا قراءة حضور محفوظة. اقرأ الحضور من «أوامر نظام المركز»، ثم ارجع إلى هنا.</p><a class="btn secondary small" href="#center">أوامر نظام المركز</a></div>';
     const list = rk.list.slice().sort((a, b) => needsCall(b) - needsCall(a) || b.count - a.count);
-    return nearHtml(rk) + '<div class="card"><h3>من تجاوزوا حد الغياب (أكثر من ' + rk.thr + ")</h3><p class=\"cc-note\">من قراءة " + esc(rk.ago) + " — العدد " + list.length + "، لم تتابع منهم " + list.filter(needsCall).length + ".</p>"
+    return safe(() => App.trackStats.absentHtml(rk), "") + nearHtml(rk) + '<div class="card"><h3>من تجاوزوا حد الغياب (أكثر من ' + rk.thr + ")</h3><p class=\"cc-note\">من قراءة " + esc(rk.ago) + " — العدد " + list.length + "، لم تتابع منهم " + list.filter(needsCall).length + ".</p>"
       + (list.length ? table("co-absent", ["المتدرب", "المسار", "الغياب", "آخر غياب", "آخر إجراء", "سجّل متابعة"], list.map((e) => {
         const l = lastOf(e);
         return "<tr" + (needsCall(e) ? ' class="sa-warn"' : "") + "><td>" + esc(e.name) + "</td><td>" + esc(e.track || "—") + "</td><td>" + e.count + "</td><td>" + dmy(e.lastAbsent) + "</td><td>" + (l ? esc(l.what) + "<br><small>" + dmy(l.at) + (l.note ? " — " + esc(l.note) : "") + "</small>" : "—")
