@@ -242,12 +242,18 @@ http.createServer((req, res) => {
     await stub.c.eval(`window.__sg = null; (async () => { const A = App.centerAgent, keep = A.allowSynthetic; A.allowSynthetic = false; const o = {};
       try { await A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }]); o.plain = "ran"; } catch (e) { o.plain = e.message; }
       try { await A.scheduled(() => A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }])); o.off = "ran"; } catch (e) { o.off = e.message; }
+      { const kt = App.trackStats, kc = App.centerCmd; let on = false, got = ""; App.trackStats = { autoOn: () => on };
+        App.centerCmd = { autoGather: async (m) => { got = m; const d = await A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }]); return !!(d && d.results); } };
+        try { await A.scheduled(null, "trackcount"); o.tOff = "ran"; } catch (e) { o.tOff = e.message; }
+        on = true; let other = false; try { o.tOn = (await A.scheduled(() => { other = true; }, "trackcount")) && got === "trackcount" && !other ? "ran" : "?"; } catch (e) { o.tOn = e.message; }
+        if (kt) App.trackStats = kt; else delete App.trackStats; if (kc) App.centerCmd = kc; else delete App.centerCmd; }
       App.store = { get: () => ({ reportGuide: { autoSchedule: { on: true } } }) };
       try { const d = await A.scheduled(() => A.run([{ type: "lookup", label: "t", items: [{ q: "zzz-none" }] }])); o.on = d && d.results ? "ran" : "?"; } catch (e) { o.on = e.message; }
       delete App.store; A.allowSynthetic = keep; window.__sg = o; })(); 1`);
     await waitFor(() => stub.c.eval("!!window.__sg"), 60000, "الحارس");
     const SG = JSON.parse(await stub.c.eval("JSON.stringify(window.__sg)"));
     step("الجمع في موعد مرفوض ما دام غير مفعّل (الرفض بلا ضغطة يختبره «القراءة بلا ضغطة حقيقية تُرفض»)", /غير مفعّل/.test(SG.off), JSON.stringify(SG));
+    step("تحديث المسارات اليومي: مرفوض حتى يُفعَّل، ثم يشغّل قراءة الأعداد وحدها بلا ضغطة", /غير مفعّل/.test(SG.tOff) && SG.tOn === "ran", JSON.stringify(SG));
     step("الجمع في موعد مفعَّلاً: يقرأ بلا ضغطة (قراءة فقط)", SG.on === "ran", JSON.stringify(SG));
     const runW = async (cmd, approve) => {
       await stub.c.eval(`window.__out = null; window.__err = null; window.__plan = null;

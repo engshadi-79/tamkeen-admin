@@ -129,21 +129,27 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 .ts .ts-chips button { border: 1px solid rgba(127, 140, 160, .4); background: transparent; color: inherit; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
 .ts .ts-chips button[aria-pressed="true"] { background: #4338ca; border-color: #4338ca; color: #fff; }
 .ts-grid { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.ts .ts-card { margin: 0; padding: 16px; border-radius: 16px; color: #fff; background: linear-gradient(145deg, var(--a), var(--b)); background: linear-gradient(145deg, color-mix(in srgb, var(--a) 82%, transparent), color-mix(in srgb, var(--b) 82%, transparent)); display: flex; flex-direction: column; min-width: 0; }
-.ts .ts-card h4 { text-align: center; margin: 0; font-size: 15px; line-height: 1.5; color: #fff; overflow-wrap: anywhere; }
-.ts .ts-n { text-align: center; margin: 4px 0 12px; font-size: 13px; color: #fff; }
+.ts .ts-card { margin: 0; padding: 16px; border-radius: 16px; --ink: color-mix(in srgb, var(--b) 60%, #000); color: var(--ink); border: 1px solid color-mix(in srgb, var(--a) 35%, transparent); background: linear-gradient(145deg, color-mix(in srgb, var(--a) 32%, transparent), color-mix(in srgb, var(--b) 24%, transparent)); display: flex; flex-direction: column; min-width: 0; }
+.ts .ts-card h4 { text-align: center; margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.ts .ts-n { text-align: center; margin: 4px 0 12px; font-size: 13px; color: var(--ink); }
 .ts .ts-n span { font-size: 34px; font-weight: 800; line-height: 1.15; display: block; }
-.ts-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .38); overflow: hidden; margin-top: auto; }
-.ts-bar > i { display: block; height: 100%; background: #fff; }
+.ts-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .65); overflow: hidden; margin-top: auto; }
+.ts-bar > i { display: block; height: 100%; background: var(--a); }
 .ts-bar.none { opacity: .4; }
 .ts .ts-card dl { display: flex; gap: 8px; margin: 12px 0 0; }
-.ts .ts-card dl > div { flex: 1; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .15); text-align: center; min-width: 0; }
-.ts .ts-card dt { font-size: 12px; color: #fff; }
-.ts .ts-card dd { margin: 0; font-size: 18px; font-weight: 700; color: #fff; }
+.ts .ts-card dl > div { flex: 1; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .55); text-align: center; min-width: 0; }
+.ts .ts-card dt { font-size: 12px; color: var(--ink); }
+.ts .ts-card dd { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
 .ts .ts-card dl.ts-g { margin-top: 8px; }
-.ts .ts-card dl.ts-g > div { background: rgba(0, 0, 0, .2); }
-.ts .ts-d { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .45); color: #fff; font-size: 13px; }
-.ts .ts-d b { font-size: 18px; color: #fff; }
-.ts .ts-rest { margin: 8px 0 0; font-size: 12px; color: #fff; }
+.ts .ts-card dl.ts-g > div { background: color-mix(in srgb, var(--a) 16%, transparent); }
+.ts .ts-d { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0; padding: 6px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--a) 45%, transparent); color: var(--ink); font-size: 13px; }
+.ts .ts-d b { font-size: 18px; color: var(--ink); }
+.ts .ts-rest { margin: 8px 0 0; font-size: 12px; color: var(--ink); }
+.ts .cc-chk.ts-auto.ts-auto { margin-top: 12px; background: transparent; color: inherit; }
+.ts .ts-auto small { opacity: .75; }
 .ts .ts-total { margin: 12px 0 0; }
+:root[data-theme="dark"] .ts .ts-card { --ink: #fff; background: linear-gradient(145deg, color-mix(in srgb, var(--a) 50%, transparent), color-mix(in srgb, var(--b) 40%, transparent)); }
+:root[data-theme="dark"] .ts .ts-card dl > div { background: rgba(255, 255, 255, .12); }
+:root[data-theme="dark"] .ts .ts-bar { background: rgba(255, 255, 255, .25); }
+:root[data-theme="dark"] .ts .ts-bar > i { background: #fff; }
 @media (max-width: 480px) { .ts-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .ts .ts-card { padding: 12px; } .ts .ts-n span { font-size: 28px; } .ts .ts-card dl { gap: 6px; } .ts .ts-card dl > div { padding: 6px 2px; } .ts .ts-card dt { font-size: 11px; } }
