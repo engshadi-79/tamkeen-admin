@@ -144,6 +144,12 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 .ts .ts-card dl.ts-g > div { background: rgba(0, 0, 0, .24); }
 .ts .ts-d { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .5); color: var(--ink); font-size: 13px; }
 .ts .ts-d b { font-size: 18px; color: var(--ink); }
+.ts .ts-day { margin: 0; align-items: center; } .ts .ts-day input { width: auto; }
+.ts [data-ts-names] { margin-top: 12px; } .ts [data-ts-names] summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; }
+.ts .ts-card:has(.ts-open) { position: relative; cursor: pointer; }
+.ts .ts-open { margin: 10px 0 0; padding: 6px 12px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ts .ts-open::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.ts .ts-open:focus-visible { outline: 0; } .ts .ts-open:focus-visible::after { outline: 3px solid #fff; outline-offset: -5px; }
 .ts .ts-rest { margin: 8px 0 0; font-size: 12px; color: var(--ink); }
 .ts .cc-chk.ts-auto.ts-auto { margin-top: 12px; background: transparent; color: inherit; }
 /* حركة المربع عند مرور الماوس: يرتفع قليلاً بظل من لونه، ويكبر الرقم؛ لا حركة على اللمس ولا لمن عطّل الحركة */

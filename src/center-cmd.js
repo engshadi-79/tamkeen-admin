@@ -3784,7 +3784,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
           state.saved = state.saved.filter((x) => x.id !== b.dataset.id); lsSet(SV_KEY, state.saved); renderDash();
         } else if (act === "toggle-mask") {
           state.mask = !state.mask; try { localStorage.setItem(MASK_KEY, state.mask ? "1" : ""); } catch (e) { /* خاص */ }
-        } else if (act === "wipe-now") { snapClear(); localStorage.removeItem("tamkeen-admin:track-stats-sex"); kvPut(HIST_K, []); return wipeData("مُسحت بيانات هذه الشاشة والنتائج المحفوظة على هذا الجهاز (سجل الإلغاءات باقٍ حتى تمسحه منه)");
+        } else if (act === "wipe-now") { snapClear(); localStorage.removeItem("tamkeen-admin:track-stats-sex"); attDays = {}; kvPut(DAYS_K, {}); kvPut(HIST_K, []); return wipeData("مُسحت بيانات هذه الشاشة والنتائج المحفوظة على هذا الجهاز (سجل الإلغاءات باقٍ حتى تمسحه منه)");
         } else if (act === "snap-restore") { state.snapPaused = false; snapApply(true); await extLoad(); return render();
         } else if (act === "clear-errs") { state.errors = []; lsSet(ERR_KEY, []);
         } else if (act === "copy-errs") {
@@ -4170,6 +4170,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     /* القبلي + التعهد لكل الطلاب الحاليين (تقرير الإنجاز اليومي): نترك إعدادات الأداة كما كانت بعد التشغيل */
     /* صفحة «إحصائيات المسارات» (/admin/reports/track-attendance-statistics) بتاريخ يوم واحد: الحاضرون لكل مسار كما يحسبهم المركز نفسه (المرجع) */
     trackcount: () => runTrackCount(),
+    attday: (p) => runAttDay(p.from),
     impactday: (p) => runTrackAtt(p.from),
     trackstat: (p) => runTrackAtt(p.from, p.to),
     prepledge: () => { const c0 = state.mis, keep = { kind: c0.kind, picks: c0.picks, tracks: c0.tracks, status: c0.status }; c0.kind = "pick"; c0.picks = ["pre", "pledge"]; c0.tracks = []; c0.status = "active"; return runMissing().finally(() => Object.assign(c0, keep)); },
@@ -4216,6 +4217,41 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
       App.trackStats.keep(fresh.list.map((e) => ({ track: e.track || e.course, stage: stageOf(e.course) || stageOf(e.track) || stageFromGroup(grpCode(e.group) || ""), sex: e.sex, group: e.group, health: enrichVal(e, "health_status"), stu: e.stu, name: e.name })));
     } catch (err) { state.resultError = err.message || String(err); }
     finally { state.enrich = before; state.busy = false; render(); refreshStatus(); }
+  }
+  /* ===== متغيّبو يوم واحد (لوحة المنسق): قراءة مستقلة لا تستبدل قراءة الفترة التي يُحسب منها حد الغياب. تُحفظ على هذا الجهاز لآخر 14 يوماً ===== */
+  const DAYS_K = "attDays"; let attDays = {};
+  const attDaysLoad = kvGet(DAYS_K).then((v) => { attDays = Object.assign({}, v || {}, attDays); document.dispatchEvent(new Event("tamkeen:att-days")); }).catch(() => {});
+  function dayOf(sessions, at) {
+    const d = { at, sessions: sessions.length, unmarked: 0, tracks: {}, list: [] };
+    attAggregate(sessions).forEach((e) => {
+      if (!(e.present + e.late + e.absent + e.excused)) { d.unmarked++; return; }
+      const t = e.track || "بلا مسار"; d.tracks[t] = (d.tracks[t] || 0) + 1;
+      if (e.absent || e.excused) d.list.push({ stu: e.stu || "", name: e.name || "", track: t, group: e.group || "", st: e.absent ? "absent" : "excused" });
+    });
+    return d;
+  }
+  const attPeriod = () => state.att.out || (snapData && snapData.data && snapData.data.att) || null;
+  /* القراءة المخصّصة لليوم أولاً؛ وإلا فجلسات ذلك اليوم من قراءة الفترة المحفوظة */
+  function attDay(date) {
+    if (attDays[date]) return attDays[date];
+    const o = attPeriod(), l = ((o && o.raw) || []).filter((se) => se.date === date);
+    return l.length ? Object.assign(dayOf(l, new Date(o.at).getTime()), { period: [o.from, o.to] }) : null;
+  }
+  const attDayDates = () => [...new Set(Object.keys(attDays).concat(((attPeriod() || {}).raw || []).map((se) => se.date)))].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse();
+  async function runAttDay(date) {
+    const day = date || ui.todayISO();
+    state.busy = true; state.resultError = ""; state.progress = ""; render(); refreshStatus();
+    try {
+      requireAgent15(); await attDaysLoad;
+      const r = (await runCommands([{ type: "attendance", label: "متغيّبو يوم " + day, params: { date_from: day, date_to: day }, groupCodes: [], trackNames: [], stages: [], max: Math.max(Number(state.att.max) || 0, 80) }], { noCache: true, noGroup: true }))[0];   // كل المجموعات، ومن النظام لا من المخزَّن
+      if (!r || r.type !== "attendance") throw new Error((r && r.error) || "لم تصل نتيجة الحضور من الوكيل.");
+      const l = r.sessions.filter((se) => se.date === day), d = dayOf(l, Date.now());
+      if (!Object.keys(d.tracks).length) throw new Error("لا حضور مسجّلاً في نظام المركز ليوم " + day + (d.unmarked ? " (الجلسات موجودة ولم يُسجَّل فيها الحضور)." : "."));
+      d.truncated = !!r.truncated; attDays[day] = d;
+      Object.keys(attDays).sort().reverse().slice(14).forEach((k) => { delete attDays[k]; });
+      await kvPut(DAYS_K, attDays);
+    } catch (err) { state.resultError = err.message || String(err); }
+    finally { state.busy = false; render(); refreshStatus(); }
   }
   const impactDay = (date) => impactFromOut(state.trackAtt, date);
   /* أرقام التقرير الإحصائي الشهري من صفحة إحصائيات المسارات لفترة (من/إلى): الحضور حسب الجنس لكل مسار، ثم الوضع الصحي والحالة الاجتماعية والدخل والمنطقة (بلا أسماء).
@@ -4356,7 +4392,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     return out;
   }
 
-  App.centerCmd = { allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },

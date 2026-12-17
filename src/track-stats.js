@@ -75,7 +75,7 @@
     return out;
   }
 
-  function card(x, col) {
+  function card(x, col, pick) {
     const known = x.m != null, grp = x.g1 != null, rest = [x.gx ? nf(x.gx) + " في مجموعات أخرى" : "", x.g0 ? nf(x.g0) + " بلا مجموعة" : "", x.hu && x.hu < x.n ? nf(x.hu) + " وضعهم الصحي غير مسجّل" : ""].filter(Boolean).join(" · ");
     return '<li class="ts-card" style="--a:' + col[0] + ";--b:" + col[1] + '"><h4>' + esc(x.track) + '</h4><p class="ts-n"><span>' + nf(x.n) + "</span> من الطلبة</p>"
       + (known && x.m + x.f ? '<div class="ts-bar" aria-hidden="true"><i style="width:' + (x.m / (x.m + x.f)) * 100 + '%"></i></div>' : '<div class="ts-bar none" aria-hidden="true"></div>')
@@ -84,9 +84,10 @@
       + '<dl class="ts-g"><div><dt>المجموعة الأولى</dt><dd>' + (grp ? nf(x.g1) : "—") + "</dd></div><div><dt>المجموعة الثانية</dt><dd>" + (grp ? nf(x.g2) : "—") + "</dd></div></dl>"
       /* لا يُعرض صفر إن لم يصل الوضع الصحي لأحد */
       + '<p class="ts-d"><span>ذوو الإعاقة</span><b>' + (x.d == null || (x.n && x.hu === x.n) ? "—" : nf(x.d)) + "</b></p>"
-      + (rest ? '<p class="ts-rest">' + rest + "</p>" : "") + "</li>";
+      + (rest ? '<p class="ts-rest">' + rest + "</p>" : "") + (pick ? '<button type="button" class="ts-open" data-tf="track" data-name="' + esc(x.track) + '">اعرض المتدربين</button>' : "") + "</li>";
   }
-  function html() {
+  /* pick: في تبويب «ملف المتدرب» يفتح المربع متدربي مساره، ولا يُكرَّر خيار التحديث اليومي */
+  function html(pick) {
     const d = saved(), btn = '<button type="button" class="btn secondary small" data-ts="sync"' + (busy ? " disabled" : "") + ">" + (busy ? "يجلب الأعداد…" : d ? "↻ حدّث الأعداد" : "اجلب الأعداد من المركز") + "</button>";
     let list = [], note = "", chips = "", stage = "", names = [];
     if (d) {
@@ -100,38 +101,79 @@
       note = list.length ? "العدد من آخر قراءة محفوظة. اجلب الأعداد ليظهر الذكور والإناث والمجموعتان وذوو الإعاقة." : "لا أعداد بعد. افتح نظام المركز وسجّل دخولك، ثم اضغط «اجلب الأعداد من المركز».";
     }
     const col = colors(names), sum = (k) => list.reduce((a, x) => a + (x[k] || 0), 0);
-    return '<section class="card ts" id="track-stats"><div class="cd-head"><div><h3>الطلبة في المسارات</h3><small class="ts-note">' + note + "</small></div>" + btn + "</div>" + chips
+    return '<section class="card ts" id="track-stats"' + (pick ? " data-pick" : "") + '><div class="cd-head"><div><h3>الطلبة في المسارات</h3><small class="ts-note">' + note + "</small></div>" + btn + "</div>" + chips
       + (error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(error) + "</p>" : "")
-      + (list.length ? '<ul class="ts-grid">' + list.map((x) => card(x, col[x.track])).join("") + "</ul>" : "")
-      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + (list.every((x) => x.d != null && x.hu < x.n) ? " · ذوو الإعاقة <b>" + nf(sum("d")) + "</b>" : "") + "</p>" : "") + autoHtml() + "</section>";
+      + (list.length ? '<ul class="ts-grid">' + list.map((x) => card(x, col[x.track], pick)).join("") + "</ul>" : "")
+      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + (list.every((x) => x.d != null && x.hu < x.n) ? " · ذوو الإعاقة <b>" + nf(sum("d")) + "</b>" : "") + "</p>" : "") + (pick ? "" : autoHtml()) + "</section>";
   }
   /* ===== مربعات تبويب «المتغيّبون»: لكل مسار عدد من تجاوزوا الحد أو اقتربوا منه، والذكور والإناث =====
      الجنس من آخر تحديث للأعداد على هذا الجهاز، وإلا فمن المسار نفسه إن كان كل طلبته من جنس واحد، وإلا «غير محدد». */
-  function absentTracks(rk) {
-    const d = saved(), all = d ? tracksOf(d, ALL) : [], by = {}; let map = {};
+  function sexer() {
+    const d = saved(), all = d ? tracksOf(d, ALL) : []; let map = {};
     try { map = JSON.parse(localStorage.getItem(SEX) || "{}") || {}; } catch (e) { /* تالف */ }
+    const trackOf = (t) => all.find((x) => fold(x.track) === fold(trackName(t)));
+    return { name: (t) => (trackOf(t) || { track: trackName(t) }).track, of: (e) => {
+      const s = map[String(e.stu || "").trim()] || map[mark(e.name)], tr = trackOf(e.track);
+      return s === "m" || s === "f" ? s : tr && !tr.u && tr.n ? (tr.m === tr.n ? "m" : tr.f === tr.n ? "f" : "u") : "u";
+    } };
+  }
+  function absentTracks(rk) {
+    const sx = sexer(), by = {};
     const add = (e, over) => {
-      const t = trackName(e.track), k = fold(t), tr = all.find((x) => fold(x.track) === k);
-      const x = by[k] = by[k] || { track: tr ? tr.track : t, m: 0, f: 0, u: 0, over: 0, near: 0, days: 0 };
-      let s = map[String(e.stu || "").trim()] || map[mark(e.name)];
-      if (s !== "m" && s !== "f") s = tr && !tr.u && tr.n ? (tr.m === tr.n ? "m" : tr.f === tr.n ? "f" : "") : "";
-      x[s || "u"]++; x[over ? "over" : "near"]++; x.days += e.count || 0;
+      const t = sx.name(e.track), x = by[t] = by[t] || { track: t, m: 0, f: 0, u: 0, over: 0, near: 0, days: 0 };
+      x[sx.of(e)]++; x[over ? "over" : "near"]++; x.days += e.count || 0;
     };
     rk.list.forEach((e) => add(e, true)); (rk.near || []).forEach((e) => add(e, false));
     return Object.values(by).map((x) => Object.assign(x, { n: x.m + x.f + x.u })).sort((a, b) => b.n - a.n || a.track.localeCompare(b.track, "ar"));
   }
+  const colorsFor = (list) => { const d = saved(); return colors((d ? tracksOf(d, ALL).map((x) => x.track) : []).concat(list.map((x) => x.track))); };
+  /* مربع متغيّبين: الذكور والإناث، ثم خانتان، ثم سطر أخير */
+  const absCard = (x, col, two, last) => {
+    const box = (t, v) => "<div><dt>" + t + "</dt><dd>" + nf(v) + "</dd></div>";
+    return '<li class="ts-card" style="--a:' + col[0] + ";--b:" + col[1] + '"><h4>' + esc(x.track) + '</h4><p class="ts-n"><span>' + nf(x.n) + "</span> من المتغيّبين</p>"
+      + (x.m + x.f ? '<div class="ts-bar" aria-hidden="true"><i style="width:' + (x.m / (x.m + x.f)) * 100 + '%"></i></div>' : '<div class="ts-bar none" aria-hidden="true"></div>')
+      + "<dl>" + box("ذكور", x.m) + box("إناث", x.f) + (x.u ? box("غير محدد", x.u) : "") + '</dl><dl class="ts-g">' + box(two[0], two[1]) + box(two[2], two[3]) + '</dl><p class="ts-d"><span>' + last[0] + "</span><b>" + last[1] + "</b></p></li>";
+  };
+  const sexNote = (u) => (u ? '<p class="cc-note">' + nf(u) + ' لم يُعرف جنسهم، لأن قراءة الحضور لا تحمله. افتح نظام المركز ثم اضغط: <button type="button" class="btn secondary small" data-ts="sync"' + (busy ? " disabled" : "") + ">" + (busy ? "يجلب…" : "اجلب الذكور والإناث") + "</button></p>" : "");
+
+  /* ===== متغيّبو اليوم: قراءة يوم واحد بضغطة المستخدم ===== */
+  const day = { date: "", busy: false, error: "", open: false };
+  function dayTracks(d) {
+    const sx = sexer(), by = {}, T = (t) => { const k = sx.name(t); return by[k] = by[k] || { track: k, m: 0, f: 0, u: 0, ex: 0, no: 0, all: 0 }; };
+    Object.entries(d.tracks).forEach(([t, n]) => { T(t).all += n; });
+    d.list.forEach((e) => { const x = T(e.track); x[sx.of(e)]++; x[e.st === "excused" ? "ex" : "no"]++; });
+    return Object.values(by).map((x) => Object.assign(x, { n: x.ex + x.no })).sort((a, b) => b.n - a.n || a.track.localeCompare(b.track, "ar"));
+  }
+  const dm = (s) => { const [, m, d] = s.split("-"); return +d + "/" + +m; };
+  function dayHtml() {
+    const cc = App.centerCmd, today = App.ui.todayISO(), date = day.date || today, d = cc.attDay(date), read = cc.attDayDates().slice(0, 6), title = date === today ? "متغيّبو اليوم" : "متغيّبو يوم " + dm(date);
+    const list = d ? dayTracks(d) : [], col = colorsFor(list), sum = (k) => list.reduce((a, x) => a + x[k], 0), u = sum("u"), pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
+    const note = !d ? "لم يُقرأ حضور هذا اليوم بعد. افتح نظام المركز وسجّل دخولك، ثم اضغط «اقرأ حضور اليوم»." : "قُرئ " + new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d.at)) + (d.period ? " ضمن قراءة الفترة " + dm(d.period[0]) + " – " + dm(d.period[1]) : "") + " · " + nf(d.sessions) + " جلسة" + (d.unmarked ? " · " + nf(d.unmarked) + " لم يُسجَّل حضورهم" : "") + (d.truncated ? " · ⚠ القراءة غير كاملة: عدد الجلسات أكبر من الحد" : "");
+    const rows = d ? d.list.slice().sort((a, b) => a.track.localeCompare(b.track, "ar") || a.name.localeCompare(b.name, "ar")) : [];
+    return '<section class="card ts" id="day-stats"><div class="cd-head"><div><h3>' + title + '</h3><small class="ts-note">' + esc(note) + '</small></div><div class="btn-row ts-day"><input type="date" data-ts-day aria-label="اليوم" max="' + today + '" value="' + date + '"><button type="button" class="btn small" data-ts="day"' + (day.busy ? " disabled" : "") + ">" + (day.busy ? "يقرأ الحضور…" : (d ? "↻ أعد قراءة " : "اقرأ حضور ") + (date === today ? "اليوم" : dm(date))) + "</button></div></div>"
+      + (read.length ? '<div class="ts-chips" role="group" aria-label="أيام مقروءة">' + read.map((x) => '<button type="button" data-ts="pick" data-day="' + x + '" aria-pressed="' + (x === date) + '">' + (x === today ? "اليوم" : dm(x)) + "</button>").join("") + "</div>" : "")
+      + (day.error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(day.error) + "</p>" : "") + sexNote(u)
+      + (list.length ? '<ul class="ts-grid">' + list.map((x) => absCard(x, col[x.track], ["بلا عذر", x.no, "بعذر", x.ex], ["نسبة الغياب", pct(x.n, x.all) + " من " + nf(x.all)])).join("") + '</ul><p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> من " + nf(sum("all")) + " (" + pct(sum("n"), sum("all")) + ") · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (u ? " · غير محدد <b>" + nf(u) + "</b>" : "") + " · بعذر <b>" + nf(sum("ex")) + "</b></p>" : "")
+      + (rows.length ? '<details data-ts-names' + (day.open ? " open" : "") + "><summary>أسماء المتغيّبين (" + nf(rows.length) + ')</summary><div class="ar-grid-wrap"><table class="ar-grid sa-grid"><thead><tr><th>المتدرب</th><th>المسار</th><th>المجموعة</th><th>الغياب</th></tr></thead><tbody>' + rows.map((e) => "<tr><td>" + esc(e.name) + "</td><td>" + esc(e.track) + "</td><td>" + esc(e.group || "—") + "</td><td>" + (e.st === "excused" ? "بعذر" : "بلا عذر") + "</td></tr>").join("") + "</tbody></table></div></details>" : "") + "</section>";
+  }
+  const dayDraw = () => { const el = document.getElementById("day-stats"); if (el) el.outerHTML = dayHtml(); };
+  async function dayRead() {
+    if (day.busy) return;
+    const date = day.date || App.ui.todayISO(); day.busy = true; day.error = ""; dayDraw();
+    try { await App.centerCmd.autoGather("attday", { from: date, to: date }); App.ui.toast("قُرئ حضور " + dm(date)); }
+    catch (e) { day.error = (e && e.message) || String(e); }
+    finally { day.busy = false; dayDraw(); }
+  }
+  document.addEventListener("tamkeen:att-days", dayDraw);
+  document.addEventListener("toggle", (e) => { if (e.target.matches && e.target.matches("[data-ts-names]")) day.open = e.target.open; }, true);
+
   function absentHtml(rk) {
     const list = absentTracks(rk); if (!list.length) return "";
-    const d = saved(), col = colors((d ? tracksOf(d, ALL).map((x) => x.track) : []).concat(list.map((x) => x.track))), sum = (k) => list.reduce((a, x) => a + x[k], 0), u = sum("u");
-    const box = (t, v) => "<div><dt>" + t + "</dt><dd>" + nf(v) + "</dd></div>";
-    return '<section class="card ts" id="absent-stats"><div class="cd-head"><div><h3>المتغيّبون في المسارات</h3><small class="ts-note">من تجاوزوا حد الغياب (' + nf(rk.thr) + ") أو اقتربوا منه · من قراءة " + esc(rk.ago) + "</small></div>"
-      + (u ? '<button type="button" class="btn secondary small" data-ts="sync"' + (busy ? " disabled" : "") + ">" + (busy ? "يجلب…" : "اجلب الذكور والإناث") + "</button>" : "") + "</div>"
+    const col = colorsFor(list), sum = (k) => list.reduce((a, x) => a + x[k], 0), u = sum("u");
+    return '<section class="card ts" id="absent-stats"><div class="cd-head"><div><h3>تراكم الغياب في المسارات</h3><small class="ts-note">من تجاوزوا حد الغياب (' + nf(rk.thr) + ") أو اقتربوا منه · من قراءة " + esc(rk.ago) + "</small></div></div>"
       + (error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(error) + "</p>" : "")
-      + (u ? '<p class="cc-note">' + nf(u) + " لم يُعرف جنسهم، لأن قراءة الحضور لا تحمله. افتح نظام المركز ثم اضغط «اجلب الذكور والإناث».</p>" : "")
-      + '<ul class="ts-grid">' + list.map((x) => '<li class="ts-card" style="--a:' + col[x.track][0] + ";--b:" + col[x.track][1] + '"><h4>' + esc(x.track) + '</h4><p class="ts-n"><span>' + nf(x.n) + "</span> من المتغيّبين</p>"
-        + (x.m + x.f ? '<div class="ts-bar" aria-hidden="true"><i style="width:' + (x.m / (x.m + x.f)) * 100 + '%"></i></div>' : '<div class="ts-bar none" aria-hidden="true"></div>')
-        + "<dl>" + box("ذكور", x.m) + box("إناث", x.f) + (x.u ? box("غير محدد", x.u) : "") + '</dl><dl class="ts-g">' + box("تجاوزوا الحد", x.over) + box("اقتربوا منه", x.near) + "</dl>"
-        + '<p class="ts-d"><span>مجموع الغيابات</span><b>' + nf(x.days) + "</b></p></li>").join("") + "</ul>"
+      + sexNote(u)
+      + '<ul class="ts-grid">' + list.map((x) => absCard(x, col[x.track], ["تجاوزوا الحد", x.over, "اقتربوا منه", x.near], ["مجموع الغيابات", nf(x.days)])).join("") + "</ul>"
       + '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (u ? " · غير محدد <b>" + nf(u) + "</b>" : "") + " · تجاوزوا الحد <b>" + nf(sum("over")) + "</b> · اقتربوا منه <b>" + nf(sum("near")) + "</b></p></section>";
   }
   /* ===== التحديث اليومي 9 صباحاً: خيار لهذا الجهاز فقط، لأن القراءة تتم بحساب من يفتح نظام المركز فيه =====
@@ -157,8 +199,9 @@
   function autoHtml() {
     return '<label class="cc-chk ts-auto"><input type="checkbox" data-ts-auto' + (autoOn() ? " checked" : "") + "> <span>حدّث الأعداد تلقائياً كل يوم الساعة 9 صباحاً <small>(على هذا الجهاز، والصفحة ونظام المركز مفتوحان)</small></span></label>";
   }
-  const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html();
+  const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html(el.hasAttribute("data-pick"));
     const ab = document.getElementById("absent-stats"), rk = ab && App.centerCmd.attRisk(); if (rk) ab.outerHTML = absentHtml(rk);
+    dayDraw();
   };
   async function sync(auto) {
     if (busy) return;
@@ -170,15 +213,18 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("[data-ts]"); if (!b) return;
     if (b.dataset.ts === "sync") return void sync();
+    if (b.dataset.ts === "day") return void dayRead();
+    if (b.dataset.ts === "pick") { day.date = b.dataset.day; day.error = ""; return dayDraw(); }
     try { localStorage.setItem(PICK, b.dataset.stage); } catch (err) { /* التخزين محجوب */ }
     redraw();
     const f = document.querySelector('#track-stats [aria-pressed="true"]'); if (f) f.focus();
   });
   document.addEventListener("change", (e) => {
+    if (e.target.matches && e.target.matches("[data-ts-day]")) { if (!e.target.value) return; day.date = e.target.value; day.error = ""; return dayDraw(); }
     if (!e.target.matches || !e.target.matches("[data-ts-auto]")) return;
     try { if (e.target.checked) { localStorage.setItem(AUTO, "1"); localStorage.removeItem(TRY); } else localStorage.removeItem(AUTO); } catch (err) { App.ui.toast("المتصفح يمنع الحفظ على هذا الجهاز"); }
     App.ui.toast(autoOn() ? "ستُحدَّث الأعداد كل يوم الساعة 9 صباحاً" : "أُوقف التحديث اليومي");
   });
   setInterval(() => { tick().catch((e) => console.warn("track-stats", e)); }, 60000);
-  App.trackStats = { autoOn, _due: due, _tick: tick, _groupKey: groupKey, html, absentHtml, absentTracks, keep, count, tracksOf, colors, sync };
+  App.trackStats = { stage: () => { const d = saved(), s = d ? current(d) : ALL; return s === ALL || s === NONE ? "" : s; }, autoOn, _due: due, _tick: tick, _groupKey: groupKey, html, dayHtml, dayTracks, absentHtml, absentTracks, keep, count, tracksOf, colors, sync };
 })(window.App = window.App || {});
