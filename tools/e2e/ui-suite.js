@@ -1051,6 +1051,16 @@ async function suite() {
         T.open(""); const body = await tabTo("trainee"), q = document.getElementById("tf-q"); q.value = "منى"; q.dispatchEvent(new Event("input", { bubbles: true })); await wait(300);
         body.querySelector('[data-tf="open"]').click(); await wait(500);
         ok("ملف المتدرب: البحث يفتح البطاقة وفيها زر Word وPDF", /ينقصه: التعهد/.test(document.getElementById("tf-card").textContent) && [...document.querySelectorAll("#tf-card button")].some((b) => /PDF/.test(b.textContent)), document.getElementById("tf-card").textContent.slice(0, 200));
+        { const sum0 = s.centerSummary, c = { m: 1, f: 0, u: 0, g1: 1, g2: 0, gx: 0, g0: 0, d: 0, hu: 0 }; s.centerSummary = { sex: { at: new Date().toISOString(), stages: { "المرحلة الثالثة": { "الحلاقة الرجالية": c, "التسويق الرقمي": c } } } };
+          T.open(""); const b2 = await tabTo("trainee"), n = b2.querySelectorAll("#track-stats .ts-card").length, noAuto = !b2.querySelector("[data-ts-auto]");
+          b2.querySelector('.ts-open[data-name="الحلاقة الرجالية"]').click(); await wait(100);
+          const rows = [...document.querySelectorAll("#tf-list tbody tr")].map((r) => r.cells[0].textContent), gone = !document.getElementById("track-stats");
+          document.querySelector('#tf-out [data-tf="open"]').click(); await wait(100); const opened = !!document.getElementById("tf-card"); document.querySelector('[data-tf="back"]').click(); await wait(100);
+          const back = document.querySelectorAll("#tf-list tbody tr").length; document.querySelector('[data-tf="tracks"]').click(); await wait(100);
+          ok("ملف المتدرب: مربعات المسارات، والضغط يعرض متدربي المسار ثم ملفه والرجوع إليه", n === 2 && noAuto && gone && rows.join() === "سالم أحمد الأول" && opened && back === 1 && !!document.getElementById("track-stats"), JSON.stringify([n, noAuto, gone, rows, opened, back]));
+          const L = [{ track: "مسار الحلاقة الرجالية", stage: "الثالثة" }, { track: "الحلاقة الرجاليه", stage: "" }, { track: "الحلاقة الرجالية", stage: "المرحلة الأولى" }];
+          ok("ملف المتدرب: لا يخلط المراحل، ويُبقي من لا تُعرف مرحلته", T.ofTrack("الحلاقة الرجالية", "المرحلة الثالثة", L).length === 2 && T.ofTrack("الحلاقة الرجالية", "", L).length === 3);
+          s.centerSummary = sum0; }
         const rk = cc.attRisk(); ok("تنبيه مبكر: من بلغ الحد يظهر قبل تجاوزه", rk.list.length === 0 && rk.near.length === 1 && rk.near[0].count === 3, JSON.stringify(rk));
         { const T = App.trackStats, K = "tamkeen-admin:track-stats-sex", k0 = localStorage.getItem(K), sum0 = s.centerSummary, P = (name, stu, track, count) => ({ name, stu, track, count, lastAbsent: "2026-12-10", streak: 0 });
           const st = (n, sex, track) => Array.from({ length: n }, (_, i) => ({ track, stage: "المرحلة الثالثة", sex, group: "G1", health: "سليم", stu: track[0] + sex + i, name: "طالب " + track + sex + i }));
@@ -1060,6 +1070,18 @@ async function suite() {
           ok("مربعات المتغيّبين: الجنس برقم الطالب أو الاسم أو من المسار ذي الجنس الواحد، والمجهول لا يُخمَّن", a.length === 2 && x.n === 3 && x.m === 1 && x.f === 1 && x.u === 1 && x.over === 1 && x.near === 2 && x.days === 11 && y.f === 1 && y.u === 0, JSON.stringify(a));
           ok("مربعات المتغيّبين: لا أسماء في المحفوظ، وزر الجلب يظهر عند وجود مجهول فقط", !/زيد|هند/.test(raw) && /data-ts="sync"/.test(h) && !/data-ts="sync"/.test(T.absentHtml({ thr: 3, ago: "", list: [], near: [R.near[2]] })) && T.absentHtml({ thr: 3, ago: "", list: [], near: [] }) === "", raw);
           if (k0 == null) localStorage.removeItem(K); else localStorage.setItem(K, k0); s.centerSummary = sum0; }
+        { const T = App.trackStats, se = (id, date, rows) => ({ id, title: "ج", track: "مسار الحلاقة الرجالية المرحلة الثالثة", group: "G1", date, rows: rows.map((st, i) => ({ sid: "s" + i, name: "متدرب " + i, stu: "S" + i, status: st })) });
+          const run0 = App.centerAgent.run, mine = cc.state.att.out, sent = []; let give = [se(1, "2026-12-03", ["absent", "excused", "present", "late", ""]), se(2, "2026-12-03", ["present", "present", "present", "present", ""])];
+          App.centerAgent.run = async (cm) => { sent.push(cm[0]); return { results: [{ type: "attendance", sessions: give, listed: 2, truncated: false }] }; };
+          await cc.autoGather("attday", { from: "2026-12-03", to: "2026-12-03" }); const d = cc.attDay("2026-12-03"), x = T.dayTracks(d)[0];
+          ok("متغيّبو اليوم: غياب وعذر بلا تكرار، ومن بلا تسجيل لا يُحسب، وقراءة الفترة تبقى", x.n === 2 && x.no === 1 && x.ex === 1 && x.all === 4 && d.unmarked === 1 && d.sessions === 2 && cc.state.att.out === mine && sent.length === 1 && sent[0].params.date_from === "2026-12-03" && sent[0].params.date_to === "2026-12-03", JSON.stringify([x, d.unmarked, sent.length]));
+          give = []; let why = ""; try { await cc.autoGather("attday", { from: "2026-12-04", to: "2026-12-04" }); } catch (e) { why = e.message; }
+          ok("متغيّبو اليوم: يوم بلا حضور يظهر سببه ولا يُحفظ صفراً", /لا حضور مسجّلاً/.test(why) && !cc.attDay("2026-12-04"), why);
+          cc.state.att.out = Object.assign({}, mine, { from: "2026-12-01", to: "2026-12-10", raw: [se(3, "2026-12-09", ["absent", "present"])] });
+          const p = cc.attDay("2026-12-09"); ok("متغيّبو اليوم: يوم ضمن قراءة الفترة يُعرض بلا قراءة جديدة", !!p && p.list.length === 1 && p.period[0] === "2026-12-01" && cc.attDayDates().includes("2026-12-09") && sent.length === 2, JSON.stringify(p));
+          const bx = await tabTo("absent"), chip = bx.querySelector('[data-ts="pick"][data-day="2026-12-03"]'); chip.click(); await wait(80); const sec = document.getElementById("day-stats");
+          ok("متغيّبو اليوم: القسم أول التبويب، والضغط على يوم يعرض مربعاته وأسماءه", bx.firstElementChild.id === "day-stats" || !!bx.querySelector("#day-stats"), ""); ok("متغيّبو اليوم: مربع وأسماء لليوم المختار", sec.querySelectorAll(".ts-card").length === 1 && sec.querySelectorAll("[data-ts-names] tbody tr").length === 2 && /50% من 4/.test(sec.textContent), sec.textContent.slice(0, 300));
+          cc.state.att.out = mine; App.centerAgent.run = run0; }
         const ab = await tabTo("absent"); ok("مربعات المتغيّبين: تظهر قبل الأسماء", !!(ab.querySelector("#absent-stats").compareDocumentPosition(ab.querySelector("#co-near")) & 4)); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
         ok("تنبيه مبكر: رسالة للمتدرب ورسالة لمدرب المسار", !!ab.querySelector("#co-near") && !!ab.querySelector('[data-co="trackmsg"]') && /3/.test(msg) && /10\/12\/2026/.test(msg) && /سالم احمد الاول — غياب 3/.test(tm), msg + " || " + tm);
         cc.state.att.out = oA; cc.state.mis.out = oM; }

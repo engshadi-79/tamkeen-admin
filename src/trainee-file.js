@@ -9,7 +9,7 @@
   const dmy = (s) => { if (!s || s === "—") return "—"; const [y, m, d] = String(s).slice(0, 10).split("-"); return +d + "/" + +m + "/" + y; };
   const store = () => App.store.get();
   const FLAGS = { pre: "الاستبيان القبلي", post: "الاستبيان البعدي", impact: "استبيان قياس الأثر", pledge: "التعهد", noPhone: "جوال صالح", noGroup: "مجموعة" };
-  const state = { q: "", pick: "" };
+  const state = { q: "", pick: "", track: "" };
 
   function center() {
     const c = App.centerCmd; if (!c) return {};
@@ -82,14 +82,25 @@
       + (f.log.length ? "<h4>متابعات الغياب</h4><ul>" + f.log.slice().reverse().map((l) => "<li>" + dmy(l.at) + " — " + esc(l.what) + (l.note ? " — " + esc(l.note) : "") + "</li>").join("") + "</ul>" : "")
       + '<div class="btn-row"><button type="button" class="btn secondary small" data-tf="word">تنزيل Word</button><button type="button" class="btn secondary small" data-tf="live">ملفه الحيّ من نظام المركز</button></div></div>';
   }
+  /* متدربو مسار في المرحلة المعروضة بالمربعات؛ من لا تُعرف مرحلته يبقى في القائمة */
+  const STG = ["الاولي", "الثانيه", "الثالثه"], stg = (v) => STG.find((w) => norm(v).includes(w)) || "";
+  const ofTrack = (t, stage, list) => (list || people()).filter((p) => trk(p.track) === trk(t) && (!stg(stage) || !stg(p.stage) || stg(p.stage) === stg(stage)));
   function results() {
     const all = people(), p = state.pick && all.find((x) => x.key === state.pick && x.name === state.name);
     if (p) return card(p);
-    if (norm(state.q).length < 2) return '<p class="cc-note">يبحث في ' + all.length + " متدرباً من كشف المستفيدين وآخر القراءات المحفوظة على هذا الجهاز.</p>";
+    if (norm(state.q).length < 2) {
+      if (!state.track) return '<p class="cc-note">يبحث في ' + all.length + " متدرباً من كشف المستفيدين وآخر القراءات المحفوظة على هذا الجهاز. أو اضغط مربع مسار لعرض متدربيه.</p>" + (App.trackStats ? App.trackStats.html(true) : "");
+      const st = App.trackStats ? App.trackStats.stage() : "", m = ofTrack(state.track, st, all).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+      return '<div class="card"><div class="cd-head"><h3>' + esc(state.track) + (st ? " — " + esc(st) : "") + '</h3><button type="button" class="btn secondary small" data-tf="tracks">كل المسارات</button></div>'
+        + (m.length ? '<p class="cc-note">' + m.length + " متدرباً من كشف المستفيدين وآخر القراءات المحفوظة على هذا الجهاز. قد يختلف العدد عن المربع، فأعداده من نظام المركز.</p>" + table(m) : "<p>لا متدربين محفوظين من هذا المسار على هذا الجهاز. اقرأ الحضور من «أوامر نظام المركز»، أو استورد كشف المستفيدين، ثم ارجع إلى هنا.</p>") + "</div>";
+    }
     const l = search(state.q, all);
     if (!l.length) return "<p>لا نتيجة. جرّب جزءاً من الاسم، أو آخر أرقام الهوية أو الجوال.</p>";
-    return '<p class="cc-note">' + l.length + " نتيجة" + (l.length > 30 ? "، تظهر أول 30" : "") + '.</p><div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="tf-list"><thead><tr><th>الاسم</th><th>المسار</th><th>المرحلة</th><th>الغياب</th><th>ينقصه</th><th></th></tr></thead><tbody>'
-      + l.slice(0, 30).map((x) => { const m = missing(x); return "<tr><td>" + esc(x.name) + "</td><td>" + esc(x.track || "—") + "</td><td>" + esc(x.stage || "—") + "</td><td>" + (x.att ? count(x.att) : "—") + "</td><td>" + (m ? (m.length ? esc(m.join("، ")) : "✓") : "—") + '</td><td><button type="button" class="btn secondary small" data-tf="open" data-key="' + x.key + '" data-name="' + esc(x.name) + '">افتح الملف</button></td></tr>'; }).join("") + "</tbody></table></div>";
+    return '<p class="cc-note">' + l.length + " نتيجة" + (l.length > 30 ? "، تظهر أول 30" : "") + '.</p>' + table(l.slice(0, 30));
+  }
+  function table(l) {
+    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="tf-list"><thead><tr><th>الاسم</th><th>المسار</th><th>المرحلة</th><th>الغياب</th><th>ينقصه</th><th></th></tr></thead><tbody>'
+      + l.map((x) => { const m = missing(x); return "<tr><td>" + esc(x.name) + "</td><td>" + esc(x.track || "—") + "</td><td>" + esc(x.stage || "—") + "</td><td>" + (x.att ? count(x.att) : "—") + "</td><td>" + (m ? (m.length ? esc(m.join("، ")) : "✓") : "—") + '</td><td><button type="button" class="btn secondary small" data-tf="open" data-key="' + x.key + '" data-name="' + esc(x.name) + '">افتح الملف</button></td></tr>'; }).join("") + "</tbody></table></div>";
   }
   const html = () => '<div class="card"><h3>ملف المتدرب</h3><label class="field"><span>الاسم أو رقم الهوية أو الجوال</span><input type="search" id="tf-q" autocomplete="off" value="' + esc(state.q) + '"></label></div><div id="tf-out">' + results() + "</div>";
   const paint = () => { const o = document.getElementById("tf-out"); if (o) o.innerHTML = results(); };
@@ -99,12 +110,15 @@
     const b = e.target.closest && e.target.closest("[data-tf]"); if (!b) return;
     const act = b.dataset.tf;
     if (act === "open") { state.pick = b.dataset.key; state.name = b.dataset.name; paint(); }
-    else if (act === "back") { state.pick = ""; paint(); }
+    else if (act === "track" || act === "tracks") {
+      state.track = act === "track" ? b.dataset.name : ""; state.pick = ""; state.q = ""; const q = document.getElementById("tf-q"); if (q) q.value = "";
+      paint(); const f = document.querySelector(act === "track" ? '#tf-out [data-tf="tracks"]' : "#tf-out .ts-open"); if (f) f.focus();
+    } else if (act === "back") { state.pick = ""; paint(); }
     else {
       const p = people().find((x) => x.key === state.pick); if (!p) return;
       if (act === "word") App.docRender.exportWord(blocks(p), "ملف المتدرب " + p.name);
       else { App.centerCmd.state.stu.q = p.id || p.stu || p.name; location.hash = "center"; setTimeout(() => App.centerCmd.openMode("student"), 60); App.ui.toast("اضغط زر البحث لقراءة ملفه من نظام المركز"); }
     }
   });
-  App.traineeFile = { html, people, search, facts, _state: state, open: (q) => { state.q = q; state.pick = ""; } };
+  App.traineeFile = { html, people, search, ofTrack, facts, _state: state, open: (q) => { state.q = q; state.track = ""; state.pick = ""; } };
 })(window.App = window.App || {});

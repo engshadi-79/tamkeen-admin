@@ -3,7 +3,7 @@
 (function (App) {
   "use strict";
   const KEY = "tamkeen-admin:gather-log", MAX = 120;
-  const MODES = { trackcount: "أعداد الطلبة في المسارات", impactday: "حضور المسارات ليوم التقرير", trackstat: "إحصائيات المسارات لفترة", prepledge: "الاستبيانات القبلية والتعهدات", attend: "الحضور والغياب", missing: "النواقص (استبيانات وتعهدات)", gaps: "البيانات الناقصة", impact: "قياس الأثر", grad: "جاهزية التخرج", groups: "المجموعات والمدربون", grpnow: "الموزعون على المجموعات", monthly: "التقرير الشهري الموحّد" };
+  const MODES = { trackcount: "أعداد الطلبة في المسارات", attday: "متغيّبو يوم واحد", impactday: "حضور المسارات ليوم التقرير", trackstat: "إحصائيات المسارات لفترة", prepledge: "الاستبيانات القبلية والتعهدات", attend: "الحضور والغياب", missing: "النواقص (استبيانات وتعهدات)", gaps: "البيانات الناقصة", impact: "قياس الأثر", grad: "جاهزية التخرج", groups: "المجموعات والمدربون", grpnow: "الموزعون على المجموعات", monthly: "التقرير الشهري الموحّد" };
   const read = () => { try { const l = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   const write = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l.slice(0, MAX))); } catch (e) { /* ممتلئ */ } };
   function add(x) {
