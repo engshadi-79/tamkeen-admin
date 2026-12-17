@@ -37,7 +37,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     let due = false;
     const run = () => { due = false; enhance(document.body); };
-    new MutationObserver(() => { if (!due) { due = true; requestAnimationFrame(run); } })
+    new MutationObserver(() => { if (!due) { due = true; setTimeout(run, 30); } })
       .observe(document.body, { childList: true, subtree: true });
     run();
   });

@@ -140,5 +140,8 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 .ts .ts-card dl > div { flex: 1; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .15); text-align: center; min-width: 0; }
 .ts .ts-card dt { font-size: 12px; color: #fff; }
 .ts .ts-card dd { margin: 0; font-size: 18px; font-weight: 700; color: #fff; }
+.ts .ts-card dl.ts-g { margin-top: 8px; }
+.ts .ts-card dl.ts-g > div { background: rgba(0, 0, 0, .2); }
+.ts .ts-rest { margin: 8px 0 0; font-size: 12px; color: #fff; }
 .ts .ts-total { margin: 12px 0 0; }
-@media (max-width: 480px) { .ts-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .ts .ts-card { padding: 12px; } .ts .ts-n span { font-size: 28px; } }
+@media (max-width: 480px) { .ts-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .ts .ts-card { padding: 12px; } .ts .ts-n span { font-size: 28px; } .ts .ts-card dl { gap: 6px; } .ts .ts-card dl > div { padding: 6px 2px; } .ts .ts-card dt { font-size: 11px; } }
