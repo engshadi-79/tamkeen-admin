@@ -1,0 +1,94 @@
+/* مربعات المسارات في لوحة المنسق: عدد الطلبة والذكور والإناث في كل مسار.
+   الأعداد من ملف تصدير الطلاب في نظام المركز، يُجلب بضغطة المستخدم فقط، وتُحفظ أعداداً بلا أسماء. */
+(function (App) {
+  "use strict";
+  const ALL = "كل المراحل", NONE = "بلا مرحلة", ORDER = ["المرحلة الأولى", "المرحلة الثانية", "المرحلة الثالثة"];
+  /* ألوان داكنة تكفي لنص أبيض فوقها */
+  const PALETTE = [["#4338ca", "#6d28d9"], ["#0f766e", "#047857"], ["#be185d", "#9d174d"], ["#b45309", "#92400e"], ["#0369a1", "#1e40af"], ["#15803d", "#166534"], ["#b91c1c", "#991b1b"], ["#7e22ce", "#86198f"], ["#0e7490", "#155e75"], ["#475569", "#334155"]];
+  const PICK = "tamkeen-admin:track-stats-stage";
+  const esc = (v) => App.ui.esc(v == null ? "" : String(v));
+  const nf = (n) => new Intl.NumberFormat("en-US").format(n);
+  const saved = () => (App.store.get().centerSummary || {}).sex || null;
+  let busy = false, error = "";
+
+  const trackName = (t) => String(t || "").replace(/\s*المرحلة.*$/, "").replace(/^مسار\s*/, "").replace(/\s+/g, " ").trim() || "بلا مسار";
+  /* صفوف {track, stage, sex} ← أعداد لكل مرحلة ومسار */
+  function count(rows) {
+    const stages = {};
+    rows.forEach((r) => {
+      const s = stages[r.stage || NONE] = stages[r.stage || NONE] || {}, t = trackName(r.track), x = App.pledgeSheet.sexOf(r.sex);
+      const c = s[t] = s[t] || { m: 0, f: 0, u: 0 };
+      c[x === "ذكور" ? "m" : x === "إناث" ? "f" : "u"]++;
+    });
+    return stages;
+  }
+  function keep(rows) {
+    if (!rows.length) throw new Error("لم يرجع النظام أي طالب؛ بقيت الأعداد السابقة كما هي.");
+    const s = App.store.get();
+    s.centerSummary = Object.assign({}, s.centerSummary, { sex: { at: new Date().toISOString(), stages: count(rows) } });
+    App.store.save();
+  }
+  const stagesOf = (d) => ORDER.filter((s) => d.stages[s]).concat(d.stages[NONE] ? [NONE] : []);
+  /* المرحلة المعروضة: ما اختاره المستخدم، وإلا الأحدث */
+  function current(d) {
+    const l = stagesOf(d); let p = "";
+    try { p = localStorage.getItem(PICK) || ""; } catch (e) { /* التخزين محجوب */ }
+    return p === ALL || l.includes(p) ? p : l.filter((s) => s !== NONE).pop() || ALL;
+  }
+  function tracksOf(d, stage) {
+    const by = {};
+    (stage === ALL ? Object.keys(d.stages) : [stage]).forEach((s) => Object.entries(d.stages[s] || {}).forEach(([t, c]) => {
+      const x = by[t] = by[t] || { track: t, m: 0, f: 0, u: 0 }; x.m += c.m; x.f += c.f; x.u += c.u;
+    }));
+    return Object.values(by).map((x) => Object.assign(x, { n: x.m + x.f + x.u })).sort((a, b) => b.n - a.n || a.track.localeCompare(b.track, "ar"));
+  }
+  /* لون المسار ثابت بترتيب اسمه، فلا يتبدّل حين تتغيّر الأعداد أو المرحلة */
+  function colors(names) {
+    const out = {};
+    [...new Set(names)].sort((a, b) => a.localeCompare(b, "ar")).forEach((n, i) => { out[n] = PALETTE[i % PALETTE.length]; });
+    return out;
+  }
+
+  function card(x, col) {
+    const known = x.m != null;
+    return '<li class="ts-card" style="--a:' + col[0] + ";--b:" + col[1] + '"><h4>' + esc(x.track) + '</h4><p class="ts-n"><span>' + nf(x.n) + "</span> من الطلبة</p>"
+      + (known && x.m + x.f ? '<div class="ts-bar" aria-hidden="true"><i style="width:' + (x.m / (x.m + x.f)) * 100 + '%"></i></div>' : '<div class="ts-bar none" aria-hidden="true"></div>')
+      + '<dl><div><dt>ذكور</dt><dd>' + (known ? nf(x.m) : "—") + "</dd></div><div><dt>إناث</dt><dd>" + (known ? nf(x.f) : "—") + "</dd></div>"
+      + (x.u ? "<div><dt>غير محدد</dt><dd>" + nf(x.u) + "</dd></div>" : "") + "</dl></li>";
+  }
+  function html() {
+    const d = saved(), btn = '<button type="button" class="btn secondary small" data-ts="sync"' + (busy ? " disabled" : "") + ">" + (busy ? "يجلب الأعداد…" : d ? "↻ حدّث الأعداد" : "اجلب الأعداد من المركز") + "</button>";
+    let list = [], note = "", chips = "", stage = "", names = [];
+    if (d) {
+      stage = current(d); list = tracksOf(d, stage); names = tracksOf(d, ALL).map((x) => x.track);
+      const l = stagesOf(d);
+      if (l.length > 1) chips = '<div class="ts-chips" role="group" aria-label="المرحلة">' + l.concat(ALL).map((s) => '<button type="button" data-ts="stage" data-stage="' + s + '" aria-pressed="' + (s === stage) + '">' + s + "</button>").join("") + "</div>";
+      note = "الطلبة الحاليون" + (l.length > 1 ? "" : stage !== ALL && stage !== NONE ? " — " + stage : "") + " · من نظام المركز " + new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d.at));
+    } else {
+      let tr = []; try { tr = App.dashboard.centre().tracks || []; } catch (e) { /* لا قراءة محفوظة */ }
+      list = tr.filter((t) => t.n).map((t) => ({ track: t.track, n: t.n, m: null })); names = list.map((x) => x.track);
+      note = list.length ? "العدد من آخر قراءة محفوظة. اجلب الأعداد ليظهر الذكور والإناث." : "لا أعداد بعد. افتح نظام المركز وسجّل دخولك، ثم اضغط «اجلب الأعداد من المركز».";
+    }
+    const col = colors(names), sum = (k) => list.reduce((a, x) => a + (x[k] || 0), 0);
+    return '<section class="card ts" id="track-stats"><div class="cd-head"><div><h3>الطلبة في المسارات</h3><small class="ts-note">' + note + "</small></div>" + btn + "</div>" + chips
+      + (error ? '<p class="cc-alert err" role="alert">⚠ ' + esc(error) + "</p>" : "")
+      + (list.length ? '<ul class="ts-grid">' + list.map((x) => card(x, col[x.track])).join("") + "</ul>" : "")
+      + (list.length && d ? '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (sum("u") ? " · غير محدد <b>" + nf(sum("u")) + "</b>" : "") + "</p>" : "") + "</section>";
+  }
+  const redraw = () => { const el = document.getElementById("track-stats"); if (el) el.outerHTML = html(); };
+  async function sync() {
+    if (busy) return;
+    busy = true; error = ""; redraw();
+    try { await App.centerCmd.autoGather("trackcount", {}); App.ui.toast("حُدّثت أعداد المسارات"); }
+    catch (e) { error = (e && e.message) || String(e); }
+    finally { busy = false; redraw(); }
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-ts]"); if (!b) return;
+    if (b.dataset.ts === "sync") return void sync();
+    try { localStorage.setItem(PICK, b.dataset.stage); } catch (err) { /* التخزين محجوب */ }
+    redraw();
+    const f = document.querySelector('#track-stats [aria-pressed="true"]'); if (f) f.focus();
+  });
+  App.trackStats = { html, keep, count, tracksOf, colors, sync };
+})(window.App = window.App || {});

@@ -1071,6 +1071,33 @@ async function suite() {
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
+    { const s = App.store.get(), keepS = s.centerSummary, cc = App.centerCmd, real = cc.autoGather, pk = localStorage.getItem("tamkeen-admin:track-stats-stage"); localStorage.removeItem("tamkeen-admin:track-stats-stage"); s.centerSummary = { att: { at: "2026-12-13T09:00:00Z", tracks: {}, total: {} } };
+      const R = (track, stage, sex, n) => Array.from({ length: n }, () => ({ track, stage, sex }));
+      document.querySelector('.nav button[data-view="coord"]').click(); App.coord.go("today"); await wait(80);
+      const box = () => document.getElementById("track-stats"), cards = () => [...box().querySelectorAll(".ts-card")].map((c) => c.querySelector("h4").textContent + ":" + c.querySelector(".ts-n span").textContent + ":" + [...c.querySelectorAll("dd")].map((x) => x.textContent).join("/"));
+      let mode = ""; cc.autoGather = async (m) => { mode = m; App.trackStats.keep(R("مسار الحلاقة", "المرحلة الثالثة", "ذكر", 3).concat(R("التجميل المرحلة الثالثة", "المرحلة الثالثة", "أنثى", 5), R("التسويق", "المرحلة الثالثة", "ذكر", 1), R("التسويق", "المرحلة الثالثة", "أنثى", 1), R("التسويق", "المرحلة الثالثة", "", 1), R("الحلاقة", "المرحلة الثانية", "ذكر", 4))); };
+      box().querySelector('[data-ts="sync"]').click(); await wait(80);
+      const c3 = cards().join(" "), cols = [...box().querySelectorAll(".ts-card")].map((c) => c.getAttribute("style"));
+      ok("مربعات المسارات: العدد والذكور والإناث لأحدث مرحلة، ولكل مسار لون", mode === "trackcount" && c3 === "التجميل:5:0/5 التسويق:3:1/1/1 الحلاقة:3:3/0" && new Set(cols).size === 3 && !!s.centerSummary.att, mode + " " + c3);
+      box().querySelector('[data-stage="كل المراحل"]').click(); await wait(50);
+      ok("مربعات المسارات: «كل المراحل» تجمع، والمجموع صحيح", cards().includes("الحلاقة:7:7/0") && /المجموع 15 · ذكور 8 · إناث 6 · غير محدد 1/.test(box().querySelector(".ts-total").textContent), cards().join(" ") + box().querySelector(".ts-total").textContent);
+      cc.autoGather = async () => { throw new Error("لم تردّ الإضافة"); }; box().querySelector('[data-ts="sync"]').click(); await wait(80);
+      ok("مربعات المسارات: عند الفشل يظهر السبب وتبقى الأعداد", /لم تردّ الإضافة/.test(box().textContent) && cards().length === 3 && !box().querySelector('[data-ts="sync"]').disabled);
+      { const ag = App.centerAgent, kA = { run: ag.run, isReady: ag.isReady, version: ag.version }, en0 = cc.state.enrich; let sent = null;
+        const z = new window.JSZip(), H = ["رقم الطالب", "اسم الطالب", "رقم الهوية", "الجنس", "الدورة الحالية", "المسار الحالي", "المجموعة الحالية", "الحالة الاجتماعية للمتقدم"];
+        const rows = [["بيانات الطلاب"], H, ["S1", "متدرب أول", "900000001", "ذكر", "الحلاقة المرحلة الثالثة", "مسار الحلاقة", "S3G1", "أعزب"], ["S2", "متدربة ثانية", "900000002", "أنثى", "", "التجميل", "S3G2", "أعزب"], ["S3", "متدرب ثالث", "900000003", "ذكر", "الحلاقة المرحلة الثانية", "مسار الحلاقة", "", "أعزب"]];
+        z.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+        const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", pkg = "http://schemas.openxmlformats.org/package/2006/relationships", hd = '<?xml version="1.0" encoding="UTF-8"?>';
+        z.file("_rels/.rels", hd + '<Relationships xmlns="' + pkg + '"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+        z.file("xl/workbook.xml", hd + '<workbook xmlns="' + main + '" xmlns:r="' + rel + '"><sheets><sheet name="الطلاب" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        z.file("xl/_rels/workbook.xml.rels", hd + '<Relationships xmlns="' + pkg + '"><Relationship Id="rId1" Type="' + rel + '/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+        z.file("xl/worksheets/sheet1.xml", hd + '<worksheet xmlns="' + main + '"><sheetData>' + rows.map((r, i) => '<row r="' + (i + 1) + '">' + r.map((v, j) => '<c r="' + String.fromCharCode(65 + j) + (i + 1) + '" t="inlineStr"><is><t>' + v + "</t></is></c>").join("") + "</row>").join("") + "</sheetData></worksheet>");
+        const b64 = await z.generateAsync({ type: "base64" });
+        ag.isReady = () => true; ag.version = () => "1.6.2"; ag.run = async (c) => { sent = c; const r = [{ type: "export", b64, name: "x.xlsx" }]; return { results: r }; };
+        let err = ""; try { await real("trackcount", {}); } catch (e) { err = e.message; }
+        Object.assign(ag, kA); const sx = JSON.stringify((s.centerSummary.sex || {}).stages);
+        ok("مربعات المسارات: الجلب أمر تصدير واحد للحاليين، ويُحفظ أعداداً بلا أسماء ولا هويات", !err && sent && sent.length === 1 && sent[0].type === "export" && sent[0].params.status === "active" && sx === JSON.stringify({ "المرحلة الثالثة": { "الحلاقة": { m: 1, f: 0, u: 0 }, "التجميل": { m: 0, f: 1, u: 0 } }, "المرحلة الثانية": { "الحلاقة": { m: 1, f: 0, u: 0 } } }) && !/متدرب|9000000/.test(JSON.stringify(s.centerSummary)) && cc.state.enrich === en0, err + " " + sx + " " + JSON.stringify(sent)); }
+      cc.autoGather = real; if (keepS) s.centerSummary = keepS; else delete s.centerSummary; App.store.save(); if (pk) localStorage.setItem("tamkeen-admin:track-stats-stage", pk); else localStorage.removeItem("tamkeen-admin:track-stats-stage"); App.coord.go("today"); }
     { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordTrend", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
       K.forEach((k) => { keep[k] = s[k]; delete s[k]; }); s.tasks = []; s.stagePlans = [];
       C.addRoutine("قراءة المركز", "", "weekly", 4, "2026-12-01");
