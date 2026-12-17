@@ -4213,7 +4213,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     try {
       requireAgent12();
       const { fresh } = await enrichFromSystem([{ params: { status: "active" }, label: "الطلاب الحاليون" }]);
-      App.trackStats.keep(fresh.list.map((e) => ({ track: e.track || e.course, stage: stageOf(e.course) || stageOf(e.track) || stageFromGroup(grpCode(e.group) || ""), sex: e.sex })));
+      App.trackStats.keep(fresh.list.map((e) => ({ track: e.track || e.course, stage: stageOf(e.course) || stageOf(e.track) || stageFromGroup(grpCode(e.group) || ""), sex: e.sex, group: e.group })));
     } catch (err) { state.resultError = err.message || String(err); }
     finally { state.enrich = before; state.busy = false; render(); refreshStatus(); }
   }

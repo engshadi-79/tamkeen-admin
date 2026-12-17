@@ -1048,7 +1048,7 @@ async function suite() {
         const T = App.traineeFile, a1 = T.search("900000001")[0], b1 = T.search("900000002")[0], m1 = T.search("مني خالد")[0];
         ok("ملف المتدرب: يجمع الكشف والحضور والنواقص، ولا يخلط بين متشابهي الاسم", T.people().length === 3 && a1.att && a1.att.absent === 3 && !b1.att && T.facts(m1).mis.join() === "التعهد" && T.facts(a1).mis.length === 0 && T.search("سالم احمد").length === 2, JSON.stringify([T.people().length, !!a1.att, !!b1.att, T.facts(m1).mis]));
         T.open(""); const body = await tabTo("trainee"), q = document.getElementById("tf-q"); q.value = "منى"; q.dispatchEvent(new Event("input", { bubbles: true })); await wait(300);
-        body.querySelector('[data-tf="open"]').click(); await wait(80);
+        body.querySelector('[data-tf="open"]').click(); await wait(500);
         ok("ملف المتدرب: البحث يفتح البطاقة وفيها زر Word وPDF", /ينقصه: التعهد/.test(document.getElementById("tf-card").textContent) && [...document.querySelectorAll("#tf-card button")].some((b) => /PDF/.test(b.textContent)), document.getElementById("tf-card").textContent.slice(0, 200));
         const rk = cc.attRisk(); ok("تنبيه مبكر: من بلغ الحد يظهر قبل تجاوزه", rk.list.length === 0 && rk.near.length === 1 && rk.near[0].count === 3, JSON.stringify(rk));
         const ab = await tabTo("absent"); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
@@ -1074,7 +1074,7 @@ async function suite() {
     { const s = App.store.get(), keepS = s.centerSummary, cc = App.centerCmd, real = cc.autoGather, pk = localStorage.getItem("tamkeen-admin:track-stats-stage"); localStorage.removeItem("tamkeen-admin:track-stats-stage"); s.centerSummary = { att: { at: "2026-12-13T09:00:00Z", tracks: {}, total: {} } };
       const R = (track, stage, sex, n) => Array.from({ length: n }, () => ({ track, stage, sex }));
       document.querySelector('.nav button[data-view="coord"]').click(); App.coord.go("today"); await wait(80);
-      const box = () => document.getElementById("track-stats"), cards = () => [...box().querySelectorAll(".ts-card")].map((c) => c.querySelector("h4").textContent + ":" + c.querySelector(".ts-n span").textContent + ":" + [...c.querySelectorAll("dd")].map((x) => x.textContent).join("/"));
+      const box = () => document.getElementById("track-stats"), cards = () => [...box().querySelectorAll(".ts-card")].map((c) => c.querySelector("h4").textContent + ":" + c.querySelector(".ts-n span").textContent + ":" + [...c.querySelectorAll("dl:not(.ts-g) dd")].map((x) => x.textContent).join("/"));
       let mode = ""; cc.autoGather = async (m) => { mode = m; App.trackStats.keep(R("مسار الحلاقة", "المرحلة الثالثة", "ذكر", 3).concat(R("التجميل المرحلة الثالثة", "المرحلة الثالثة", "أنثى", 5), R("التسويق", "المرحلة الثالثة", "ذكر", 1), R("التسويق", "المرحلة الثالثة", "أنثى", 1), R("التسويق", "المرحلة الثالثة", "", 1), R("الحلاقة", "المرحلة الثانية", "ذكر", 4))); };
       box().querySelector('[data-ts="sync"]').click(); await wait(80);
       const c3 = cards().join(" "), cols = [...box().querySelectorAll(".ts-card")].map((c) => c.getAttribute("style"));
@@ -1096,7 +1096,12 @@ async function suite() {
         ag.isReady = () => true; ag.version = () => "1.6.2"; ag.run = async (c) => { sent = c; const r = [{ type: "export", b64, name: "x.xlsx" }]; return { results: r }; };
         let err = ""; try { await real("trackcount", {}); } catch (e) { err = e.message; }
         Object.assign(ag, kA); const sx = JSON.stringify((s.centerSummary.sex || {}).stages);
-        ok("مربعات المسارات: الجلب أمر تصدير واحد للحاليين، ويُحفظ أعداداً بلا أسماء ولا هويات", !err && sent && sent.length === 1 && sent[0].type === "export" && sent[0].params.status === "active" && sx === JSON.stringify({ "المرحلة الثالثة": { "الحلاقة": { m: 1, f: 0, u: 0 }, "التجميل": { m: 0, f: 1, u: 0 } }, "المرحلة الثانية": { "الحلاقة": { m: 1, f: 0, u: 0 } } }) && !/متدرب|9000000/.test(JSON.stringify(s.centerSummary)) && cc.state.enrich === en0, err + " " + sx + " " + JSON.stringify(sent)); }
+        ok("مربعات المسارات: الجلب أمر تصدير واحد للحاليين، ويُحفظ أعداداً بلا أسماء ولا هويات", !err && sent && sent.length === 1 && sent[0].type === "export" && sent[0].params.status === "active" && sx === JSON.stringify({ "المرحلة الثالثة": { "الحلاقة": { m: 1, f: 0, u: 0, g1: 1, g2: 0, gx: 0, g0: 0 }, "التجميل": { m: 0, f: 1, u: 0, g1: 0, g2: 1, gx: 0, g0: 0 } }, "المرحلة الثانية": { "الحلاقة": { m: 1, f: 0, u: 0, g1: 0, g2: 0, gx: 0, g0: 1 } } }) && !/متدرب|9000000/.test(JSON.stringify(s.centerSummary)) && cc.state.enrich === en0, err + " " + sx + " " + JSON.stringify(sent)); }
+      { const k = App.trackStats._groupKey, got = ["S3G1", "S3G2 - د. أحمد", "G1", "S3G1 اسراء خليل", "المجموعة الأولى", "المجموعة الاولى ورود بركات", "المجموعة الثانية", "الثانية", "S3G10", "S3G3", "", "-"].map(k).join();
+        ok("مربعات المسارات: تُعرف المجموعة من رمزها أو اسمها", got === "g1,g2,g1,g1,g1,g1,g2,g2,gx,gx,g0,g0", got);
+        App.coord.go("today"); const g = () => [...box().querySelectorAll(".ts-card")].map((c) => [...c.querySelectorAll(".ts-g dd")].map((x) => x.textContent).join("/") + ((c.querySelector(".ts-rest") || {}).textContent || "")).join(" | ");
+        const all = g(); s.centerSummary.sex.stages = { "المرحلة الثالثة": { "الحلاقة": { m: 3, f: 0, u: 0 } } }; App.coord.go("today"); const oldG = g();
+        ok("مربعات المسارات: مربعا المجموعة الأولى والثانية، والأعداد القديمة تطلب التحديث", all === "1/01 بلا مجموعة | 0/1" && oldG === "—/—" && /ليظهر عدد المجموعتين/.test(box().textContent), all + " || " + oldG); }
       cc.autoGather = real; if (keepS) s.centerSummary = keepS; else delete s.centerSummary; App.store.save(); if (pk) localStorage.setItem("tamkeen-admin:track-stats-stage", pk); else localStorage.removeItem("tamkeen-admin:track-stats-stage"); App.coord.go("today"); }
     { const C = App.coord, s = App.store.get(), K = ["tasks", "stagePlans", "coordRoutines", "coordIssues", "coordTrend", "coordSnooze", "absentLog"], keep = {}, realRisk = App.centerCmd.attRisk;
       K.forEach((k) => { keep[k] = s[k]; delete s[k]; }); s.tasks = []; s.stagePlans = [];
