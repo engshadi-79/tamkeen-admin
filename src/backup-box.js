@@ -43,7 +43,16 @@
   }
   function html() {
     const a = age(), l = state.list.filter((x) => x.st !== "مطابق");
-    return '<div class="card"><h3>نسخة احتياطية أسبوعية</h3><p>' + (a == null ? "لم تُنزَّل نسخة من هذا الجهاز بعد." : a ? "آخر نسخة من هذا الجهاز قبل " + a + " يوماً." : "نُزّلت نسخة اليوم.") + " يذكّرك «ابدأ يومك» كل سبعة أيام.</p>"
+    const T = App.trackStats, s = App.store.get(), A = s.admArchive || {}, keys = Object.keys(A).filter((k) => A[k] && A[k].d), ap = keys.filter((k) => App.admReports && App.admReports._core.isApproved(A[k].d)).length;
+    const tasks = s.tasks || [], reg = s.registry || [], fresh = a != null && a < 7;
+    const tiles = T ? T.section("backup-stats", "ما تحفظه النسخة", "", [
+      T.tile({ title: "آخر نسخة من هذا الجهاز", a: fresh ? "#166534" : "#b91c1c", b: fresh ? "#14532d" : "#991b1b", n: a == null ? "—" : a === 0 ? "اليوم" : a, unit: a == null ? "لم تُنزَّل بعد" : a === 0 ? "" : "يوماً مضت", pct: a == null ? 0 : Math.max(0, 100 - (a / 7) * 100), last: ["التذكير", "كل 7 أيام"] }),
+      T.tile({ title: "التقارير الإدارية", a: "#4338ca", b: "#6d28d9", n: keys.length, unit: "تقريراً", pct: keys.length ? (ap / keys.length) * 100 : null, boxes: [["معتمد", ap], ["غير معتمد", keys.length - ap]] }),
+      T.tile({ title: "كشف المستفيدين", a: "#075985", b: "#1e40af", n: (s.roster || []).length, unit: "سجلاً", pct: null }),
+      T.tile({ title: "الوارد والصادر", a: "#115e59", b: "#065f46", n: reg.length, unit: "قيداً", pct: null, boxes: [["وارد", reg.filter((r) => r.type === "in").length], ["صادر", reg.filter((r) => r.type === "out").length]] }),
+      T.tile({ title: "المهام والمحاضر", a: "#9a3412", b: "#7c2d12", n: tasks.length, unit: "مهمة", pct: tasks.length ? (tasks.filter((t) => t.done).length / tasks.length) * 100 : null, boxes: [["منجزة", tasks.filter((t) => t.done).length], ["مفتوحة", tasks.filter((t) => !t.done).length]] }),
+    ]) : "";
+    return tiles + '<div class="card"><h3>نسخة احتياطية أسبوعية</h3><p>' + (a == null ? "لم تُنزَّل نسخة من هذا الجهاز بعد." : a ? "آخر نسخة من هذا الجهاز قبل " + a + " يوماً." : "نُزّلت نسخة اليوم.") + " يذكّرك «ابدأ يومك» كل سبعة أيام.</p>"
       + '<button type="button" class="btn" data-bk="get">⤓ نزّل النسخة الآن</button><p class="cc-note">فيها كل بيانات الموقع والتقارير (بلا ملفات الوارد والصادر المرفقة). تحتوي بيانات شخصية، فاحفظها في مكان آمن.</p></div>'
       + '<div class="card"><h3>استرجاع تقرير واحد</h3><p class="cc-note">من سجل الخادم، أو من ملف نسخة عندك. لا يتغيّر إلا التقرير الذي تختاره.</p><div class="btn-row"><button type="button" class="btn secondary" data-bk="server">تقارير محذوفة (من الخادم)</button><label class="btn secondary">اختر ملف نسخة<input type="file" id="bk-file" accept=".zip,.json" hidden></label></div>'
       + (state.name ? "<p><b>" + esc(state.name) + "</b>: " + state.list.length + " تقريراً، منها " + l.length + " محذوف أو مختلف عن الحالي.</p>" : "")

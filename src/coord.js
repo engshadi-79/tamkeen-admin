@@ -361,10 +361,37 @@
       + '<div class="card">' + (issuePick ? '<div class="btn-row"><button type="button" class="btn secondary small" data-co="isrc" data-src="">«' + ISSUE[issuePick] + "» فقط — اعرض الكل</button></div>" : "") + (all.length ? table("co-issues", ["التاريخ", "المشكلة", "الإجراء", "المسؤول", "الحالة", ""], list.map((x) => "<tr><td>" + dmy(x.date) + "</td><td>" + esc(x.text) + '</td><td><input type="text" data-co-issue="action" data-id="' + esc(x.id) + '" value="' + esc(x.action) + '"></td><td>' + esc(x.owner || "—")
         + '</td><td><select data-co-issue="status" data-id="' + esc(x.id) + '">' + Object.keys(ISSUE).map((k) => '<option value="' + k + '"' + (x.status === k ? " selected" : "") + ">" + ISSUE[k] + "</option>").join("") + '</select></td><td><button type="button" class="btn secondary small" data-co="delissue" data-id="' + esc(x.id) + '">حذف</button></td></tr>').join("")) : '<p class="cc-note">لا مشكلات مسجّلة.</p>') + "</div>";
   }
+  /* مربعات تقرير المنسق: ما سيحويه التقرير للفترة المختارة */
+  let repFrom = "", repTo = "";
+  function reportStats(from, to) {
+    const day = today(), acts = safe(() => planActs(to < day ? to : day).filter((a) => a.from && a.from <= to && a.to >= from), []), n = (l, f) => l.filter(f).length;
+    const staff = safe(() => App.staffAtt.perPerson(from, to), []), sum = (k) => staff.reduce((a, x) => a + (x[k] || 0), 0);
+    const c = safe(() => App.dashboard.centre(), null), rk = risk(), open = followUps(day).filter((x) => x.kind !== "plan");
+    const done = (store().tasks || []).filter((t) => t.done && String(t.doneAt || "").slice(0, 10) >= from && String(t.doneAt || "").slice(0, 10) <= to).length;
+    const iss = (store().coordIssues || []).filter((x) => x.date >= from && x.date <= to);
+    const att = c && c.tracks.filter((t) => t.attendance != null), w = att ? att.reduce((a, t) => a + t.n, 0) : 0;
+    return {
+      plan: { n: acts.length, done: n(acts, (a) => a.state === "done"), late: n(acts, (a) => a.state === "late"), run: n(acts, (a) => a.state === "run"), wait: n(acts, (a) => a.state === "wait" || a.state === "check") },
+      staff: { n: staff.length, p: sum("p"), a: sum("a"), o: sum("o"), l: sum("l") },
+      trainees: c ? { n: c.stats.students, att: w ? Math.round(att.reduce((a, t) => a + t.attendance * t.n, 0) / w) : null, noPledge: c.stats.noPledge, noSurvey: c.stats.noSurvey, over: rk ? rk.list.length : null, uncalled: rk ? rk.list.filter(needsCall).length : null } : null,
+      tasks: { n: open.length, late: n(open, (x) => x.due && x.due < day), done, free: n(open, (x) => !x.owner) },
+      issues: { n: iss.length, solved: n(iss, (x) => x.status === "solved"), raised: n(iss, (x) => x.status === "raised"), open: n(iss, (x) => x.status !== "solved" && x.status !== "raised"), now: openIssues().length },
+    };
+  }
+  function reportTiles(from, to) {
+    const s = reportStats(from, to), T = App.trackStats, pc = (a, b) => (b ? Math.round((a / b) * 100) : null), v = (x) => (x == null ? "—" : x);
+    return T.section("report-stats", "ما سيحويه التقرير", "من " + dmy(from) + " إلى " + dmy(to) + (s.trainees ? " · المتدربون من آخر قراءة من نظام المركز" : ""), [
+      T.tile({ title: "تنفيذ الخطة", a: "#4338ca", b: "#6d28d9", n: s.plan.n, unit: "نشاطاً في الفترة", pct: pc(s.plan.done, s.plan.n), boxes: [["تم", s.plan.done], ["متأخر", s.plan.late], ["جارٍ", s.plan.run], ["لم يبدأ أو لم يُؤكَّد", s.plan.wait]], last: ["نسبة الإنجاز", s.plan.n ? pc(s.plan.done, s.plan.n) + "%" : "—"] }),
+      T.tile({ title: "دوام الموظفين", a: "#115e59", b: "#065f46", n: s.staff.n, unit: "موظفاً", pct: pc(s.staff.p, s.staff.p + s.staff.a + s.staff.o), boxes: [["أيام حضور", s.staff.p], ["غياب", s.staff.a], ["إجازات", s.staff.o], ["تأخير", s.staff.l]], last: ["نسبة الحضور", s.staff.p + s.staff.a + s.staff.o ? pc(s.staff.p, s.staff.p + s.staff.a + s.staff.o) + "%" : "—"] }),
+      T.tile({ title: "المتدربون", a: "#075985", b: "#1e40af", n: s.trainees ? s.trainees.n : "—", unit: "متدرباً", pct: s.trainees ? s.trainees.att : null, boxes: s.trainees ? [["الحضور", s.trainees.att == null ? "—" : s.trainees.att + "%"], ["تجاوزوا حد الغياب", v(s.trainees.over)], ["بلا تعهد", v(s.trainees.noPledge)], ["لم يعبّئوا الاستبيان", v(s.trainees.noSurvey)]] : [], last: s.trainees ? ["متغيّبون لم يُتابَعوا", v(s.trainees.uncalled)] : ["لا قراءة من نظام المركز", "—"] }),
+      T.tile({ title: "المهام والمتابعات", a: "#9a3412", b: "#7c2d12", n: s.tasks.n, unit: "مفتوحة الآن", pct: s.tasks.n ? pc(s.tasks.late, s.tasks.n) : null, boxes: [["أُنجز في الفترة", s.tasks.done], ["متأخرة", s.tasks.late]], last: ["بلا مسؤول", s.tasks.free] }),
+      T.tile({ title: "المشكلات", a: "#be185d", b: "#9d174d", n: s.issues.n, unit: "سُجّلت في الفترة", pct: s.issues.n ? pc(s.issues.solved, s.issues.n) : null, boxes: [["حُلّت", s.issues.solved], ["رُفعت للإدارة", s.issues.raised], ["مفتوحة", s.issues.open]], last: ["المفتوح الآن من كل الفترات", s.issues.now] }),
+    ]);
+  }
   function reportHtml() {
-    const day = today();
-    return '<div class="card"><h3>تقرير المنسق</h3><p class="cc-note">يجمع تنفيذ الخطة، ودوام الموظفين، والمتدربين والمتغيّبين من آخر قراءة محفوظة، والمقارنة الأسبوعية، والمهام المفتوحة، والتقارير الناقصة، وسجل المشكلات.</p><div class="sa-form">'
-      + field("من", input("co-from", "date", addDays(day, -6))) + field("إلى", input("co-to", "date", day)) + "</div>"
+    const day = today(), from = repFrom || addDays(day, -6), to = repTo || day;
+    return safe(() => reportTiles(from, to), "") + '<div class="card"><h3>تقرير المنسق</h3><p class="cc-note">يجمع تنفيذ الخطة، ودوام الموظفين، والمتدربين والمتغيّبين من آخر قراءة محفوظة، والمقارنة الأسبوعية، والمهام المفتوحة، والتقارير الناقصة، وسجل المشكلات.</p><div class="sa-form">'
+      + field("من", input("co-from", "date", from)) + field("إلى", input("co-to", "date", to)) + "</div>"
       + '<label class="field"><span>ملاحظات إضافية (تُحفظ)</span><textarea id="co-notes" rows="4">' + esc(store().coordNotes || "") + "</textarea></label>"
       + '<button type="button" class="btn" data-co="report">⤓ تقرير Word</button></div>';
   }
@@ -433,6 +460,7 @@
   function onChange(e) {
     const el = e.target;
     if (el.id === "co-filter") { owner = el.value; render(); }
+    else if ((el.id === "co-from" || el.id === "co-to") && el.value) { if (el.id === "co-from") repFrom = el.value; else repTo = el.value; const r = $("report-stats"); if (r) r.outerHTML = safe(() => reportTiles(repFrom || addDays(today(), -6), repTo || today()), ""); }
     else if (el.id === "co-notes") { store().coordNotes = el.value; save(); }
     else if (el.dataset.coIssue) { setIssue(el.dataset.id, el.dataset.coIssue, el.value); if (el.dataset.coIssue === "status") render(); }
   }
@@ -442,5 +470,5 @@
 
   document.addEventListener("tamkeen:gather-log", () => { const v = $("view-coord"); if (v && v.classList.contains("active") && (tab === "gather" || tab === "today")) render(); });
 
-  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, followStats, issueStats, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
+  App.coord = { go: (k) => { tab = k; render(); }, absentMsg, trackMsg, render, needs, digest, followUps, followStats, issueStats, reportStats, addTask, addRoutine, addIssue, setIssue, logAbsent, needsCall, occurrence, record, compare, snooze, finish, messageFor, report };
 })(window.App = window.App || {});

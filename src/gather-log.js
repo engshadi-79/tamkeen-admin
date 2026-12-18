@@ -70,7 +70,12 @@
     if (!l.length) return '<div class="card"><h3>سجل الجلب</h3><p>لا عمليات جلب مسجّلة على هذا الجهاز بعد. كل قراءة من نظام المركز ستظهر هنا بوقتها ونتيجتها.</p></div>';
     const btn = (x) => (x.mode && !x.ok ? '<button type="button" class="btn secondary small" data-gl="retry" data-id="' + x.id + '">↻ أعد المحاولة</button>' : "");
     const res = (x) => (x.ok ? "✓ نجح" : "✗ فشل");
-    return (last.length ? '<div class="card"><h3>آخر حالة لكل نوع</h3><div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="gl-last"><thead><tr><th>البيانات</th><th>آخر محاولة</th><th>النتيجة</th><th></th></tr></thead><tbody>'
+    const T = App.trackStats, short = (ms) => new Intl.DateTimeFormat("ar-PS-u-nu-latn", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+    const tiles = T && last.length ? T.section("gather-stats", "آخر حالة لكل نوع", "لكل نوع: عدد المحاولات المسجّلة على هذا الجهاز، وآخرها", last.map((x) => {
+      const of = l.filter((y) => y.mode === x.mode), ok = of.filter((y) => y.ok).length;
+      return T.tile({ title: MODES[x.mode] || x.what, a: x.ok ? "#166534" : "#b91c1c", b: x.ok ? "#14532d" : "#991b1b", n: of.length, unit: "محاولة", pct: (ok / of.length) * 100, boxes: [["نجحت", ok], ["فشلت", of.length - ok], ["آخر محاولة", short(x.at)], ["مدتها", Math.max(1, Math.round((x.ms || 0) / 1000)) + " ث"]], last: ["النتيجة", x.ok ? "✓ نجح" : "✗ فشل"], btn: x.ok ? "" : '<button type="button" class="ts-open" data-gl="retry" data-id="' + x.id + '">↻ أعد المحاولة</button>' });
+    }), "نجح آخرها <b>" + last.filter((x) => x.ok).length + "</b> · فشل آخرها <b>" + last.filter((x) => !x.ok).length + "</b>") : "";
+    return tiles + (last.length ? '<div class="card"><h3>تفاصيل آخر حالة</h3><div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="gl-last"><thead><tr><th>البيانات</th><th>آخر محاولة</th><th>النتيجة</th><th></th></tr></thead><tbody>'
       + last.map((x) => "<tr" + (x.ok ? "" : ' class="sa-warn"') + "><td>" + esc(x.what) + "</td><td>" + when(x.at) + "</td><td>" + res(x) + (x.err ? "<br><small>" + esc(x.err) + "<br><b>" + esc(advice(x.err)) + "</b></small>" : "") + "</td><td>" + btn(x) + "</td></tr>").join("") + "</tbody></table></div></div>" : "")
       + '<div class="card"><h3>كل العمليات</h3><p class="cc-note">آخر ' + l.length + " عملية على هذا الجهاز. لا يُحفظ هنا اسم متدرب ولا رقم هوية.</p>"
       + '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="gl-all"><thead><tr><th>الوقت</th><th>العملية</th><th>المدة</th><th>النتيجة</th></tr></thead><tbody>'

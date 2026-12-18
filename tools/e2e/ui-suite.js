@@ -1075,6 +1075,16 @@ async function suite() {
           const L = [{ track: "مسار الحلاقة الرجالية", stage: "الثالثة" }, { track: "الحلاقة الرجاليه", stage: "" }, { track: "الحلاقة الرجالية", stage: "المرحلة الأولى" }];
           ok("ملف المتدرب: لا يخلط المراحل، ويُبقي من لا تُعرف مرحلته", T.ofTrack("الحلاقة الرجالية", "المرحلة الثالثة", L).length === 2 && T.ofTrack("الحلاقة الرجالية", "", L).length === 3);
           s.centerSummary = sum0; }
+        { const C = App.coord, cards = (id) => [...document.querySelectorAll("#" + id + " .ts-card h4")].map((x) => x.textContent);
+          const rs = C.reportStats("2031-01-01", "2031-01-07"); C.go("report"); await wait(60); const r1 = cards("report-stats");
+          const f = document.getElementById("co-from"); f.value = "2031-01-03"; f.dispatchEvent(new Event("change", { bubbles: true })); await wait(60);
+          ok("مربعات تقرير المنسق: خمسة أقسام، وتتبع الفترة المختارة", r1.join() === "تنفيذ الخطة,دوام الموظفين,المتدربون,المهام والمتابعات,المشكلات" && typeof rs.tasks.n === "number" && /3\/1\/2031/.test(document.querySelector("#report-stats .ts-note").textContent), r1.join() + " " + document.querySelector("#report-stats .ts-note").textContent);
+          C.go("backup"); await wait(60); const bk = cards("backup-stats");
+          ok("مربعات النسخ الاحتياطية: آخر نسخة وما تحفظه", bk.length === 5 && bk[0] === "آخر نسخة من هذا الجهاز", bk.join());
+          const GL = App.gatherLog, k0 = localStorage.getItem("tamkeen-admin:gather-log"); localStorage.setItem("tamkeen-admin:gather-log", JSON.stringify([{ id: "a", at: Date.now(), mode: "trackcount", what: "x", ok: false, err: "سجّل دخولك", ms: 2000 }, { id: "b", at: Date.now() - 9e5, mode: "trackcount", what: "x", ok: true, ms: 3000 }]));
+          C.go("gather"); await wait(60); const gc = document.querySelectorAll("#gather-stats .ts-card"), gt = gc[0] && gc[0].textContent;
+          ok("مربعات سجل الجلب: مربع لكل نوع بمحاولاته، وزر إعادة لما فشل آخره", gc.length === 1 && /2\s*محاولة/.test(gt) && !!gc[0].querySelector('[data-gl="retry"]'), gt);
+          if (k0 == null) localStorage.removeItem("tamkeen-admin:gather-log"); else localStorage.setItem("tamkeen-admin:gather-log", k0); }
         const rk = cc.attRisk(); ok("تنبيه مبكر: من بلغ الحد يظهر قبل تجاوزه", rk.list.length === 0 && rk.near.length === 1 && rk.near[0].count === 3, JSON.stringify(rk));
         { const T = App.trackStats, K = "tamkeen-admin:track-stats-sex", k0 = localStorage.getItem(K), sum0 = s.centerSummary, P = (name, stu, track, count) => ({ name, stu, track, count, lastAbsent: "2026-12-10", streak: 0 });
           const st = (n, sex, track) => Array.from({ length: n }, (_, i) => ({ track, stage: "المرحلة الثالثة", sex, group: "G1", health: "سليم", stu: track[0] + sex + i, name: "طالب " + track + sex + i }));
