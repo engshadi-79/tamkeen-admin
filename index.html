@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="styles/center-clean.css?v=449">
   <link rel="stylesheet" href="styles/center-tidy.css?v=4">
   <link rel="stylesheet" href="styles/unify.css?v=25">
-  <link rel="stylesheet" href="styles/refresh.css?v=16">
+  <link rel="stylesheet" href="styles/refresh.css?v=18">
   <link rel="stylesheet" href="styles/munjez.css?v=12">
   <link rel="stylesheet" href="styles/cards.css?v=1">
   <script src="src/ui-look.js?v=4"></script>
@@ -92,6 +92,8 @@
         <li class="nav-group" data-group="setup">
           <button type="button" class="nav-head">التأسيس والتجهيز</button>
           <ul>
+            <li><button data-view="licenses"><span class="ico material-symbols-outlined">verified</span><span class="nav-text">التراخيص والوثائق الرسمية</span></button></li>
+            <li><button data-view="purchases" data-admin-only hidden><span class="ico material-symbols-outlined">shopping_cart</span><span class="nav-text">المشتريات والموردون</span></button></li>
             <li><button data-view="office"><span class="ico material-symbols-outlined">apartment</span><span class="nav-text">مكتب المركز</span></button></li>
             <li><button data-view="inventory"><span class="ico material-symbols-outlined">inventory_2</span><span class="nav-text">جرد المسارات</span></button></li>
             <li><button data-view="mycount"><span class="ico material-symbols-outlined">checklist</span><span class="nav-text">جردي اليوم</span></button></li>
@@ -1087,6 +1089,16 @@
         <div id="co-body"></div>
       </section>
 
+      <section class="view" id="view-purchases">
+        <div class="page-head"><div><h2>المشتريات والموردون</h2><p>طلبات الشراء من الإعداد إلى التوريد بالأصناف والمبالغ بالشيكل، وسجل الموردين. كل طلب يُنزَّل Word، وما تأخر يظهر في لوحة المنسق.</p></div></div>
+        <div id="pu-body"></div>
+      </section>
+
+      <section class="view" id="view-licenses">
+        <div class="page-head"><div><h2>التراخيص والوثائق الرسمية</h2><p>كل رخصة وعدم ممانعة وعقد واعتماد بجهته وتاريخ انتهائه. ما يقترب انتهاؤه يظهر في لوحة المنسق قبل موعده.</p></div></div>
+        <div id="lc-body"></div>
+      </section>
+
       <section class="view" id="view-staff">
         <div class="page-head"><div><h2>الموظفون والمدربون</h2><p>ملف لكل شخص في الفريق: وظيفته ومساره ووثائقه ودوامه. للمدير، ويُحفظ على الخادم مع بيانات الموقع.</p></div></div>
         <div id="sf-body"></div>
@@ -1677,13 +1689,13 @@
   <script src="src/ai.js?v=346"></script>
   <script src="src/doc-render.js?v=349"></script>
   <script src="src/files-store.js?v=340"></script>
-  <script src="src/shared.js?v=420"></script>
+  <script src="src/shared.js?v=422"></script>
   <script src="src/cloud.js?v=406"></script>
   <script src="src/drive.js?v=340"></script>
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=352"></script>
+  <script src="src/profile.js?v=353"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1713,6 +1725,8 @@
   <script src="src/plans-exec.js?v=3"></script>
   <script src="src/staff-att.js?v=13"></script>
   <script src="src/staff-files.js?v=1"></script>
+  <script src="src/licenses.js?v=1"></script>
+  <script src="src/purchases.js?v=1"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exceljs.min.js"></script>
@@ -1751,8 +1765,8 @@
   <script src="src/trainee-file.js?v=2"></script>
   <script src="src/stage-close.js?v=2"></script>
   <script src="src/track-stats.js?v=8"></script>
-  <script src="src/coord.js?v=13"></script>
+  <script src="src/coord.js?v=15"></script>
   <script src="src/nav-order.js?v=454"></script>
-  <script src="src/app.js?v=474"></script>
+  <script src="src/app.js?v=476"></script>
 </body>
 </html>
