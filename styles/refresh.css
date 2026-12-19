@@ -205,3 +205,6 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 #as-list tr.as-today td { background: rgba(185, 28, 28, .08); font-weight: 600; }
 #as-list tr.as-past td { opacity: .55; }
 #ac-body .sf-bar .field { margin: 0; min-width: 200px; }
+/* المناهج والحقائب */
+#cu-body .sf-bar .field { margin: 0; min-width: 200px; }
+#cu-demand summary { cursor: pointer; padding: 4px 0; }
