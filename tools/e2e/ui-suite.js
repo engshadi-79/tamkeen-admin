@@ -1124,6 +1124,24 @@ async function suite() {
         App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
         const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
         ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const s = App.store.get(), ad0 = s.admissions, is0 = s.interviewSessions, A = App.admissions, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), oc4 = window.confirm;
+        A._stage("مرحلة اختبار");
+        s.admissions = [{ id: "a1", stage: "مرحلة اختبار", track: "م1", seats: 200, appsM: 1000, appsF: 0, disabled: 90, candM: 300, candF: 0, interviewed: 100, accepted: 50, waitlist: 10, rejected: 40 },
+          { id: "a2", stage: "مرحلة اختبار", track: "م2", seats: 50, appsM: 100, appsF: 140, disabled: 24, candM: 37, candF: 37, interviewed: 20, accepted: 10, waitlist: 5, rejected: 5 }, { id: "a3", stage: "أخرى", track: "م1", seats: 999 }];
+        s.interviewSessions = [{ id: "i1", stage: "مرحلة اختبار", track: "م1", kind: "مقابلة", date: plus(0), time: "09:00", group: "المجموعة الأولى", count: 30 }, { id: "i2", stage: "مرحلة اختبار", track: "م2", kind: "اختبار نظري", date: plus(5) }, { id: "i3", stage: "مرحلة اختبار", track: "م2", kind: "اختبار عملي", date: plus(-3) }, { id: "i4", stage: "أخرى", track: "م1", kind: "مقابلة", date: plus(0) }];
+        const st = A.stats(), al = A.alerts(d), nal = App.coord.needs(d).filter((x) => x.group === "القبول");
+        ok("القبول: قمع المقاعد والطلبات والمرشحين والمقبولين لمرحلة واحدة، وجلسات اليوم من كل المراحل تنبّه", st.tracks === 2 && st.seats === 250 && st.apps === 1240 && st.appsM === 1100 && st.appsF === 140 && st.cand === 374 && st.accepted === 60 && st.left === 190 && st.disabled === 114 && st.interviewed === 120 && st.wait === 15 && st.rejected === 45
+          && st.sessions === 3 && st.upcoming === 2 && st.today === 1 && st.week === 2 && st.next.id === "i1" && al.length === 2 && nal.length === 2 && nal.every((x) => x.title.startsWith("مقابلة")), JSON.stringify([st, al.length, nal.length]));
+        document.querySelector('#primary-nav [data-view="admissions"]').click(); await wait(80);
+        const c1 = document.querySelectorAll("#acc-stats .ts-card").length, c2 = document.querySelectorAll("#acc-tracks .ts-card").length, r1 = document.querySelectorAll("#ac-list > tbody > tr").length, sr = document.querySelectorAll("#as-list > tbody > tr").length;
+        document.getElementById("ac-track").value = "م2"; document.getElementById("ac-seats").value = "60"; document.getElementById("ac-accepted").value = "12"; document.getElementById("ac-interviewed").value = "20"; document.querySelector('[data-ac="save"]').click(); await wait(40);
+        const m2 = s.admissions.find((x) => x.id === "a2");
+        document.getElementById("ac-track").value = "م3"; document.getElementById("ac-accepted").value = "9"; document.getElementById("ac-interviewed").value = "3"; document.querySelector('[data-ac="save"]').click(); await wait(40);
+        document.getElementById("as-track").value = "م3"; document.getElementById("as-date").value = plus(9); document.querySelector('[data-ac="sesave"]').click(); await wait(40);
+        window.confirm = () => true; document.querySelector('#as-list [data-ac="sedel"][data-id="i3"]').click(); await wait(40);
+        ok("القبول: المربعات والجداول، والحفظ على مسار قائم يحدّثه، ويُرفض المقبولون الأكثر ممن قوبلوا، والجلسة تُضاف وتُحذف",
+          c1 === 6 && c2 === 2 && r1 === 3 && sr === 3 && s.admissions.length === 3 && m2.seats === 60 && m2.accepted === 12 && m2.appsF === 140 && m2.candM === 37 && !s.admissions.some((x) => x.track === "م3") && s.interviewSessions.some((x) => x.track === "م3") && !s.interviewSessions.some((x) => x.id === "i3") && s.interviewSessions.length === 4, JSON.stringify([c1, c2, r1, sr, s.admissions.length, m2.seats, s.interviewSessions.length]));
+        window.confirm = oc4; A._stage(""); if (ad0 === undefined) delete s.admissions; else s.admissions = ad0; if (is0 === undefined) delete s.interviewSessions; else s.interviewSessions = is0; App.store.save(); }
       { const s = App.store.get(), po0 = s.purchaseOrders, su0 = s.suppliers, P = App.purchases, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), oc3 = window.confirm, od3 = App.ui.download;
         const it = (qty, price) => [{ name: "صنف", unit: "عدد", qty, price }];
         s.suppliers = [{ id: "s1", name: "مورد أ", track: "م1", phone: "059" }, { id: "s2", name: "مورد ب" }];
@@ -1168,7 +1186,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 29 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 30 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
