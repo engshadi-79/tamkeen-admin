@@ -115,6 +115,7 @@
       if (inv.low.length) add("الجرد", "warn", inv.low.length + " صنفاً بلغ حدّه الأدنى", inv.low.map((x) => x.name).slice(0, 3).join("، "), "#inventory");
     });
     safe(() => App.licenses.alerts(day).forEach(({ x, s }) => add("التراخيص", s.k === "bad" || (s.left != null && s.left < 0) ? "bad" : "warn", x.name, s.t + (x.expires ? " (" + dmy(x.expires) + ")" : "") + (x.issuer ? " — " + x.issuer : ""), "#licenses")));
+    safe(() => App.admissions.alerts(day).forEach((a) => add("القبول", a.tone, a.title, a.sub, "#admissions")));
     safe(() => App.purchases.alerts(day).forEach((a) => add("المشتريات", a.tone, a.title, a.sub, "#purchases")));
     safe(() => (store().events || []).forEach((ev) => {
       if (!ev.date || ev.date < day || ev.date > addDays(day, 30)) return;
@@ -242,7 +243,7 @@
 
   /* ===== الصفحة ===== */
   let tab = "today", owner = "";
-  const GROUPS = ["الخطة", "المتكررة", "المهام", "الوارد", "المشكلات", "التقارير", "الموظفون", "المتدربون", "الجرد", "التراخيص", "المشتريات", "الاحتفالات"];
+  const GROUPS = ["الخطة", "المتكررة", "المهام", "الوارد", "المشكلات", "التقارير", "الموظفون", "المتدربون", "الجرد", "التراخيص", "المشتريات", "القبول", "الاحتفالات"];
   const TONE = { bad: "⛔", warn: "⚠️", info: "•" };
   const names = () => [...new Set((App.staffAtt ? App.staffAtt.roster() : []).concat(followUps().map((x) => x.owner).filter(Boolean)))];
   const datalist = (list) => '<datalist id="co-names">' + list.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>";

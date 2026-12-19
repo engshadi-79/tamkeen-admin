@@ -200,3 +200,8 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 .pu-items table { margin-top: 6px; font-size: 13px; }
 #pu-list select { max-width: 150px; }
 #pu-list td small { display: block; opacity: .75; }
+/* القبول والمقابلات */
+#ac-list tr.ac-total td { font-weight: 700; background: rgba(67, 56, 202, .08); }
+#as-list tr.as-today td { background: rgba(185, 28, 28, .08); font-weight: 600; }
+#as-list tr.as-past td { opacity: .55; }
+#ac-body .sf-bar .field { margin: 0; min-width: 200px; }

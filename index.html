@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="styles/center-clean.css?v=449">
   <link rel="stylesheet" href="styles/center-tidy.css?v=4">
   <link rel="stylesheet" href="styles/unify.css?v=25">
-  <link rel="stylesheet" href="styles/refresh.css?v=18">
+  <link rel="stylesheet" href="styles/refresh.css?v=19">
   <link rel="stylesheet" href="styles/munjez.css?v=12">
   <link rel="stylesheet" href="styles/cards.css?v=1">
   <script src="src/ui-look.js?v=4"></script>
@@ -112,6 +112,7 @@
         <li class="nav-group" data-group="training">
           <button type="button" class="nav-head">المتدربون والتدريب</button>
           <ul>
+            <li><button data-view="admissions" data-admin-only hidden><span class="ico material-symbols-outlined">how_to_vote</span><span class="nav-text">القبول والمقابلات</span></button></li>
             <li><button data-view="roster"><span class="ico material-symbols-outlined">groups_3</span><span class="nav-text">المستفيدون والتعهدات</span></button></li>
             <li><button data-view="plans"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">الخطط</span></button></li>
             <li><button data-view="tracks"><span class="ico material-symbols-outlined">route</span><span class="nav-text">متابعة المسارات</span></button></li>
@@ -1089,6 +1090,11 @@
         <div id="co-body"></div>
       </section>
 
+      <section class="view" id="view-admissions">
+        <div class="page-head"><div><h2>القبول والمقابلات</h2><p>قمع القبول لكل مسار: المقاعد، فالطلبات، فالمرشحون للمقابلة، فالمقبولون، وجدول المقابلات والاختبارات. أعداد فقط بلا أسماء متقدمين.</p></div></div>
+        <div id="ac-body"></div>
+      </section>
+
       <section class="view" id="view-purchases">
         <div class="page-head"><div><h2>المشتريات والموردون</h2><p>طلبات الشراء من الإعداد إلى التوريد بالأصناف والمبالغ بالشيكل، وسجل الموردين. كل طلب يُنزَّل Word، وما تأخر يظهر في لوحة المنسق.</p></div></div>
         <div id="pu-body"></div>
@@ -1689,13 +1695,13 @@
   <script src="src/ai.js?v=346"></script>
   <script src="src/doc-render.js?v=349"></script>
   <script src="src/files-store.js?v=340"></script>
-  <script src="src/shared.js?v=422"></script>
+  <script src="src/shared.js?v=423"></script>
   <script src="src/cloud.js?v=406"></script>
   <script src="src/drive.js?v=340"></script>
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=353"></script>
+  <script src="src/profile.js?v=354"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1727,6 +1733,7 @@
   <script src="src/staff-files.js?v=1"></script>
   <script src="src/licenses.js?v=1"></script>
   <script src="src/purchases.js?v=1"></script>
+  <script src="src/admissions.js?v=1"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exceljs.min.js"></script>
@@ -1765,8 +1772,8 @@
   <script src="src/trainee-file.js?v=2"></script>
   <script src="src/stage-close.js?v=2"></script>
   <script src="src/track-stats.js?v=8"></script>
-  <script src="src/coord.js?v=15"></script>
+  <script src="src/coord.js?v=16"></script>
   <script src="src/nav-order.js?v=454"></script>
-  <script src="src/app.js?v=476"></script>
+  <script src="src/app.js?v=477"></script>
 </body>
 </html>
