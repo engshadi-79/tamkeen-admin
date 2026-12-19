@@ -1,7 +1,7 @@
 /* نقطة التشغيل: التنقل بين الأقسام، النسخ الاحتياطي، وربط الوحدات */
 (function (App) {
   const { store, ui } = App;
-  const VIEWS = ["dashboard", "coord", "office", "events", "plans", "staffeval", "staff", "licenses", "purchases", "admissions", "curriculum", "mycount", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "tasks", "history", "admin", "inventory"];
+  const VIEWS = ["dashboard", "coord", "office", "events", "plans", "staffeval", "staff", "licenses", "purchases", "admissions", "curriculum", "impact", "graduates", "media", "regulations", "mycount", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "tasks", "history", "admin", "inventory"];
 
   /* مسار التنقّل: يُشتق من القائمة الجانبية، فيكفي بناؤه مرة واحدة لكل صفحة */
   /* «المزيد»: أزرار الترويسة الثانوية (data-more) تُنقل كما هي إلى قائمة منسدلة، فتبقى أحداثها وصلاحياتها كما كانت */
@@ -84,6 +84,10 @@
     if (view === "purchases" && App.purchases) App.purchases.render();
     if (view === "admissions" && App.admissions) App.admissions.render();
     if (view === "curriculum" && App.curriculum) App.curriculum.render();
+    if (view === "impact" && App.impact) App.impact.render();
+    if (view === "graduates" && App.graduates) App.graduates.render();
+    if (view === "media" && App.media) App.media.render();
+    if (view === "regulations" && App.regulations) App.regulations.render();
     if (view === "coord" && App.coord) App.coord.render();
     if (view === "plans" && App.plans) { App.plans.render(); if (App.execPlan) App.execPlan.render(); }
     if (view === "mycount" && App.inventory) App.inventory.renderMine();

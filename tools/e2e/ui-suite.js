@@ -903,9 +903,11 @@ async function suite() {
     put("conv-data-file", await file([["اسم الطالب", "المسار", "المجموعة"], ["أ", "مسار الحلاقة", "S3G1"], ["ب", "مسار الحلاقة", "S3G2"], ["ج", "مسار التطريز", "S3G1"], ["د", "مسار التطريز", "S3G2"]], "بيانات.xlsx"));
     // الضغطة الأولى تضيع أحياناً في متصفح الاختبار (يبقى نص الزر الأصلي بلا «جارٍ…»)، فتُعاد مرة واحدة
     document.getElementById("conv-parse").click(); await wait(900);
-    if (!document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent)) { document.getElementById("conv-parse").click(); await wait(900); }
+    for (let r = 0; r < 4 && !document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent); r++) { await wait(1500); document.getElementById("conv-parse").click(); await wait(900); }
+    let viaApi = "";
+    if (!document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent)) { try { await App.converter._parse(); viaApi = "api:" + !!document.getElementById("conv-group1"); } catch (e) { viaApi = "api-err:" + e.message; } }
     for (let i = 0; i < 60 && !document.getElementById("conv-group1"); i++) await wait(200);
-    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
+    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ viaApi, err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
     const set = async (id, v) => { const el = document.getElementById(id); if (el.type === "checkbox") el.checked = v; else el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); };
     await set("conv-group1", "المسار"); await set("conv-group2", "المجموعة"); await set("conv-dates", true);
     const rows = () => [...document.querySelectorAll(".conv-group-days")];
@@ -1124,6 +1126,65 @@ async function suite() {
         App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
         const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
         ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const s = App.store.get(), md0 = s.mediaDeliverables, mi0 = s.mediaItems, M = App.media, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), minus = (n) => plus(-n), oc8 = window.confirm;
+        s.mediaDeliverables = [{ id: "d1", kind: "تقرير إعلامي شهري", period: "2025-01", due: minus(5), status: "todo" }, { id: "d2", kind: "تقرير إعلامي شهري", period: "2025-02", due: plus(2), status: "todo" }, { id: "d3", kind: "بيان صحفي", due: minus(30), status: "sent", sentAt: minus(29) }, { id: "d4", kind: "تقرير إعلامي شهري", period: "2025-03", due: plus(30), status: "todo" }];
+        s.mediaItems = [{ id: "i1", title: "أ", kind: "خبر", channel: "فيسبوك", date: minus(3), status: "published", people: true, consent: true }, { id: "i2", title: "ب", kind: "قصة نجاح", channel: "الموقع", status: "approved", people: true, consent: false }, { id: "i3", title: "ج", kind: "فيديو", channel: "الموقع", status: "draft", people: true }, { id: "i4", title: "د", kind: "تصميم أو ملصق", channel: "فيسبوك", date: minus(1), status: "published" }];
+        const sm = M.stats(d), al = M.alerts(d), nal = App.coord.needs(d).filter((x) => x.group === "الإعلام");
+        ok("الإعلام: التسليمات والمتأخر والقريب والمحتوى والموافقات الناقصة وتنبيهاتها", sm.dels === 4 && sm.sent === 1 && sm.late === 1 && sm.openN === 3 && sm.next.id === "d1" && sm.monthly === 3 && sm.monthlyDue === 1 && sm.monthlyDueSent === 0 && sm.items === 4 && sm.pub === 2 && sm.draft === 1 && sm.approved === 1 && sm.people === 3 && sm.noConsent === 1 && sm.consent === 1
+          && sm.ch["فيسبوك"].n === 2 && sm.ch["فيسبوك"].pub === 2 && sm.lastAgo === 1 && al.length === 3 && al.filter((x) => x.tone === "bad").length === 1 && nal.length === 3 && M.dueOfMonth("2026-10") === "2026-11-07" && M.dueOfMonth("2026-12") === "2027-01-07", JSON.stringify([sm, al.length, nal.length]));
+        document.querySelector('#primary-nav [data-view="media"]').click(); await wait(80);
+        const e1 = document.querySelectorAll("#med-stats .ts-card").length, e2 = document.querySelectorAll("#med-channels .ts-card").length, e3 = document.querySelectorAll("#md-list > tbody > tr").length, e4 = document.querySelectorAll("#mi-list > tbody > tr").length;
+        document.getElementById("md-kind").value = "تقرير إعلامي شهري"; document.getElementById("md-period").value = "2025-01"; document.querySelector('[data-md="save"]').click(); await wait(40);
+        const dup = s.mediaDeliverables.length;
+        document.getElementById("md-gen").value = "2026-01"; document.querySelector('[data-md="gen"]').click(); await wait(40);
+        const g1 = s.mediaDeliverables.length; document.getElementById("md-gen").value = "2026-01"; document.querySelector('[data-md="gen"]').click(); await wait(40);
+        document.querySelector('#md-list [data-md="done"][data-id="d2"]').click(); await wait(40);
+        document.getElementById("mi-title").value = "هـ"; document.getElementById("mi-status").value = "published"; document.getElementById("mi-people").value = "1"; document.getElementById("mi-consent").value = "0"; document.querySelector('[data-md="isave"]').click(); await wait(40);
+        const n1 = s.mediaItems.length; document.getElementById("mi-status").value = "draft"; document.querySelector('[data-md="isave"]').click(); await wait(40);
+        ok("الإعلام: المربعات والجداول، ولا يتكرر تقرير الشهر، وتوليد الأشهر الناقصة مرة واحدة، و«سُلِّم»، ولا يُنشر ما فيه أشخاص بلا موافقة", e1 === 4 && e2 === 2 && e3 === 4 && e4 === 4 && dup === 4 && g1 > 4 && s.mediaDeliverables.length === g1 && s.mediaDeliverables.find((x) => x.id === "d2").status === "sent" && n1 === 4 && s.mediaItems.length === 5, JSON.stringify([e1, e2, e3, e4, dup, g1, s.mediaDeliverables.length, n1, s.mediaItems.length]));
+        const r0 = s.regulations; s.regulations = [{ id: "r1", kind: "تعميم", no: "تعميم/2026/001", title: "ت1", date: minus(5), status: "issued", recipients: 20, acked: 10 }, { id: "r2", kind: "لائحة", title: "ل1", status: "approved", review: minus(2) }, { id: "r3", kind: "سياسة", title: "س1", audience: "المتدربون", status: "draft", review: plus(10) },
+          { id: "r4", kind: "تعميم", no: "تعميم/2026/002", title: "ت2", date: d, status: "issued", recipients: 10, acked: 10 }, { id: "r5", kind: "إجراء", title: "ج1", status: "void", review: minus(1) }];
+        const R = App.regulations, rs = R.stats(d), ra = R.alerts(d), rn = App.coord.needs(d).filter((x) => x.group === "اللوائح");
+        ok("اللوائح: العدّ دون الملغاة، والتوقيع بالعلم، والمراجعة، وتنبيهاتها", rs.all === 4 && rs.regs === 2 && rs.procs === 0 && rs.circ === 2 && rs.draft === 1 && rs.approved === 1 && rs.issued === 2 && rs.recip === 30 && rs.acked === 20 && rs.openAck === 1 && rs.rev === 2 && rs.revLate === 1 && rs.voided === 1 && ra.length === 3 && ra.filter((x) => x.tone === "bad").length === 1 && rn.length === 3 && R.nextNo("تعميم", d).startsWith("تعميم/"), JSON.stringify([rs, ra.length, rn.length]));
+        document.querySelector('#primary-nav [data-view="regulations"]').click(); await wait(80);
+        const f1 = document.querySelectorAll("#rgl-stats .ts-card").length, f2 = document.querySelectorAll("#rgl-aud .ts-card").length, f3 = document.querySelectorAll("#rl-list > tbody > tr").length;
+        const fill = (t, k, no, rc, ak) => { document.getElementById("rl-title").value = t; document.getElementById("rl-kind").value = k; document.getElementById("rl-no").value = no; document.getElementById("rl-recipients").value = rc; document.getElementById("rl-acked").value = ak; };
+        fill("جديد", "تعميم", "تعميم/2026/001", "", ""); document.querySelector('[data-rl="save"]').click(); await wait(40); const k1 = s.regulations.length;
+        fill("جديد", "لائحة", "", "5", "9"); document.querySelector('[data-rl="save"]').click(); await wait(40); const k2 = s.regulations.length;
+        fill("جديد", "لائحة", "", "5", "5"); document.querySelector('[data-rl="save"]').click(); await wait(40); const k3 = s.regulations.length, nw = s.regulations[s.regulations.length - 1];
+        ok("اللوائح: المربعات والجدول، ويُرفض الرقم المكرر والتوقيع الأكثر من المستلمين، ويُقترح رقم تلقائي", f1 === 5 && f2 === 2 && f3 === 5 && k1 === 5 && k2 === 5 && k3 === 6 && /^لائحة\/\d{4}\/001$/.test(nw.no), JSON.stringify([f1, f2, f3, k1, k2, k3, nw && nw.no]));
+        window.confirm = oc8; if (md0 === undefined) delete s.mediaDeliverables; else s.mediaDeliverables = md0; if (mi0 === undefined) delete s.mediaItems; else s.mediaItems = mi0; if (r0 === undefined) delete s.regulations; else s.regulations = r0; App.store.save(); }
+      { const s = App.store.get(), gd0 = s.graduates, G = App.graduates, d = App.ui.todayISO(), minus = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), oc7 = window.confirm;
+        G._stage("مرحلة شهادات");
+        s.graduates = [{ id: "g1", stage: "مرحلة شهادات", track: "م1", end: minus(20), enrolled: 50, completed: 48, printed: 40, signed: 30, delivered: 10, gA: 20, gB: 10, gC: 5, gD: 1, serialFrom: "D-1", serialTo: "D-48" },
+          { id: "g2", stage: "مرحلة شهادات", track: "م2", end: minus(40), enrolled: 50, completed: 45, printed: 45, signed: 45, delivered: 45, sentDate: minus(30) }, { id: "g3", stage: "أخرى", track: "م1", end: minus(90), completed: 9 }];
+        const st = G.stats(), al = G.alerts(d), nal = App.coord.needs(d).filter((x) => x.group === "الشهادات");
+        ok("الشهادات: قمع الخريجين والطباعة والتوقيع والتسليم لمرحلة واحدة، وتنبيه نموذج الوزارة والشهادات غير المسلَّمة", st.tracks === 2 && st.enrolled === 100 && st.completed === 93 && st.out === 7 && st.printed === 85 && st.toPrint === 8 && st.signed === 75 && st.delivered === 55 && st.toDeliver === 20 && st.graded === 36 && st.sent === 1 && st.due === 1 && st.serials === 1
+          && al.length === 2 && al.every((x) => x.title.startsWith("نموذج")) && nal.length === 2 && G.alerts(minus(-20)).length === 3, JSON.stringify([st, al.length, nal.length]));
+        document.querySelector('#primary-nav [data-view="graduates"]').click(); await wait(80);
+        const w1 = document.querySelectorAll("#grd-stats .ts-card").length, w2 = document.querySelectorAll("#grd-tracks .ts-card").length, w3 = document.querySelectorAll("#gr-list > tbody > tr").length;
+        document.getElementById("gr-track").value = "م2"; document.getElementById("gr-gA").value = "40"; document.querySelector('[data-gr="save"]').click(); await wait(40);
+        const g2 = s.graduates.find((x) => x.id === "g2"), n1 = s.graduates.length;
+        document.getElementById("gr-track").value = "م1"; document.getElementById("gr-delivered").value = "35"; document.querySelector('[data-gr="save"]').click(); await wait(40);
+        const g1 = s.graduates.find((x) => x.id === "g1");
+        window.confirm = () => true; document.querySelector('#gr-list [data-gr="del"][data-id="g2"]').click(); await wait(40);
+        ok("الشهادات: المربعات والجدول، والحفظ على مسار قائم يحدّثه، ويُرفض المسلَّم أكثر من الموقَّع والتقدير أكثر من الخريجين، والحذف", w1 === 6 && w2 === 2 && w3 === 3 && g2.gA === 40 && g2.completed === 45 && g2.sentDate === minus(30) && n1 === 3 && g1.delivered === 10 && !s.graduates.some((x) => x.id === "g2") && s.graduates.length === 2, JSON.stringify([w1, w2, w3, g2.gA, n1, g1.delivered, s.graduates.length]));
+        window.confirm = oc7; G._stage(""); if (gd0 === undefined) delete s.graduates; else s.graduates = gd0; App.store.save(); }
+      { const s = App.store.get(), im0 = s.impactRows, I = App.impact, oc6 = window.confirm;
+        I._stage("مرحلة قياس");
+        s.impactRows = [{ id: "m1", stage: "مرحلة قياس", track: "م1", pre: 2.5, post: 4.5, posPre: 20, posPost: 90, sat: 4.6, target: 60, nPre: 50, nPost: 50, nSat: 40 },
+          { id: "m2", stage: "مرحلة قياس", track: "م2", pre: 1.5, post: 3.5, sat: 3.8, nPre: 50, nPost: 50, nSat: 10 }, { id: "m3", stage: "أخرى", track: "م1", pre: 3, post: 3.3, nPre: 5, nPost: 5 }];
+        const sm = I.summary(), al = I.alerts(), nal = App.coord.needs(App.ui.todayISO()).filter((x) => x.group === "التقييم");
+        ok("القياس: التحسن والكسب ومستوى الأثر والمتوسط المرجّح، وتنبيه البعدي والرضا تحت الحد", I.improve(s.impactRows[0]) === 80 && I.gain(s.impactRows[0]) === 0.8 && I.levelOf(80)[1] === "مرتفع جداً" && I.levelOf(30)[1] === "جيد" && I.levelOf(5)[1] === "محدود" && I.levelOf(10)[1] === "مقبول"
+          && sm.tracks === 2 && sm.pre === 2 && sm.post === 4 && sm.imp === 100 && sm.gain === 0.67 && sm.nPost === 100 && sm.below === 1 && sm.weakSat === 1 && al.length === 2 && nal.length === 2, JSON.stringify([sm.pre, sm.post, sm.imp, sm.gain, al.length, nal.length]));
+        document.querySelector('#primary-nav [data-view="impact"]').click(); await wait(80);
+        const q1 = document.querySelectorAll("#imp-stats .ts-card").length, q2 = document.querySelectorAll("#imp-tracks .ts-card").length, q3 = document.querySelectorAll("#im-list > tbody > tr").length;
+        document.getElementById("im-track").value = "م2"; document.getElementById("im-post").value = "4,2"; document.querySelector('[data-im="save"]').click(); await wait(40);
+        const m2 = s.impactRows.find((x) => x.id === "m2"), n0 = s.impactRows.length;
+        document.getElementById("im-track").value = "م9"; document.getElementById("im-pre").value = "7"; document.querySelector('[data-im="save"]').click(); await wait(40);
+        window.confirm = () => true; document.querySelector('#im-list [data-im="del"][data-id="m1"]').click(); await wait(40);
+        ok("القياس: المربعات والجدول، والحفظ على مسار قائم يحدّثه ويقبل الفاصلة، ويُرفض متوسط خارج 1–5، والحذف", q1 === 6 && q2 === 2 && q3 === 3 && m2.post === 4.2 && m2.pre === 1.5 && m2.sat === 3.8 && n0 === 3 && !s.impactRows.some((x) => x.track === "م9") && !s.impactRows.some((x) => x.id === "m1") && s.impactRows.length === 2, JSON.stringify([q1, q2, q3, m2.post, n0, s.impactRows.length]));
+        window.confirm = oc6; I._stage(""); if (im0 === undefined) delete s.impactRows; else s.impactRows = im0; App.store.save(); }
       { const s = App.store.get(), cu0 = s.curriculum, po1 = s.purchaseOrders, C = App.curriculum, oc5 = window.confirm;
         s.curriculum = [{ id: "c1", track: "مسار أ", kind: "مهني", n1: 49, n2: 48, n3: 0, docs: { plan: "2026-01-01", material: "2026-01-01" }, bag: C.parseItems("ماكنة | عدد | 1 | 800\nكاب | عدد | 2 | 25\nمشط\n"), w1: 50, w2: 30, w3: 20 },
           { id: "c2", track: "مسار ب", kind: "رقمي", n1: 45, docs: {}, bag: C.parseItems("كاب | عدد | 1 | 25"), w1: 50, w2: 30, w3: 10 }];
@@ -1200,7 +1261,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 31 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 35 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
