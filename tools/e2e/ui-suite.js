@@ -1126,6 +1126,24 @@ async function suite() {
         App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
         const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
         ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const s = App.store.get(), ad1 = s.admissions, gd1 = s.graduates, im1 = s.impactRows, mi1 = s.mediaItems, md1 = s.mediaDeliverables, dr0 = s.donorReports, Dn = App.donor, ST = "مرحلة تقرير";
+        s.admissions = [{ id: "z1", stage: ST, track: "م1", seats: 200, appsM: 100, appsF: 50, accepted: 80 }, { id: "z2", stage: ST, track: "م2", seats: 50, appsM: 10, appsF: 90, accepted: 20 }];
+        s.graduates = [{ id: "z3", stage: ST, track: "م1", completed: 40, printed: 30, signed: 20, delivered: 10 }];
+        s.impactRows = [{ id: "z4", stage: ST, track: "م1", pre: 2, post: 4, sat: 4.5, nPre: 10, nPost: 10, nSat: 10 }];
+        s.mediaItems = [{ id: "z5", title: "خبر", kind: "خبر", channel: "فيسبوك", date: "2026-11-10", status: "published" }, { id: "z6", title: "قصة", kind: "قصة نجاح", channel: "الموقع", date: "2026-11-20", status: "published" }, { id: "z7", title: "خارج", kind: "خبر", date: "2026-05-01", status: "published" }];
+        s.mediaDeliverables = []; delete s.donorReports;
+        Dn._set("month", "2026-11", ST);
+        const B1 = Dn.blocks(), tb = B1.filter((b) => b.kind === "table"), txt1 = B1.map((b) => b.text || "").join("|");
+        ok("تقرير الجهة: الجداول من القبول والشهادات والأثر، وإعلام الفترة وحدها، والربع من الشهر", B1[0].kind === "title" && tb.length === 3 && tb[0].rows.length === 3 && tb[0].rows[2][1] === "250" && tb[0].rows[2][4] === "100" && txt1.includes("لم يُدخل سرد بعد") && txt1.includes("المواد المنشورة في الفترة: 2") && !txt1.includes("خارج")
+          && Dn.quarterOf("2026-11") === "2026-Q4" && Dn.quarterOf("2026-01") === "2026-Q1" && JSON.stringify(Dn.qMonths("2026-Q4")) === '["2026-10","2026-11","2026-12"]' && Dn.autoDone().length >= 4, JSON.stringify([tb.length, tb[0] && tb[0].rows, txt1.slice(0, 200)]));
+        document.querySelector('#primary-nav [data-view="donor"]').click(); await wait(80);
+        document.getElementById("dr-done").value = "أ\nب"; document.getElementById("dr-done").dispatchEvent(new Event("change", { bubbles: true })); await wait(40);
+        const saved = (s.donorReports || {})["month:2026-11"], txt2 = Dn.blocks().map((b) => b.text || "").join("|");
+        document.querySelector('[data-dr="sent"]').click(); await wait(40);
+        const dl = (s.mediaDeliverables || [])[0]; Dn._set("quarter", "2026-11", ST);
+        const txtQ = Dn.blocks().map((b) => b.text || "").join("|");
+        ok("تقرير الجهة: السرد يُحفظ لكل فترة ويظهر مرقّماً، والتسليم يُسجَّل في الإعلام بموعده، وللربعي عنوانه", !!saved && saved.done === "أ\nب" && txt2.includes("1. أ") && txt2.includes("2. ب") && !!dl && dl.status === "sent" && dl.kind === "تقرير إعلامي شهري" && dl.period === "2026-11" && dl.due === "2026-12-07" && txtQ.includes("خطة الرقابة والتقييم الربعية") && txtQ.includes("الربع 4"), JSON.stringify([saved, dl, txtQ.slice(0, 120)]));
+        Dn._set("month", "", ""); const R = (k0, v) => { if (v === undefined) delete s[k0]; else s[k0] = v; }; R("admissions", ad1); R("graduates", gd1); R("impactRows", im1); R("mediaItems", mi1); R("mediaDeliverables", md1); R("donorReports", dr0); App.store.save(); }
       { const s = App.store.get(), md0 = s.mediaDeliverables, mi0 = s.mediaItems, M = App.media, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), minus = (n) => plus(-n), oc8 = window.confirm;
         s.mediaDeliverables = [{ id: "d1", kind: "تقرير إعلامي شهري", period: "2025-01", due: minus(5), status: "todo" }, { id: "d2", kind: "تقرير إعلامي شهري", period: "2025-02", due: plus(2), status: "todo" }, { id: "d3", kind: "بيان صحفي", due: minus(30), status: "sent", sentAt: minus(29) }, { id: "d4", kind: "تقرير إعلامي شهري", period: "2025-03", due: plus(30), status: "todo" }];
         s.mediaItems = [{ id: "i1", title: "أ", kind: "خبر", channel: "فيسبوك", date: minus(3), status: "published", people: true, consent: true }, { id: "i2", title: "ب", kind: "قصة نجاح", channel: "الموقع", status: "approved", people: true, consent: false }, { id: "i3", title: "ج", kind: "فيديو", channel: "الموقع", status: "draft", people: true }, { id: "i4", title: "د", kind: "تصميم أو ملصق", channel: "فيسبوك", date: minus(1), status: "published" }];
@@ -1261,7 +1279,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 35 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 36 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
