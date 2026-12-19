@@ -2,7 +2,7 @@
    تنقلها لأعلى أو لأسفل، وتعبر بها إلى القسم المجاور عند بلوغ طرف القسم.
    الترتيب يُحفظ في هذا المتصفح فقط، و«الترتيب الأصلي» يعيده كما كان. */
 (function (App) {
-  const KEY = "tamkeen-admin:nav-order-v4";   // v4: اليومي ظاهر والباقي تحت «المزيد» (الترتيب القديم لا يُطبَّق عليها)
+  const KEY = "tamkeen-admin:nav-order-v5";   // v5: أقسام حسب مسار المشروع (الترتيب القديم لا يُطبَّق عليها)
   let original = null;
 
   const groups = () => [...document.querySelectorAll("#primary-nav > .nav-group")];

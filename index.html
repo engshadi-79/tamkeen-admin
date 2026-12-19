@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="styles/center-clean.css?v=449">
   <link rel="stylesheet" href="styles/center-tidy.css?v=4">
   <link rel="stylesheet" href="styles/unify.css?v=25">
-  <link rel="stylesheet" href="styles/refresh.css?v=14">
+  <link rel="stylesheet" href="styles/refresh.css?v=16">
   <link rel="stylesheet" href="styles/munjez.css?v=12">
   <link rel="stylesheet" href="styles/cards.css?v=1">
   <script src="src/ui-look.js?v=4"></script>
@@ -75,46 +75,71 @@
           <small id="side-user-role"></small>
         </span>
       </div>
-      <!-- القائمة (2026-12-16): ما يُستعمل يومياً ظاهر، والباقي تحت «المزيد» المطوي. تُنقل الصفحات بينها من «ترتيب القائمة» -->
+<!-- القائمة (2026-12-19): مرتبة حسب مسار المشروع، من العمل اليومي إلى الإدارة. «عملي اليومي» مفتوح، والباقي مطوي ويُفتح قسم الصفحة المفتوحة -->
       <ul class="nav" id="primary-nav">
         <li class="nav-group" data-group="main">
           <button type="button" class="nav-head">عملي اليومي</button>
           <ul>
             <li><button data-view="coord" data-admin-only hidden><span class="ico material-symbols-outlined">assignment_ind</span><span class="nav-text">لوحة المنسق</span></button></li>
+            <li><button data-view="dashboard"><span class="ico material-symbols-outlined">space_dashboard</span><span class="nav-text">اللوحة الرئيسية</span></button></li>
             <li><button data-view="admreports"><span class="ico material-symbols-outlined">assignment</span><span class="nav-text">التقارير الإدارية</span></button></li>
             <li><button data-view="center"><span class="ico material-symbols-outlined">hub</span><span class="nav-text">أوامر نظام المركز</span></button></li>
-            <li><button data-view="hospitality"><span class="ico material-symbols-outlined">room_service</span><span class="nav-text">كشف توزيع الضيافة</span></button></li>
-            <li><button data-view="staffatt"><span class="ico material-symbols-outlined">how_to_reg</span><span class="nav-text">دوام الموظفين</span></button></li>
-          </ul>
-        </li>
-
-        <li class="nav-group" data-group="run">
-          <button type="button" class="nav-head">المتابعة</button>
-          <ul>
-            <li><button data-view="roster"><span class="ico material-symbols-outlined">groups_3</span><span class="nav-text">المستفيدون والتعهدات</span></button></li>
-            <li><button data-view="plans"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">الخطط</span></button></li>
             <li><button data-view="tasks"><span class="ico material-symbols-outlined">fact_check</span><span class="nav-text">المهام والمتابعات</span></button></li>
-            <li><button data-view="tracks"><span class="ico material-symbols-outlined">route</span><span class="nav-text">متابعة المسارات</span></button></li>
-            <li><button data-view="inventory"><span class="ico material-symbols-outlined">inventory_2</span><span class="nav-text">جرد المسارات</span></button></li>
             <li><button data-view="registry"><span class="ico material-symbols-outlined">move_to_inbox</span><span class="nav-text">الوارد والصادر</span></button></li>
           </ul>
         </li>
 
-        <li class="nav-group" data-group="more">
-          <button type="button" class="nav-head">المزيد</button>
+        <li class="nav-group" data-group="setup">
+          <button type="button" class="nav-head">التأسيس والتجهيز</button>
           <ul>
-            <li><button data-view="dashboard"><span class="ico material-symbols-outlined">space_dashboard</span><span class="nav-text">اللوحة الرئيسية</span></button></li>
-            <li><button data-view="reportsguide"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">مراحل التقارير</span></button></li>
+            <li><button data-view="office"><span class="ico material-symbols-outlined">apartment</span><span class="nav-text">مكتب المركز</span></button></li>
+            <li><button data-view="inventory"><span class="ico material-symbols-outlined">inventory_2</span><span class="nav-text">جرد المسارات</span></button></li>
+            <li><button data-view="mycount"><span class="ico material-symbols-outlined">checklist</span><span class="nav-text">جردي اليوم</span></button></li>
+          </ul>
+        </li>
+
+        <li class="nav-group" data-group="team">
+          <button type="button" class="nav-head">الفريق</button>
+          <ul>
+            <li><button data-view="staff" data-admin-only hidden><span class="ico material-symbols-outlined">badge</span><span class="nav-text">الموظفون والمدربون</span></button></li>
+            <li><button data-view="staffatt"><span class="ico material-symbols-outlined">how_to_reg</span><span class="nav-text">دوام الموظفين</span></button></li>
             <li><button data-view="staffeval"><span class="ico material-symbols-outlined">rate_review</span><span class="nav-text">تقييم الموظفين</span></button></li>
+          </ul>
+        </li>
+
+        <li class="nav-group" data-group="training">
+          <button type="button" class="nav-head">المتدربون والتدريب</button>
+          <ul>
+            <li><button data-view="roster"><span class="ico material-symbols-outlined">groups_3</span><span class="nav-text">المستفيدون والتعهدات</span></button></li>
+            <li><button data-view="plans"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">الخطط</span></button></li>
+            <li><button data-view="tracks"><span class="ico material-symbols-outlined">route</span><span class="nav-text">متابعة المسارات</span></button></li>
+            <li><button data-view="hospitality"><span class="ico material-symbols-outlined">room_service</span><span class="nav-text">كشف توزيع الضيافة</span></button></li>
+          </ul>
+        </li>
+
+        <li class="nav-group" data-group="reports">
+          <button type="button" class="nav-head">المتابعة والتقارير</button>
+          <ul>
+            <li><button data-view="reportsguide"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">مراحل التقارير</span></button></li>
+            <li><button data-view="report"><span class="ico material-symbols-outlined">calendar_month</span><span class="nav-text">التقرير الدوري</span></button></li>
             <li><button data-view="meetings"><span class="ico material-symbols-outlined">history_edu</span><span class="nav-text">محاضر الاجتماعات</span></button></li>
+          </ul>
+        </li>
+
+        <li class="nav-group" data-group="comms">
+          <button type="button" class="nav-head">التواصل والفعاليات</button>
+          <ul>
             <li><button data-view="letters"><span class="ico material-symbols-outlined">mark_email_read</span><span class="nav-text">المراسلات والخطابات</span></button></li>
             <li><button data-view="forms"><span class="ico material-symbols-outlined">description</span><span class="nav-text">النماذج الجاهزة</span></button></li>
+            <li><button data-view="events"><span class="ico material-symbols-outlined">celebration</span><span class="nav-text">الاحتفالات</span></button></li>
+          </ul>
+        </li>
+
+        <li class="nav-group" data-group="tools">
+          <button type="button" class="nav-head">أدوات الملفات</button>
+          <ul>
             <li><button data-view="converter"><span class="ico material-symbols-outlined">transform</span><span class="nav-text">تحويل ملف حسب قالب</span></button></li>
             <li><button data-view="rtl"><span class="ico material-symbols-outlined">flip</span><span class="nav-text">تصحيح اتجاه Word و PPT</span></button></li>
-            <li><button data-view="report"><span class="ico material-symbols-outlined">calendar_month</span><span class="nav-text">التقرير الدوري</span></button></li>
-            <li><button data-view="mycount"><span class="ico material-symbols-outlined">checklist</span><span class="nav-text">جردي اليوم</span></button></li>
-            <li><button data-view="events"><span class="ico material-symbols-outlined">celebration</span><span class="nav-text">الاحتفالات</span></button></li>
-            <li><button data-view="office"><span class="ico material-symbols-outlined">apartment</span><span class="nav-text">مكتب المركز</span></button></li>
             <li><button data-view="sheets"><span class="ico material-symbols-outlined">table_chart</span><span class="nav-text">جداول البيانات</span></button></li>
           </ul>
         </li>
@@ -1062,6 +1087,11 @@
         <div id="co-body"></div>
       </section>
 
+      <section class="view" id="view-staff">
+        <div class="page-head"><div><h2>الموظفون والمدربون</h2><p>ملف لكل شخص في الفريق: وظيفته ومساره ووثائقه ودوامه. للمدير، ويُحفظ على الخادم مع بيانات الموقع.</p></div></div>
+        <div id="sf-body"></div>
+      </section>
+
       <section class="view" id="view-staffeval">
         <div class="page-head"><div><h2>تقييم الموظفين</h2><p>ملاحظات بالوقائع طوال الفترة، ثم تقرير لكل موظف. للمدير وحده، وتُحفظ على الخادم لا على الجهاز.</p></div></div>
         <div id="se-body"></div>
@@ -1647,13 +1677,13 @@
   <script src="src/ai.js?v=346"></script>
   <script src="src/doc-render.js?v=349"></script>
   <script src="src/files-store.js?v=340"></script>
-  <script src="src/shared.js?v=419"></script>
+  <script src="src/shared.js?v=420"></script>
   <script src="src/cloud.js?v=406"></script>
   <script src="src/drive.js?v=340"></script>
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=351"></script>
+  <script src="src/profile.js?v=352"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1682,6 +1712,7 @@
   <script src="src/plans.js?v=10"></script>
   <script src="src/plans-exec.js?v=3"></script>
   <script src="src/staff-att.js?v=13"></script>
+  <script src="src/staff-files.js?v=1"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/exceljs.min.js"></script>
@@ -1721,7 +1752,7 @@
   <script src="src/stage-close.js?v=2"></script>
   <script src="src/track-stats.js?v=8"></script>
   <script src="src/coord.js?v=13"></script>
-  <script src="src/nav-order.js?v=453"></script>
-  <script src="src/app.js?v=472"></script>
+  <script src="src/nav-order.js?v=454"></script>
+  <script src="src/app.js?v=474"></script>
 </body>
 </html>

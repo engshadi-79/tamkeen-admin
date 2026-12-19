@@ -120,8 +120,8 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) .nav li > button[data-view].acti
 .tf-dl dt { font-size: 12px; opacity: .7; }
 .tf-dl dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .tf-card h4 { margin: 14px 0 4px; }
-/* «المزيد» مطوي حتى حين تكون القائمة أيقونات فقط؛ والبحث يفتحه */
-html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .nav-group[data-group="more"]:not(.open) > ul { display: none !important; }
+/* الأقسام المطوية تبقى مطوية حتى حين تكون القائمة أيقونات فقط؛ والبحث يفتحها */
+html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .nav-group:not([data-group="main"]):not(.open) > ul { display: none !important; }
 /* مربعات المسارات */
 .ts { margin-bottom: 12px; }
 .ts-note { opacity: .75; }
@@ -167,3 +167,15 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 :root[data-theme="dark"] .ts .ts-bar { background: rgba(255, 255, 255, .25); }
 :root[data-theme="dark"] .ts .ts-bar > i { background: #fff; }
 @media (max-width: 480px) { .ts-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .ts .ts-card { padding: 12px; } .ts .ts-n span { font-size: 28px; } .ts .ts-card dl { gap: 6px; } .ts .ts-card dl > div { padding: 6px 2px; } .ts .ts-card dt { font-size: 11px; } }
+/* الموظفون والمدربون */
+.sf-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.sf-form .sf-wide { grid-column: 1 / -1; }
+.sf-docs { list-style: none; margin: 6px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.sf-docs li { padding: 8px 10px; border-radius: 8px; background: rgba(185, 28, 28, .07); display: flex; flex-direction: column; gap: 2px; }
+.sf-docs li.ok { background: rgba(22, 101, 52, .09); }
+.sf-docs small { opacity: .7; }
+.sf-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.sf-bar input[type="search"], .sf-bar input[type="text"] { flex: 1 1 220px; min-width: 0; }
+.sf-warn { color: #b91c1c; font-weight: 700; }
+:root[data-theme="dark"] .sf-warn { color: #fca5a5; }
+#sf-list tr.sf-sel td { background: rgba(67, 56, 202, .08); }

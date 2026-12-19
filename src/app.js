@@ -1,7 +1,7 @@
 /* نقطة التشغيل: التنقل بين الأقسام، النسخ الاحتياطي، وربط الوحدات */
 (function (App) {
   const { store, ui } = App;
-  const VIEWS = ["dashboard", "coord", "office", "events", "plans", "staffeval", "mycount", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "tasks", "history", "admin", "inventory"];
+  const VIEWS = ["dashboard", "coord", "office", "events", "plans", "staffeval", "staff", "mycount", "reportsguide", "admreports", "staffatt", "tracks", "letters", "report", "meetings", "registry", "roster", "rtl", "converter", "center", "hospitality", "forms", "sheets", "tasks", "history", "admin", "inventory"];
 
   /* مسار التنقّل: يُشتق من القائمة الجانبية، فيكفي بناؤه مرة واحدة لكل صفحة */
   /* «المزيد»: أزرار الترويسة الثانوية (data-more) تُنقل كما هي إلى قائمة منسدلة، فتبقى أحداثها وصلاحياتها كما كانت */
@@ -79,6 +79,7 @@
     if (view === "office" && App.office) App.office.render();
     if (view === "events" && App.events) App.events.render();
     if (view === "staffeval" && App.staffEval) App.staffEval.render();
+    if (view === "staff" && App.staffFiles) App.staffFiles.render();
     if (view === "coord" && App.coord) App.coord.render();
     if (view === "plans" && App.plans) { App.plans.render(); if (App.execPlan) App.execPlan.render(); }
     if (view === "mycount" && App.inventory) App.inventory.renderMine();
@@ -111,9 +112,9 @@
   function initGroups() {
     document.querySelectorAll(".nav-group").forEach((g) => {
       const name = g.dataset.group;
-      // عند كل فتح للموقع: «الرئيسية» و«أدوات الملفات» مفتوحتان، وبقية الأقسام مطوية.
+      // عند كل فتح للموقع: «عملي اليومي» مفتوح، وبقية الأقسام مطوية.
       // القسم الذي فيه الصفحة المفتوحة يُفتح تلقائياً (openGroupOf)، والنقر على عنوان قسم يفتحه ويطويه في الجلسة الحالية.
-      if (name !== "system" && name !== "more") g.classList.add("open");
+      if (name === "main") g.classList.add("open");
       const head = g.querySelector(".nav-head");
       if (!head) return;
       head.addEventListener("click", () => {
