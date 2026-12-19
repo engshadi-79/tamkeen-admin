@@ -176,6 +176,16 @@
       + '<ul class="ts-grid">' + list.map((x) => absCard(x, col[x.track], ["تجاوزوا الحد", x.over, "اقتربوا منه", x.near], ["مجموع الغيابات", nf(x.days)])).join("") + "</ul>"
       + '<p class="ts-total">المجموع <b>' + nf(sum("n")) + "</b> · ذكور <b>" + nf(sum("m")) + "</b> · إناث <b>" + nf(sum("f")) + "</b>" + (u ? " · غير محدد <b>" + nf(u) + "</b>" : "") + " · تجاوزوا الحد <b>" + nf(sum("over")) + "</b> · اقتربوا منه <b>" + nf(sum("near")) + "</b></p></section>";
   }
+  /* ===== مربع عام بالتصميم نفسه لبقية تبويبات المنسق =====
+     o: { title, a, b, n, unit, pct (null: شريط فارغ), boxes: [[عنوان، قيمة]…] (حتى أربع)، list: [نص…] بدل الخانات، last: [عنوان، قيمة]، btn: html } */
+  function tile(o) {
+    const bx = (l) => l.map(([t, v]) => "<div><dt>" + esc(t) + "</dt><dd>" + esc(v) + "</dd></div>").join(""), b = o.boxes || [];
+    return '<li class="ts-card" style="--a:' + o.a + ";--b:" + o.b + '"><h4>' + esc(o.title) + '</h4><p class="ts-n"><span>' + esc(o.n) + "</span> " + esc(o.unit || "") + "</p>"
+      + (o.pct == null ? '<div class="ts-bar none" aria-hidden="true"></div>' : '<div class="ts-bar" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, o.pct)) + '%"></i></div>')
+      + (o.list ? (o.list.length ? '<ul class="ts-list">' + o.list.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "") : (b.length ? "<dl>" + bx(b.slice(0, 2)) + "</dl>" : "") + (b.length > 2 ? '<dl class="ts-g">' + bx(b.slice(2, 4)) + "</dl>" : ""))
+      + (o.last ? '<p class="ts-d"><span>' + esc(o.last[0]) + "</span><b>" + esc(o.last[1]) + "</b></p>" : "") + (o.btn || "") + "</li>";
+  }
+  const section = (id, title, note, tiles, total) => '<section class="card ts" id="' + id + '"><h3>' + esc(title) + "</h3>" + (note ? '<small class="ts-note">' + esc(note) + "</small>" : "") + '<ul class="ts-grid">' + tiles.join("") + "</ul>" + (total ? '<p class="ts-total">' + total + "</p>" : "") + "</section>";
   /* ===== التحديث اليومي 9 صباحاً: خيار لهذا الجهاز فقط، لأن القراءة تتم بحساب من يفتح نظام المركز فيه =====
      إن كانت الصفحة مغلقة عند التاسعة حُدّثت عند فتحها بعدها. ثلاث محاولات في اليوم على الأكثر، بينها نصف ساعة. */
   const AUTO = "tamkeen-admin:track-stats-auto", TRY = "tamkeen-admin:track-stats-try", HOUR = 9;
@@ -226,5 +236,5 @@
     App.ui.toast(autoOn() ? "ستُحدَّث الأعداد كل يوم الساعة 9 صباحاً" : "أُوقف التحديث اليومي");
   });
   setInterval(() => { tick().catch((e) => console.warn("track-stats", e)); }, 60000);
-  App.trackStats = { stage: () => { const d = saved(), s = d ? current(d) : ALL; return s === ALL || s === NONE ? "" : s; }, autoOn, _due: due, _tick: tick, _groupKey: groupKey, html, dayHtml, dayTracks, absentHtml, absentTracks, keep, count, tracksOf, colors, sync };
+  App.trackStats = { stage: () => { const d = saved(), s = d ? current(d) : ALL; return s === ALL || s === NONE ? "" : s; }, autoOn, _due: due, _tick: tick, _groupKey: groupKey, tile, section, html, dayHtml, dayTracks, absentHtml, absentTracks, keep, count, tracksOf, colors, sync };
 })(window.App = window.App || {});
