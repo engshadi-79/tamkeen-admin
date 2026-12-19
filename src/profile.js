@@ -14,7 +14,7 @@
   const canView = (view) => {
     const u = user();
     if (!u) return true;
-    if (view === "admin" || view === "office" || view === "events" || view === "plans" || view === "staffeval" || view === "staff" || view === "purchases" || view === "admissions" || view === "coord") return !!u.admin;
+    if (view === "admin" || view === "office" || view === "events" || view === "plans" || view === "staffeval" || view === "staff" || view === "purchases" || view === "admissions" || view === "curriculum" || view === "coord") return !!u.admin;
     if (view === "reportsguide") return true;   // دليل عمل للجميع
     if (u.admin) return true;
     const list = u.views || [];

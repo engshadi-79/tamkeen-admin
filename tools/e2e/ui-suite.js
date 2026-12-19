@@ -1124,6 +1124,20 @@ async function suite() {
         App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
         const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
         ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const s = App.store.get(), cu0 = s.curriculum, po1 = s.purchaseOrders, C = App.curriculum, oc5 = window.confirm;
+        s.curriculum = [{ id: "c1", track: "مسار أ", kind: "مهني", n1: 49, n2: 48, n3: 0, docs: { plan: "2026-01-01", material: "2026-01-01" }, bag: C.parseItems("ماكنة | عدد | 1 | 800\nكاب | عدد | 2 | 25\nمشط\n"), w1: 50, w2: 30, w3: 20 },
+          { id: "c2", track: "مسار ب", kind: "رقمي", n1: 45, docs: {}, bag: C.parseItems("كاب | عدد | 1 | 25"), w1: 50, w2: 30, w3: 10 }];
+        s.purchaseOrders = [];
+        const st = C.stats(), dm = C.demand();
+        ok("المناهج: الأصناف تُحلَّل، والكلفة والاحتياج يُحسبان بعدد المتدربين، وأوزان الدرجات الخاطئة تُكشف", C.parseItems("س | عدد | 3 | 10")[0].qty === 3 && C.bagCost(s.curriculum[0]) === 850 && st.n === 2 && st.trainees === 142 && st.cost === 850 * 97 + 25 * 45 && st.items === 3 && st.badW === 1 && st.missing === 16 - 2
+          && dm.find((x) => x.name === "كاب").qty === 2 * 97 + 45 && dm.find((x) => x.name === "كاب").tracks === 2 && st.full === 0, JSON.stringify([st, dm.length]));
+        C._scope("n2"); const st2 = C.stats(); C._scope("n1");
+        document.querySelector('#primary-nav [data-view="curriculum"]').click(); await wait(80);
+        const t1 = document.querySelectorAll("#cur-stats .ts-card").length, t2 = document.querySelectorAll("#cur-tracks .ts-card").length, r1 = document.querySelectorAll("#cu-list > tbody > tr").length;
+        C._edit("c1"); C.render(); window.confirm = () => true; document.querySelector('[data-cu="topo"][data-id="c1"]').click(); await wait(40);
+        const o = (s.purchaseOrders || [])[0]; C._scope("");
+        ok("المناهج: المربعات والجدول، ومسودة الشراء بكميات الحقيبة × المتدربين لمرحلة واحدة", t1 === 5 && t2 === 2 && r1 === 2 && st2.trainees === 48 && !!o && o.status === "draft" && o.items.length === 3 && o.items[0].qty === 49 && o.items[1].qty === 98 && o.track === "مسار أ", JSON.stringify([t1, t2, r1, st2.trainees, o && o.items]));
+        window.confirm = oc5; if (cu0 === undefined) delete s.curriculum; else s.curriculum = cu0; if (po1 === undefined) delete s.purchaseOrders; else s.purchaseOrders = po1; App.store.save(); }
       { const s = App.store.get(), ad0 = s.admissions, is0 = s.interviewSessions, A = App.admissions, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), oc4 = window.confirm;
         A._stage("مرحلة اختبار");
         s.admissions = [{ id: "a1", stage: "مرحلة اختبار", track: "م1", seats: 200, appsM: 1000, appsF: 0, disabled: 90, candM: 300, candF: 0, interviewed: 100, accepted: 50, waitlist: 10, rejected: 40 },
@@ -1186,7 +1200,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 30 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 31 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
