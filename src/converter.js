@@ -2460,5 +2460,5 @@
     $("conv-parse").scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  App.converter = { init, render: renderSource, refresh: refreshSaved, useData, fixedFields, _dates: { state: () => state, save: saveDates, restore: restoreDates, restoreGroupDays, plan: datePlan, remember: rememberPrinted } };
+  App.converter = { init, _parse: handleParse, render: renderSource, refresh: refreshSaved, useData, fixedFields, _dates: { state: () => state, save: saveDates, restore: restoreDates, restoreGroupDays, plan: datePlan, remember: rememberPrinted } };
 })(window.App = window.App || {});

@@ -208,3 +208,12 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 /* المناهج والحقائب */
 #cu-body .sf-bar .field { margin: 0; min-width: 200px; }
 #cu-demand summary { cursor: pointer; padding: 4px 0; }
+/* التقييم وقياس الأثر */
+#im-body .sf-bar .field { margin: 0; min-width: 200px; }
+#im-list small { opacity: .75; }
+/* الشهادات والخريجون */
+#gr-body .sf-bar .field { margin: 0; min-width: 200px; }
+#gr-list small { opacity: .75; }
+/* الإعلام واللوائح */
+#md-body .sf-bar .field, #rl-body .sf-bar .field { margin: 0; min-width: 180px; }
+#md-list small, #mi-list small, #rl-list small { opacity: .75; }
