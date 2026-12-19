@@ -1124,6 +1124,39 @@ async function suite() {
         App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
         const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
         ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const s = App.store.get(), po0 = s.purchaseOrders, su0 = s.suppliers, P = App.purchases, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), oc3 = window.confirm, od3 = App.ui.download;
+        const it = (qty, price) => [{ name: "صنف", unit: "عدد", qty, price }];
+        s.suppliers = [{ id: "s1", name: "مورد أ", track: "م1", phone: "059" }, { id: "s2", name: "مورد ب" }];
+        s.purchaseOrders = [{ id: "o1", date: plus(-5), desc: "طلب 1", track: "م1", supplier: "s1", status: "wait", items: [{ name: "أ", unit: "عدد", qty: 2, price: 100 }, { name: "ب", unit: "", qty: 1, price: 50 }] },
+          { id: "o2", date: plus(-1), desc: "طلب 2", track: "م1", status: "ok", needBy: plus(-2), items: it(3, 10) }, { id: "o3", date: plus(-9), desc: "طلب 3", track: "م2", status: "done", items: it(1, 20) }, { id: "o4", date: plus(0), desc: "طلب 4", status: "draft", items: [] }];
+        const ps = P.stats(), pi = P.parseItems("جهاز | عدد | 2 | 150\nمقص\nلاب\tعدد\t1\t5"), pa = App.coord.needs(d).filter((x) => x.group === "المشتريات");
+        ok("المشتريات: الإحصاء والأصناف المنسوخة والتنبيهات", ps.wait === 1 && ps.waitSum === 250 && ps.oldWait === 5 && ps.run === 1 && ps.runSum === 30 && ps.late === 1 && ps.done === 1 && ps.doneSum === 20 && ps.draft === 1 && ps.suppliers === 2 && ps.tracks === 1 && ps.noPhone === 1
+          && pi.length === 3 && pi[0].qty === 2 && pi[0].price === 150 && pi[1].qty === 1 && pi[2].price === 5 && P.totalOf(s.purchaseOrders[0]) === 250 && pa.some((x) => x.tone === "bad" && x.title.startsWith("طلب 2")) && pa.some((x) => x.tone === "warn" && x.title.startsWith("طلب 1")), JSON.stringify([ps, pi.length, pa.map((x) => x.tone + x.title)]));
+        document.querySelector('#primary-nav [data-view="purchases"]').click(); await wait(80);
+        const c1 = document.querySelectorAll("#pur-stats .ts-card").length, c2 = document.querySelectorAll("#pur-tracks .ts-card").length, rw = () => document.querySelectorAll("#pu-list > tbody > tr").length, r0 = rw();
+        document.querySelector('#pur-stats [data-pu="filter"][data-k="wait"]').click(); await wait(40); const r1 = rw();
+        document.querySelector('#pur-stats [data-pu="filter"][data-k="wait"]').click(); await wait(40);
+        ok("المشتريات: مربعات الحالات والمسارات، والضغط على مربع يصفّي القائمة ثم يعيدها", c1 === 5 && c2 === 3 && r0 === 4 && r1 === 1 && rw() === 4, JSON.stringify([c1, c2, r0, r1, rw()]));
+        document.getElementById("pu-desc").value = "طلب جديد"; document.getElementById("pu-items").value = "x | عدد | 2 | 10"; document.getElementById("pu-status").value = "wait"; document.querySelector('[data-pu="save"]').click(); await wait(40);
+        const sel = document.querySelector('[data-pu-st="o4"]'); sel.value = "done"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(40);
+        let got = null; App.ui.download = (n, b) => { got = { n, size: b.size }; }; document.querySelector('[data-pu="word"][data-id="o1"]').click(); for (let i = 0; i < 20 && !got; i++) await wait(100);
+        ok("المشتريات: الحفظ بالحالة والمبلغ، و«وُرّد» يسجّل تاريخ التوريد، وملف Word للطلب", s.purchaseOrders.length === 5 && P.totalOf(s.purchaseOrders[4]) === 20 && s.purchaseOrders[4].status === "wait" && s.purchaseOrders[3].deliveredAt === d && !!got && /\.docx$/.test(got.n) && got.size > 1000, JSON.stringify([s.purchaseOrders.length, s.purchaseOrders[3].deliveredAt, got]));
+        document.querySelector('[data-pu="tab"][data-k="sup"]').click(); await wait(40); document.getElementById("su-name").value = "مورد جديد"; document.getElementById("su-phone").value = "0591"; document.querySelector('[data-pu="supsave"]').click(); await wait(40);
+        window.confirm = () => true; document.querySelector('#su-list [data-pu="supdel"][data-id="s1"]').click(); await wait(40);
+        ok("المشتريات: إضافة مورّد، وحذفه يفكّ ارتباطه من الطلبات دون حذفها", s.suppliers.length === 2 && s.suppliers.some((x) => x.name === "مورد جديد") && s.purchaseOrders[0].supplier === "" && s.purchaseOrders.length === 5, JSON.stringify([s.suppliers.length, s.purchaseOrders[0].supplier]));
+        document.querySelector('[data-pu="tab"][data-k="orders"]').click(); await wait(30);
+        window.confirm = oc3; App.ui.download = od3; if (po0 === undefined) delete s.purchaseOrders; else s.purchaseOrders = po0; if (su0 === undefined) delete s.suppliers; else s.suppliers = su0; App.store.save(); }
+      { const s = App.store.get(), l0 = s.licenses, L = App.licenses, d = App.ui.todayISO(), plus = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), op = window.prompt;
+        s.licenses = [{ id: "a", name: "رخصة أ", expires: plus(400), file: "x" }, { id: "b", name: "رخصة ب", expires: plus(20) }, { id: "c", name: "رخصة ج", expires: plus(-5) }, { id: "e", name: "رخصة د" }];
+        const st = L.stats(), al = L.alerts().map((o) => o.x.id).join();
+        document.querySelector('#primary-nav [data-view="licenses"]').click(); await wait(80);
+        const cards = document.querySelectorAll("#lic-stats .ts-card").length, first = (document.querySelector("#lc-list tbody tr") || {}).className;
+        ok("التراخيص: الحالة من تاريخ الانتهاء، والمنتهي أولاً وفي التنبيهات", st.ok === 1 && st.soon === 1 && st.bad === 1 && st.open === 1 && al === "c,b" && cards === 4 && first === "lc-bad" && App.coord.needs(d).some((x) => x.group === "التراخيص" && x.title === "رخصة ج"), JSON.stringify([st.ok, st.soon, st.bad, st.open, al, cards, first]));
+        window.prompt = () => plus(300); document.querySelector('#lc-list [data-lc="renewed"][data-id="c"]').click(); await wait(40);
+        document.getElementById("lc-name").value = "رخصة هـ"; document.getElementById("lc-expires").value = plus(90); document.querySelector('[data-lc="save"]').click(); await wait(40);
+        const c = s.licenses.find((x) => x.id === "c");
+        ok("التراخيص: «جُدّدت» يحفظ الانتهاء الجديد والسابق، والنموذج يضيف وثيقة", c.expires === plus(300) && c.history.length === 1 && L.stateOf(c).k === "ok" && s.licenses.length === 5 && s.licenses[4].name === "رخصة هـ", JSON.stringify(c));
+        window.prompt = op; if (l0 === undefined) delete s.licenses; else s.licenses = l0; App.store.save(); }
       { const H = App.admReports._core.HDR(), s = App.store.get(), st0 = H.staff, mt0 = H.staffMeta, f0 = s.staffFiles, SF = App.staffFiles, oc2 = window.confirm;
         H.staff = "أ\nب\nج"; H.staffMeta = { "ج": { to: "2020-01-01" }, "ب": { to: new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10) } }; s.staffFiles = { "أ": { kind: "مدرب", job: "مدرب", phone: "1", docs: { cv: "2026-01-01" } } };
         document.querySelector('#primary-nav [data-view="staff"]').click(); await wait(80);
@@ -1135,7 +1168,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 27 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 29 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
