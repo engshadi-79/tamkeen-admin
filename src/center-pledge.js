@@ -307,11 +307,17 @@
     const st = pledgeStudents(); if (!st.length) return;
     try {
       const [sms, n] = await zipDownloads("ملفات حفل تسليم الحقيبة", async () => {
+        /* استراحة بين الملفات ليبقى المتصفح مستجيباً ويظهر التقدم (مئات الأسماء تأخذ ثوانيَ لكل ملف) */
+        const step = async (text) => { ui.toast(text); await new Promise((r) => setTimeout(r, 60)); };
         for (const m of [undefined, "announcer"]) {   // Word و PDF لكشف التوقيع ونسخة المذيع
+          const what = m ? "نسخة المذيع" : "كشف التوقيع";
+          await step("يجري تجهيز " + what + " (Word)…");
           await pledgeOutput("word", m);
+          await step("يجري تجهيز " + what + " (PDF)… لا تغلق الصفحة");
           App.docRender.pdfMode = true;
           try { await pledgeOutput("word", m); } finally { App.docRender.pdfMode = false; }
         }
+        await step("يجري تجهيز كشوف الرسائل وأرقام الكراسي…");
         const ok = await pledgeSmsXlsx();
         const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
         ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags || new Set(items.map((x) => x.track)).size > 1, logos: o.chairLogos !== false }));

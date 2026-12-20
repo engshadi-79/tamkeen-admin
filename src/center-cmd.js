@@ -1197,9 +1197,9 @@
   const diffDate = (iso) => ui.formatDate(String(iso).slice(0, 10)) || String(iso).slice(0, 10);
   function diffStats(o) {
     const d = o.diff;
-    if (!d) return '<span class="cc-stat"><small>لا مقارنة بعد: هذا أول استخراج لهذا النطاق، وتظهر المقارنة في المرة القادمة.</small></span>';
+    if (!d) return '<span class="cc-stat cc-stat-note"><small>لا مقارنة بعد: هذا أول استخراج لهذا النطاق، وتظهر المقارنة في المرة القادمة.</small></span>';
     const list = (arr) => arr.length ? `<details class="cc-adv"><summary><span>${ui.fmt(arr.length)} طالباً</span></summary><div class="cc-note">${arr.slice(0, 200).map((x) => esc(x.name) + (x.track ? " — " + esc(x.track) : "")).join("<br>")}</div></details>` : "";
-    return `<span class="cc-stat ok"><b>${ui.fmt(d.done.length)}</b> أكملوا منذ ${esc(diffDate(d.at))}</span><span class="cc-stat ${d.added.length ? "bad" : ""}"><b>${ui.fmt(d.added.length)}</b> نقص جديد</span><span class="cc-stat"><small>كان ${ui.fmt(d.before)} فأصبح ${ui.fmt(d.now)}</small></span>${list(d.done) ? `<div class="cc-wide">أكملوا: ${list(d.done)}</div>` : ""}`;
+    return `<span class="cc-stat ok"><b>${ui.fmt(d.done.length)}</b> أكملوا منذ ${esc(diffDate(d.at))}</span><span class="cc-stat ${d.added.length ? "bad" : ""}"><b>${ui.fmt(d.added.length)}</b> نقص جديد</span><span class="cc-stat cc-stat-note"><small>كان ${ui.fmt(d.before)} فأصبح ${ui.fmt(d.now)}</small></span>${list(d.done) ? `<div class="cc-wide">أكملوا: ${list(d.done)}</div>` : ""}`;
   }
 
   /* ----- ملف التذكير: اسم، جوال، رسالة جاهزة. لا شيء يُرسَل من هنا ----- */
