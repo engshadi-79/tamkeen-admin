@@ -634,6 +634,7 @@ async function suite() {
   ok("«عدد الساعات» و«الساعات المكتملة» ما زالتا تُربطان بساعات المسار", !!tdf("عدد الساعات التدريبية") && tdf("الساعات المكتملة") === App.converterCore.TRACK_DATA_COLS.hoursCompleted, tdf("عدد الساعات التدريبية"));
 
   // ===== إضافات تاب النماذج (forms-extra): ملفات الزملاء والأدوات =====
+  ok("إضافات تاب النماذج محمَّلة (شاهد اكتمال تهيئة التطبيق)", !!App.formsExtra);
   if (App.formsExtra) {
     const day = 86400000, t0 = Date.now();
     let ffiles = [
@@ -901,13 +902,9 @@ async function suite() {
     st.mode = "upload"; st.mergedData = null;
     put("conv-template-file", await file([["اسم الطالب", "المسار"]], "قالب.xlsx"));
     put("conv-data-file", await file([["اسم الطالب", "المسار", "المجموعة"], ["أ", "مسار الحلاقة", "S3G1"], ["ب", "مسار الحلاقة", "S3G2"], ["ج", "مسار التطريز", "S3G1"], ["د", "مسار التطريز", "S3G2"]], "بيانات.xlsx"));
-    // الضغطة الأولى تضيع أحياناً في متصفح الاختبار (يبقى نص الزر الأصلي بلا «جارٍ…»)، فتُعاد مرة واحدة
-    document.getElementById("conv-parse").click(); await wait(900);
-    for (let r = 0; r < 4 && !document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent); r++) { await wait(1500); document.getElementById("conv-parse").click(); await wait(900); }
-    let viaApi = "";
-    if (!document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent)) { try { await App.converter._parse(); viaApi = "api:" + !!document.getElementById("conv-group1"); } catch (e) { viaApi = "api-err:" + e.message; } }
+    document.getElementById("conv-parse").click();
     for (let i = 0; i < 60 && !document.getElementById("conv-group1"); i++) await wait(200);
-    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ viaApi, err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
+    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
     const set = async (id, v) => { const el = document.getElementById(id); if (el.type === "checkbox") el.checked = v; else el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); };
     await set("conv-group1", "المسار"); await set("conv-group2", "المجموعة"); await set("conv-dates", true);
     const rows = () => [...document.querySelectorAll(".conv-group-days")];
