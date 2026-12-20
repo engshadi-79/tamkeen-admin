@@ -70,7 +70,7 @@
   function stageBar() {
     return '<div class="sf-bar"><label class="field"><span>المرحلة المعروضة</span><select id="gr-stage">' + stages().map((s) => "<option" + (s === curStage() ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></label>"
       + '<input type="text" id="gr-newstage" placeholder="مرحلة أخرى (اكتب اسمها)"><button type="button" class="btn secondary small" data-gr="newstage">اعرضها</button>'
-      + '<button type="button" class="btn secondary small" data-gr="xlsx">⤓ Excel</button></div>';
+      + '<button type="button" class="btn secondary small" data-gr="fill">عبّئ المسجَّلين من القبول</button><button type="button" class="btn secondary small" data-gr="xlsx">⤓ Excel</button></div>';
   }
   function form() {
     const x = rows().find((y) => y.id === editing) || {};
@@ -117,6 +117,14 @@
     if (i >= 0) l[i] = Object.assign({}, l[i], rec); else l.push(Object.assign({ id: uid() }, rec));
     editing = ""; save(); App.ui.toast("حُفظت أرقام المسار"); render();
   }
+  /* المقبولون في «القبول» ← المسجَّلون هنا، للمرحلة المعروضة؛ لا يغيّر خانة مملوءة */
+  function fillFromAdmissions() {
+    const src = App.admissions ? App.admissions.rows().filter((x) => x.stage === curStage() && num(x.accepted)) : [], l = rows(); let n = 0;
+    src.forEach((a) => { const x = l.find((y) => y.stage === a.stage && y.track === a.track);
+      if (!x) { l.push({ id: uid(), stage: a.stage, track: a.track, hours: HOURS, enrolled: num(a.accepted), at: Date.now() }); n++; }
+      else if (!num(x.enrolled) && num(x.completed) <= num(a.accepted)) { x.enrolled = num(a.accepted); n++; } });
+    if (n) save(); App.ui.toast(n ? "عُبّئ المسجَّلون في " + n + " مسار من القبول" : "لا شيء لتعبئته (لا مقبولين في القبول لهذه المرحلة، أو الخانات مملوءة)"); render();
+  }
   async function xlsx() {
     if (!window.ExcelJS) return App.ui.toast("مكتبة Excel غير محمّلة");
     const wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("الشهادات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
@@ -135,6 +143,7 @@
     else if (a === "del") { const x = rows().find((y) => y.id === id); if (x && window.confirm("حذف أرقام «" + x.track + "» من " + x.stage + "؟")) { App.store.get().graduates = rows().filter((y) => y.id !== id); save(); render(); } }
     else if (a === "common") { const l = rows(); trackNames().forEach((t) => { if (!l.some((x) => x.stage === curStage() && x.track === t)) l.push({ id: uid(), stage: curStage(), track: t, hours: HOURS, at: Date.now() }); }); save(); App.ui.toast("أُضيفت المسارات؛ أكمل أرقامها"); render(); }
     else if (a === "newstage") { const v = val("gr-newstage"); if (v) { stage = v; render(); } }
+    else if (a === "fill") fillFromAdmissions();
     else if (a === "xlsx") xlsx();
   });
   document.addEventListener("change", (e) => { if (e.target.id === "gr-stage") { stage = e.target.value; editing = ""; render(); } });

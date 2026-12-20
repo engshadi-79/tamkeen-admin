@@ -76,7 +76,7 @@
   function stageBar() {
     return '<div class="sf-bar"><label class="field"><span>المرحلة المعروضة</span><select id="im-stage">' + stages().map((s) => "<option" + (s === curStage() ? " selected" : "") + ">" + esc(s) + "</option>").join("") + "</select></label>"
       + '<input type="text" id="im-newstage" placeholder="مرحلة أخرى (اكتب اسمها)"><button type="button" class="btn secondary small" data-im="newstage">اعرضها</button>'
-      + '<button type="button" class="btn secondary small" data-im="xlsx">⤓ Excel</button></div>';
+      + '<button type="button" class="btn secondary small" data-im="fill">عبّئ المستهدفين</button><button type="button" class="btn secondary small" data-im="xlsx">⤓ Excel</button></div>';
   }
   function form() {
     const x = rows().find((y) => y.id === editing) || {};
@@ -130,6 +130,12 @@
     if (i >= 0) l[i] = Object.assign({}, l[i], rec); else l.push(Object.assign({ id: uid() }, rec));
     editing = ""; save(); App.ui.toast("حُفظت أرقام المسار"); render();
   }
+  /* المستهدفون بالتقييم: الذين أتمّوا في «الشهادات»، وإلا المقبولون في «القبول»؛ للخانات الفارغة فقط */
+  function fillTargets() {
+    const same = (mod) => (x) => (mod ? mod.rows().find((y) => y.stage === x.stage && y.track === x.track) : null); let n = 0;
+    mine().forEach((x) => { if (num(x.target)) return; const g = same(App.graduates)(x), a = same(App.admissions)(x), v = num(g && g.completed) || num(a && a.accepted); if (v) { x.target = v; n++; } });
+    if (n) save(); App.ui.toast(n ? "عُبّئ المستهدفون في " + n + " مسار" : "لا شيء لتعبئته (أضف أرقام المسار هنا أولاً، وأعداده في الشهادات أو القبول)"); render();
+  }
   async function xlsx() {
     if (!window.ExcelJS) return App.ui.toast("مكتبة Excel غير محمّلة");
     const wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("قياس الأثر", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
@@ -147,6 +153,7 @@
     else if (a === "edit") { editing = id; render(); const f = $("im-form"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); }
     else if (a === "del") { const x = rows().find((y) => y.id === id); if (x && window.confirm("حذف أرقام «" + x.track + "» من " + x.stage + "؟")) { App.store.get().impactRows = rows().filter((y) => y.id !== id); save(); render(); } }
     else if (a === "newstage") { const v = val("im-newstage"); if (v) { stage = v; render(); } }
+    else if (a === "fill") fillTargets();
     else if (a === "xlsx") xlsx();
   });
   document.addEventListener("change", (e) => { if (e.target.id === "im-stage") { stage = e.target.value; editing = ""; render(); } });

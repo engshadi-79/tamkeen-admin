@@ -94,7 +94,7 @@
   }
   function scopeBar() {
     return '<div class="sf-bar"><label class="field"><span>المرحلة المعروضة للحقائب</span><select id="cu-scope"><option value="">كل المراحل</option>' + STAGES.map(([k, t]) => '<option value="' + k + '"' + (k === scope ? " selected" : "") + ">" + t + "</option>").join("") + '</select></label>'
-      + '<input type="search" id="cu-q" placeholder="ابحث باسم المسار أو المدرب" value="' + esc(q) + '"><button type="button" class="btn secondary small" data-cu="xlsx">⤓ Excel</button></div>';
+      + '<input type="search" id="cu-q" placeholder="ابحث باسم المسار أو المدرب" value="' + esc(q) + '"><button type="button" class="btn secondary small" data-cu="fill">عبّئ المتدربين من القبول</button><button type="button" class="btn secondary small" data-cu="xlsx">⤓ Excel</button></div>';
   }
   function table() {
     const ql = q.trim(), l = list().filter((c) => !ql || [c.track, c.trainer, c.kind].join(" ").includes(ql));
@@ -138,6 +138,12 @@
       items: c.bag.map((x) => ({ name: x.name, unit: x.unit, qty: (Number(x.qty) || 0) * n, price: Number(x.price) || 0 })), notes: "من ملف المنهج — " + sl, at: Date.now() });
     save(); App.ui.toast("أُنشئت مسودة في «المشتريات والموردون»");
   }
+  /* المقبولون في كل مرحلة ← متدربو المسار بالاسم نفسه؛ للخانات الفارغة فقط */
+  function fillTrainees() {
+    const adm = App.admissions ? App.admissions.rows() : []; let n = 0;
+    list().forEach((c) => STAGES.forEach(([k, t]) => { if (num(c[k])) return; const a = adm.find((x) => x.stage === t && x.track === c.track && num(x.accepted)); if (a) { c[k] = num(a.accepted); n++; } }));
+    if (n) save(); App.ui.toast(n ? "عُبّئت " + n + " خانة من القبول" : "لا شيء لتعبئته (المسارات بأسمائها نفسها، ولها مقبولون في القبول)"); render();
+  }
   async function word(id) {
     const c = list().find((x) => x.id === id); if (!c) return;
     if (!window.JSZip || !App.plans || !App.plans.kit) return App.ui.toast("مكتبة الملفات غير محمّلة");
@@ -168,6 +174,7 @@
     else if (a === "common") { const l = list(); commonNames().forEach((t, i) => { if (!l.some((x) => x.track === t)) l.push({ id: uid(), track: t, kind: kindOf(t, i), docs: {}, bag: [], at: Date.now() }); }); save(); App.ui.toast("أُضيفت المسارات؛ افتح كل ملف وأكمله"); render(); }
     else if (a === "word") word(id);
     else if (a === "topo") toOrder(id);
+    else if (a === "fill") fillTrainees();
     else if (a === "xlsx") xlsx();
   });
   document.addEventListener("change", (e) => { if (e.target.id === "cu-scope") { scope = e.target.value; render(); } });
