@@ -1126,6 +1126,14 @@ async function suite() {
         App.backupBox._state.list = await App.backupBox._read(new File([zip], "x.zip")); App.backupBox._state.name = "x.zip"; const bb = await tabTo("backup");
         const row = bb.querySelector('[data-key="AR-F01|2031-03-02"]'); if (row) row.click(); await wait(100);
         ok("النسخ الاحتياطية: تنزيل، واسترجاع تقرير واحد دون غيره", App.backupBox.age() === 0 && !!row && JSON.stringify(A["AR-F01|2031-03-02"].d.tables) === e0 && Object.keys(A).length === other, String(!!row)); App.ui.download = od; App.backupBox._state.list = []; App.backupBox._state.name = ""; }
+      { const s = App.store.get(), rg0 = s.regulations, li0 = s.licenses;
+        s.regulations = [{ id: "o1", kind: "لائحة", title: "ل", status: "approved", review: "2020-01-01" }]; s.licenses = [{ id: "o2", name: "رخصة", expires: "2020-01-01" }];
+        document.querySelector('#primary-nav [data-view="overview"]').click(); await wait(100);
+        const c = document.querySelectorAll("#ov-stats .ts-card").length, rows = [...document.querySelectorAll("#ov-list > tbody > tr")].map((r) => r.textContent), n = App.overview.needs();
+        document.querySelector('#ov-stats [data-ov="regulations"]').click(); await wait(80);
+        const went = document.getElementById("view-regulations").classList.contains("active") || !!document.querySelector('#primary-nav [data-view="regulations"].active');
+        ok("حال المشروع: مربع لكل صفحة، وقائمة ما يحتاج تدخلاً، والمربع يفتح صفحته", c === 8 && n.some((x) => x.group === "اللوائح") && n.some((x) => x.group === "التراخيص") && rows.length === n.length && went, JSON.stringify([c, n.length, rows.length, went]));
+        if (rg0 === undefined) delete s.regulations; else s.regulations = rg0; if (li0 === undefined) delete s.licenses; else s.licenses = li0; App.store.save(); }
       { const s = App.store.get(), ad1 = s.admissions, gd1 = s.graduates, im1 = s.impactRows, mi1 = s.mediaItems, md1 = s.mediaDeliverables, dr0 = s.donorReports, Dn = App.donor, ST = "مرحلة تقرير";
         s.admissions = [{ id: "z1", stage: ST, track: "م1", seats: 200, appsM: 100, appsF: 50, accepted: 80 }, { id: "z2", stage: ST, track: "م2", seats: 50, appsM: 10, appsF: 90, accepted: 20 }];
         s.graduates = [{ id: "z3", stage: ST, track: "م1", completed: 40, printed: 30, signed: 20, delivered: 10 }];
@@ -1279,7 +1287,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 36 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 37 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
