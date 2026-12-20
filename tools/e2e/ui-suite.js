@@ -931,6 +931,12 @@ async function suite() {
       const btn = document.querySelector('#pl-body [data-pl="regroup"]'), had = !!btn; if (btn) btn.click(); await wait(150);
       const c = PL.calendar(p);
       ok("خطة محفوظة بالقلب القديم: تنبيه وزر يصحّح أيام المجموعتين ويُبقي الأنشطة", had && c[1].dates[9] === "2027-02-28" && c[0].dates[13] === "2027-03-01" && !c[0].dates.some((d) => c[1].dates.includes(d)) && !document.querySelector('#pl-body [data-pl="regroup"]') && JSON.stringify(p.file.rows[1].r) === "[[0,1]]" && PL.model(p).rows[0].on.has("2027-02-28") && PL.model(p).flip === "2027-02-28", JSON.stringify([had, c[1].dates.slice(8, 11), PL.model(p).flip]));
+      { document.querySelector('#pl-body [data-pl="edit"]').click(); await wait(120); document.querySelector('#pl-body [data-pl="addrow"]').click(); await wait(120);
+        const i = p.file.rows.length - 1, set = async (k, v) => { const x = document.querySelector('#pl-body [data-pl-r="' + i + '|' + k + '"]'); x.value = v; x.dispatchEvent(new Event("change", { bubbles: true })); await wait(100); };
+        await set("from", "2027-02-01"); await set("to", "2027-02-05"); const a = JSON.stringify(p.file.rows[i].r);
+        await set("from", "2027-02-03"); const b = JSON.stringify(p.file.rows[i].r), shown = document.querySelector('#pl-body [data-pl-r="' + i + '|to"]').value;
+        ok("الخطة المحفوظة: النشاط الجديد يُحدَّد له «من» و«إلى»", a === "[[5,9]]" && b === "[[7,9]]" && shown === "2027-02-05", a + " " + b + " " + shown);
+        document.querySelector('#pl-body [data-pl="edit"]').click(); await wait(100); }
       App.store.get().stagePlans = keepP; App.store.save(); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
