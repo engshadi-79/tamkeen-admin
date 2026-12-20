@@ -27,7 +27,7 @@
     }).join("")}</div>`;
   }
 
-  const statCard = (tone, path, label, value, badge, sub, bars) => `<div class="card">
+  const statCard = (tone, path, label, value, badge, sub, bars) => `<div class="card stat-card">
       <div class="stat">
         ${icon(tone, path)}
         <div class="stat-content">

@@ -1163,6 +1163,9 @@ async function suite() {
         const went = document.getElementById("view-regulations").classList.contains("active");
         ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 37 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
         if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav(); }
+      { const slow = []; const walk = (l) => { for (const r of l.cssRules) { if (r.selectorText && r.selectorText.includes(":has(") && (r.parentStyleSheet.href || "").includes("/cards.css")) slow.push(r.selectorText.slice(0, 60)); else if (r.cssRules && r.cssRules.length) walk(r); } };
+        for (const sh of document.styleSheets) { try { walk(sh); } catch (e) { /* خارجي */ } }
+        ok("لا :has() في مربعات الأرقام (كانت تجمّد تصدير كشوف التخرج)", slow.length === 0, JSON.stringify(slow)); }
       { const s = App.store.get(), ad1 = s.admissions, gd1 = s.graduates, im1 = s.impactRows, mi1 = s.mediaItems, md1 = s.mediaDeliverables, dr0 = s.donorReports, Dn = App.donor, ST = "مرحلة تقرير";
         s.admissions = [{ id: "z1", stage: ST, track: "م1", seats: 200, appsM: 100, appsF: 50, accepted: 80 }, { id: "z2", stage: ST, track: "م2", seats: 50, appsM: 10, appsF: 90, accepted: 20 }];
         s.graduates = [{ id: "z3", stage: ST, track: "م1", completed: 40, printed: 30, signed: 20, delivered: 10 }];
