@@ -4,7 +4,7 @@
 (function (App) {
   const { store, ui } = App;
   const SNAP_KEY = "tamkeen-admin:sync2";
-  const SETTINGS_KEYS = ["registrySettings", "reportSettings", "rosterMeta", "aiSettings", "signer", "signerTitle", "fixedFields", "convDefaults", "hospitalityRows", "reportModel", "reportGuide", "admArchive", "admArchiveDeleted", "admHeader", "celebrations", "stagePlans", "projectDrafts", "coordNotes", "coordRoutines", "coordIssues", "coordTrend", "centerSummary", "coordSnooze", "reportWaive", "absentLog", "stageClose", "trackContents", "projectPlan", "staffFiles", "licenses", "purchaseOrders", "suppliers", "admissions", "interviewSessions", "curriculum", "impactRows", "graduates", "mediaDeliverables", "mediaItems", "regulations", "donorReports"];
+  const SETTINGS_KEYS = ["registrySettings", "reportSettings", "rosterMeta", "aiSettings", "signer", "signerTitle", "fixedFields", "convDefaults", "hospitalityRows", "reportModel", "reportGuide", "admArchive", "admArchiveDeleted", "admHeader", "celebrations", "stagePlans", "projectDrafts", "coordNotes", "coordRoutines", "coordIssues", "coordTrend", "centerSummary", "coordSnooze", "reportWaive", "absentLog", "stageClose", "trackContents", "projectPlan", "staffFiles", "licenses", "purchaseOrders", "suppliers", "admissions", "interviewSessions", "curriculum", "impactRows", "graduates", "mediaDeliverables", "mediaItems", "regulations", "donorReports", "auditLog"];
   const COLS = ["tracks", "trackCodes", "tasks", "meetings", "customTemplates", "roster", "settings", "convTemplates", "hospitality", "sheets", "sheetRows", "letterApprovals", "reportPresets", "studentExtra", "invItems", "invMoves", "invLocs", "invCounts", "staffDays"];
   let syncing = false, again = false, timer = null, people = [];
   const LABELS = { tracks: "المسارات", trackCodes: "دليل ترميز المسارات والمراحل", tasks: "المهام", meetings: "المحاضر", customTemplates: "القوالب", roster: "قائمة المستفيدين", settings: "الإعدادات", convTemplates: "قوالب التحويل", hospitality: "كشف الضيافة", sheets: "جداول البيانات", sheetRows: "صفوف الجداول", letterApprovals: "طلبات اعتماد المراسلات", reportPresets: "التقارير المحفوظة", studentExtra: "بيانات الطلاب التكميلية", invItems: "أصناف الجرد", invMoves: "حركة الجرد", invLocs: "مواقع الجرد", invCounts: "عدّ الجرد اليومي", staffDays: "دوام الموظفين" };
@@ -51,7 +51,9 @@
     records.forEach((r) => {
       // تعريف أعمدة القائمة لا يُستبدل بنسخة فارغة
       if (r.id === "rosterMeta" && !((r.value || {}).columns || []).length && ((store.get().rosterMeta || {}).columns || []).length) return;
-      store.get()[r.id] = r.value;
+      // سجل التعديلات يُدمج بين الأجهزة، وما يصل من الخادم لا يُسجَّل تعديلاً لهذا المستخدم
+      store.get()[r.id] = r.id === "auditLog" && App.audit ? App.audit.merge(store.get().auditLog, r.value) : r.value;
+      if (App.audit) App.audit.absorb(r.id, r.value);
       at[r.id] = r.updatedAt || "";
     });
   }
