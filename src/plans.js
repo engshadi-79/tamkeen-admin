@@ -330,6 +330,22 @@
     if (!host.dataset.ready) { host.dataset.ready = "1"; host.addEventListener("click", (e) => { if (e.target.closest("[data-pl-sheets]")) { const go = document.querySelector('.nav button[data-view="converter"]'); if (go) go.click(); return; } const b = e.target.closest("[data-pl-open]"); if (!b) return; const exec = b.dataset.plOpen === "exec"; if (!exec) curId = b.dataset.plOpen; const nav = document.querySelector('.nav button[data-view="plans"]'); if (nav) nav.click(); if (App.execPlan) { if (exec) App.execPlan.open(); else { const t = document.querySelector('#view-plans [data-pltab="stage"]'); if (t) t.click(); } } }); }
   }
 
+  /* أول يوم ملوَّن في صف النشاط وآخر يوم */
+  const spanOf = (f, r) => (r.r.length ? [addDays(f.from, Math.min(...r.r.map((x) => x[0]))), addDays(f.from, Math.max(...r.r.map((x) => x[1])))] : ["", ""]);
+  /* تغيير «من» و«إلى»: ما بين التاريخين يبقى كما هو، وما زاد عن المدة السابقة يُلوَّن */
+  function setSpan(f, r, key, value) {
+    const cur = spanOf(f, r); let from = key === "from" ? value : cur[0], to = key === "to" ? value : cur[1];
+    if (!value) return false;
+    from = from || value; to = to || value;
+    if (from > to) { if (key === "from") to = from; else from = to; }
+    const a = gap(f.from, from), b = gap(f.from, to); if (a < 0 || b >= 800) return false;
+    if (b >= f.n) f.n = b + 1;
+    const on = expand(r.r), lo = on.size ? Math.min(...on) : b + 1, hi = on.size ? Math.max(...on) : b;
+    [...on].forEach((i) => { if (i < a || i > b) on.delete(i); });
+    for (let i = a; i <= b; i++) if (i < lo || i > hi) on.add(i);
+    r.r = ranges(on);
+  }
+
   function editor(p) {
     const f = p.file, rows = f ? f.rows : [];
     return '<div class="pl-edit"><p class="cc-note">اضغط أي خانة لتلوينها أو محوها، ومع Shift تمتدّ من آخر ضغطة. الضغط على صف المجموعة يضيف يوماً تدريبياً أو يحذفه.</p><div class="pl-actions">'
@@ -337,7 +353,7 @@
       + '<label class="field"><span>أجّل يوم التدريب</span><input type="date" id="pl-post"></label><button type="button" class="btn secondary small" data-pl="postpone">أجّل</button>'
       + '<label class="field"><span>تاريخ قلب الشفت</span><input type="date" id="pl-flip" value="' + (f && f.flip >= 0 ? addDays(f.from, f.flip) : "") + '"></label>'
       + (f && f.computed ? '<button type="button" class="btn secondary small" data-pl="recalc">أعد الحساب من القواعد</button>' : "") + "</div>"
-      + (rows.length ? '<table class="ar-grid"><thead><tr><th>النشاط</th><th>مهني/تقني</th><th>اللون</th><th></th></tr></thead><tbody>' + rows.map((r, i) => '<tr><td><input data-pl-r="' + i + '|n" value="' + esc(r.n) + '"></td><td><input data-pl-r="' + i + '|c" value="' + esc(r.c) + '"></td><td><input type="color" data-pl-r="' + i + '|k" value="#' + esc(r.k) + '"></td><td><button type="button" class="conv-link" data-pl="delrow" data-i="' + i + '">✕</button></td></tr>').join("") + "</tbody></table>" : "") + "</div>";
+      + (rows.length ? '<table class="ar-grid"><thead><tr><th>النشاط</th><th>مهني/تقني</th><th>من</th><th>إلى</th><th>اللون</th><th></th></tr></thead><tbody>' + rows.map((r, i) => '<tr><td><input data-pl-r="' + i + '|n" value="' + esc(r.n) + '"></td><td><input data-pl-r="' + i + '|c" value="' + esc(r.c) + '"></td><td><input type="date" data-pl-r="' + i + '|from" value="' + spanOf(f, r)[0] + '"></td><td><input type="date" data-pl-r="' + i + '|to" value="' + spanOf(f, r)[1] + '"></td><td><input type="color" data-pl-r="' + i + '|k" value="#' + esc(r.k) + '"></td><td><button type="button" class="conv-link" data-pl="delrow" data-i="' + i + '">✕</button></td></tr>').join("") + "</tbody></table>" : "") + "</div>";
   }
 
   /* ===== الصفحة ===== */
@@ -605,6 +621,11 @@
     /* التخصصي هو ما بقي من ساعات المسار؛ تعديله يغيّر المجموع */
     if (el.hasAttribute("data-pl-spec")) { const total = String(num(p.intro, 10) + (Number(el.value) || 0) + num(p.practical, 40)); if (App.planTrack && String(p.total) !== total) App.planTrack.log(p, "تعديل بيانات المرحلة"); p.total = total; save(); return void render(); }
     if (el.id === "pl-flip") { change(p, (f) => { const i = el.value ? gap(f.from, el.value) : -1; if (i >= f.n) return false; f.flip = i < 0 ? -1 : i; }); return void render(); }
+    if (el.dataset.plR && /\|(from|to)$/.test(el.dataset.plR)) {
+      const [i, k] = el.dataset.plR.split("|");
+      if (!change(p, (f) => (f.rows[i] ? setSpan(f, f.rows[i], k, el.value) : false)) && el.value) App.ui.toast("اختر تاريخاً من بداية الخطة فصاعداً");
+      return void render();
+    }
     if (el.dataset.plR) { const [i, k] = el.dataset.plR.split("|"); change(p, (f) => { if (!f.rows[i]) return false; f.rows[i][k] = k === "k" ? el.value.slice(1).toUpperCase() : el.value; }); return void render(); }
     if (App.planTrack && el.dataset.plF && el.dataset.plF !== "to" && String(p[el.dataset.plF]) !== el.value) App.planTrack.log(p, "تعديل بيانات المرحلة");
     if (el.dataset.plF) p[el.dataset.plF] = el.value;
