@@ -127,6 +127,7 @@
           <ul>
             <li><button data-view="impact" data-admin-only hidden><span class="ico material-symbols-outlined">insights</span><span class="nav-text">التقييم وقياس الأثر</span></button></li>
             <li><button data-view="graduates" data-admin-only hidden><span class="ico material-symbols-outlined">workspace_premium</span><span class="nav-text">الشهادات والخريجون</span></button></li>
+            <li><button data-view="donor" data-admin-only hidden><span class="ico material-symbols-outlined">summarize</span><span class="nav-text">تقرير الجهة الداعمة</span></button></li>
             <li><button data-view="reportsguide"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">مراحل التقارير</span></button></li>
             <li><button data-view="report"><span class="ico material-symbols-outlined">calendar_month</span><span class="nav-text">التقرير الدوري</span></button></li>
             <li><button data-view="meetings"><span class="ico material-symbols-outlined">history_edu</span><span class="nav-text">محاضر الاجتماعات</span></button></li>
@@ -1105,6 +1106,11 @@
         <div id="gr-body"></div>
       </section>
 
+      <section class="view" id="view-donor">
+        <div class="page-head"><div><h2>تقرير الجهة الداعمة</h2><p>التقرير الإعلامي الشهري وخطة الرقابة والتقييم الربعية تُجمع تلقائياً من القبول والشهادات والأثر والمشتريات والتراخيص والإعلام، وتُصدَّر Word وPDF على الترويسة.</p></div></div>
+        <div id="dr-body"></div>
+      </section>
+
       <section class="view" id="view-media">
         <div class="page-head"><div><h2>الإعلام والتوثيق</h2><p>التسليمات الإعلامية المطلوبة من الجهة الداعمة بمواعيدها (التقرير الشهري، والبيانات، وخطة الرقابة والتقييم)، وسجل المحتوى المنشور وموافقات النشر.</p></div></div>
         <div id="md-body"></div>
@@ -1725,13 +1731,13 @@
   <script src="src/ai.js?v=346"></script>
   <script src="src/doc-render.js?v=349"></script>
   <script src="src/files-store.js?v=340"></script>
-  <script src="src/shared.js?v=427"></script>
+  <script src="src/shared.js?v=428"></script>
   <script src="src/cloud.js?v=406"></script>
   <script src="src/drive.js?v=340"></script>
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=358"></script>
+  <script src="src/profile.js?v=359"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1768,6 +1774,7 @@
   <script src="src/impact.js?v=1"></script>
   <script src="src/graduates.js?v=1"></script>
   <script src="src/media.js?v=1"></script>
+  <script src="src/donor-report.js?v=1"></script>
   <script src="src/regulations.js?v=1"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
@@ -1809,6 +1816,6 @@
   <script src="src/track-stats.js?v=8"></script>
   <script src="src/coord.js?v=20"></script>
   <script src="src/nav-order.js?v=454"></script>
-  <script src="src/app.js?v=481"></script>
+  <script src="src/app.js?v=482"></script>
 </body>
 </html>
