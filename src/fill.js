@@ -29,7 +29,7 @@
         if (on.length) { App.store.save(); done(); }
         App.ui.toast("عُبّئ " + on.length);
       }
-      d.close();
+      d.close(); d.remove();
     });
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
   }

@@ -35,18 +35,36 @@
 
   /* ===== الحساب ===== */
   const daysOf = (p) => Math.ceil(num(p.total, 130) / num(p.daily, 5));
+  /* قلب الدوام تاريخ واحد للمجموعتين: بعد أن تُتم أسبقهما أيام ما قبل القلب (13).
+     لو قُلبت كلٌّ عند يومها الثالث عشر لاجتمعتا في أيام واحدة وبقيت أيام بلا تدريب. */
+  function run(p, base, count, last) {
+    const then = base === "mw" ? "stt" : "mw", out = []; let dt = p.start, guard = 0;
+    while (out.length < count && guard++ < 1500) {
+      if (pat(last && dt > last ? then : base).includes(at(dt).getDay()) && !isOff(dt)) out.push(dt);
+      dt = next(dt);
+    }
+    return out;
+  }
+  const bases = (p) => [p.first, p.first === "mw" ? "stt" : "mw"];
+  /* آخر يوم قبل القلب، كما في الخطط المعتمدة: اليوم الثالث عشر لأسبق المجموعتين، وإن كان اليوم التالي
+     من أيام المجموعة الأخرى أخذته أولاً (فلا يبقى يوم بلا مجموعة ولا تأخذ مجموعة يومين متتاليين من دورها) */
+  function lastBeforeFlip(p) {
+    const n = num(p.swap, 13);
+    const first = !p.start ? null : bases(p).map((g) => ({ g, d: run(p, g, n)[n - 1] })).filter((x) => x.d).sort((a, b) => a.d.localeCompare(b.d))[0];
+    if (!first) return "";
+    let day = next(first.d);
+    for (let i = 0; i < 30 && isOff(day); i++) day = next(day);
+    return pat(first.g === "mw" ? "stt" : "mw").includes(at(day).getDay()) ? day : first.d;
+  }
   function calendar(p) {
     if (p.file) return p.file.groups.map((g) => ({ label: g.l, dates: g.d.map((i) => addDays(p.file.from, i)), nums: g.v }));
-    const total = daysOf(p), swap = num(p.swap, 13), other = p.first === "mw" ? "stt" : "mw";
-    return [p.first, other].map((g) => {
-      const out = []; let dt = p.start, guard = 0;
-      const second = g === "mw" ? "stt" : "mw";
-      while (out.length < total && guard++ < 1500) {
-        if (pat(out.length < swap ? g : second).includes(at(dt).getDay()) && !isOff(dt)) out.push(dt);
-        dt = next(dt);
-      }
-      return { base: g, then: second, dates: out };
-    });
+    const last = lastBeforeFlip(p);
+    return bases(p).map((g) => ({ base: g, then: g === "mw" ? "stt" : "mw", dates: run(p, g, daysOf(p), last) }));
+  }
+  /* أول يوم تدريب بعد القلب */
+  function flipDate(p, cal) {
+    const last = lastBeforeFlip(p);
+    return last ? cal.flatMap((g) => g.dates).filter((d) => d > last).sort()[0] || "" : "";
   }
   function typeOf(p, n) {
     const intro = Math.round(num(p.intro, 10) / num(p.daily, 5)), prac = Math.round(num(p.practical, 40) / num(p.daily, 5));
@@ -75,7 +93,7 @@
     const [from, to] = sp, days = allDays(from, to), training = new Set(cal.flatMap((g) => g.dates));
     const rows = lines(p.tracks).map((t) => ({ name: t + " — مجموعة (1+2)", cat: isDigital(t) ? "تقني" : "مهني", color: isDigital(t) ? "9BC2E6" : "FFD966", on: training }))
       .concat((p.acts || []).filter((a) => a.name).map((a) => ({ name: a.name, cat: "", color: "C9C9FF", on: new Set(days.filter((d) => d >= (a.from || from) && d <= (a.to || to))) })));
-    return { days, flip: "", groups, rows };
+    return { days, flip: flipDate(p, cal), groups, rows };
   }
 
   function gantt(m, edit) {
@@ -175,7 +193,7 @@
     const m = model(p); if (!m) return null;
     const at0 = (d) => m.days.indexOf(d), daily = num(p.daily, 5), intro = num(p.intro, 10), prac = num(p.practical, 40), total = num(p.total, 130);
     const hours = [["المهارات الحياتية وريادة الأعمال", intro], ["التدريب التخصصي المهني/التقني", total - intro - prac], ["التدريب العملي التطبيقي", prac], ["الإجمالي", total]].map(([t, h]) => [t, h, daily, h / daily]);
-    p.file = { name: "", computed: true, from: m.days[0], n: m.days.length, flip: -1, groups: m.groups.map((g) => ({ l: g.label, d: g.dates.map(at0), v: g.nums })), rows: m.rows.map((r) => ({ n: r.name, c: r.cat, k: r.color, r: ranges(m.days.map((d, i) => (r.on.has(d) ? i : -1)).filter((i) => i >= 0)) })), hours };
+    p.file = { name: "", computed: true, from: m.days[0], n: m.days.length, flip: m.flip ? at0(m.flip) : -1, groups: m.groups.map((g) => ({ l: g.label, d: g.dates.map(at0), v: g.nums })), rows: m.rows.map((r) => ({ n: r.name, c: r.cat, k: r.color, r: ranges(m.days.map((d, i) => (r.on.has(d) ? i : -1)).filter((i) => i >= 0)) })), hours };
     return p.file;
   }
   function change(p, fn) {
@@ -243,8 +261,7 @@
   /* تذكير بطباعة كشف الحضور والغياب: من آخر يوم عمل قبل قلب الدوام وحتى يوم القلب */
   function flipNotice(p, day) {
     if (!p.start && !p.file) return null;
-    const cal = calendar(p), swap = num(p.swap, 13);
-    const flip = p.file && p.file.flip >= 0 ? addDays(p.file.from, p.file.flip) : p.file ? "" : cal.map((g) => g.dates[swap]).filter(Boolean).sort()[0] || "";
+    const flip = p.file && p.file.flip >= 0 ? addDays(p.file.from, p.file.flip) : p.file ? "" : flipDate(p, calendar(p));
     if (!flip) return null;
     let remind = addDays(flip, -1);
     for (let i = 0; i < 14 && isOff(remind); i++) remind = addDays(remind, -1);
@@ -328,7 +345,7 @@
     const setup = p.file
       ? '<div class="card"><h3>بيانات المرحلة</h3><p class="cc-note">تواريخ هذه الخطة وأنشطتها ثابتة كما في المخطط. للتغيير اضغط «تعديل المخطط».</p><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + '</div><label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
       : null;
-    host.innerHTML = bar + board + (m && App.planTrack ? App.planTrack.panel(p, m) : "") + (setup || '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
+    host.innerHTML = bar + board + (m && App.planTrack ? App.planTrack.panel(p, m) : "") + (setup || '<div class="card"><h3>بيانات المرحلة</h3><div class="grid-fields">' + F("stage", "اسم المرحلة") + F("start", "تاريخ البداية", "date") + F("total", "ساعات المسار", "number") + F("daily", "ساعات اليوم", "number") + F("intro", "ساعات المهارات الحياتية", "number") + '<label class="field"><span>ساعات التدريب التخصصي المهني/التقني</span><input data-pl-spec type="number" min="0" value="' + (num(p.total, 130) - num(p.intro, 10) - num(p.practical, 40)) + '"></label>' + F("practical", "ساعات التطبيق العملي", "number") + F("swap", "تبديل الدوام بعد اليوم", "number") + F("seats", "متدربون لكل دورة", "number") + F("to", "الخطاب موجّه إلى") + F("signer", "معدّ الخطة") + "</div>"
       + '<p class="cc-note">المجموعة الأولى تبدأ بـ<b>' + patName(p.first) + "</b>، والثانية بالأيام الأخرى. <button type=\"button\" class=\"conv-link\" data-pl=\"swapg\">بدّل</button></p>"
       + '<label class="field"><span>المسارات (سطر لكل مسار)</span><textarea data-pl-f="tracks" rows="5">' + esc(p.tracks) + "</textarea></label></div>"
       + '<div class="card"><h3>الأنشطة المرافقة</h3><p class="cc-note">اترك التاريخين فارغين ليمتد النشاط طول المرحلة.</p><table class="ar-grid"><thead><tr><th>النشاط</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>'
@@ -450,8 +467,9 @@
     const intro = num(p.intro, 10), prac = num(p.practical, 40), spec = num(p.total, 130) - intro - prac, first = cal.flatMap((g) => g.dates).sort()[0];
     const range = (a, b) => "اليوم " + a + " - " + b;
     const names = tracks.map((t) => t.replace(/^مسار\s*/, ""));
+    const before = (g) => g.dates.filter((d) => d <= lastBeforeFlip(p)).length;
     const head = (t, o) => para(t, Object.assign({ bold: true, size: 32, color: "0F4C5C" }, o));
-    const groupText = (g, i) => (p.file ? g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) : patName(g.base) + " (تبدأ بها المجموعة ثم تنتقل إلى " + patName(g.then) + " بعد " + swap + " يوماً تدريبياً)");
+    const groupText = (g, i) => (p.file ? g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) : patName(g.base) + " (تبدأ بها المجموعة ثم تنتقل إلى " + patName(g.then) + " عند قلب الدوام في " + dmy(flipDate(p, cal)) + ")");
     let body = para("بسم الله الرحمن الرحيم", { center: true, bold: true });
     if (p.to) body += para("سعادة " + p.to + " حفظه الله ورعاه،،،", { bold: true }) + para("رئيس المركز السعودي للثقافة والتراث", { bold: true });
     body += para("الموضوع: الخطة التدريبية لمشروع التمكين الاقتصادي — " + p.stage + " والتي ستبدأ في " + dmy(first), { center: true, bold: true })
@@ -466,7 +484,7 @@
       + head("رابعاً: آلية توزيع المجموعات ونظام التبديل (الشفت)")
       + cal.map((g, i) => para("المجموعة التدريبية " + ord[i], { bold: true }) + (p.file
         ? para("•  " + g.label + "، من " + dmy(g.dates[0]) + " إلى " + dmy(g.dates[g.dates.length - 1]) + ".")
-        : para("•  الأيام 1 - " + swap + ": الدوام أيام " + patName(g.base) + ".") + para("•  بعد إتمام " + swap + " يوماً تدريبياً يتم تبديل (شفت) دوام المجموعة.") + para("•  الأيام " + (swap + 1) + " - " + total + ": الدوام أيام " + patName(g.then) + "."))).join("")
+        : para("•  الأيام 1 - " + before(g) + ": الدوام أيام " + patName(g.base) + ".") + para("•  بتاريخ " + dmy(flipDate(p, cal)) + " يتم تبديل (شفت) دوام المجموعتين معاً.") + para("•  الأيام " + (before(g) + 1) + " - " + total + ": الدوام أيام " + patName(g.then) + "."))).join("")
       + head("خامساً: التقويم التدريبي", { page: true })
       + table([["اليوم التدريبي", "تاريخ المجموعة الأولى", "يوم الأسبوع", "تاريخ المجموعة الثانية", "يوم الأسبوع", "تصنيف الساعات"]].concat(Array.from({ length: total }, (_, i) => [String(i + 1)].concat([0, 1].flatMap((k) => { const g = cal[k]; return g && g.dates[i] ? [dmy(g.dates[i]), WD[at(g.dates[i]).getDay()]] : ["—", "—"]; }), [typeOf(p, i + 1)]))), [900, 1600, 1200, 1600, 1200, 3300], (i, j, r) => TYPE_FILL(r[5]));
     tracks.forEach((t, i) => {
@@ -567,6 +585,8 @@
     }
     if (!p) return;
     if (el.id === "pl-post") return;
+    /* التخصصي هو ما بقي من ساعات المسار؛ تعديله يغيّر المجموع */
+    if (el.hasAttribute("data-pl-spec")) { const total = String(num(p.intro, 10) + (Number(el.value) || 0) + num(p.practical, 40)); if (App.planTrack && String(p.total) !== total) App.planTrack.log(p, "تعديل بيانات المرحلة"); p.total = total; save(); return void render(); }
     if (el.id === "pl-flip") { change(p, (f) => { const i = el.value ? gap(f.from, el.value) : -1; if (i >= f.n) return false; f.flip = i < 0 ? -1 : i; }); return void render(); }
     if (el.dataset.plR) { const [i, k] = el.dataset.plR.split("|"); change(p, (f) => { if (!f.rows[i]) return false; f.rows[i][k] = k === "k" ? el.value.slice(1).toUpperCase() : el.value; }); return void render(); }
     if (App.planTrack && el.dataset.plF && el.dataset.plF !== "to" && String(p[el.dataset.plF]) !== el.value) App.planTrack.log(p, "تعديل بيانات المرحلة");

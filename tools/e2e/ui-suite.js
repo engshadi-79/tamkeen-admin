@@ -918,13 +918,15 @@ async function suite() {
       box().querySelector("summary").click(); await wait(120); await set("conv-dates-end", "2027-01-20");
       ok("الكشوف: ربط الأعمدة والحقول اليدوية مطويّة عند التحليل، وما فُتح يبقى مفتوحاً", closed && box().open, closed + " " + box().open);
       box().querySelector("summary").click(); await wait(80); }
+    { const pl4 = { start: "2027-01-27", first: "stt", total: 130, daily: 5, swap: 13 }, c4 = App.plans.calendar(pl4), both = c4[0].dates.filter((d) => c4[1].dates.includes(d)), used = new Set(c4[0].dates.concat(c4[1].dates));
+      ok("قلب الدوام تاريخ واحد: الثانية تأخذ الأحد 28/2 والأولى الاثنين 1/3، ولا تجتمعان في يوم", c4[0].dates[12] === "2027-02-25" && c4[1].dates[9] === "2027-02-28" && c4[0].dates[13] === "2027-03-01" && !both.length && used.has("2027-02-28") && !!App.plans.flipNotice(pl4, "2027-02-28"), JSON.stringify([c4[0].dates.slice(11, 15), c4[1].dates.slice(8, 12), both.length])); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
       const cal = App.plans.calendar(pl), sticky = JSON.parse(localStorage.getItem(key) || "{}"); delete sticky.manualDays; localStorage.setItem(key, JSON.stringify(sticky));
       await set("conv-dates-start", "2026-12-13");
-      // 2026-11-15 + 13 يوماً تدريبياً للمجموعة: أول يوم بعدها هو القلب
-      const flip = [cal[0].dates[13], cal[1].dates[13]].sort()[0], back = (n) => { const d = new Date(flip + "T12:00:00"); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+      // المرحلة الثالثة المعتمدة: القلب الثلاثاء 15/12
+      const flip = "2026-12-15", back = (n) => { const d = new Date(flip + "T12:00:00"); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
       let eve = 1; while ([5, 6].includes(new Date(back(eve) + "T12:00:00").getDay())) eve++;
       ok("تذكير الكشوف: يظهر من آخر يوم عمل قبل قلب الدوام وحتى يوم القلب", !!App.plans.flipNotice(pl, back(eve)) && !!App.plans.flipNotice(pl, flip) && !App.plans.flipNotice(pl, back(eve + 1)) && !App.plans.flipNotice(pl, back(-1)), flip + " " + back(eve));
       const radio = rows()[0].querySelector('input[value="plan"]');
@@ -2998,7 +3000,8 @@ async function suite() {
               ok("فحص المحتوى: خانة فارغة، ومنجز إجراؤه متابعة الإنجاز، وعبارة يوم واحد، وأولوية سابقة لم ترد", /بلا مسؤول/.test(chk) && /منجز وإجراؤه/.test(chk) && /يوم الأحد/.test(chk) && /لم يرد في المتابعة/.test(chk), chk); }
             { const PL = App.plans, p = PL.create(); p.start = "2026-09-01"; p.tracks = "مسار التجميل النسائي\nمسار المساعد الافتراضي"; p.stage = "مرحلة التجربة";
               const c = PL.calendar(p), g1 = c[0].dates, g2 = c[1].dates;
-              ok("خطة المرحلة: تقويم المجموعتين يطابق الخطة المعتمدة (تبديل بعد اليوم 13، 26 يوماً)", g1.length === 26 && g2.length === 26 && g1[0] === "2026-09-02" && g1[12] === "2026-10-14" && g1[13] === "2026-10-15" && g1[25] === "2026-11-12" && g2[0] === "2026-09-01" && g2[12] === "2026-09-29" && g2[13] === "2026-09-30" && g2[25] === "2026-11-11", JSON.stringify([g1, g2]).slice(0, 300));
+              const c3 = PL.calendar({ start: "2026-11-15", first: "stt", total: 130, daily: 5, swap: 13 });
+              ok("خطة المرحلة: التقويم يطابق الخطتين المعتمدتين (الثانية والثالثة): قلب بتاريخ واحد", g1.length === 26 && g2.length === 26 && g1[0] === "2026-09-02" && g1[8] === "2026-09-30" && g1[9] === "2026-10-01" && g1[12] === "2026-10-08" && g2[0] === "2026-09-01" && g2[12] === "2026-09-29" && g2[13] === "2026-10-05" && !g1.some((d) => g2.includes(d)) && c3[0].dates[12] === "2026-12-13" && c3[0].dates[13] === "2026-12-16" && c3[1].dates[8] === "2026-12-14" && c3[1].dates[9] === "2026-12-15", JSON.stringify([g1.slice(7, 14), g2.slice(11, 15), c3[0].dates.slice(12, 14), c3[1].dates.slice(8, 10)]));
               const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await PL.xlsx(p)); const ws = wb.worksheets[0], texts = []; ws.eachRow((r) => r.eachCell((x) => texts.push(typeof x.value === "object" && x.value ? JSON.stringify(x.value) : String(x.value))));
               ok("خطة المرحلة: Excel من اليمين لليسار فيه المجموعتان والمسارات وجدول الساعات بمعادلاته", ws.views[0].rightToLeft && texts.some((t) => /المجموعة الأولى/.test(t)) && texts.some((t) => /مسار التجميل النسائي — مجموعة/.test(t)) && texts.includes("تقني") && texts.some((t) => /SUM\(/.test(t)), texts.slice(0, 20).join("|"));
               { const bytes = await PL.xlsx(p), q = await PL.parseXlsx(bytes, "الخطة التنفيذية لمشروع التمكين الاقتصادي المرحلة التاسعة 1-9-2026.xlsx"), qc = PL.calendar(q), a = PL.model(p), b = PL.model(q);
