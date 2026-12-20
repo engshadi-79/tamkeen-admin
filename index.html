@@ -80,6 +80,7 @@
         <li class="nav-group" data-group="main">
           <button type="button" class="nav-head">عملي اليومي</button>
           <ul>
+            <li><button data-view="overview" data-admin-only hidden><span class="ico material-symbols-outlined">monitoring</span><span class="nav-text">حال المشروع</span></button></li>
             <li><button data-view="coord" data-admin-only hidden><span class="ico material-symbols-outlined">assignment_ind</span><span class="nav-text">لوحة المنسق</span></button></li>
             <li><button data-view="dashboard"><span class="ico material-symbols-outlined">space_dashboard</span><span class="nav-text">اللوحة الرئيسية</span></button></li>
             <li><button data-view="admreports"><span class="ico material-symbols-outlined">assignment</span><span class="nav-text">التقارير الإدارية</span></button></li>
@@ -1106,6 +1107,11 @@
         <div id="gr-body"></div>
       </section>
 
+      <section class="view" id="view-overview">
+        <div class="page-head"><div><h2>حال المشروع</h2><p>مؤشرات صفحات المشروع في شاشة واحدة، وما يحتاج تدخلاً فيها.</p></div></div>
+        <div id="ov-body"></div>
+      </section>
+
       <section class="view" id="view-donor">
         <div class="page-head"><div><h2>تقرير الجهة الداعمة</h2><p>التقرير الإعلامي الشهري وخطة الرقابة والتقييم الربعية تُجمع تلقائياً من القبول والشهادات والأثر والمشتريات والتراخيص والإعلام، وتُصدَّر Word وPDF على الترويسة.</p></div></div>
         <div id="dr-body"></div>
@@ -1737,7 +1743,7 @@
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=359"></script>
+  <script src="src/profile.js?v=360"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1775,6 +1781,7 @@
   <script src="src/graduates.js?v=1"></script>
   <script src="src/media.js?v=1"></script>
   <script src="src/donor-report.js?v=1"></script>
+  <script src="src/overview.js?v=1"></script>
   <script src="src/regulations.js?v=1"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
@@ -1816,6 +1823,6 @@
   <script src="src/track-stats.js?v=8"></script>
   <script src="src/coord.js?v=20"></script>
   <script src="src/nav-order.js?v=454"></script>
-  <script src="src/app.js?v=482"></script>
+  <script src="src/app.js?v=483"></script>
 </body>
 </html>
