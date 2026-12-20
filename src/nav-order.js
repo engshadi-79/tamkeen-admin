@@ -39,6 +39,32 @@
     li.scrollIntoView({ block: "nearest" });
   }
 
+  /* المفضلة: نجمة ★ في وضع الترتيب تثبّت الصفحة في قسم أعلى القائمة (تُحفظ في هذا المتصفح). أزرارها تضغط الزر الأصلي. */
+  const FAV_KEY = "tamkeen-admin:nav-fav-v1";
+  const favs = () => { try { const v = JSON.parse(localStorage.getItem(FAV_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const real = (view) => document.querySelector('#primary-nav button[data-view="' + view + '"]');
+  function renderFav() {
+    const nav = document.getElementById("primary-nav"); if (!nav) return;
+    let box = document.getElementById("nav-fav");
+    const shown = favs().map(real).filter((b) => b && !b.hidden);
+    if (!shown.length) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement("li"); box.id = "nav-fav"; box.className = "nav-fav"; }
+    const html = '<span class="nav-fav-head">★ المفضلة</span><ul>' + shown.map((b) => '<li><button type="button" data-fav-view="' + b.dataset.view + '"' + (b.classList.contains("active") ? ' class="active"' : "") + ">" + b.innerHTML + "</button></li>").join("") + "</ul>";
+    if (box.innerHTML !== html) box.innerHTML = html;
+    const first = nav.querySelector(".nav-group");
+    if (first && box.nextElementSibling !== first) first.parentNode.insertBefore(box, first);
+  }
+  function toggleFav(view) {
+    const l = favs(), i = l.indexOf(view);
+    if (i >= 0) l.splice(i, 1); else l.push(view);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(l)); } catch (e) { /* ممتلئ */ }
+    renderFav(); paintStars();
+  }
+  function paintStars() {
+    const l = favs();
+    document.querySelectorAll("#primary-nav [data-nav-fav]").forEach((b) => { const on = l.includes(b.dataset.navFav); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-pressed", String(on)); });
+  }
+
   function setEdit(on) {
     document.body.classList.toggle("nav-editing", on);
     const btn = document.getElementById("btn-nav-order");
@@ -52,6 +78,8 @@
       const box = document.createElement("span");
       box.className = "nav-move";
       box.innerHTML = `<button type="button" data-nav-move="-1" title="لأعلى" aria-label="نقل لأعلى">▲</button><button type="button" data-nav-move="1" title="لأسفل" aria-label="نقل لأسفل">▼</button>`;
+      const view = viewOf(li);
+      if (view) box.insertAdjacentHTML("afterbegin", '<button type="button" data-nav-fav="' + view + '" title="أضفها للمفضلة أو أزلها" aria-label="المفضلة">☆</button>');
       li.appendChild(box);
     });
   }
@@ -68,14 +96,22 @@
     const reset = document.createElement("button");
     reset.id = "btn-nav-reset"; reset.type = "button"; reset.textContent = "الترتيب الأصلي"; reset.hidden = true;
     foot.prepend(btn, reset);
-    btn.addEventListener("click", () => setEdit(!document.body.classList.contains("nav-editing")));
+    btn.addEventListener("click", () => { setEdit(!document.body.classList.contains("nav-editing")); paintStars(); });
     reset.addEventListener("click", () => {
       try { localStorage.removeItem(KEY); } catch (e) { /* */ }
       apply(original);
       setEdit(true);
       if (App.ui) App.ui.toast("أُعيدت القائمة إلى ترتيبها الأصلي");
     });
+    renderFav();
+    /* يتبع ظهور الصفحات حسب الصلاحية والصفحة المفتوحة */
+    new MutationObserver((ms) => { if (ms.some((m) => m.target.matches && m.target.matches("button[data-view]"))) renderFav(); })
+      .observe(nav, { subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
     nav.addEventListener("click", (e) => {
+      const f = e.target.closest("[data-fav-view]");
+      if (f) { const t = real(f.dataset.favView); if (t) t.click(); return; }
+      const s = e.target.closest("[data-nav-fav]");
+      if (s) { e.preventDefault(); e.stopPropagation(); toggleFav(s.dataset.navFav); return; }
       const b = e.target.closest("[data-nav-move]");
       if (!b) return;
       e.preventDefault(); e.stopPropagation();
@@ -83,5 +119,5 @@
     });
   }
 
-  App.navOrder = { init, apply, snapshot };
+  App.navOrder = { init, apply, snapshot, renderFav, toggleFav, favs };
 })(window.App = window.App || {});

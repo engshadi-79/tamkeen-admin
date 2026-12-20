@@ -1146,6 +1146,23 @@ async function suite() {
         ok("الربط: المسجَّلون والمستهدفون والمتدربون من القبول للخانات الفارغة فقط، ومهمة واحدة للتوقيع الناقص", !!g1 && g1.enrolled === 48 && g2.enrolled === 33 && s.impactRows[0].target === 48 && s.impactRows[1].target === 7 && s.curriculum[0].n2 === 48 && s.curriculum[1].n2 === 5 && s.tasks.length === 1 && s.tasks[0].regId === "l8" && !s.tasks[0].done,
           JSON.stringify([g1 && g1.enrolled, g2.enrolled, s.impactRows.map((x) => x.target), s.curriculum.map((x) => x.n2), s.tasks.length]));
         App.graduates._stage(""); App.impact._stage(""); keys.forEach((x, i) => { if (old[i] === undefined) delete s[x]; else s[x] = old[i]; }); App.store.save(); }
+      { const FK = "tamkeen-admin:nav-fav-v1", old = localStorage.getItem(FK), N = App.navOrder;
+        localStorage.removeItem(FK); N.renderFav(); const none = !document.getElementById("nav-fav");
+        const mb = document.querySelector('#primary-nav [data-view="media"]'), rb = document.querySelector('#primary-nav [data-view="regulations"]'), h0 = [mb.hidden, rb.hidden];
+        mb.hidden = true; N.toggleFav("licenses"); N.toggleFav("media"); await wait(40);
+        const onlyAllowed = document.querySelectorAll('#nav-fav [data-fav-view="media"]').length === 0;
+        mb.hidden = false; rb.hidden = false; await wait(60);
+        const items = [...document.querySelectorAll("#nav-fav [data-fav-view]")].map((b) => b.dataset.favView);
+        document.querySelector('#nav-fav [data-fav-view="media"]').click(); await wait(120);
+        const opened = document.getElementById("view-media").classList.contains("active"), lit = document.querySelector('#nav-fav [data-fav-view="media"]').classList.contains("active");
+        const views = document.querySelectorAll("#primary-nav button[data-view]").length;
+        N.toggleFav("media"); N.toggleFav("licenses");
+        document.getElementById("gs-open").click(); const gi = document.getElementById("gs-input"); gi.value = "اللوائح"; gi.dispatchEvent(new Event("input", { bubbles: true })); await wait(300);
+        const hit = [...document.querySelectorAll("#gs-results .gs-item")].find((b) => b.textContent.includes("اللوائح والتعميمات"));
+        if (hit) hit.click(); await wait(200);
+        const went = document.getElementById("view-regulations").classList.contains("active");
+        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 37 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
+        if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav(); }
       { const s = App.store.get(), ad1 = s.admissions, gd1 = s.graduates, im1 = s.impactRows, mi1 = s.mediaItems, md1 = s.mediaDeliverables, dr0 = s.donorReports, Dn = App.donor, ST = "مرحلة تقرير";
         s.admissions = [{ id: "z1", stage: ST, track: "م1", seats: 200, appsM: 100, appsF: 50, accepted: 80 }, { id: "z2", stage: ST, track: "م2", seats: 50, appsM: 10, appsF: 90, accepted: 20 }];
         s.graduates = [{ id: "z3", stage: ST, track: "م1", completed: 40, printed: 30, signed: 20, delivered: 10 }];
