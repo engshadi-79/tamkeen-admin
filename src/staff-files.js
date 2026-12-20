@@ -76,7 +76,7 @@
     const FL = { "": "", "موظف": "الموظفون", "مدرب": "المدربون", docs: "وثائقهم ناقصة", ends: "عقودهم تنتهي قريباً", left: "انتهى عملهم" };
     return '<div class="card"><div class="sf-bar"><input type="search" id="sf-q" placeholder="ابحث بالاسم أو الوظيفة أو المسار" value="' + esc(q) + '">'
       + '<select id="sf-filter">' + Object.keys(FL).map((k) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + (FL[k] || "كل من على رأس عمله") + "</option>").join("") + "</select>"
-      + '<button type="button" class="btn secondary small" data-sf="xlsx">⤓ الكشف Excel</button></div>'
+      + '<button type="button" class="btn secondary small" data-sf="xlsx">⤓ الكشف Excel</button><button type="button" class="btn secondary small" data-sf="fill">📥 تعبئة من ملف</button></div>'
       + (l.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sf-list"><thead><tr><th>الاسم</th><th>الصفة</th><th>الوظيفة</th><th>المسار</th><th>الجوال</th><th>الوثائق</th><th>غياب الشهر</th><th>رصيد الإجازة</th><th></th></tr></thead><tbody>'
         + l.map((x) => "<tr" + (x.n === pick ? ' class="sf-sel"' : "") + "><td>" + esc(x.n) + "</td><td>" + esc(x.kind) + "</td><td>" + esc(x.job || "—") + "</td><td>" + esc(x.track || "—") + '</td><td dir="ltr">' + esc(x.phone || "—") + "</td><td" + (x.docs < DOCS.length ? ' class="sf-warn"' : "") + ">" + x.docs + " / " + DOCS.length + "</td><td>" + x.abs + "</td><td>" + (x.left == null ? "—" : x.left) + '</td><td><button type="button" class="btn secondary small" data-sf="open" data-n="' + esc(x.n) + '">الملف</button></td></tr>').join("")
         + "</tbody></table></div>" : "<p>" + (names().length ? "لا أحد يطابق البحث." : "لا أسماء بعد. أضف أول اسم من الأسفل.") + "</p>")
@@ -100,6 +100,38 @@
     App.ui.download("كشف الموظفين والمدربين - " + today() + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   }
 
+  /* تعبئة من ملف: الخانات الفارغة فقط، ومطابقة الاسم المسجَّل ولو اختلف عدد مقاطعه */
+  const toks = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/عبد\s+/g, "عبد")
+    .split(/\s+/).filter((t) => t && t !== "ابو" && t !== "او").map((t) => (t.length > 4 && t.startsWith("ال") ? t.slice(2) : t));
+  function match(name, list) {
+    const a = toks(name), key = a.join(" ");
+    const exact = list.filter((n) => toks(n).join(" ") === key);
+    if (exact.length) return exact;
+    return list.filter((n) => { const b = toks(n); return a.length > 1 && b.length > 1 && a[0] === b[0] && a[a.length - 1] === b[b.length - 1]; });
+  }
+  const FL = { job: "الوظيفة", track: "المسار", phone: "الجوال", notes: "ملاحظات" };
+  function plan(records) {
+    const list = names(), taken = new Set();
+    return records.map((r) => {
+      const name = String((r && r.name) || "").replace(/\s+/g, " ").trim(); if (!name) return { title: "", changes: [] };
+      const hit = match(name, list).filter((n) => !taken.has(n));
+      if (hit.length > 1) return { title: name, changes: [] };
+      const n = hit[0] || name; taken.add(n);
+      const cur = files()[n] || {}, m = meta(n), set = {}, docs = {};
+      const changes = hit.length ? [] : ["اسم جديد"];
+      if (!cur.kind && KINDS.includes(r.kind)) { set.kind = r.kind; changes.push("الصفة: " + r.kind); }
+      Object.keys(FL).forEach((k) => { if (r[k] && !cur[k]) { set[k] = String(r[k]); changes.push(FL[k] + ": " + r[k]); } });
+      const from = /^\d{4}-\d\d-\d\d$/.test(r.from || "") && !m.from ? r.from : "";
+      if (from) changes.push("بداية العمل: " + dmy(from));
+      DOCS.forEach(([k, t]) => { const d = r.docs && r.docs[k]; if (d && !(cur.docs || {})[k]) { docs[k] = d; changes.push("✓ " + t); } });
+      return { title: n, note: hit.length && n !== name ? "في الملف: " + name : "", changes, apply() {
+        if (!names().includes(n)) { const H = App.admReports._core.HDR(); H.staff = (String(H.staff || "").trim() ? String(H.staff).replace(/\s+$/, "") + "\n" : "") + n; }
+        const all = files(); all[n] = Object.assign({}, all[n], set, { docs: Object.assign({}, (all[n] || {}).docs, docs) });
+        if (from) SA().setMeta(n, "from", from);
+      } };
+    });
+  }
+
   function add(name) {
     const n = String(name || "").replace(/\s+/g, " ").trim(); if (!n) return;
     if (names().includes(n)) { pick = n; return render(); }
@@ -115,6 +147,7 @@
     else if (a === "filter") { filter = filter === b.dataset.k ? "" : b.dataset.k; render(); }
     else if (a === "add") add(($("sf-new") || {}).value);
     else if (a === "xlsx") xlsx();
+    else if (a === "fill") App.fill.open("staff", plan, render);
   });
   document.addEventListener("change", (e) => {
     const x = e.target; if (!x.closest || !x.closest("#sf-body")) return;
@@ -130,5 +163,5 @@
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "sf-new") add(e.target.value); });
 
-  App.staffFiles = { render, people, stats, add, DOCS };
+  App.staffFiles = { render, people, stats, add, plan, DOCS };
 })(window.App = window.App || {});
