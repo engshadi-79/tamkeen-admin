@@ -104,6 +104,12 @@
     const keys = [...groups.keys()].sort((a, b) => { const [ab, as] = a.split(SEP), [bb, bs] = b.split(SEP); return ab.localeCompare(bb, "ar", { numeric: true }) || SEX_ORDER.indexOf(as) - SEX_ORDER.indexOf(bs); });
     return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => rank(a) - rank(b) || byName(a, b) : byName) }; });
   }
+  /* أرقام الكراسي: يبدأ التسلسل من «start» من جديد في كل مسار (وذكور المسار وإناثه متتابعون) */
+  function seatMap(students, options, start) {
+    const first = Math.max(1, Math.round(Number(start)) || 1), next = new Map(), map = new Map();
+    arrange(students, options).forEach((g) => g.rows.forEach((s) => { const k = clean(s.track) || "—", n = next.has(k) ? next.get(k) : first; map.set(s, n); next.set(k, n + 1); }));
+    return map;
+  }
   function build(students, options, mode) {
     const ann = mode === "announcer", hl = mode === "health";
     const o = Object.assign({}, DEFAULTS, options || {});
@@ -112,9 +118,9 @@
     const blocks = [], sheets = [];   // sheets: لكل ورقة { meta, k (داخل مجموعتها), gTotal }
     const bySex = {}; if (o.genderSplit) list.forEach((s) => { const x = sexOf(s.gender); bySex[x] = (bySex[x] || 0) + 1; });
 
-    // رقم الكرسي: عدّاد متصل عبر كل المجموعات بترتيب الطباعة نفسه (يطابق بطاقات الكراسي chairs())
+    // رقم الكرسي: يبدأ من جديد في كل مسار بترتيب الطباعة نفسه (يطابق بطاقات الكراسي chairs())
     const chairCol = !ann && !hl && !!o.chairCol;
-    let seatNext = Math.max(1, Math.round(Number(o.chairStart)) || 1);
+    const seats = seatMap(list, o, o.chairStart);
     // كشف التوقيع: رقم الكرسي غامق بحجم 16، وعرض الأعمدة حسب أطول نص فيها (واحد لكل الأوراق ليتطابق شكلها)
     const signHeads = chairCol ? C_HEADERS : HEADERS;
     const colStyle = chairCol ? [null, null, null, null, { bold: true, sizePt: 16 }, null] : null;
@@ -122,12 +128,11 @@
     // جدول كشف التوقيع يمتد في الهامش الأيسر بمقدار SIGN_EXTEND ليأخذ التوقيع مساحته حتى حافة الورقة تقريباً
     const signWidthPt = !ann && o.fitCols !== false ? TABLE_PT + (o.signExtend == null ? SIGN_EXTEND : Number(o.signExtend) || 0) : 0;
     if (!ann && !hl && o.fitCols !== false) {
-      const all = []; let sx = seatNext;
-      arrange(list, o).forEach((g) => g.rows.forEach((s, i) => all.push([String(i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(sx++)] : [], [""]))));
+      const all = [];
+      arrange(list, o).forEach((g) => g.rows.forEach((s, i) => all.push([String(i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(seats.get(s))] : [], [""]))));
       if (all.length) signWidths = fitWidths(signHeads, all, { measure: o.measure, colStyle, sigBoost: o.sigBoost, widthPt: signWidthPt });
     }
     arrange(list, o).forEach(({ base: gk, sex: gSex, rows }) => {
-      const seat = seatNext; seatNext += rows.length;
       const chunks = []; for (let i = 0; i < rows.length; i += perPage) chunks.push(rows.slice(i, i + perPage));
       chunks.forEach((chunk, ci) => {
         if (sheets.length > 0) blocks.push({ kind: "pagebreak" });
@@ -148,7 +153,7 @@
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.stage)]),
         } : {
           kind: "table", headers: signHeads, widths: signWidths, align: chairCol ? C_ALIGN : ALIGN, rowHeightTw: 480, colStyle, widthPt: signWidthPt || undefined, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),
-          rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(seat + ci * perPage + i)] : [], [""])),
+          rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(seats.get(s))] : [], [""])),
         });
         blocks.push(meta);
       });
@@ -166,11 +171,10 @@
   }
 
   /* أوراق الطلاب ← استخراج المرحلة من نص الدورة/المجموعة */
-  /* أرقام الكراسي للاحتفال: بترتيب الكشوف نفسه، متسلسلة من start. يعيد [{ n, name, track, sex }] */
+  /* أرقام الكراسي للاحتفال: بترتيب الكشوف نفسه، متسلسلة من start في كل مسار. يعيد [{ n, name, track, sex }] */
   function chairs(students, options, start) {
-    let n = Math.max(1, Math.round(Number(start)) || 1);
-    const out = [];
-    arrange(students, options).forEach((g) => g.rows.forEach((s) => out.push({ n: n++, name: clean(s.name), id: clean(s.id), group: clean(s.group), stage: clean(s.stage), track: g.base && g.base !== "—" ? g.base : clean(s.track), sex: g.sex || (s.gender ? sexOf(s.gender) : "") })));
+    const out = [], seats = seatMap(students, options, start);
+    arrange(students, options).forEach((g) => g.rows.forEach((s) => out.push({ n: seats.get(s), name: clean(s.name), id: clean(s.id), group: clean(s.group), stage: clean(s.stage), track: g.base && g.base !== "—" ? g.base : clean(s.track), sex: g.sex || (s.gender ? sexOf(s.gender) : "") })));
     return out;
   }
   App.pledgeSheet = { healthText, isHear, isDis, DEFAULTS, HEADERS, C_HEADERS, build, sexOf, arrange, chairs };

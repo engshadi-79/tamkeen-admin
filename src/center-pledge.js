@@ -141,6 +141,13 @@
       ui.toast("نُزّل ملف Word: " + ui.fmt(names.length) + " اسماً في " + ui.fmt(r.pages) + " صفحة (" + ui.fmt(r.perPage) + " بطاقات في الصفحة)");
     } catch (e) { state.resultError = "تعذّر دمج الأسماء: " + (e.message || e); render(); }
   }
+  /* «44 رقماً (من 1 إلى …)»: لمسار واحد المدى، ولعدة مسارات عددها وأكبر رقم */
+  function chairSummary(o, n) {
+    const items = App.pledgeSheet.chairs(pledgeStudents(), o, o.chairStart), tracks = new Set(items.map((x) => x.track)).size;
+    const first = Math.max(1, Number(o.chairStart) || 1), last = items.reduce((m, x) => Math.max(m, x.n), first);
+    return ui.fmt(n) + " رقماً (" + (tracks > 1 ? "في " + ui.fmt(tracks) + " مسارات، كلٌّ من " + ui.fmt(first) + "، وأكبر رقم " + ui.fmt(last) : "من " + ui.fmt(first) + " إلى " + ui.fmt(last)) + ") على " + ui.fmt(Math.ceil(n / 4)) + " ورقة A4.";
+  }
+
   function pledgeView() {
     const c = state.pledge; if (!c.opts) c.opts = pledgeOpts();
     const o = c.opts, n = pledgeStudents().length, built = n ? pledgeBlocks() : null;
@@ -191,13 +198,13 @@
           ${n && o.disabledLast && !c.students.some((x) => x.health) ? `<p class="cc-alert warn" role="status"><span>⚠ لا أعرف الحالة الصحية لأي طالب، فلن يُفرز ذوو الإعاقة في آخر الكشف. تأتي من ملف «تصدير Excel» في النظام${canExport() ? "" : " (يحتاج إضافة وكيل تمكين 1.5.8)"}، أو من عمود «الحالة الصحية» في ملف Excel الذي ترفعه. الجلب بضغطتك فقط.</span> <button type="button" class="btn secondary small" data-cc="pledge-gender" ${canExport() && !state.busy ? "" : "disabled"}>اجلب الحالة الصحية من النظام</button></p>` : ""}
         </details>` : ""}
         <fieldset class="cc-fs cc-wide cc-chairs"><legend>🪑 أرقام الكراسي للاحتفال</legend>
-          <p class="cc-note">ورقة A4 مقسّمة إلى أربعة أرباع، في كل ربع رقم كبير، بخطوط قصّ متقطّعة. الأرقام متسلسلة <b>بترتيب الكشوف نفسه</b> (المسار${o.genderSplit ? " ثم الذكور والإناث" : ""} ثم الاسم أبجدياً)، فرقم كرسي كل طالب هو ترتيبه في الكشف.</p>
+          <p class="cc-note">ورقة A4 مقسّمة إلى أربعة أرباع، في كل ربع رقم كبير، بخطوط قصّ متقطّعة. يبدأ الترقيم <b>من جديد في كل مسار</b> بترتيب الكشوف نفسه (${o.genderSplit ? "الذكور ثم الإناث، ثم " : ""}الاسم أبجدياً)، فرقم كرسي الطالب ترتيبه في مساره. وعند تعدد المسارات يُكتب اسم المسار على البطاقة.</p>
           <div class="cc-row"><label class="cc-field" style="min-width:0"><span>ابدأ الترقيم من</span><input type="number" min="1" data-pl="chairStart" value="${esc(o.chairStart || 1)}" style="width:7em"></label>
             <label class="cc-chk"><input type="checkbox" data-pl="chairCol" ${o.chairCol !== false ? "checked" : ""}> <span>عمود «الكرسي» (رقم كرسي الطالب) قبل التوقيع في الكشف</span></label>
             <label class="cc-chk"><input type="checkbox" data-pl="chairLogos" ${o.chairLogos !== false ? "checked" : ""}> <span>الشعاران أعلى كل بطاقة (المركز السعودي يميناً، تمكين يساراً)</span></label>
             <label class="cc-chk"><input type="checkbox" data-pl="chairNames" ${o.chairNames ? "checked" : ""}> <span>اسم الطالب تحت الرقم</span></label>
             <label class="cc-chk"><input type="checkbox" data-pl="chairTags" ${o.chairTags ? "checked" : ""}> <span>المسار${o.genderSplit ? " والجنس" : ""} بخط صغير</span></label></div>
-          ${n ? `<p class="cc-note">${ui.fmt(n)} رقماً (من ${ui.fmt(Math.max(1, Number(o.chairStart) || 1))} إلى ${ui.fmt(Math.max(1, Number(o.chairStart) || 1) + n - 1)}) على ${ui.fmt(Math.ceil(n / 4))} ورقة A4.</p>` : ""}
+          ${n ? `<p class="cc-note">${chairSummary(o, n)}</p>` : ""}
           <div class="cc-row"><button type="button" class="btn navy" data-cc="pledge-chairs" ${n ? "" : "disabled"}>طباعة أرقام الكراسي (A4)</button>
             <button type="button" class="btn secondary" data-cc="pledge-chairs-word" ${n ? "" : "disabled"} title="ملف Word بالشكل نفسه (A4، أربعة أرقام في الصفحة) لتعدّله أو تطبعه من Word">تنزيل Word</button>
             <button type="button" class="btn secondary" data-cc="pledge-chairs-xlsx" ${n ? "" : "disabled"} title="قائمة: رقم الكرسي والاسم والهوية والمسار والجنس والمجموعة والمرحلة">تنزيل Excel (القائمة)</button></div>
@@ -307,7 +314,7 @@
         }
         const ok = await pledgeSmsXlsx();
         const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
-        ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false }));
+        ui.download("أرقام الكراسي " + ui.todayISO() + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags || new Set(items.map((x) => x.track)).size > 1, logos: o.chairLogos !== false }));
         return ok;
       });
       ui.toast(sms ? "نُزّل ملف مضغوط فيه " + ui.fmt(n) + " ملفات" : "نُزّل الملف المضغوط بلا كشف الرسائل لعدم وجود أرقام جوالات");
