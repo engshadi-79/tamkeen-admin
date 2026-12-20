@@ -258,6 +258,21 @@
     return null;
   }
 
+  /* خطة محفوظة بتواريخها وفيها أيام تجتمع فيها المجموعتان (حُسبت بالقلب القديم) */
+  const shared = (p) => { if (!p.file) return []; const [a, b] = calendar(p); return a && b ? a.dates.filter((d) => b.dates.includes(d)) : []; };
+  /* أيام المجموعتين من القواعد وحدها؛ الأنشطة تبقى، وصفوف التدريب تتبع الأيام الجديدة */
+  function regroup(p) {
+    return change(p, (f) => {
+      const rules = Object.assign({}, p, { file: null }), m = model(rules); if (!m) return false;
+      const idx = (d) => gap(f.from, d), old = JSON.stringify(ranges(new Set(f.groups.flatMap((g) => g.d))));
+      if (idx(m.days[0]) < 0) return false;
+      f.n = Math.max(f.n, idx(m.days[m.days.length - 1]) + 1);
+      f.groups = m.groups.map((g) => ({ l: g.label, d: g.dates.map(idx), v: g.nums }));
+      f.flip = m.flip ? idx(m.flip) : -1;
+      const now = ranges(new Set(f.groups.flatMap((g) => g.d)));
+      f.rows.forEach((r) => { if (JSON.stringify(r.r) === old) r.r = now; });
+    });
+  }
   /* تذكير بطباعة كشف الحضور والغياب: من آخر يوم عمل قبل قلب الدوام وحتى يوم القلب */
   function flipNotice(p, day) {
     if (!p.start && !p.file) return null;
@@ -339,6 +354,7 @@
     const clash = m ? conflicts(p) : [], info = picked && picked.id === p.id ? dayInfo(p, picked.date).filter((x) => x.group === picked.group) : [];
     const board = m ? '<div class="card"><h3>' + esc(p.stage) + "</h3>" + status(m)
       + (clash.length ? '<p class="pl-warn">⚠ أيام تدريب تقع في عطلة مسجّلة: ' + clash.map(dmy).join("، ") + ' <button type="button" class="btn small" data-pl="fixoff">أجّلها</button></p>' : "")
+      + (p.start && shared(p).length ? '<p class="pl-warn">⚠ المجموعتان تجتمعان في ' + shared(p).length + ' يوماً، أولها ' + dmy(shared(p)[0]) + ': الأيام محفوظة بحساب قلب قديم. <button type="button" class="btn small" data-pl="regroup">صحّح أيام المجموعتين</button></p>' : "")
       + (editing ? editor(p) : "") + gantt(m, editing) + (info.length ? dayPanel(p, info, picked.date) : "") + '<div class="pl-actions"><button type="button" class="btn secondary" data-pl="edit">' + (editing ? "✓ إنهاء التعديل" : "✏ تعديل المخطط") + '</button><button type="button" class="btn" data-pl="xlsx">تصدير المخطط Excel</button>' + (cal.length ? '<button type="button" class="btn" data-pl="docx">تصدير الخطة التدريبية Word</button>' : "") + "</div>"
       + (p.file && p.file.hours.length ? '<table class="ar-grid"><thead><tr><th>البند</th><th>عدد الساعات</th><th>ساعات اليوم</th><th>أيام التدريب</th></tr></thead><tbody>' + p.file.hours.map((h) => "<tr>" + [0, 1, 2, 3].map((k) => "<td>" + esc(h[k]) + "</td>").join("") + "</tr>").join("") + "</tbody></table>" : "") + "</div>"
       : '<div class="card"><p class="cc-note">أدخل «تاريخ البداية» ليُحسب المخطط.</p></div>';
@@ -543,6 +559,7 @@
       return void render();
     }
     if (act === "undo") { if (!undoLast(p)) App.ui.toast("لا شيء للتراجع عنه"); return void render(); }
+    if (act === "regroup") { if (!regroup(p)) App.ui.toast("تعذّر التصحيح: تاريخ البداية لا يطابق المخطط"); return void render(); }
     if (act === "week") { change(p, (f) => grow(f, f.n + 7)); return void render(); }
     if (act === "addrow") { change(p, (f) => { f.rows.push({ n: "نشاط جديد", c: "", k: "C9C9FF", r: [] }); }); return void render(); }
     if (act === "delrow") { change(p, (f) => { f.rows.splice(+b.dataset.i, 1); }); return void render(); }

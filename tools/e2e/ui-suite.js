@@ -920,6 +920,18 @@ async function suite() {
       box().querySelector("summary").click(); await wait(80); }
     { const pl4 = { start: "2027-01-27", first: "stt", total: 130, daily: 5, swap: 13 }, c4 = App.plans.calendar(pl4), both = c4[0].dates.filter((d) => c4[1].dates.includes(d)), used = new Set(c4[0].dates.concat(c4[1].dates));
       ok("قلب الدوام تاريخ واحد: الثانية تأخذ الأحد 28/2 والأولى الاثنين 1/3، ولا تجتمعان في يوم", c4[0].dates[12] === "2027-02-25" && c4[1].dates[9] === "2027-02-28" && c4[0].dates[13] === "2027-03-01" && !both.length && used.has("2027-02-28") && !!App.plans.flipNotice(pl4, "2027-02-28"), JSON.stringify([c4[0].dates.slice(11, 15), c4[1].dates.slice(8, 12), both.length])); }
+    { const PL = App.plans, keepP = App.store.get().stagePlans; App.store.get().stagePlans = [];
+      document.querySelector('#primary-nav [data-view="plans"]').click(); await wait(150);
+      const p = PL.create(); p.start = "2027-01-27"; p.first = "stt";
+      /* كما حُفظت بالحساب القديم: كل مجموعة تقلب عند يومها الثالث عشر */
+      const old = [["stt", [0, 2, 4], [1, 3]], ["mw", [1, 3], [0, 2, 4]]].map(([, a, b]) => { const out = []; for (let i = 0; out.length < 26; i++) { const d = new Date("2027-01-27T12:00:00"); d.setDate(d.getDate() + i); if ((out.length < 13 ? a : b).includes(d.getDay())) out.push(i); } return out; });
+      const all = [...new Set(old.flat())].sort((a, b) => a - b), rg = (l) => l.reduce((o, i) => { const x = o[o.length - 1]; if (x && x[1] === i - 1) x[1] = i; else o.push([i, i]); return o; }, []);
+      p.file = { name: "", computed: true, from: "2027-01-27", n: all[all.length - 1] + 1, flip: -1, groups: old.map((d, i) => ({ l: "م" + i, d, v: d.map((x, k) => k + 1) })), rows: [{ n: "تدريب", c: "", k: "C9C9FF", r: rg(all) }, { n: "نشاط", c: "", k: "C9C9FF", r: [[0, 1]] }], hours: [] };
+      PL.render(); await wait(120);
+      const btn = document.querySelector('#pl-body [data-pl="regroup"]'), had = !!btn; if (btn) btn.click(); await wait(150);
+      const c = PL.calendar(p);
+      ok("خطة محفوظة بالقلب القديم: تنبيه وزر يصحّح أيام المجموعتين ويُبقي الأنشطة", had && c[1].dates[9] === "2027-02-28" && c[0].dates[13] === "2027-03-01" && !c[0].dates.some((d) => c[1].dates.includes(d)) && !document.querySelector('#pl-body [data-pl="regroup"]') && JSON.stringify(p.file.rows[1].r) === "[[0,1]]" && PL.model(p).rows[0].on.has("2027-02-28") && PL.model(p).flip === "2027-02-28", JSON.stringify([had, c[1].dates.slice(8, 11), PL.model(p).flip]));
+      App.store.get().stagePlans = keepP; App.store.save(); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
