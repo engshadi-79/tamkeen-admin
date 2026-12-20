@@ -3626,7 +3626,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
           const st = pledgeStudents(); if (!st.length) return;
           const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart), base = "أرقام الكراسي " + ui.todayISO();
           try {
-            if (act === "pledge-chairs-word") { ui.download(base + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false })); return ui.toast("نُزّل ملف Word (" + ui.fmt(Math.ceil(items.length / 4)) + " صفحة A4)"); }
+            if (act === "pledge-chairs-word") { ui.download(base + ".docx", await App.chairNumbers.docx(items, { names: !!o.chairNames, tags: !!o.chairTags || new Set(items.map((x) => x.track)).size > 1, logos: o.chairLogos !== false })); return ui.toast("نُزّل ملف Word (" + ui.fmt(Math.ceil(items.length / 4)) + " صفحة A4)"); }
             const wb = new ExcelJS.Workbook();
             fmtSheet(wb.addWorksheet("أرقام الكراسي"), ["رقم الكرسي", "الاسم", "رقم الهوية", "المسار", "الجنس", "المجموعة", "المرحلة"], items.map((x) => [x.n, x.name, x.id, x.track, x.sex, x.group, x.stage]));
             ui.download(base + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -3635,7 +3635,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
         } else if (act === "pledge-chairs") {
           const st = pledgeStudents(); if (!st.length) return;
           const o = state.pledge.opts || pledgeOpts(), items = App.pledgeSheet.chairs(st, o, o.chairStart);
-          App.chairNumbers.print(items, { names: !!o.chairNames, tags: !!o.chairTags, logos: o.chairLogos !== false, title: "أرقام الكراسي" });
+          App.chairNumbers.print(items, { names: !!o.chairNames, tags: !!o.chairTags || new Set(items.map((x) => x.track)).size > 1, logos: o.chairLogos !== false, title: "أرقام الكراسي" });
           return ui.toast("اختر الطابعة ومقاس الورق A4 بدون هوامش (" + ui.fmt(items.length) + " رقماً على " + ui.fmt(Math.ceil(items.length / 4)) + " ورقة)");
         } else if (act === "pledge-sex-xlsx") {
           try {

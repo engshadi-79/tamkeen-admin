@@ -1591,6 +1591,11 @@ async function suite() {
         const wsx = wbx.worksheets[0], hx2 = wsx ? wsx.getRow(1).values.slice(1).map(String) : [], r2 = wsx ? wsx.getRow(2).values.slice(1).map(String) : [];
         ok("«تنزيل Excel»: قائمة الكراسي بأعمدتها وبترتيب الكشوف", hx2.join() === "رقم الكرسي,الاسم,رقم الهوية,المسار,الجنس,المجموعة,المرحلة" && wsx.rowCount === 5 && r2[0] === "1" && r2[1] === "أحمد" && r2[2] === "500000001" && r2[4] === "ذكور", JSON.stringify({ hx2, r2, rows: wsx && wsx.rowCount }));
       }
+      { const mk = (name, track) => ({ name, track, id: name, stage: "", group: "", gender: "" });
+        const two = [mk("سمر", "مسار ب"), mk("أمل", "مسار أ"), mk("بتول", "مسار أ"), mk("دعاء", "مسار ب"), mk("تالا", "مسار ب")], o2 = { split: "track", chairCol: true };
+        const got = App.pledgeSheet.chairs(two, o2, 1).map((x) => x.track.slice(-1) + x.n).join(), from5 = App.pledgeSheet.chairs(two, o2, 5).map((x) => x.n).join();
+        const col = App.pledgeSheet.build(two, o2).blocks.filter((x) => x.kind === "table").map((t) => t.rows.map((r) => r[4]).join()).join("|"), none = App.pledgeSheet.chairs(two, { split: "none" }, 1).map((x) => x.name + x.n).join();
+        ok("أرقام الكراسي تبدأ من جديد في كل مسار: البطاقات وعمود الكشف متطابقان، حتى في كشف واحد لكل المسارات", got === "أ1,أ2,ب1,ب2,ب3" && from5 === "5,6,5,6,7" && col === "1,2|1,2,3" && none === "أمل1,بتول2,تالا1,دعاء2,سمر3", JSON.stringify([got, from5, col, none])); }
       const cs = b.querySelector('[data-pl="chairStart"]'); cs.value = "101"; cs.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
       ok("«ابدأ الترقيم من 101» يحدّث المدى (101 إلى 104)", /من 101 إلى 104/.test((b.querySelector(".cc-chairs") || {}).textContent || ""), (b.querySelector(".cc-chairs") || {}).textContent);
       // قياس فعلي: الرقم والاسم يتّسعان داخل الربع على A4 (3 و4 خانات)
