@@ -75,10 +75,21 @@ http.createServer((req, res) => {
     const ver = await waitFor(() => getJson("/json/version"), 20000, "المتصفح");
     const browser = new CDP(ver.webSocketDebuggerUrl);
     await browser.send("Browser.setDownloadBehavior", { behavior: "deny" });   // وإلا حُفظت ملفات الاختبار في مجلد تنزيلات المستخدم
-    const t = await browser.send("Target.createTarget", { url: "http://localhost:4180/" });
+    const t = await browser.send("Target.createTarget", { url: "about:blank" });
     const tt = await waitFor(async () => (await getJson("/json")).find((x) => x.id === t.targetId), 10000, "تبويب تمكين");
     const app = new CDP(tt.webSocketDebuggerUrl); await app.send("Runtime.enable");
-    await waitFor(() => app.eval("typeof App !== 'undefined' && !!App.centerCmd && !!App.centerAgent && !!App.converterStore"), 30000, "تحميل تمكين");
+    // أخطاء التحميل والتهيئة تُجمع من أول لحظة، لتظهر إن توقفت التهيئة
+    await app.send("Page.enable");
+    await app.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__errs=[];window.addEventListener('error',function(e){__errs.push(e.target&&e.target.tagName?'لم يُحمَّل '+(e.target.src||e.target.href):e.message+' @ '+String(e.filename).split('/').pop()+':'+e.lineno)},true);" });
+    await app.send("Page.navigate", { url: "http://localhost:4180/" });
+    /* التهيئة كاملة لا مجرد ظهور الوحدات: «أوامر المركز» تظهر قبل app.js وتهيّئ نفسها وحدها، فكانت الاختبارات تعمل أحياناً على واجهة
+       أزرارها بلا معالجات (فشل متقلب في المحوّل). forms-extra يُحمَّل في آخر تهيئة app.js فهو الشاهد على اكتمالها. */
+    const ready = () => waitFor(() => app.eval("document.readyState === 'complete' && !!(window.App && App.centerCmd && App.centerAgent && App.converterStore && App.formsExtra)"), 30000, "تحميل تمكين");
+    try { await ready(); } catch (e) {
+      log("⚠ التهيئة لم تكتمل، يُعاد التحميل مرة: " + JSON.stringify(await app.eval("(window.__errs || []).slice(0, 8)")));
+      await app.send("Page.reload", { ignoreCache: true }); await sleep(500);
+      try { await ready(); } catch (e2) { throw new Error("تهيئة التطبيق ناقصة: " + JSON.stringify(await app.eval("(window.__errs || []).slice(0, 8)"))); }
+    }
     // نعرض تبويب أوامر المركز بدل شاشة الدخول
     await app.eval(`(()=>{const ls=document.getElementById('login-screen'); if(ls) ls.remove(); document.body.classList.remove('locked');
       document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); const v=document.getElementById('view-center'); v.classList.add('active'); v.style.display='block'; return 1})()`);

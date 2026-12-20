@@ -634,6 +634,7 @@ async function suite() {
   ok("«عدد الساعات» و«الساعات المكتملة» ما زالتا تُربطان بساعات المسار", !!tdf("عدد الساعات التدريبية") && tdf("الساعات المكتملة") === App.converterCore.TRACK_DATA_COLS.hoursCompleted, tdf("عدد الساعات التدريبية"));
 
   // ===== إضافات تاب النماذج (forms-extra): ملفات الزملاء والأدوات =====
+  ok("إضافات تاب النماذج محمَّلة (شاهد اكتمال تهيئة التطبيق)", !!App.formsExtra);
   if (App.formsExtra) {
     const day = 86400000, t0 = Date.now();
     let ffiles = [
@@ -901,13 +902,9 @@ async function suite() {
     st.mode = "upload"; st.mergedData = null;
     put("conv-template-file", await file([["اسم الطالب", "المسار"]], "قالب.xlsx"));
     put("conv-data-file", await file([["اسم الطالب", "المسار", "المجموعة"], ["أ", "مسار الحلاقة", "S3G1"], ["ب", "مسار الحلاقة", "S3G2"], ["ج", "مسار التطريز", "S3G1"], ["د", "مسار التطريز", "S3G2"]], "بيانات.xlsx"));
-    // الضغطة الأولى تضيع أحياناً في متصفح الاختبار (يبقى نص الزر الأصلي بلا «جارٍ…»)، فتُعاد مرة واحدة
-    document.getElementById("conv-parse").click(); await wait(900);
-    for (let r = 0; r < 4 && !document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent); r++) { await wait(1500); document.getElementById("conv-parse").click(); await wait(900); }
-    let viaApi = "";
-    if (!document.getElementById("conv-group1") && /←/.test(document.getElementById("conv-parse").textContent)) { try { await App.converter._parse(); viaApi = "api:" + !!document.getElementById("conv-group1"); } catch (e) { viaApi = "api-err:" + e.message; } }
+    document.getElementById("conv-parse").click();
     for (let i = 0; i < 60 && !document.getElementById("conv-group1"); i++) await wait(200);
-    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ viaApi, err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
+    if (!document.getElementById("conv-group1")) throw new Error("التحويل لم يكتمل: " + JSON.stringify({ err: document.getElementById("conv-error").textContent, btn: document.getElementById("conv-parse").textContent, mode: st.mode, parsed: !!st.parsed, files: [document.getElementById("conv-template-file").files.length, document.getElementById("conv-data-file").files.length], res: (document.getElementById("conv-result").textContent || "").slice(0, 120), vis: document.visibilityState }));
     const set = async (id, v) => { const el = document.getElementById(id); if (el.type === "checkbox") el.checked = v; else el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); };
     await set("conv-group1", "المسار"); await set("conv-group2", "المجموعة"); await set("conv-dates", true);
     const rows = () => [...document.querySelectorAll(".conv-group-days")];
@@ -1329,6 +1326,11 @@ async function suite() {
         const doc = document.querySelector('#sf-profile [data-sf-doc="conduct"]'); doc.click(); await wait(40);
         document.getElementById("sf-new").value = "د"; document.querySelector('[data-sf="add"]').click(); await wait(40);
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
+        { H.staff = "سعيد محمد أبو عبد الله"; H.staffMeta = {}; s.staffFiles = { "سعيد محمد أبو عبد الله": { job: "قديمة" } };
+          App.fill.preview(SF.plan(App.fill.parse(JSON.stringify({ app: "tamkeen-fill", page: "staff", records: [{ name: "سعيد أبو عبدالله", job: "جديدة", phone: "0590000000", from: "2026-05-01", docs: { cv: "2026-08-01" } }, { name: "منى سالم", kind: "مدرب", job: "مدربة" }] }), "staff")), () => {}); await wait(40);
+          const dlg = document.getElementById("fill-dlg"), shownF = !!dlg && dlg.querySelectorAll(".fill-row").length === 2; dlg.querySelector('[data-f="ok"]').click(); await wait(40);
+          const x = s.staffFiles["سعيد محمد أبو عبد الله"]; let wrong = false; try { App.fill.parse('{"app":"tamkeen-fill","page":"media","records":[]}', "staff"); } catch (e) { wrong = true; }
+          ok("تعبئة من ملف: معاينة ثم ملء الفارغ فقط، ويطابق الاسم المسجَّل، وملف صفحة أخرى يُرفض", shownF && x.job === "قديمة" && x.phone === "0590000000" && x.docs.cv === "2026-08-01" && H.staffMeta["سعيد محمد أبو عبد الله"].from === "2026-05-01" && s.staffFiles["منى سالم"].kind === "مدرب" && App.staffAtt.roster().length === 2 && wrong && !document.getElementById("fill-dlg"), JSON.stringify([shownF, x, App.staffAtt.roster(), wrong])); }
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
         ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 38 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
