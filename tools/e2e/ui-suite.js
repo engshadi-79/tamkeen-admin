@@ -1161,11 +1161,23 @@ async function suite() {
         const hit = [...document.querySelectorAll("#gs-results .gs-item")].find((b) => b.textContent.includes("اللوائح والتعميمات"));
         if (hit) hit.click(); await wait(200);
         const went = document.getElementById("view-regulations").classList.contains("active");
-        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 37 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
+        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 38 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
         if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav(); }
       { const slow = []; const walk = (l) => { for (const r of l.cssRules) { if (r.selectorText && r.selectorText.includes(":has(") && (r.parentStyleSheet.href || "").includes("/cards.css")) slow.push(r.selectorText.slice(0, 60)); else if (r.cssRules && r.cssRules.length) walk(r); } };
         for (const sh of document.styleSheets) { try { walk(sh); } catch (e) { /* خارجي */ } }
         ok("لا :has() في مربعات الأرقام (كانت تجمّد تصدير كشوف التخرج)", slow.length === 0, JSON.stringify(slow)); }
+      { const s = App.store.get(), A = App.audit, keys = ["licenses", "staffFiles", "auditLog"], old = keys.map((x) => s[x]);
+        s.licenses = [{ id: "au1", name: "رخصة المركز", expires: "2027-01-01" }]; s.staffFiles = { "موظف تجريبي": { job: "أ" } }; s.auditLog = []; A.rebase();
+        s.licenses[0].expires = "2027-06-01"; App.store.save(); s.licenses[0].expires = "2027-07-01"; App.store.save();
+        const one = s.auditLog.length === 1 && s.auditLog[0].act === "edit" && s.auditLog[0].changes[0].from === "2027-01-01" && s.auditLog[0].changes[0].to === "2027-07-01";
+        s.licenses.push({ id: "au2", name: "عدم ممانعة" }); s.staffFiles["موظف تجريبي"].job = "سري"; App.store.save();
+        const acts = s.auditLog.map((e) => e.key + ":" + e.act).sort().join(), leak = JSON.stringify(s.auditLog).includes("سري");
+        s.licenses = [{ id: "au1", name: "رخصة المركز", expires: "2030-01-01" }]; A.absorb("licenses", s.licenses); const n0 = s.auditLog.length; App.store.save(); const remote = s.auditLog.length === n0;
+        const merged = A.merge(s.auditLog, [{ id: "other", at: "2020-01-01T00:00:00Z", by: "ب", key: "licenses", act: "del", item: "x", changes: [] }]).length === n0 + 1;
+        document.querySelector('#primary-nav [data-view="audit"]').click(); await wait(100);
+        const txt = document.getElementById("au-body").textContent, shown = txt.includes("رخصة المركز") && txt.includes("تاريخ الانتهاء") && document.querySelectorAll("#au-list tbody tr").length === n0;
+        ok("سجل التعديلات: تعديلان متتاليان سطر واحد، وقيم الموظفين لا تُكتب، وما يصل من المزامنة لا يُسجَّل، والسجلّان يُدمجان", one && acts === "licenses:add,licenses:edit,staffFiles:edit" && !leak && remote && merged && shown, JSON.stringify([one, acts, leak, remote, merged, shown]));
+        keys.forEach((x, i) => { if (old[i] === undefined) delete s[x]; else s[x] = old[i]; }); A.rebase(); App.store.save(); }
       { const s = App.store.get(), ad1 = s.admissions, gd1 = s.graduates, im1 = s.impactRows, mi1 = s.mediaItems, md1 = s.mediaDeliverables, dr0 = s.donorReports, Dn = App.donor, ST = "مرحلة تقرير";
         s.admissions = [{ id: "z1", stage: ST, track: "م1", seats: 200, appsM: 100, appsF: 50, accepted: 80 }, { id: "z2", stage: ST, track: "م2", seats: 50, appsM: 10, appsF: 90, accepted: 20 }];
         s.graduates = [{ id: "z3", stage: ST, track: "م1", completed: 40, printed: 30, signed: 20, delivered: 10 }];
@@ -1319,7 +1331,7 @@ async function suite() {
         ok("الموظفون والمدربون: الملف يحفظ الوظيفة والوثائق، والإضافة تدخل أسماء الدوام", s.staffFiles["ب"].job === "محاسب" && !!s.staffFiles["ب"].docs.conduct && /\nد$/.test(H.staff) && App.staffAtt.roster().includes("د") && !!document.getElementById("sf-profile"), H.staff);
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 37 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 38 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
