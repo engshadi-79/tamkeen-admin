@@ -66,7 +66,7 @@
 
   function table() {
     const d = today(), ql = q.trim(), l = list().filter((x) => (!fKind || x.kind === fKind) && (!ql || [x.title, x.no, x.audience, x.notes].join(" ").includes(ql))).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-    return '<div class="card"><h3>سجل اللوائح والتعميمات</h3><div class="sf-bar"><input type="search" id="rl-q" placeholder="ابحث بالعنوان أو الرقم" value="' + esc(q) + '"><label class="field"><span>النوع</span><select id="rl-fkind"><option value="">الكل</option>' + KINDS.map((k) => "<option" + (k === fKind ? " selected" : "") + ">" + k + "</option>").join("") + '</select></label><button type="button" class="btn secondary small" data-rl="xlsx">⤓ Excel</button></div>'
+    return '<div class="card"><h3>سجل اللوائح والتعميمات</h3><div class="sf-bar"><input type="search" id="rl-q" placeholder="ابحث بالعنوان أو الرقم" value="' + esc(q) + '"><label class="field"><span>النوع</span><select id="rl-fkind"><option value="">الكل</option>' + KINDS.map((k) => "<option" + (k === fKind ? " selected" : "") + ">" + k + "</option>").join("") + '</select></label><button type="button" class="btn secondary small" data-rl="tasks">أنشئ مهام للتوقيع الناقص</button><button type="button" class="btn secondary small" data-rl="xlsx">⤓ Excel</button></div>'
       + (l.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="rl-list"><thead><tr><th>الرقم</th><th>العنوان</th><th>النوع</th><th>الفئة</th><th>الإصدار</th><th>الحالة</th><th>التوقيع بالعلم</th><th>المراجعة</th><th></th></tr></thead><tbody>'
         + l.map((x) => '<tr class="' + (x.status === "void" ? "as-past" : "") + '"><td>' + esc(x.no || "—") + "</td><td><b>" + esc(x.title) + "</b>" + (x.version ? " <small>(إصدار " + esc(x.version) + ")</small>" : "") + (x.where ? "<br><small>" + esc(x.where) + "</small>" : "") + "</td><td>" + esc(x.kind) + "</td><td>" + esc(x.audience || "الجميع") + "</td><td>" + dmy(x.date) + "</td><td>" + lab(x.status)
           + '</td><td class="' + (needAck(x) ? "sf-warn" : "") + '">' + (num(x.recipients) ? num(x.acked) + " / " + num(x.recipients) : "—") + '</td><td class="' + (x.review && x.review < d && x.status !== "void" ? "sf-warn" : "") + '">' + dmy(x.review)
@@ -101,6 +101,16 @@
     if (i >= 0) l[i] = Object.assign({}, l[i], rec); else l.push(Object.assign({ id: uid() }, rec));
     editing = ""; save(); App.ui.toast("حُفظت الوثيقة"); render();
   }
+  /* مهمة في «المهام» لكل وثيقة توقيعها ناقص ولا مهمة مفتوحة لها */
+  function makeTasks() {
+    const s = App.store.get(); s.tasks = Array.isArray(s.tasks) ? s.tasks : []; let n = 0;
+    const due = iso(new Date(Date.now() + 3 * 864e5));
+    list().filter((x) => live(x) && needAck(x)).forEach((x) => {
+      if (s.tasks.some((t) => t.regId === x.id && !t.done)) return;
+      s.tasks.push({ id: App.store.uid(), regId: x.id, text: "استكمال التوقيع بالعلم: " + x.title + " (" + num(x.acked) + " من " + num(x.recipients) + ")", owner: "", dueDate: due, done: false, createdAt: new Date().toISOString() }); n++;
+    });
+    if (n) save(); App.ui.toast(n ? "أُنشئت " + n + " مهمة في «المهام»" : "لا توقيع ناقص بلا مهمة مفتوحة");
+  }
   async function word(id) {
     const x = list().find((y) => y.id === id); if (!x) return;
     if (!window.JSZip || !App.plans || !App.plans.kit) return App.ui.toast("مكتبة الملفات غير محمّلة");
@@ -125,6 +135,7 @@
     else if (a === "edit") { editing = id; render(); const f = $("rl-form"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); }
     else if (a === "del") { const x = list().find((y) => y.id === id); if (x && window.confirm("حذف «" + x.title + "»؟ إن أردت إبقاءها في السجل فاجعل حالتها «ملغاة» بدل الحذف.")) { App.store.get().regulations = list().filter((y) => y.id !== id); save(); render(); } }
     else if (a === "word") word(id);
+    else if (a === "tasks") makeTasks();
     else if (a === "xlsx") xlsx();
   });
   document.addEventListener("change", (e) => { if (e.target.id === "rl-fkind") { fKind = e.target.value; render(); } });

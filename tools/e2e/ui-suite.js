@@ -1134,6 +1134,18 @@ async function suite() {
         const went = document.getElementById("view-regulations").classList.contains("active") || !!document.querySelector('#primary-nav [data-view="regulations"].active');
         ok("حال المشروع: مربع لكل صفحة، وقائمة ما يحتاج تدخلاً، والمربع يفتح صفحته", c === 8 && n.some((x) => x.group === "اللوائح") && n.some((x) => x.group === "التراخيص") && rows.length === n.length && went, JSON.stringify([c, n.length, rows.length, went]));
         if (rg0 === undefined) delete s.regulations; else s.regulations = rg0; if (li0 === undefined) delete s.licenses; else s.licenses = li0; App.store.save(); }
+      { const s = App.store.get(), keys = ["admissions", "graduates", "impactRows", "curriculum", "regulations", "tasks"], old = keys.map((x) => s[x]), ST = "المرحلة الثانية";
+        s.admissions = [{ id: "l1", stage: ST, track: "م1", accepted: 48 }, { id: "l2", stage: ST, track: "م2", accepted: 30 }];
+        s.graduates = [{ id: "l3", stage: ST, track: "م2", enrolled: 33 }]; s.impactRows = [{ id: "l4", stage: ST, track: "م1" }, { id: "l5", stage: ST, track: "م2", target: 7 }];
+        s.curriculum = [{ id: "l6", track: "م1", docs: {}, bag: [] }, { id: "l7", track: "م2", n2: 5, docs: {}, bag: [] }];
+        s.regulations = [{ id: "l8", kind: "تعميم", title: "ت", status: "issued", recipients: 10, acked: 4, date: "2026-01-01" }]; s.tasks = [];
+        const click = async (view, sel) => { document.querySelector('#primary-nav [data-view="' + view + '"]').click(); await wait(80); document.querySelector(sel).click(); await wait(40); };
+        App.graduates._stage(ST); await click("graduates", '[data-gr="fill"]'); App.impact._stage(ST); await click("impact", '[data-im="fill"]');
+        await click("curriculum", '[data-cu="fill"]'); await click("regulations", '[data-rl="tasks"]'); await click("regulations", '[data-rl="tasks"]');
+        const g1 = s.graduates.find((x) => x.track === "م1"), g2 = s.graduates.find((x) => x.track === "م2");
+        ok("الربط: المسجَّلون والمستهدفون والمتدربون من القبول للخانات الفارغة فقط، ومهمة واحدة للتوقيع الناقص", !!g1 && g1.enrolled === 48 && g2.enrolled === 33 && s.impactRows[0].target === 48 && s.impactRows[1].target === 7 && s.curriculum[0].n2 === 48 && s.curriculum[1].n2 === 5 && s.tasks.length === 1 && s.tasks[0].regId === "l8" && !s.tasks[0].done,
+          JSON.stringify([g1 && g1.enrolled, g2.enrolled, s.impactRows.map((x) => x.target), s.curriculum.map((x) => x.n2), s.tasks.length]));
+        App.graduates._stage(""); App.impact._stage(""); keys.forEach((x, i) => { if (old[i] === undefined) delete s[x]; else s[x] = old[i]; }); App.store.save(); }
       { const s = App.store.get(), ad1 = s.admissions, gd1 = s.graduates, im1 = s.impactRows, mi1 = s.mediaItems, md1 = s.mediaDeliverables, dr0 = s.donorReports, Dn = App.donor, ST = "مرحلة تقرير";
         s.admissions = [{ id: "z1", stage: ST, track: "م1", seats: 200, appsM: 100, appsF: 50, accepted: 80 }, { id: "z2", stage: ST, track: "م2", seats: 50, appsM: 10, appsF: 90, accepted: 20 }];
         s.graduates = [{ id: "z3", stage: ST, track: "م1", completed: 40, printed: 30, signed: 20, delivered: 10 }];
