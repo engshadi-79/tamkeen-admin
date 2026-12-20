@@ -217,3 +217,8 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 /* الإعلام واللوائح */
 #md-body .sf-bar .field, #rl-body .sf-bar .field { margin: 0; min-width: 180px; }
 #md-list small, #mi-list small, #rl-list small { opacity: .75; }
+/* المفضلة في القائمة */
+#primary-nav .nav-fav { list-style: none; border-bottom: 1px solid rgba(148, 163, 184, .25); margin-bottom: 6px; padding-bottom: 6px; }
+#primary-nav .nav-fav-head { display: block; font-size: 11px; opacity: .65; padding: 2px 10px; white-space: nowrap; overflow: hidden; }
+#primary-nav .nav-fav ul { list-style: none; margin: 0; padding: 0; }
+#primary-nav [data-nav-fav] { color: #b45309; }
