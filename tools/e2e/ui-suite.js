@@ -38,6 +38,7 @@ async function suite() {
     },
   };
   App.centerAgent = agent;
+  if (App.centerCmd.shared) App.centerCmd.shared.off(true);
   const mrow = (n, id, ph, stu, g) => ({ cells: [n + " STU-" + stu + " - " + id + " - " + ph, "استبانة", "مسار الحلاقة الرجالية", "المرحلة الثانية", g, "غزة", ph, "لم يعبّئ", "نشط"] });
   const run = async (mode, btn, ms) => { c.state.mode = mode; c.render(); b.querySelector('[data-cc="' + btn + '"]').click(); await wait(ms || 700); };
 
@@ -1166,6 +1167,21 @@ async function suite() {
           const bx = await tabTo("absent"), chip = bx.querySelector('[data-ts="pick"][data-day="2026-12-03"]'); chip.click(); await wait(80); const sec = document.getElementById("day-stats");
           ok("متغيّبو اليوم: القسم أول التبويب، والضغط على يوم يعرض مربعاته وأسماءه", bx.firstElementChild.id === "day-stats" || !!bx.querySelector("#day-stats"), ""); ok("متغيّبو اليوم: مربع وأسماء لليوم المختار", sec.querySelectorAll(".ts-card").length === 1 && sec.querySelectorAll("[data-ts-names] tbody tr").length === 2 && /50% من 4/.test(sec.textContent), sec.textContent.slice(0, 300));
           cc.state.att.out = mine; App.centerAgent.run = run0; }
+        { const SH = App.centerCmd.shared, run0 = App.centerAgent.run;
+          let calls = 0; const ag0 = App.centerAgent.run; App.centerAgent.run = async (cm, h) => { calls += cm.length; return ag0(cm, h); };
+          SH.off(false); SH.clear(); const st0 = SH.stats();
+          await run("dq", "run-dq", 900); const n1 = calls; await wait(200);
+          await run("dq", "run-dq", 900); const n2 = calls;
+          ok("المخزن المشترك: القراءة نفسها تُطلب من المركز مرة واحدة فقط", n1 > 0 && n2 === n1 && SH.stats().hit > st0.hit, JSON.stringify([n1, n2, SH.stats()]));
+          cc.state.forceFresh = true; await run("dq", "run-dq", 900); cc.state.forceFresh = false;
+          ok("المخزن المشترك: «حدّث» يتجاوزه ويقرأ من المركز", calls > n2, String(calls));
+          App.centerAgent.run = ag0;
+          const k = SH.key({ type: "list", label: "أ", params: { track_id: "1" } }), k2 = SH.key({ type: "list", label: "ب", params: { track_id: "1" } });
+          ok("المخزن المشترك: المفتاح لا يتأثر بالتسمية، وأوامر الكتابة والملفات لا تُحفظ", !!k && k === k2 && SH.key({ type: "cancel", items: [] }) === "" && SH.key({ type: "export", params: {} }) === "", k);
+          ok("المخزن المشترك: يوم مضى يُحفظ ساعة، واليوم وما بلا تاريخ عشر دقائق", SH.ttl({ type: "attendance", params: { date_to: "2020-01-01" } }) === 3600000 && SH.ttl({ type: "list", params: { track_id: "1" } }) === 600000 && SH.ttl({ type: "attendance", params: { date_to: new Date().toISOString().slice(0, 10) } }) === 600000);
+          const a = { type: "list", params: { track_id: "9991" } }, ra = { type: "list", heads: ["x"], rows: [{ a: 1 }] }; SH.put(a, ra); const g = SH.get(a); g.rows.push(2);
+          ok("المخزن المشترك: يعيد نسخة، فتعديل صفحة لا يفسد غيرها، ولا تُحفظ الأخطاء", SH.get(a).rows.length === 1 && (SH.put({ type: "list", params: { track_id: "9992" } }, { type: "list", error: "x" }), SH.get({ type: "list", params: { track_id: "9992" } }) === null));
+          App.centerAgent.run = run0; SH.clear(); SH.off(true); }
         const ab = await tabTo("absent"); ok("مربعات المتغيّبين: تظهر قبل الأسماء", !!(ab.querySelector("#absent-stats").compareDocumentPosition(ab.querySelector("#co-near")) & 4)); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
         ok("تنبيه مبكر: رسالة للمتدرب ورسالة لمدرب المسار", !!ab.querySelector("#co-near") && !!ab.querySelector('[data-co="trackmsg"]') && /3/.test(msg) && /10\/12\/2026/.test(msg) && /سالم احمد الاول — غياب 3/.test(tm), msg + " || " + tm);
         cc.state.att.out = oA; cc.state.mis.out = oM; }

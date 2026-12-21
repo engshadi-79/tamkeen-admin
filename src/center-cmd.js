@@ -3316,18 +3316,62 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     if (!state.cache || !cmd || cmd.type !== "list" || cmd.source) return null;
     try { return localList({ command: cmd }); } catch (e) { return null; }
   };
+  /* ===== المخزن المشترك لقراءات المركز =====
+     كل صفحة تقرأ من المركز عبر runCommands، فتُحفظ هنا نتيجة كل أمر قراءة بمفتاحه (النوع + الوسائط).
+     أي صفحة تطلب القراءة نفسها خلال مدّتها تأخذها من الذاكرة بلا طلب جديد إلى نظام المركز.
+     في ذاكرة الصفحة فقط (لا قرص ولا خدمة): تزول بتحديث الصفحة. زر «حدّث» وخيار noCache يتجاوزانها،
+     وأي أمر كتابة (إلغاء، نقل، تسجيل…) يمسحها كلها لأن البيانات تغيّرت. */
+  const SHARED_READ = { list: 1, page: 1, attendance: 1, lookup: 1, export: 1 };
+  const shared = new Map();                       // مفتاح → { at, r }
+  const sharedStats = { hit: 0, miss: 0 };
+  const SH_MAX = 150;
+  const today10 = () => new Date().toISOString().slice(0, 10);
+  const sharedKey = (c) => {
+    if (!c || !SHARED_READ[c.type] || c.type === "export") return "";     // الملفات الكبيرة لا تُحفظ
+    const o = Object.assign({}, c); delete o.label;
+    try { return JSON.stringify(o); } catch (e) { return ""; }
+  };
+  /* المدة: قراءة يومٍ مضى لا يتغيّر فيها شيء تقريباً فتبقى ساعة؛ ما يشمل اليوم أو بلا تاريخ عشر دقائق */
+  const sharedTtl = (c) => {
+    const q = c.params || {};
+    const to = q.date_to || q.date_from || "";
+    return to && /^\d{4}-\d{2}-\d{2}$/.test(to) && to < today10() ? 3600000 : 600000;
+  };
+  const clone = (v) => { try { return structuredClone(v); } catch (e) { return JSON.parse(JSON.stringify(v)); } };
+  let sharedOff = false;                           // للاختبارات الآلية وحدها: تعطيل القراءة من المخزن
+  const sharedGet = (c) => {
+    const k = sharedOff ? "" : sharedKey(c); if (!k) return null;
+    const e = shared.get(k);
+    if (!e) return null;
+    if (Date.now() - e.at > sharedTtl(c)) { shared.delete(k); return null; }
+    return clone(e.r);
+  };
+  const sharedPut = (c, r) => {
+    const k = sharedKey(c);
+    if (!k || !r || r.error || r.type === "pending" || r.type !== c.type) return;
+    if (shared.size >= SH_MAX) shared.delete(shared.keys().next().value);
+    shared.set(k, { at: Date.now(), r: clone(r) });
+  };
+  const sharedClear = () => shared.clear();
+
   async function runCommands(commands, hooks) {
     hooks = hooks || {};
     state.snapPaused = false;   // جلب جديد بطلبك: يُستأنف الحفظ على الجهاز
-    const local = commands.map((c) => (hooks.noCache || state.forceFresh ? null : cachedResult(c)));
+    const fresh = !!(hooks.noCache || state.forceFresh);
+    if (commands.some((c) => c && !SHARED_READ[c.type])) sharedClear();    // كتابة أو أمر غير معروف: البيانات ستتغيّر
+    const local = commands.map((c) => (fresh ? null : cachedResult(c)));
+    const hold = commands.map((c, i) => (local[i] || fresh ? null : sharedGet(c)));
     const idx = [], todo = [];
-    commands.forEach((c, i) => { if (!local[i]) { idx.push(i); todo.push(c); } });
+    commands.forEach((c, i) => { if (!local[i] && !hold[i]) { idx.push(i); todo.push(c); } });
+    const fromShared = hold.filter(Boolean).length;
+    sharedStats.hit += fromShared; sharedStats.miss += todo.length;
     runStats.sent += todo.length; runStats.cached += commands.length - todo.length;
     const results = new Array(commands.length);
     local.forEach((r, i) => { if (r) { results[i] = r; if (hooks.onPartial) hooks.onPartial(i, r); } });
+    hold.forEach((r, i) => { if (r) { results[i] = r; if (hooks.onPartial) hooks.onPartial(i, r); } });
     if (todo.length) {
       const got = await sendCommands(todo, Object.assign({}, hooks, { onPartial: hooks.onPartial ? (i, r) => hooks.onPartial(idx[i], r) : undefined }));
-      idx.forEach((orig, k) => { results[orig] = got[k]; });
+      idx.forEach((orig, k) => { results[orig] = got[k]; sharedPut(commands[orig], got[k]); });
     }
     return hooks.noGroup ? results : results.map(gfResult);
   }
@@ -4400,7 +4444,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     return out;
   }
 
-  App.centerCmd = { allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, groupSizes, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { shared: { off: (v) => { sharedOff = !!v; }, clear: sharedClear, stats: () => Object.assign({ size: shared.size }, sharedStats), key: sharedKey, ttl: sharedTtl, put: sharedPut, get: sharedGet }, allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, groupSizes, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
