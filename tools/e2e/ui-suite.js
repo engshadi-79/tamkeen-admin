@@ -960,6 +960,10 @@ async function suite() {
       const al = App.lifeSkills.alerts("2026-12-21"), bl = App.lifeSkills.bell("2026-12-21"), pl = App.lifeSkills.plan([{ track: "الحلاقة الرجالية", date: "2026-12-21" }, { track: "الحلاقة الرجالية", date: "2027-01-05" }]);
       ok("مواعيد المهارات الحياتية: تنبيه لجلسة اليوم وغداً وما مضى بلا تأشير، وما تمّ لا ينبّه، والجرس يحمل نفس البنود، والاستيراد يتجاوز المكرَّر", al.length === 3 && al.some((x) => x.tone === "bad") && bl.length === 3 && bl.some((x) => x.kind === "danger") && pl[0].changes.length === 0 && pl[1].changes.length === 1, JSON.stringify([al.length, bl.length, pl.map((p) => p.changes.length)]));
       ok("المهارات الحياتية تظهر تبويباً في لوحة المنسق وليست صفحة مستقلة", !document.querySelector('[data-view="lifeskills"]') && (App.coord.go("lifeskills"), !!document.querySelector("#co-body #ls-body")), ""); s.lifeSkills = keep; }
+    { const s = App.store.get(), keep = s.lifeSkills, d = new Date(); d.setDate(d.getDate() + 1); const tm = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      s.lifeSkills = [{ id: "z1", track: "الحلاقة الرجالية", date: tm, time: "09:30", note: "", done: false }]; const o = App.todayWindow.data(), h = App.todayWindow.body();
+      ok("نافذة اليوم: جلسة الغد من المهارات الحياتية تظهر في «للانتباه غداً» والنص يحوي القسمين", o.next.some((x) => x.group === "المهارات الحياتية" && x.title.includes("الحلاقة")) && h.includes("للانتباه غداً") && h.includes("اليوم"), JSON.stringify(o.next.map((x) => x.group)));
+      s.lifeSkills = keep; }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";

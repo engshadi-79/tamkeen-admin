@@ -410,7 +410,7 @@
     safe(() => record());
     const TABS = [["today", "ما يحتاجني اليوم", todayHtml], ["follow", "المتابعة", followHtml], ["absent", "المتغيّبون", absentHtml], ["issues", "المشكلات", issuesHtml], ["report", "تقرير المنسق", reportHtml]]
       .concat([["lifeskills", "المهارات الحياتية", App.lifeSkills], ["trainee", "ملف المتدرب", App.traineeFile], ["close", "إقفال المرحلة", App.stageClose], ["gather", "سجل الجلب", App.gatherLog], ["backup", "النسخ الاحتياطية", App.backupBox]].filter((x) => x[2]).map(([k, t, mod]) => [k, t, () => safe(() => mod.html(), '<div class="card"><p>تعذّر عرض هذا القسم.</p></div>')]));
-    host.innerHTML = '<div class="pl-bar">' + TABS.map(([k, t]) => '<button type="button" class="btn' + (tab === k ? "" : " secondary") + '" data-co-tab="' + k + '">' + t + "</button>").join("") + "</div>"
+    host.innerHTML = '<div class="pl-bar">' + TABS.map(([k, t]) => '<button type="button" class="btn' + (tab === k ? "" : " secondary") + '" data-co-tab="' + k + '">' + t + "</button>").join("") + '<button type="button" class="btn secondary" data-co="popout" title="تبقى فوق باقي النوافذ وتتجدد">🗗 نافذة اليوم</button></div>'
       + TABS.find((t) => t[0] === tab)[2]();
   }
   async function copy(text) {
@@ -437,6 +437,7 @@
       addIssue(val("co-i-text"), val("co-i-owner"), val("co-i-action"), val("co-i-date")); issuePick = "";   // ليظهر الجديد في القائمة
     } else if (act === "done") finish(b.dataset.kind, id, b.dataset.name);
     else if (act === "snooze") snooze(b.dataset.key);
+    else if (act === "popout") { if (App.todayWindow) App.todayWindow.open(); }
     else if (act === "src" || act === "isrc") {
       const k = b.dataset.src; if (act === "src") srcPick = k === srcPick ? "" : k; else issuePick = k === issuePick ? "" : k;
       render();
