@@ -949,6 +949,11 @@ async function suite() {
       const rows = document.querySelectorAll("#fill-dlg .fill-row").length; document.querySelector('#fill-dlg [data-f="ok"]').click(); await wait(40);
       ok("تعبئة المشتريات: الطلب المكرر لا يُضاف، والجديد بأصنافه، والمورّد يُكمَّل ولا يتكرر", rows === 3 && s.purchaseOrders.length === 2 && App.purchases.totalOf(s.purchaseOrders[1]) === 529 && s.suppliers.length === 2 && s.suppliers[0].phone === "0590000000" && s.suppliers[0].track === "الحلاقة", JSON.stringify([rows, s.purchaseOrders.length, s.suppliers]));
       if (o0 === undefined) delete s.purchaseOrders; else s.purchaseOrders = o0; if (p0 === undefined) delete s.suppliers; else s.suppliers = p0; App.store.save(); }
+    { const s = App.store.get(), keepP = s.stagePlans, AR = App.admReports; s.stagePlans = [];
+      const wk = AR._groupOn("2026-12-20"); s.stagePlans = [Object.assign(App.plans.create(), { start: "2026-11-15", first: "stt" })];
+      const pl = AR._groupOn("2026-12-20"), pl2 = AR._groupOn("2026-12-13"), pl3 = AR._groupOn("2026-12-14");
+      ok("مجموعة اليوم في تقرير الإنجاز: من خطة المرحلة بعد قلب الدوام (الأحد 20/12 للثانية، وقبل القلب 13/12 للأولى)، وإلا من أيام الأسبوع", wk.i === 0 && wk.by === "days" && pl.i === 1 && pl.by === "plan" && pl2.i === 0 && pl3.i === 1, JSON.stringify([wk, pl, pl2, pl3]));
+      s.stagePlans = keepP; App.store.save(); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
