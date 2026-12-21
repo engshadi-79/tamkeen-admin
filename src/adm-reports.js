@@ -1027,6 +1027,13 @@ ${notes}`,
   }
   const workLine = (w, a) => { const x = String(w || "").trim(), y = String(a || "").trim(); return y && !(simil(x, y) >= 0.4) ? x + " — " + y : x; };   // لا يُكرَّر الموضوع بعد الشرطة
   /* مستهدف المسار في اليوم = عدد طلبة مجموعة ذلك اليوم في كشف الطلبة (لكل مسار مجموعتان تتناوبان). أيام المجموعة الأولى من «البيانات الثابتة» */
+  /* أي مجموعة تحضر في هذا التاريخ (0 الأولى، 1 الثانية): من خطة المرحلة التي تعبر قلب الدوام، وإلا من أيام الأسبوع الثابتة */
+  function groupOn(dt) {
+    try {
+      for (const p of (store.get().stagePlans || [])) { const i = App.plans.calendar(p).findIndex((g) => g.dates.includes(dt)); if (i >= 0) return { i, by: "plan" }; }
+    } catch (e) { /* تُستعمل القاعدة الثابتة */ }
+    return { i: String(HDR().g1Days || "0,2,4").split(",").map(Number).includes(new Date(dt + "T12:00:00").getDay()) ? 0 : 1, by: "days" };
+  }
   function rosterTargets(dt) {
     const s = store.get(), cols = ((s.rosterMeta || {}).columns || []), col = (re) => (cols.find((c) => re.test(String(c.label || c.key))) || {}).key;
     const ck = col(/المسار/), ck2 = col(/المجموعة/), cs = col(/المرحلة/); if (!ck || !ck2) return null;
@@ -1037,7 +1044,7 @@ ${notes}`,
       const want = String(HDR().rosterStage || "").trim() || [...new Set(rows.map((r) => val(r, cs)).filter(Boolean))].sort((a, b) => rank(b) - rank(a))[0];
       if (want) rows = rows.filter((r) => val(r, cs) === want);
     }
-    const first = String(HDR().g1Days || "0,2,4").split(",").map(Number).includes(new Date(dt + "T12:00:00").getDay()) ? 0 : 1;
+    const first = groupOn(dt).i;
     const by = new Map();
     rows.forEach((r) => { const t = val(r, ck), g = val(r, ck2); if (!t || !g) return; const m = by.get(t) || new Map(); m.set(g, (m.get(g) || 0) + 1); by.set(t, m); });
     const out = [];
@@ -1154,11 +1161,11 @@ ${notes}`,
           try { await gatherWithProgress(cc, "grpnow", {}, 1, "جلب عدد الموزَّعين في كل مجموعة من نظام المركز…", 55, 25); gsz = cc.groupSizes(); if (!gsz) notes.push("لم تصل أعداد المجموعات من المركز؛ استُخدم تقدير المستهدف."); }
           catch (x) { notes.push("تعذّر جلب أعداد المجموعات: " + (x && x.message ? x.message : x) + "؛ استُخدم تقدير المستهدف."); }
         }
-        const g1Today = String(HDR().g1Days || "0,2,4").split(",").map(Number).includes(new Date(dt + "T12:00:00").getDay());
-        const sizeOf = (name) => { if (!gsz) return null; const l = gsz.groups.filter((x) => nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track))); return l.length ? l[Math.min(g1Today ? 0 : 1, l.length - 1)].n : null; };
+        const gOn = groupOn(dt);
+        const sizeOf = (name) => { if (!gsz) return null; const l = gsz.groups.filter((x) => nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track))); return l.length ? l[Math.min(gOn.i, l.length - 1)].n : null; };
         const targetOf = (name) => { const z = sizeOf(name); if (z != null) return z; const g = (reg || []).find((x) => nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track))); return g ? g.n : per; };
         const tracks = imp.tracks.map((x) => { const name = String(x.track).replace(/^مسار\s+/, ""), tg = targetOf(name); return { track: name, expected: tg, present: x.n, absent: Math.max(0, tg - x.n) }; });
-        att = { tracks, absent: tracks.reduce((p, x) => p + x.absent, 0), fromRoster: !!reg, fromGroups: !!gsz };
+        att = { tracks, absent: tracks.reduce((p, x) => p + x.absent, 0), fromRoster: !!reg, fromGroups: !!gsz, group: gOn.i, groupBy: gOn.by };
       }
       // الاستبيانات القبلية والتعهدات: عدد من أكملها من المسجّلين
       if (m.pledge && showSv(d) && cc && cc.autoGather && cc.missingBrief) {
@@ -1184,7 +1191,7 @@ ${notes}`,
       saveNow();
       const parts = [];
       if (att) parts.push(out.nTracks + " مسار من إحصائيات المسارات ليوم " + dt + " (" + (out.t2 ? out.t2[0][2] : "0") + " من " + String(HDR().targetPeople) + " حاضراً)");
-      if (att && att.fromGroups) parts.push("المستهدف = الموزَّعون فعلاً في مجموعة اليوم من صفحة المجموعات");
+      if (att && att.fromGroups) parts.push("المستهدف = الموزَّعون فعلاً في المجموعة " + (att.group === 1 ? "الثانية" : "الأولى") + " (" + (att.groupBy === "plan" ? "حسب خطة المرحلة وقلب الدوام" : "حسب أيام الأسبوع الثابتة؛ أدخل خطة المرحلة ليُحسب القلب") + ") من صفحة المجموعات");
       if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + brief.total + " مسجَّلاً (المتبقي " + brief.missing + ")");
       { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg && showSv(d)) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
@@ -1897,5 +1904,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
-  App.admReports = { _showSv: showSv, _trackCount: trackCount, lateList, waive, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});
