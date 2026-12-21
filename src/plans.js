@@ -86,8 +86,10 @@
     const groups = cal.map((g, i) => ({ label: groupLabel(p, g, i), dates: g.dates, nums: g.nums || g.dates.map((d, k) => k + 1), color: i ? "F4B183" : "A9D08E" }));
     if (p.file) {
       const f = p.file;
-      return { days: allDays(f.from, addDays(f.from, f.n - 1)), flip: f.flip >= 0 ? addDays(f.from, f.flip) : "", groups,
-        rows: f.rows.map((r) => ({ name: r.n, cat: r.c, color: r.k, on: new Set(r.r.flatMap(([a, b]) => allDays(addDays(f.from, a), addDays(f.from, b)))) })) };
+      const rows = f.rows.map((r) => ({ name: r.n, cat: r.c, color: r.k, on: new Set(r.r.flatMap(([a, b]) => allDays(addDays(f.from, a), addDays(f.from, b)))) }));
+      /* يُقطع الجدول عند آخر يوم فيه عمل: لا أيام فارغة بعد نهاية المرحلة */
+      const used = groups.flatMap((g) => g.dates).concat(rows.flatMap((r) => [...r.on])).sort(), full = addDays(f.from, f.n - 1), end = used.length ? (used[used.length - 1] < full ? used[used.length - 1] : full) : full;
+      return { days: allDays(f.from, end), flip: f.flip >= 0 ? addDays(f.from, f.flip) : "", groups, rows };
     }
     const sp = span(cal); if (!sp) return null;
     const [from, to] = sp, days = allDays(from, to), training = new Set(cal.flatMap((g) => g.dates));
