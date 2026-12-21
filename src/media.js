@@ -170,5 +170,16 @@
     q = e.target.value; const pos = e.target.selectionStart; render(); const s = $("mi-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.media = { render, stats, alerts, dels, items, dueOfMonth };
+  /* تعبئة من ملف: مادة بنفس العنوان تُكمَّل خاناتها الفارغة، وغيرها تُضاف */
+  function plan(records) {
+    const F = App.fill, l = items(), used = new Set(), FL = { kind: "النوع", channel: "القناة", date: "التاريخ", status: "الحالة", track: "المسار", where: "مكان الملف", notes: "ملاحظات" };
+    return records.map((r) => {
+      const title = String((r && r.title) || "").trim(); if (!title) return { title: "", changes: [] };
+      const x = l.find((y) => !used.has(y.id) && F.nk(y.title) === F.nk(title)); if (x) used.add(x.id);
+      const set = {}, ch = x ? [] : ["مادة جديدة"];
+      Object.keys(FL).forEach((k) => { if (r[k] && !(x && x[k])) { set[k] = String(r[k]); ch.push(FL[k] + ": " + (k === "date" ? F.dmy(r[k]) : k === "notes" ? "…" : r[k])); } });
+      return { title, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else l.push(Object.assign({ id: uid("mi"), title, kind: "خبر", status: "draft", people: 0, consent: false }, set, { at: Date.now() })); } };
+    });
+  }
+  App.media = { plan, render, stats, alerts, dels, items, dueOfMonth };
 })(window.App = window.App || {});

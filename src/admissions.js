@@ -177,5 +177,17 @@
     sq = e.target.value; const pos = e.target.selectionStart; render(); const s = $("as-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.admissions = { render, stats, alerts, COMMON, rows, sessions, _stage: (s) => { stage = s; } };
+  /* تعبئة من ملف: صف المرحلة والمسار يُكمَّل ما فيه صفر، وغيره يُضاف باسم المسار المعتمد في القائمة */
+  function plan(records) {
+    const F = App.fill, l = rows(), FL = { seats: "المقاعد", appsM: "طلبات الذكور", appsF: "طلبات الإناث", disabled: "ذوو الإعاقة", candM: "مرشحو المقابلة (ذكور)", candF: "مرشحو المقابلة (إناث)", interviewed: "قوبلوا", accepted: "المقبولون" };
+    return records.map((r) => {
+      const st = String((r && r.stage) || "").trim(), tr = String((r && r.track) || "").trim(); if (!st || !tr) return { title: "", changes: [] };
+      const std = (COMMON.find((c) => F.tk(c[0]) === F.tk(tr)) || [tr])[0];
+      const x = l.find((y) => y.stage === st && F.tk(y.track) === F.tk(tr)), set = {}, ch = x ? [] : ["صف جديد"];
+      Object.keys(FL).forEach((k) => { const v = num(r[k]); if (v && !(x && num(x[k]))) { set[k] = v; ch.push(FL[k] + ": " + v); } });
+      if (r.notes && !(x && x.notes)) { set.notes = String(r.notes); ch.push("ملاحظات: …"); }
+      return { title: st + " — " + std, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else l.push(Object.assign({ id: uid("ad"), stage: st, track: std }, set, { at: Date.now() })); } };
+    });
+  }
+  App.admissions = { plan, render, stats, alerts, COMMON, rows, sessions, _stage: (s) => { stage = s; } };
 })(window.App = window.App || {});
