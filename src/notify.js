@@ -49,6 +49,8 @@
       }
     });
 
+    if (admin() && App.lifeSkills) { try { App.lifeSkills.bell().forEach((i) => out.push(i)); } catch (e) { /* تنبيه إضافي لا يوقف الجرس */ } }
+
     const rank = { danger: 0, info: 1, warn: 2 };
     return out.sort((a, b) => rank[a.kind] - rank[b.kind]);
   }
