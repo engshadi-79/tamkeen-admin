@@ -44,7 +44,7 @@
   }
   /* لجرس الصفحة (notify.js): نفس البنود بشكل التنبيه */
   function bell(day) {
-    return alerts(day).map((a) => ({ id: "ls:" + a.title + ":" + a.sub, kind: a.g === 0 ? "danger" : "warn", icon: "🧠", text: a.title, sub: a.sub, view: "lifeskills" }));
+    return alerts(day).map((a) => ({ id: "ls:" + a.title + ":" + a.sub, kind: a.g === 0 ? "danger" : "warn", icon: "🧠", text: a.title, sub: a.sub, view: "coord" }));
   }
 
   function tiles() {
@@ -87,6 +87,7 @@
         : "<p>لا جلسات بعد. استورد الجدول من Word، أو أضف جلسة من الأعلى.</p>") + "</div>";
   }
 
+  const html = () => '<div id="ls-body">' + tiles() + perTrack() + form() + table() + "</div>";
   function render() { const box = $("ls-body"); if (!box) return; box.innerHTML = tiles() + perTrack() + form() + table(); }
 
   function saveForm() {
@@ -157,5 +158,5 @@
     if (x.dataset.lsDone) { const r = list().find((y) => y.id === x.dataset.lsDone); if (r) { r.done = x.checked; save(); render(); notify(); } }
   });
 
-  App.lifeSkills = { render, stats, alerts, bell, plan, parseDocx, list };
+  App.lifeSkills = { html, render, stats, alerts, bell, plan, parseDocx, list };
 })(window.App = window.App || {});
