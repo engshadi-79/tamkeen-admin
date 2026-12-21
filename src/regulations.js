@@ -144,5 +144,16 @@
     q = e.target.value; const pos = e.target.selectionStart; render(); const s = $("rl-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.regulations = { render, stats, alerts, list, nextNo };
+  /* تعبئة من ملف: وثيقة بنفس العنوان تُكمَّل خاناتها الفارغة، وغيرها تُضاف */
+  function plan(records) {
+    const F = App.fill, l = list(), used = new Set(), FL = { kind: "النوع", date: "التاريخ", status: "الحالة", audience: "الفئة المخاطَبة", version: "الإصدار", where: "مكان الملف", notes: "ملاحظات" };
+    return records.map((r) => {
+      const title = String((r && r.title) || "").trim(); if (!title) return { title: "", changes: [] };
+      const x = l.find((y) => !used.has(y.id) && F.nk(y.title) === F.nk(title)); if (x) used.add(x.id);
+      const set = {}, ch = x ? [] : ["وثيقة جديدة"];
+      Object.keys(FL).forEach((k) => { if (r[k] && !(x && x[k])) { set[k] = String(r[k]); ch.push(FL[k] + ": " + (k === "date" ? F.dmy(r[k]) : k === "notes" ? "…" : r[k])); } });
+      return { title, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else { const kind = set.kind || "تعميم", date = set.date || ""; l.push(Object.assign({ id: uid(), title, kind, no: r.no || nextNo(kind, date), status: "draft" }, set, { at: Date.now() })); } } };
+    });
+  }
+  App.regulations = { render, stats, alerts, list, nextNo, plan };
 })(window.App = window.App || {});

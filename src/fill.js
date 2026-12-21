@@ -45,7 +45,7 @@
 
   /* طابور تعبئة جاهز في بيانات الحساب نفسها (لا في ملفات الموقع): يُطبَّق مرة واحدة تلقائياً دون رفع يدوي.
      كل بند {page, records, done}؛ تُملأ الخانات الفارغة فقط بالمنطق نفسه، ويُؤشَّر البند منجزاً ليبقى أثره في سجل الطابور. */
-  const MODS = () => ({ staff: App.staffFiles, licenses: App.licenses, purchases: App.purchases });
+  const MODS = () => ({ staff: App.staffFiles, licenses: App.licenses, purchases: App.purchases, admissions: App.admissions, curriculum: App.curriculum, graduates: App.graduates, media: App.media, regulations: App.regulations });
   function auto() {
     const s = App.store.get(), q = s.fillQueue;
     if (!Array.isArray(q) || !q.some((x) => x && !x.done)) return 0;
@@ -67,5 +67,10 @@
   let tick = 0;
   document.addEventListener("DOMContentLoaded", () => { clearInterval(tick); tick = setInterval(() => { try { auto(); } catch (e) { /* يعيد بعد قليل */ } }, 15000); });
 
-  App.fill = { open, preview, parse, auto };
+  /* مفاتيح مطابقة مشتركة: نص بلا تشكيل ولا همزات، ومفتاح المسار مهما اختلفت صياغة اسمه */
+  const nk = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+  const tk = (t) => { const k = nk(t).match(/تجميل|حلاق|اكسس|خياط|تطريز|مساعد|تسويق|ترجم|جرافيك|مهارات/); return k ? (k[0] === "تطريز" ? "خياط" : k[0]) : nk(t).replace(/^مسار\s*/, ""); };
+  const dmy = (s) => { const [y, m, d] = String(s).slice(0, 10).split("-"); return +d + "/" + +m + "/" + y; };
+
+  App.fill = { open, preview, parse, auto, nk, tk, dmy };
 })(window.App = window.App || {});

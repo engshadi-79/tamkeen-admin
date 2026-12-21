@@ -968,6 +968,14 @@ async function suite() {
       const ia = App.profile.isAdmin; App.profile.isAdmin = () => true; const n1 = App.fill.auto(), n2 = App.fill.auto(); App.profile.isAdmin = ia; const ok1 = s.licenses.length === 1 && s.licenses[0].number === "9999" && s.fillQueue[0].done && !s.fillQueue[1].done;
       ok("الطابور التلقائي: يُطبَّق بند التعبئة مرة واحدة دون رفع يدوي، ولا يتكرر، ويُترك المجهول", n1 === 1 && n2 === 0 && ok1, JSON.stringify([n1, n2, s.licenses.length]));
       s.licenses = kl; s.fillQueue = kq; }
+    { const s = App.store.get(), K = ["regulations", "admissions", "interviewSessions", "curriculum", "graduates", "mediaItems"], keep = {}; K.forEach((k) => { keep[k] = s[k]; s[k] = []; });
+      const P = (m, r) => App[m].plan(r), cnt = (it) => it.filter((x) => x.changes.length).length;
+      const pr = P("regulations", [{ title: "تعميم تجريبي", kind: "تعميم", date: "2026-08-03", status: "issued" }]), pa = P("admissions", [{ stage: "المرحلة الأولى", track: "التجميل النسائي (كوافير)", seats: 200, appsF: 5 }]),
+        pc = P("curriculum", [{ track: "الحلاقة الرجالية", kind: "مهني", w1: 50, w2: 30, w3: 20, n1: 4, bag: [["مشط", "عدد", 2, 5]] }]), pg = P("graduates", [{ stage: "المرحلة الأولى", track: "الترجمة والعمل الحر الرقمي", completed: 23 }]), pm = P("media", [{ title: "خبر تجريبي", kind: "خبر", date: "2026-06-08" }]);
+      [pr, pa, pc, pg, pm].forEach((p) => p.forEach((x) => x.apply()));
+      const again = [P("regulations", [{ title: "تعميم تجريبي", kind: "تعميم", date: "2026-08-03", status: "issued" }]), P("admissions", [{ stage: "المرحلة الأولى", track: "التجميل النسائي - كوافير", seats: 200, appsF: 5 }]), P("curriculum", [{ track: "مسار الحلاقة الرجالية", kind: "مهني", n1: 4, bag: [["مشط", "عدد", 2, 5]] }]), P("graduates", [{ stage: "المرحلة الأولى", track: "الترجمة والعمل الحر الرقمي", completed: 23 }]), P("media", [{ title: "خبر تجريبي", kind: "خبر" }])].map(cnt);
+      ok("تعبئة الصفحات الخمس من الطابور: تُضاف السجلات، وإعادة التطبيق لا تكرّر ولا تبدّل ما فيه قيمة (مطابقة المسار مهما اختلفت صياغته)", cnt(pr) === 1 && cnt(pa) === 1 && cnt(pc) === 1 && cnt(pg) === 1 && cnt(pm) === 1 && s.regulations.length === 1 && s.admissions.length === 1 && s.curriculum.length === 1 && s.curriculum[0].bag.length === 1 && s.graduates.length === 1 && s.mediaItems.length === 1 && again.every((n) => n === 0), JSON.stringify([again, s.admissions[0] && s.admissions[0].track]));
+      K.forEach((k) => { s[k] = keep[k]; }); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";

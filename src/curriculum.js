@@ -183,5 +183,20 @@
     q = e.target.value; const pos = e.target.selectionStart; render(); const s = $("cu-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.curriculum = { render, stats, demand, parseItems, bagCost, list, _scope: (s) => { scope = s; }, _edit: (id) => { editing = id; } };
+  /* تعبئة من ملف: ملف المسار يُكمَّل ما فارغ منه (النوع، الأوزان، أعداد المراحل، محتوى الحقيبة)، وغيره يُضاف */
+  function plan(records) {
+    const F = App.fill, l = list();
+    return records.map((r) => {
+      const tr = String((r && r.track) || "").trim(); if (!tr) return { title: "", changes: [] };
+      const x = l.find((y) => F.tk(y.track) === F.tk(tr)), set = {}, ch = x ? [] : ["مسار جديد"];
+      if (r.kind && !(x && x.kind)) { set.kind = r.kind; ch.push("النوع: " + r.kind); }
+      ["w1", "w2", "w3"].forEach((k) => { if (r[k] != null && !(x && x[k] != null)) { set[k] = num(r[k]); } });
+      if (set.w1 != null) ch.push("أوزان الدرجات " + [r.w1, r.w2, r.w3].join("/"));
+      ["n1", "n2", "n3"].forEach((k) => { if (num(r[k]) && !(x && num(x[k]))) { set[k] = num(r[k]); ch.push("متدربو " + (STAGES.find((s) => s[0] === k) || [0, k])[1] + ": " + num(r[k])); } });
+      if (Array.isArray(r.bag) && r.bag.length && !(x && x.bag && x.bag.length)) { set.bag = r.bag.map((b) => ({ name: String(b[0]), unit: String(b[1] || ""), qty: Number(b[2]) || 0, price: Number(b[3]) || 0 })); ch.push("محتوى الحقيبة: " + set.bag.length + " صنفاً"); }
+      if (r.notes && !(x && x.notes)) { set.notes = String(r.notes); ch.push("ملاحظات: …"); }
+      return { title: tr, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else l.push(Object.assign({ id: uid(), track: tr, docs: {}, bag: [] }, set, { at: Date.now() })); } };
+    });
+  }
+  App.curriculum = { plan, render, stats, demand, parseItems, bagCost, list, _scope: (s) => { scope = s; }, _edit: (id) => { editing = id; } };
 })(window.App = window.App || {});

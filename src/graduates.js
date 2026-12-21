@@ -148,5 +148,15 @@
   });
   document.addEventListener("change", (e) => { if (e.target.id === "gr-stage") { stage = e.target.value; editing = ""; render(); } });
 
-  App.graduates = { render, stats, alerts, rows, _stage: (s) => { stage = s; } };
+  /* تعبئة من ملف: صف المرحلة والمسار يُكمَّل ما فيه صفر (المسجَّلون، المكتملون...)، وغيره يُضاف */
+  function plan(records) {
+    const F = App.fill, l = rows(), FL = { enrolled: "المسجَّلون", completed: "أكملوا", printed: "طُبعت", signed: "وُقّعت", delivered: "سُلّمت" };
+    return records.map((r) => {
+      const st = String((r && r.stage) || "").trim(), tr = String((r && r.track) || "").trim(); if (!st || !tr) return { title: "", changes: [] };
+      const x = l.find((y) => y.stage === st && F.tk(y.track) === F.tk(tr)), set = {}, ch = x ? [] : ["صف جديد"];
+      Object.keys(FL).forEach((k) => { const v = num(r[k]); if (v && !(x && num(x[k]))) { set[k] = v; ch.push(FL[k] + ": " + v); } });
+      return { title: st + " — " + tr, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else l.push(Object.assign({ id: uid(), stage: st, track: tr }, set, { at: Date.now() })); } };
+    });
+  }
+  App.graduates = { plan, render, stats, alerts, rows, _stage: (s) => { stage = s; } };
 })(window.App = window.App || {});
