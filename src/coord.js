@@ -114,7 +114,7 @@
       if (inv.bad.length) add("الجرد", "warn", inv.bad.length + " صنفاً ناقصاً أو معطلاً في المسارات", "", "#inventory");
       if (inv.low.length) add("الجرد", "warn", inv.low.length + " صنفاً بلغ حدّه الأدنى", inv.low.map((x) => x.name).slice(0, 3).join("، "), "#inventory");
     });
-    safe(() => App.lifeSkills.alerts(day).forEach((a) => add("المهارات الحياتية", a.tone, a.title, a.sub, "#lifeskills")));
+    safe(() => App.lifeSkills.alerts(day).forEach((a) => add("المهارات الحياتية", a.tone, a.title, a.sub, "#coord")));
     safe(() => App.licenses.alerts(day).forEach(({ x, s }) => add("التراخيص", s.k === "bad" || (s.left != null && s.left < 0) ? "bad" : "warn", x.name, s.t + (x.expires ? " (" + dmy(x.expires) + ")" : "") + (x.issuer ? " — " + x.issuer : ""), "#licenses")));
     safe(() => App.media.alerts(day).forEach((a) => add("الإعلام", a.tone, a.title, a.sub, "#media")));
     safe(() => App.regulations.alerts(day).forEach((a) => add("اللوائح", a.tone, a.title, a.sub, "#regulations")));
@@ -409,7 +409,7 @@
     if (!host.dataset.bound) { host.dataset.bound = "1"; host.addEventListener("click", onClick); host.addEventListener("change", onChange); }
     safe(() => record());
     const TABS = [["today", "ما يحتاجني اليوم", todayHtml], ["follow", "المتابعة", followHtml], ["absent", "المتغيّبون", absentHtml], ["issues", "المشكلات", issuesHtml], ["report", "تقرير المنسق", reportHtml]]
-      .concat([["trainee", "ملف المتدرب", App.traineeFile], ["close", "إقفال المرحلة", App.stageClose], ["gather", "سجل الجلب", App.gatherLog], ["backup", "النسخ الاحتياطية", App.backupBox]].filter((x) => x[2]).map(([k, t, mod]) => [k, t, () => safe(() => mod.html(), '<div class="card"><p>تعذّر عرض هذا القسم.</p></div>')]));
+      .concat([["lifeskills", "المهارات الحياتية", App.lifeSkills], ["trainee", "ملف المتدرب", App.traineeFile], ["close", "إقفال المرحلة", App.stageClose], ["gather", "سجل الجلب", App.gatherLog], ["backup", "النسخ الاحتياطية", App.backupBox]].filter((x) => x[2]).map(([k, t, mod]) => [k, t, () => safe(() => mod.html(), '<div class="card"><p>تعذّر عرض هذا القسم.</p></div>')]));
     host.innerHTML = '<div class="pl-bar">' + TABS.map(([k, t]) => '<button type="button" class="btn' + (tab === k ? "" : " secondary") + '" data-co-tab="' + k + '">' + t + "</button>").join("") + "</div>"
       + TABS.find((t) => t[0] === tab)[2]();
   }
