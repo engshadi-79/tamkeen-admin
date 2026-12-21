@@ -20,6 +20,26 @@
   const orders = () => { const s = App.store.get(); s.purchaseOrders = Array.isArray(s.purchaseOrders) ? s.purchaseOrders : []; return s.purchaseOrders; };
   const suppliers = () => { const s = App.store.get(); s.suppliers = Array.isArray(s.suppliers) ? s.suppliers : []; return s.suppliers; };
   const save = () => App.store.save();
+  /* تعبئة من ملف: طلب بنفس التاريخ والوصف والمسار لا يُكرَّر، ومورّد بنفس الاسم تُكمَّل خاناته الفارغة */
+  const nk = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+  function plan(records) {
+    const ol = orders(), sl = suppliers(), seen = new Set();
+    return records.map((r) => {
+      if (r && r.type === "supplier") {
+        const name = String(r.name || "").trim(), x = name && sl.find((y) => nk(y.name) === nk(name)); if (!name) return { title: "", changes: [] };
+        const set = {}, ch = x ? [] : ["مورّد جديد"];
+        ["track", "phone", "addr"].forEach((k) => { if (r[k] && !(x && x[k])) { set[k] = String(r[k]); ch.push({ track: "المسار", phone: "الجوال", addr: "العنوان" }[k] + ": " + r[k]); } });
+        return { title: "مورّد: " + name, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else sl.push(Object.assign({ id: uid("s"), name }, set, { at: Date.now() })); } };
+      }
+      const desc = String((r && r.desc) || "").trim(), k = [r && r.date, nk(desc), nk(r && r.track), (r.items || []).length].join("|");
+      if (!desc) return { title: "", changes: [] };
+      const dup = seen.has(k) || ol.some((o) => [o.date, nk(o.desc), nk(o.track), (o.items || []).length].join("|") === k); seen.add(k);
+      const items = (r.items || []).map((i) => ({ name: String(i.name || ""), unit: String(i.unit || ""), qty: i.qty == null ? "" : i.qty, price: i.price == null ? "" : i.price }));
+      const tot = items.reduce((a, i) => a + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
+      return { title: dmy(r.date) + " — " + desc, note: r.track || "", changes: dup ? [] : [items.length + " صنفاً" + (tot ? "، " + money(tot) + " شيكل" : "")],
+        apply() { ol.push({ id: uid("o"), date: r.date || today(), track: r.track || "", desc, needBy: r.needBy || "", items, notes: r.notes || "", at: Date.now() }); } };
+    });
+  }
   const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const supOf = (id) => suppliers().find((x) => x.id === id) || null;
 
@@ -110,7 +130,7 @@
       .sort((a, b) => (open(b) - open(a)) || String(b.date || "").localeCompare(String(a.date || "")));
     const FL = { "": "كل الطلبات", wait: "بانتظار الموافقة", run: "معتمدة وقيد التوريد", late: "متأخرة التوريد", done: "وُرّدت", draft: "مسودات" };
     return '<div class="card"><div class="sf-bar"><input type="search" id="pu-q" placeholder="ابحث بالوصف أو المسار أو المورّد أو الصنف" value="' + esc(q) + '"><select id="pu-filter">'
-      + Object.keys(FL).map((k) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + FL[k] + "</option>").join("") + '</select><button type="button" class="btn secondary small" data-pu="xlsx">⤓ الكشف Excel</button></div>'
+      + Object.keys(FL).map((k) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + FL[k] + "</option>").join("") + '</select><button type="button" class="btn secondary small" data-pu="xlsx">⤓ الكشف Excel</button><button type="button" class="btn secondary small" data-pu="fill">📥 تعبئة من ملف</button></div>'
       + (l.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="pu-list"><thead><tr><th>التاريخ</th><th>الطلب</th><th>المسار</th><th>المورّد</th><th>المبلغ (شيكل)</th><th>التوريد المطلوب</th><th>الحالة</th><th></th></tr></thead><tbody>'
         + l.map((o) => { const late = lateSupply(o, d), wd = waitDays(o, d), cls = late ? "pu-late" : wd >= LATE_WAIT ? "pu-wait" : "";
           return '<tr class="' + cls + '"><td>' + dmy(o.date) + "</td><td><b>" + esc(o.desc || "طلب شراء") + "</b>" + (o.notes ? "<br><small>" + esc(o.notes) + "</small>" : "") + itemsTable(o) + "</td><td>" + esc(o.track || "—") + "</td><td>" + esc((supOf(o.supplier) || {}).name || "—") + "</td><td><b>" + money(totalOf(o)) + "</b></td><td>" + dmy(o.needBy) + (late ? " ⚠" : "") + "</td>"
@@ -210,6 +230,7 @@
     else if (a === "del") { const o = orders().find((x) => x.id === id); if (o && window.confirm("حذف طلب «" + (o.desc || "طلب شراء") + "»؟")) { App.store.get().purchaseOrders = orders().filter((x) => x.id !== id); save(); render(); } }
     else if (a === "word") word(id);
     else if (a === "xlsx") xlsx();
+    else if (a === "fill") App.fill.open("purchases", plan, render);
     else if (a === "supsave") saveSup();
     else if (a === "supcancel") { editingSup = ""; render(); }
     else if (a === "supedit") { editingSup = id; render(); scroll("su-form"); }
@@ -228,5 +249,5 @@
     const pos = e.target.selectionStart; render(); const s = $(id); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.purchases = { render, stats, alerts, parseItems, totalOf, orders, suppliers, STATUS };
+  App.purchases = { plan, render, stats, alerts, parseItems, totalOf, orders, suppliers, STATUS };
 })(window.App = window.App || {});

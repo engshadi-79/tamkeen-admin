@@ -943,6 +943,12 @@ async function suite() {
       document.querySelector('#fill-dlg [data-f="ok"]').click(); await wait(40);
       ok("تعبئة التراخيص: تُكمَّل الفارغة دون المساس بالمكتوب، وتُضاف الجديدة", s.licenses.length === 2 && s.licenses[0].issuer === "جهة قديمة" && s.licenses[0].number === "35" && s.licenses[0].expires === "2026-12-31" && s.licenses[1].name === "عقد إيجار المقر" && !document.getElementById("fill-dlg"), JSON.stringify(s.licenses));
       if (l0 === undefined) delete s.licenses; else s.licenses = l0; App.store.save(); }
+    { const s = App.store.get(), o0 = s.purchaseOrders, p0 = s.suppliers; s.purchaseOrders = [{ id: "o1", date: "2026-09-27", desc: "توريد أ", track: "التجميل النسائي", items: [{ name: "س" }] }]; s.suppliers = [{ id: "s1", name: "شركة النور", phone: "" }];
+      const recs = [{ type: "order", date: "2026-09-27", desc: "توريد أ", track: "التجميل النسائي", items: [{ name: "س" }] }, { type: "order", date: "2026-10-22", desc: "ضيافة", items: [{ name: "كيك", unit: "باكو", qty: 23, price: 23 }, { name: "بسكويت", qty: 2, price: null }] }, { type: "supplier", name: "شركة  النور", phone: "0590000000", track: "الحلاقة" }, { type: "supplier", name: "مورد جديد" }];
+      App.fill.preview(App.purchases.plan(App.fill.parse(JSON.stringify({ app: "tamkeen-fill", page: "purchases", records: recs }), "purchases")), () => {}); await wait(40);
+      const rows = document.querySelectorAll("#fill-dlg .fill-row").length; document.querySelector('#fill-dlg [data-f="ok"]').click(); await wait(40);
+      ok("تعبئة المشتريات: الطلب المكرر لا يُضاف، والجديد بأصنافه، والمورّد يُكمَّل ولا يتكرر", rows === 3 && s.purchaseOrders.length === 2 && App.purchases.totalOf(s.purchaseOrders[1]) === 529 && s.suppliers.length === 2 && s.suppliers[0].phone === "0590000000" && s.suppliers[0].track === "الحلاقة", JSON.stringify([rows, s.purchaseOrders.length, s.suppliers]));
+      if (o0 === undefined) delete s.purchaseOrders; else s.purchaseOrders = o0; if (p0 === undefined) delete s.suppliers; else s.suppliers = p0; App.store.save(); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
