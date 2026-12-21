@@ -1148,9 +1148,17 @@ ${notes}`,
       } else if (m.att) notes.push("الجلب التلقائي للحضور غير متاح في هذه النسخة.");
       if (imp) {
         const per = Math.round(num0(HDR().targetPeople) / Math.max(1, trackNames().length)), reg = rosterTargets(dt);
-        const targetOf = (name) => { const g = (reg || []).find((x) => nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track))); return g ? g.n : per; };
+        /* المستهدف: عدد الموزَّعين فعلاً في المجموعة التي تحضر هذا اليوم، من صفحة المجموعات في المركز (مصدر واحد مع الحضور) */
+        let gsz = null;
+        if (cc.groupSizes) {
+          try { await gatherWithProgress(cc, "grpnow", {}, 1, "جلب عدد الموزَّعين في كل مجموعة من نظام المركز…", 55, 25); gsz = cc.groupSizes(); if (!gsz) notes.push("لم تصل أعداد المجموعات من المركز؛ استُخدم تقدير المستهدف."); }
+          catch (x) { notes.push("تعذّر جلب أعداد المجموعات: " + (x && x.message ? x.message : x) + "؛ استُخدم تقدير المستهدف."); }
+        }
+        const g1Today = String(HDR().g1Days || "0,2,4").split(",").map(Number).includes(new Date(dt + "T12:00:00").getDay());
+        const sizeOf = (name) => { if (!gsz) return null; const l = gsz.groups.filter((x) => nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track))); return l.length ? l[Math.min(g1Today ? 0 : 1, l.length - 1)].n : null; };
+        const targetOf = (name) => { const z = sizeOf(name); if (z != null) return z; const g = (reg || []).find((x) => nrm(x.track).includes(nrm(name)) || nrm(name).includes(nrm(x.track))); return g ? g.n : per; };
         const tracks = imp.tracks.map((x) => { const name = String(x.track).replace(/^مسار\s+/, ""), tg = targetOf(name); return { track: name, expected: tg, present: x.n, absent: Math.max(0, tg - x.n) }; });
-        att = { tracks, absent: tracks.reduce((p, x) => p + x.absent, 0), fromRoster: !!reg };
+        att = { tracks, absent: tracks.reduce((p, x) => p + x.absent, 0), fromRoster: !!reg, fromGroups: !!gsz };
       }
       // الاستبيانات القبلية والتعهدات: عدد من أكملها من المسجّلين
       if (m.pledge && showSv(d) && cc && cc.autoGather && cc.missingBrief) {
@@ -1176,6 +1184,7 @@ ${notes}`,
       saveNow();
       const parts = [];
       if (att) parts.push(out.nTracks + " مسار من إحصائيات المسارات ليوم " + dt + " (" + (out.t2 ? out.t2[0][2] : "0") + " من " + String(HDR().targetPeople) + " حاضراً)");
+      if (att && att.fromGroups) parts.push("المستهدف = الموزَّعون فعلاً في مجموعة اليوم من صفحة المجموعات");
       if (brief) parts.push("الاستبيانات القبلية والتعهد: " + brief.done + " من " + brief.total + " مسجَّلاً (المتبقي " + brief.missing + ")");
       { const sg = App.roster && App.roster.signStats ? App.roster.signStats(String(HDR().rosterStage || "").trim()) : null; if (sg && showSv(d)) parts.push("تعهدا التصوير وإخلاء المسؤولية (" + (sg.stage || "كل الطلبة") + " — " + sg.n + " طالباً): التصوير " + sg.photo + "، الإخلاء " + sg.liab + "، الاثنان معاً " + sg.both + " (من كشف الطلبة)"); }
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");

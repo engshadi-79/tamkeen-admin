@@ -4305,6 +4305,14 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     o.students.forEach((st) => { if (ord(st.stage) !== top) return; const r = by.get(st.track) || by.set(st.track, [0, 0]).get(st.track); r[1]++; if (st.group) r[0]++; });
     return { stage: STAGES[top].t, tr: [...by].map(([name, r]) => [name, r[0], r[1]]), at: o.at };
   }
+  /* عدد الموزَّعين فعلاً في كل مجموعة (من صفحة المجموعات التدريبية) لأحدث مرحلة، بلا أسماء: [{track, group, n}] */
+  function groupSizes() {
+    const o = state.grp.out; if (!o || !o.groups || !o.groups.length) return null;
+    const ord = (s) => STAGES.findIndex((g) => g.t === s), top = Math.max.apply(null, o.groups.map((g) => ord(g.stage))); if (top < 0) return null;
+    const sum = new Map();
+    o.groups.forEach((g) => { if (ord(g.stage) !== top) return; const k = g.track + "|" + grpCode(g.group); const r = sum.get(k) || sum.set(k, { track: g.track, group: grpCode(g.group), n: 0 }).get(k); r.n += g.n; });
+    return { stage: STAGES[top].t, groups: [...sum.values()].sort((a, b) => (a.track + a.group).localeCompare(b.track + b.group, "ar")), at: o.at };
+  }
   async function autoGather(mode, p) {
     const f = AUTO_RUN[mode]; if (!f) throw new Error("لا جمع تلقائي لهذه الأداة");
     if (state.busy) throw new Error("أداة أخرى تعمل الآن؛ أعد المحاولة بعد انتهائها");
@@ -4392,7 +4400,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     return out;
   }
 
-  App.centerCmd = { allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, groupSizes, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
