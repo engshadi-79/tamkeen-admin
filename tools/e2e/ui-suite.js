@@ -938,6 +938,11 @@ async function suite() {
         ok("الخطة المحفوظة: النشاط الجديد يُحدَّد له «من» و«إلى»", a === "[[5,9]]" && b === "[[7,9]]" && shown === "2027-02-05", a + " " + b + " " + shown);
         document.querySelector('#pl-body [data-pl="edit"]').click(); await wait(100); }
       App.store.get().stagePlans = keepP; App.store.save(); }
+    { const s = App.store.get(), l0 = s.licenses; s.licenses = [{ id: "x1", name: "رخصة المركز التعليمي", kind: "رخصة", issuer: "جهة قديمة" }];
+      App.fill.preview(App.licenses.plan(App.fill.parse(JSON.stringify({ app: "tamkeen-fill", page: "licenses", records: [{ name: "رخصة المركز التعليمي", issuer: "جديدة", number: "35", expires: "2026-12-31" }, { name: "عقد إيجار المقر", kind: "عقد", issued: "2026-05-14" }] }), "licenses")), () => {}); await wait(40);
+      document.querySelector('#fill-dlg [data-f="ok"]').click(); await wait(40);
+      ok("تعبئة التراخيص: تُكمَّل الفارغة دون المساس بالمكتوب، وتُضاف الجديدة", s.licenses.length === 2 && s.licenses[0].issuer === "جهة قديمة" && s.licenses[0].number === "35" && s.licenses[0].expires === "2026-12-31" && s.licenses[1].name === "عقد إيجار المقر" && !document.getElementById("fill-dlg"), JSON.stringify(s.licenses));
+      if (l0 === undefined) delete s.licenses; else s.licenses = l0; App.store.save(); }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
