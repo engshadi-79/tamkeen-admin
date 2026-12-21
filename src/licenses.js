@@ -74,7 +74,7 @@
       .sort((a, b) => (a.s.left == null ? 1e6 : a.s.left) - (b.s.left == null ? 1e6 : b.s.left));
     const FL = { "": "الكل", bad: "المنتهية", soon: "تنتهي قريباً", renew: "قيد التجديد", ok: "السارية", open: "بلا تاريخ انتهاء" };
     return '<div class="card"><div class="sf-bar"><input type="search" id="lc-q" placeholder="ابحث بالاسم أو الجهة أو الرقم" value="' + esc(q) + '"><select id="lc-filter">'
-      + Object.keys(FL).map((k) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + FL[k] + "</option>").join("") + '</select><button type="button" class="btn secondary small" data-lc="xlsx">⤓ الكشف Excel</button></div>'
+      + Object.keys(FL).map((k) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + FL[k] + "</option>").join("") + '</select><button type="button" class="btn secondary small" data-lc="xlsx">⤓ الكشف Excel</button><button type="button" class="btn secondary small" data-lc="fill">📥 تعبئة من ملف</button></div>'
       + (l.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="lc-list"><thead><tr><th>الوثيقة</th><th>النوع</th><th>الجهة</th><th>الرقم</th><th>الإصدار</th><th>الانتهاء</th><th>الحالة</th><th>مكان الملف</th><th></th></tr></thead><tbody>'
         + l.map(({ x, s }) => '<tr class="lc-' + s.k + '"><td><b>' + esc(x.name) + "</b>" + (x.notes ? "<br><small>" + esc(x.notes) + "</small>" : "") + "</td><td>" + esc(x.kind || "—") + "</td><td>" + esc(x.issuer || "—") + '</td><td dir="ltr">' + esc(x.number || "—") + "</td><td>" + dmy(x.issued) + "</td><td>" + dmy(x.expires) + '</td><td><span class="lc-badge">' + esc(s.t) + "</span></td><td><small>" + esc(x.file || "—") + "</small></td>"
           + '<td class="lc-act"><button type="button" class="btn secondary small" data-lc="edit" data-id="' + esc(x.id) + '">تعديل</button>' + (s.k === "bad" || s.k === "soon" || s.k === "renew" ? '<button type="button" class="btn secondary small" data-lc="renewed" data-id="' + esc(x.id) + '">جُدّدت</button>' : "") + '<button type="button" class="btn secondary small" data-lc="del" data-id="' + esc(x.id) + '">حذف</button></td></tr>').join("")
@@ -95,6 +95,20 @@
     const l = list(), i = l.findIndex((x) => x.id === editing);
     if (i >= 0) l[i] = Object.assign({}, l[i], rec); else l.push(Object.assign({ id: uid() }, rec));
     editing = ""; save(); App.ui.toast("حُفظت الوثيقة"); render();
+  }
+  /* تعبئة من ملف: وثيقة بنفس الرقم أو الاسم تُكمَّل خاناتها الفارغة، وغيرها تُضاف */
+  const key = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+  const FL2 = { kind: "النوع", issuer: "الجهة", number: "الرقم", issued: "الإصدار", expires: "الانتهاء", notes: "ملاحظات" };
+  function plan(records) {
+    const l = list(), used = new Set();
+    return records.map((r) => {
+      const name = String((r && r.name) || "").trim(); if (!name) return { title: "", changes: [] };
+      const x = l.find((y) => !used.has(y.id) && ((r.number && y.number && String(y.number) === String(r.number)) || key(y.name) === key(name)));
+      if (x) used.add(x.id);
+      const set = {}, ch = x ? [] : ["وثيقة جديدة"];
+      Object.keys(FL2).forEach((k) => { if (r[k] && !(x && x[k])) { set[k] = String(r[k]); ch.push(FL2[k] + ": " + (/^\d{4}-\d\d-\d\d$/.test(r[k]) ? dmy(r[k]) : k === "notes" ? "…" : r[k])); } });
+      return { title: name, changes: ch, apply() { if (x) Object.assign(x, set, { at: Date.now() }); else l.push(Object.assign({ id: uid(), name }, set, { at: Date.now() })); } };
+    });
   }
   /* جُدّدت: يُسأل عن تاريخ الانتهاء الجديد، ويبقى القديم في الملاحظات */
   function renewed(id) {
@@ -124,6 +138,7 @@
     else if (a === "filter") { filter = filter === b.dataset.k ? "" : b.dataset.k; render(); }
     else if (a === "common") { const l = list(); COMMON.forEach(([name, kind, issuer]) => { if (!l.some((x) => x.name === name)) l.push({ id: uid(), name, kind, issuer, at: Date.now() }); }); save(); App.ui.toast("أُضيفت البنود؛ أكمل تواريخها"); render(); }
     else if (a === "xlsx") xlsx();
+    else if (a === "fill") App.fill.open("licenses", plan, render);
   });
   document.addEventListener("change", (e) => { if (e.target.id === "lc-filter") { filter = e.target.value; render(); } });
   document.addEventListener("input", (e) => {
@@ -131,5 +146,5 @@
     q = e.target.value; const pos = e.target.selectionStart; render(); const s = $("lc-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.licenses = { render, stats, alerts, stateOf, COMMON, SOON };
+  App.licenses = { plan, render, stats, alerts, stateOf, COMMON, SOON };
 })(window.App = window.App || {});
