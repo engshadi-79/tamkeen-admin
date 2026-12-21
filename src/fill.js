@@ -43,5 +43,29 @@
     i.click();
   }
 
-  App.fill = { open, preview, parse };
+  /* طابور تعبئة جاهز في بيانات الحساب نفسها (لا في ملفات الموقع): يُطبَّق مرة واحدة تلقائياً دون رفع يدوي.
+     كل بند {page, records, done}؛ تُملأ الخانات الفارغة فقط بالمنطق نفسه، ويُؤشَّر البند منجزاً ليبقى أثره في سجل الطابور. */
+  const MODS = () => ({ staff: App.staffFiles, licenses: App.licenses, purchases: App.purchases });
+  function auto() {
+    const s = App.store.get(), q = s.fillQueue;
+    if (!Array.isArray(q) || !q.some((x) => x && !x.done)) return 0;
+    if (!(App.profile && App.profile.isAdmin && App.profile.isAdmin())) return 0;
+    let total = 0, pages = [];
+    q.forEach((it) => {
+      if (!it || it.done) return;
+      const mod = MODS()[it.page]; if (!mod || !mod.plan) return;
+      let todo = [];
+      try { todo = mod.plan(it.records || []).filter((x) => x.changes.length); todo.forEach((x) => x.apply()); } catch (e) { console.warn("fill auto", it.page, e); return; }
+      it.done = new Date().toISOString().slice(0, 10); it.applied = todo.length; total += todo.length; pages.push(it.page);
+    });
+    if (pages.length) {
+      App.store.save(); App.ui.toast("عُبّئت البيانات تلقائياً: " + total + " بنداً");
+      try { ["staffFiles", "licenses", "purchases"].forEach((k) => { const m = { staffFiles: "staffFiles", licenses: "licenses", purchases: "purchases" }[k]; if (App[m] && App[m].render) App[m].render(); }); } catch (e) { /* العرض يتجدد عند الفتح */ }
+    }
+    return total;
+  }
+  let tick = 0;
+  document.addEventListener("DOMContentLoaded", () => { clearInterval(tick); tick = setInterval(() => { try { auto(); } catch (e) { /* يعيد بعد قليل */ } }, 15000); });
+
+  App.fill = { open, preview, parse, auto };
 })(window.App = window.App || {});

@@ -964,6 +964,10 @@ async function suite() {
       s.lifeSkills = [{ id: "z1", track: "الحلاقة الرجالية", date: tm, time: "09:30", note: "", done: false }]; const o = App.todayWindow.data(), h = App.todayWindow.body();
       ok("نافذة اليوم: جلسة الغد من المهارات الحياتية تظهر في «للانتباه غداً» والنص يحوي القسمين", o.next.some((x) => x.group === "المهارات الحياتية" && x.title.includes("الحلاقة")) && h.includes("للانتباه غداً") && h.includes("اليوم"), JSON.stringify(o.next.map((x) => x.group)));
       s.lifeSkills = keep; }
+    { const s = App.store.get(), kl = s.licenses, kq = s.fillQueue; s.licenses = []; s.fillQueue = [{ page: "licenses", records: [{ name: "رخصة تجريبية للطابور", kind: "رخصة", number: "9999", expires: "2030-01-01" }] }, { page: "nope", records: [] }];
+      const ia = App.profile.isAdmin; App.profile.isAdmin = () => true; const n1 = App.fill.auto(), n2 = App.fill.auto(); App.profile.isAdmin = ia; const ok1 = s.licenses.length === 1 && s.licenses[0].number === "9999" && s.fillQueue[0].done && !s.fillQueue[1].done;
+      ok("الطابور التلقائي: يُطبَّق بند التعبئة مرة واحدة دون رفع يدوي، ولا يتكرر، ويُترك المجهول", n1 === 1 && n2 === 0 && ok1, JSON.stringify([n1, n2, s.licenses.length]));
+      s.licenses = kl; s.fillQueue = kq; }
     // من خطة المرحلة: تواريخها هي الأصل، وتعبر قلب الشفت
     { const keepPlans = App.store.get().stagePlans; App.store.get().stagePlans = [];
       const pl = App.plans.create(); pl.stage = "مرحلة الكشف"; pl.start = "2026-11-15"; pl.first = "stt";
