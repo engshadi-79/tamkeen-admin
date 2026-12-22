@@ -510,7 +510,9 @@
     const sStart = r;
     def.staff.forEach((row) => dataRow(row, GREEN, { color: { argb: "FFFFFFFF" } }));
     const staffRow = sumRow("إجمالي الموظفين", sStart, r - 1, YELLOW, {}, t.staff);
-    sumRow("الإجمالي الكلي (متدربين + موظفين)", (L0) => `${L0}${traineeRow}+${L0}${staffRow}`, null, NAVY, { size: 12, color: { argb: "FFFFFFFF" } }, t.all);
+    // الإجمالي الكلي: خلفية بيضاء بنص كحلي وخط علوي سميك (كما في الشاشة والطباعة)، فيُقرأ فوق صفّي الإجمالي الأصفرين
+    const grandRow = sumRow("الإجمالي الكلي (متدربين + موظفين)", (L0) => `${L0}${traineeRow}+${L0}${staffRow}`, null, "FFFFFFFF", { size: 12, color: { argb: NAVY } }, t.all);
+    for (let c = 1; c <= lastCol; c++) { const cell = ws.getRow(grandRow).getCell(c); cell.border = Object.assign({}, border, { top: { style: "medium", color: { argb: NAVY } } }); }
 
     // المخزون: المستلَم بالكراتين وبالقطع، ثم المتبقي المتراكم
     const st = stockOf(year, month);
@@ -725,5 +727,5 @@
     return days.map((d, i) => ({ date: d.date, day: d.day, trainees: t.trainees[i], staff: t.staff[i] }));
   }
 
-  App.hospitality = { init, render, workdays, printSheet, rows: rowsDef, spentOn, monthTotals, MONTHS, stockOf, perCarton };
+  App.hospitality = { init, render, workdays, printSheet, _sheet: addMonthSheet, rows: rowsDef, spentOn, monthTotals, MONTHS, stockOf, perCarton };
 })(window.App = window.App || {});
