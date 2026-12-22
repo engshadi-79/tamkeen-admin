@@ -1201,6 +1201,11 @@ async function suite() {
           ok("بطاقة المسار: بعد التطبيق تمتلئ الخانات من المركز وتبقى القيم المكتوبة", st.admissions[0].accepted === 55 && st.graduates[0].enrolled === 55 && st.curriculum[0].n3 === 55 && st.admissions[1].accepted === 40 && st.graduates[1].enrolled === 37 && st.curriculum[1].n3 === 40 && H.plan().length === 0);
           ok("بطاقة المسار: القسم يظهر في «حال المشروع» وتنبيه التعارض في «ما يحتاجني اليوم»", /data-th="fill"/.test(H.html()) && App.coord.needs(App.ui.todayISO()).some((n) => /متعارضة/.test(n.title)));
           st.admissions = k0.a; st.graduates = k0.g; st.curriculum = k0.c; if (k0.cs) st.centerSummary = k0.cs; else delete st.centerSummary; }
+        { const DR = App.docRender, ex0 = DR.exportWord, st = App.store.get(), keepP = st.stagePlans; let n = 0; DR.exportWord = () => { n++; };
+          st.stagePlans = [Object.assign(App.plans.create(), { start: "2026-11-15", first: "stt" })];
+          const box = document.createElement("div"); box.innerHTML = '<input type="checkbox" data-sc="stages" value="x"><input type="checkbox" data-sc="tracks" value="y"><button type="button" data-sc="word">w</button>'; document.body.appendChild(box);
+          box.querySelectorAll("input").forEach((i) => i.click()); const afterChips = n; box.querySelector("button").click(); const afterBtn = n; box.remove(); DR.exportWord = ex0; st.stagePlans = keepP;
+          ok("إقفال المرحلة: اختيار مرحلة أو مسار في شريط النطاق لا يُنزّل أي ملف", afterChips === 0 && afterBtn === 1, JSON.stringify([afterChips, afterBtn])); }
         const ab = await tabTo("absent"); ok("مربعات المتغيّبين: تظهر قبل الأسماء", !!(ab.querySelector("#absent-stats").compareDocumentPosition(ab.querySelector("#co-near")) & 4)); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
         ok("تنبيه مبكر: رسالة للمتدرب ورسالة لمدرب المسار", !!ab.querySelector("#co-near") && !!ab.querySelector('[data-co="trackmsg"]') && /3/.test(msg) && /10\/12\/2026/.test(msg) && /سالم احمد الاول — غياب 3/.test(tm), msg + " || " + tm);
         cc.state.att.out = oA; cc.state.mis.out = oM; }
@@ -1236,8 +1241,8 @@ async function suite() {
         ok("الربط: المسجَّلون والمستهدفون والمتدربون من القبول للخانات الفارغة فقط، ومهمة واحدة للتوقيع الناقص", !!g1 && g1.enrolled === 48 && g2.enrolled === 33 && s.impactRows[0].target === 48 && s.impactRows[1].target === 7 && s.curriculum[0].n2 === 48 && s.curriculum[1].n2 === 5 && s.tasks.length === 1 && s.tasks[0].regId === "l8" && !s.tasks[0].done,
           JSON.stringify([g1 && g1.enrolled, g2.enrolled, s.impactRows.map((x) => x.target), s.curriculum.map((x) => x.n2), s.tasks.length]));
         App.graduates._stage(""); App.impact._stage(""); keys.forEach((x, i) => { if (old[i] === undefined) delete s[x]; else s[x] = old[i]; }); App.store.save(); }
-      { const FK = "tamkeen-admin:nav-fav-v1", old = localStorage.getItem(FK), N = App.navOrder;
-        localStorage.removeItem(FK); N.renderFav(); const none = !document.getElementById("nav-fav");
+      { const FK = "tamkeen-admin:nav-fav-v1", UK = "tamkeen-admin:nav-use-v1", old = localStorage.getItem(FK), oldU = localStorage.getItem(UK), N = App.navOrder;
+        localStorage.removeItem(UK); localStorage.removeItem(FK); N.renderFav(); const none = !document.getElementById("nav-fav");
         const mb = document.querySelector('#primary-nav [data-view="media"]'), rb = document.querySelector('#primary-nav [data-view="regulations"]'), h0 = [mb.hidden, rb.hidden];
         mb.hidden = true; N.toggleFav("licenses"); N.toggleFav("media"); await wait(40);
         const onlyAllowed = document.querySelectorAll('#nav-fav [data-fav-view="media"]').length === 0;
@@ -1252,7 +1257,20 @@ async function suite() {
         if (hit) hit.click(); await wait(200);
         const went = document.getElementById("view-regulations").classList.contains("active");
         ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 38 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
-        if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav(); }
+        if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav();
+        { const snap0 = JSON.stringify(N.snapshot()), now = Date.now(), vis = (v) => { const b = document.querySelector('#primary-nav button[data-view="' + v + '"]'); return b && !b.hidden; };
+          const pick = ["tasks", "registry", "meetings", "letters", "forms", "report"].filter(vis);
+          localStorage.setItem(UK, JSON.stringify({ [pick[0]]: { n: 9, last: now }, [pick[1]]: { n: 5, last: now }, [pick[2]]: { n: 1, last: now }, [pick[3]]: { n: 40, last: now - 120 * 86400000 } }));
+          N.renderFav(); const often = [...document.querySelectorAll("#nav-fav [data-fav-view]")].map((b) => b.dataset.favView);
+          ok("القائمة: «الأكثر استخداماً» ترتّب بالوزن، وتهمل الضعيف والقديم جداً", pick.length >= 4 && JSON.stringify(often) === JSON.stringify([pick[0], pick[1]]) && /الأكثر استخداماً/.test(document.getElementById("nav-fav").textContent), JSON.stringify(often));
+          localStorage.removeItem(UK); const real0 = document.querySelector('#primary-nav button[data-view="' + pick[2] + '"]'); real0.click(); real0.click(); await wait(60);
+          const u = JSON.parse(localStorage.getItem(UK) || "{}")[pick[2]];
+          ok("القائمة: كل ضغطة على صفحة تُحسب، ومن بلغ ضغطتين يدخل «الأكثر استخداماً»", !!u && u.n >= 1.9 && N.topUsed(5).some((b) => b.dataset.view === pick[2]), JSON.stringify(u));
+          localStorage.setItem(UK, JSON.stringify({ [pick[1]]: { n: 9, last: Date.now() }, [pick[0]]: { n: 3, last: Date.now() } })); N.sortByUse();
+          const g = [...document.querySelectorAll("#primary-nav > .nav-group")].map((x) => [...x.querySelector(":scope > ul").children].map((li) => (li.querySelector("button[data-view]") || {}).dataset && li.querySelector("button[data-view]").dataset.view).filter(Boolean)).find((l) => l.includes(pick[0]) && l.includes(pick[1]));
+          ok("القائمة: «رتّب حسب الاستخدام» تقدّم الأكثر استخداماً داخل قسمه", !g || g.indexOf(pick[1]) < g.indexOf(pick[0]), JSON.stringify(g));
+          localStorage.removeItem("tamkeen-admin:nav-order-v5"); N.apply(JSON.parse(snap0)); }
+        if (oldU === null) localStorage.removeItem(UK); else localStorage.setItem(UK, oldU); N.renderFav(); }
       { const slow = []; const walk = (l) => { for (const r of l.cssRules) { if (r.selectorText && r.selectorText.includes(":has(") && (r.parentStyleSheet.href || "").includes("/cards.css")) slow.push(r.selectorText.slice(0, 60)); else if (r.cssRules && r.cssRules.length) walk(r); } };
         for (const sh of document.styleSheets) { try { walk(sh); } catch (e) { /* خارجي */ } }
         ok("لا :has() في مربعات الأرقام (كانت تجمّد تصدير كشوف التخرج)", slow.length === 0, JSON.stringify(slow)); }
