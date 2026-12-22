@@ -80,6 +80,8 @@ http.createServer((req, res) => {
     const app = new CDP(tt.webSocketDebuggerUrl); await app.send("Runtime.enable");
     // أخطاء التحميل والتهيئة تُجمع من أول لحظة، لتظهر إن توقفت التهيئة
     await app.send("Page.enable");
+    /* خطوط Google الخارجية تُحجب في الاختبار: تأخّرها أو تعذّرها كان يُنهي مهلة التحميل فيفشل كل شيء بلا خلل في الموقع */
+    await app.send("Network.enable"); await app.send("Network.setBlockedURLs", { urls: ["*fonts.googleapis.com*", "*fonts.gstatic.com*"] });
     await app.send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__errs=[];window.addEventListener('error',function(e){__errs.push(e.target&&e.target.tagName?'لم يُحمَّل '+(e.target.src||e.target.href):e.message+' @ '+String(e.filename).split('/').pop()+':'+e.lineno)},true);" });
     await app.send("Page.navigate", { url: "http://localhost:4180/" });
     /* التهيئة كاملة لا مجرد ظهور الوحدات: «أوامر المركز» تظهر قبل app.js وتهيّئ نفسها وحدها، فكانت الاختبارات تعمل أحياناً على واجهة
