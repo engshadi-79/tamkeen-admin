@@ -1187,6 +1187,19 @@ async function suite() {
           const a = { type: "list", params: { track_id: "9991" } }, ra = { type: "list", heads: ["x"], rows: [{ a: 1 }] }; SH.put(a, ra); const g = SH.get(a); g.rows.push(2);
           ok("المخزن المشترك: يعيد نسخة، فتعديل صفحة لا يفسد غيرها، ولا تُحفظ الأخطاء", SH.get(a).rows.length === 1 && (SH.put({ type: "list", params: { track_id: "9992" } }, { type: "list", error: "x" }), SH.get({ type: "list", params: { track_id: "9992" } }) === null));
           App.centerAgent.run = run0; SH.clear(); SH.off(true); }
+        { const H = App.trackHub, st = App.store.get(), k0 = { a: st.admissions, g: st.graduates, c: st.curriculum, cs: st.centerSummary }, S3 = "المرحلة الثالثة";
+          st.admissions = [{ id: "h1", stage: S3, track: "الحلاقة الرجالية", seats: 200, accepted: 0 }, { id: "h2", stage: S3, track: "التسويق الرقمي", seats: 50, accepted: 40 }];
+          st.graduates = [{ id: "g1", stage: S3, track: "الحلاقة الرجالية", enrolled: 0 }, { id: "g2", stage: S3, track: "التسويق الرقمي", enrolled: 37 }];
+          st.curriculum = [{ id: "c1", track: "الحلاقة الرجالية", n3: 0 }, { id: "c2", track: "التسويق الرقمي", n3: 40 }];
+          st.centerSummary = Object.assign({}, st.centerSummary, { sex: { at: "2026-12-20T00:00:00Z", stages: { [S3]: { "الحلاقة الرجالية": { m: 55, f: 0, u: 0 } } } } });
+          const cs = H.cards(), bar = cs.find((c) => /حلاقة/.test(c.track)), mk = cs.find((c) => /تسويق/.test(c.track)), al = H.alerts(), pl = H.plan();
+          ok("بطاقة المسار: تجمع المصادر الأربعة لكل مسار ومرحلة", !!bar && bar.v.center === 55 && bar.seats === 200 && !!mk && mk.v.accepted === 40 && mk.v.enrolled === 37 && mk.v.curN === 40, JSON.stringify(cs.map((c) => [c.track, c.v])));
+          ok("بطاقة المسار: التعارض يظهر تنبيهاً وبرتقالياً، والمتّفق لا", mk.conflict && !bar.conflict && al.length === 1 && /التسويق/.test(al[0].title) && /37/.test(al[0].sub), JSON.stringify(al));
+          ok("بطاقة المسار: خطة السدّ تملأ الفارغ فقط ولا تلمس ما فيه قيمة", pl.length === 1 && /حلاقة/.test(pl[0].title) && pl[0].changes.length === 3, JSON.stringify(pl.map((x) => [x.title, x.changes])));
+          pl.forEach((x) => x.apply());
+          ok("بطاقة المسار: بعد التطبيق تمتلئ الخانات من المركز وتبقى القيم المكتوبة", st.admissions[0].accepted === 55 && st.graduates[0].enrolled === 55 && st.curriculum[0].n3 === 55 && st.admissions[1].accepted === 40 && st.graduates[1].enrolled === 37 && st.curriculum[1].n3 === 40 && H.plan().length === 0);
+          ok("بطاقة المسار: القسم يظهر في «حال المشروع» وتنبيه التعارض في «ما يحتاجني اليوم»", /data-th="fill"/.test(H.html()) && App.coord.needs(App.ui.todayISO()).some((n) => /متعارضة/.test(n.title)));
+          st.admissions = k0.a; st.graduates = k0.g; st.curriculum = k0.c; if (k0.cs) st.centerSummary = k0.cs; else delete st.centerSummary; }
         const ab = await tabTo("absent"); ok("مربعات المتغيّبين: تظهر قبل الأسماء", !!(ab.querySelector("#absent-stats").compareDocumentPosition(ab.querySelector("#co-near")) & 4)); const msg = App.coord.absentMsg(rk.near[0], 3), tm = App.coord.trackMsg("الحلاقة الرجالية", rk.near, 3);
         ok("تنبيه مبكر: رسالة للمتدرب ورسالة لمدرب المسار", !!ab.querySelector("#co-near") && !!ab.querySelector('[data-co="trackmsg"]') && /3/.test(msg) && /10\/12\/2026/.test(msg) && /سالم احمد الاول — غياب 3/.test(tm), msg + " || " + tm);
         cc.state.att.out = oA; cc.state.mis.out = oM; }

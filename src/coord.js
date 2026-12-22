@@ -114,6 +114,7 @@
       if (inv.bad.length) add("الجرد", "warn", inv.bad.length + " صنفاً ناقصاً أو معطلاً في المسارات", "", "#inventory");
       if (inv.low.length) add("الجرد", "warn", inv.low.length + " صنفاً بلغ حدّه الأدنى", inv.low.map((x) => x.name).slice(0, 3).join("، "), "#inventory");
     });
+    safe(() => App.trackHub.alerts().forEach((a) => add("القبول", a.tone, a.title, a.sub, "#overview")));
     safe(() => App.lifeSkills.alerts(day).forEach((a) => add("المهارات الحياتية", a.tone, a.title, a.sub, "#coord")));
     safe(() => App.licenses.alerts(day).forEach(({ x, s }) => add("التراخيص", s.k === "bad" || (s.left != null && s.left < 0) ? "bad" : "warn", x.name, s.t + (x.expires ? " (" + dmy(x.expires) + ")" : "") + (x.issuer ? " — " + x.issuer : ""), "#licenses")));
     safe(() => App.media.alerts(day).forEach((a) => add("الإعلام", a.tone, a.title, a.sub, "#media")));
