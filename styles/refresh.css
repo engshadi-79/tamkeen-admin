@@ -273,3 +273,10 @@ html.ui2:root:root:root:root .co-grid .co-card .co-now-t b { font-size: 13.5px; 
 html.ui2:root:root:root:root .co-grid .co-card .co-now-t small { font-size: 12px; opacity: .72; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 html.ui2:root:root:root:root .co-grid .co-card .co-acts { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px; padding: 3px 10px; white-space: nowrap; }
+
+/* شهادات المركز */
+.cr-acts { white-space: nowrap; }
+.cr-acts .btn { margin-inline-start: 4px; }
+.cr-dlg { width: min(1000px, 96vw); height: 92vh; padding: 10px; border: 0; border-radius: 14px; }
+.cr-dlg iframe { width: 100%; height: calc(100% - 52px); border: 0; }
+.cr-dlg .btn-row { justify-content: space-between; align-items: center; margin: 0 0 8px; }

@@ -1218,10 +1218,31 @@ async function suite() {
           B("staff").hidden = true; B("staffeval").hidden = true; NM.sync();
           ok("دمج القائمة: إن بقيت صفحة واحدة لمستخدم ما ظهرت باسمها الأصلي بلا شريط", B("staffatt").querySelector(".nav-text").textContent === "دوام الموظفين" && !lis("staffatt").classList.contains("nav-merged") && !document.querySelector("#view-staffatt > .merge-tabs"), B("staffatt").querySelector(".nav-text").textContent);
           Object.keys(hid0).forEach((v) => { B(v).hidden = hid0[v]; }); NM.sync(); location.hash = "#dashboard"; await wait(100);
-          ok("دمج القائمة: أزرار الصفحات كلها باقية (38) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 38 && vis() < 38, String(vis())); }
+          ok("دمج القائمة: أزرار الصفحات كلها باقية (39) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 39 && vis() < 39, String(vis())); }
         { if (window.ExcelJS) { const wb = new ExcelJS.Workbook(), ws = App.hospitality._sheet(wb, 2026, 11); let row = null; ws.eachRow((r) => { if (String(r.getCell(1).value || "").startsWith("الإجمالي الكلي")) row = r; });
             const c1 = row && row.getCell(1), c2 = row && row.getCell(3), ok1 = (c) => c && c.fill.fgColor.argb === "FFFFFFFF" && c.font.color.argb === "FF1F3864" && c.border.top.style === "medium";
             ok("ملف Excel للضيافة: صف الإجمالي الكلي أبيض بنص كحلي وخط علوي سميك", !!row && ok1(c1) && ok1(c2), row && JSON.stringify([c1.fill, c1.font.color])); } }
+        { const C = App.certificates, S = C._state, ag = App.centerAgent, k0 = { run: ag.run, ready: ag.ready, version: ag.version }, dl0 = App.ui.download, sent = [], got = [];
+          const cert = (id, n, gr, sta) => ({ id: String(id), no: "CERT-STU-2026" + n + "-00001-01", student: "خريج " + n, track: "مسار الحلاقة الرجالية", group: gr, status: sta || "سارية", date: "2026-12-22" });
+          ag.ready = async () => true; ag.version = () => "1.7.0"; App.ui.download = (name, blob) => got.push([name, blob.size]);
+          ag.run = async (cmds) => { sent.push(cmds); return { results: cmds.map((c) => c.type === "certs" ? { type: "certs", rows: [cert(1, "0001", "المجموعة الأولى"), cert(2, "0002", "المجموعة الثانية"), cert(3, "0003", "المجموعة الأولى", "ملغاة"), cert(4, "0009", "المجموعة الأولى")] }
+            : c.type === "list" ? { type: "list", rows: [{ cells: ["STU-20260001-00001", "طالب 1"] }, { cells: ["STU-20260002-00001", "طالب 2"] }, { cells: ["STU-20260003-00001", "طالب 3"] }] }
+            : { type: "certfiles", files: c.ids.map((id) => ({ id, b64: btoa("%PDF-1.4 test " + id) })), failed: [] }) }; };
+          location.hash = "#certs"; await wait(150); C.render();
+          const tr = App.centerSchema.studentFilters.fields.find((f) => f.name === "track_id").options.find((o) => /حلاقة/.test(o.t));
+          S.stage = "3"; S.track = String(tr.v); await C._fetch();
+          ok("الشهادات: الجلب يطلب القائمة وطلاب دورات المرحلة والمسار المختارين", sent.length === 1 && sent[0][0].type === "certs" && sent[0][0].params.track_id === String(tr.v) && sent[0].length === 2 && sent[0][1].type === "list" && !!sent[0][1].params.training_course_id && C.stageCourses("3", S.track).length === 1, JSON.stringify([sent[0] && sent[0].map((c) => [c.type, c.params])]));
+          const v = C.view();
+          ok("الشهادات: المرحلة تُصفّى برقم الطالب داخل رقم الشهادة، والملغاة تُخفى افتراضياً", v.map((r) => r.id).join() === "1,2" && C.groups().length === 2 && document.querySelectorAll("#cr-list tbody tr").length === 2, v.map((r) => r.id).join() + " " + C.groups().join("|") + " " + S.err);
+          S.group = "المجموعة الثانية"; C.render();
+          ok("الشهادات: تصفية المجموعة", C.view().map((r) => r.id).join() === "2" && document.querySelectorAll("#cr-list tbody tr").length === 1, C.view().map((r) => r.id).join());
+          S.group = ""; S.status = ""; C.render();
+          ok("الشهادات: «الكل» يعيد الملغاة ضمن المرحلة، ومن ليس من طلابها لا يظهر", C.view().map((r) => r.id).join() === "1,2,3", C.view().map((r) => r.id).join());
+          await C._download(C.view()); const zip = got[got.length - 1];
+          ok("الشهادات: تنزيل عدة شهادات ملف ZIP واحد، وأمر الملفات بمعرّفاتها", !!zip && /^الشهادات .*\.zip$/.test(zip[0]) && zip[1] > 100 && sent[sent.length - 1][0].type === "certfiles" && sent[sent.length - 1][0].ids.join() === "1,2,3", JSON.stringify([got, S.err]));
+          await C._download([C.view()[0]]); ok("الشهادات: تنزيل شهادة واحدة ملف PDF باسم صاحبها", /^خريج 0001 - CERT-.*\.pdf$/.test(got[got.length - 1][0]), got[got.length - 1][0]);
+          ag.version = () => "1.6.2"; await C._fetch(); ok("الشهادات: إضافة قديمة تُطلب تحديثها ولا يُرسل أي أمر", /1\.7\.0/.test(S.err) && sent[sent.length - 1][0].type === "certfiles", S.err);
+          ag.run = k0.run; ag.ready = k0.ready; ag.version = k0.version; App.ui.download = dl0; S.rows = null; S.stuByStage = null; S.stage = ""; S.track = ""; S.status = "سارية"; S.err = ""; S.sel.clear(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
@@ -1291,7 +1312,7 @@ async function suite() {
         const hit = [...document.querySelectorAll("#gs-results .gs-item")].find((b) => b.textContent.includes("اللوائح والتعميمات"));
         if (hit) hit.click(); await wait(200);
         const went = document.getElementById("view-regulations").classList.contains("active");
-        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 38 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
+        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 39 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
         if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav();
         { const snap0 = JSON.stringify(N.snapshot()), now = Date.now(), vis = (v) => { const b = document.querySelector('#primary-nav button[data-view="' + v + '"]'); return b && !b.hidden; };
           const pick = ["tasks", "registry", "meetings", "letters", "forms", "report"].filter(vis);
@@ -1479,7 +1500,7 @@ async function suite() {
           ok("تعبئة من ملف: معاينة ثم ملء الفارغ فقط، ويطابق الاسم المسجَّل، وملف صفحة أخرى يُرفض", shownF && x.job === "قديمة" && x.phone === "0590000000" && x.docs.cv === "2026-08-01" && H.staffMeta["سعيد محمد أبو عبد الله"].from === "2026-05-01" && s.staffFiles["منى سالم"].kind === "مدرب" && App.staffAtt.roster().length === 2 && wrong && !document.getElementById("fill-dlg"), JSON.stringify([shownF, x, App.staffAtt.roster(), wrong])); }
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 38 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 39 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }

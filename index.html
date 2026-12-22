@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="styles/center-clean.css?v=449">
   <link rel="stylesheet" href="styles/center-tidy.css?v=4">
   <link rel="stylesheet" href="styles/unify.css?v=25">
-  <link rel="stylesheet" href="styles/refresh.css?v=28">
+  <link rel="stylesheet" href="styles/refresh.css?v=29">
   <link rel="stylesheet" href="styles/munjez.css?v=12">
   <link rel="stylesheet" href="styles/cards.css?v=2">
   <script src="src/ui-look.js?v=4"></script>
@@ -128,6 +128,7 @@
           <ul>
             <li><button data-view="impact" data-admin-only hidden><span class="ico material-symbols-outlined">insights</span><span class="nav-text">التقييم وقياس الأثر</span></button></li>
             <li><button data-view="graduates" data-admin-only hidden><span class="ico material-symbols-outlined">workspace_premium</span><span class="nav-text">الشهادات والخريجون</span></button></li>
+            <li><button data-view="certs" data-admin-only hidden><span class="ico material-symbols-outlined">military_tech</span><span class="nav-text">شهادات المركز</span></button></li>
             <li><button data-view="donor" data-admin-only hidden><span class="ico material-symbols-outlined">summarize</span><span class="nav-text">تقرير الجهة الداعمة</span></button></li>
             <li><button data-view="reportsguide"><span class="ico material-symbols-outlined">event_note</span><span class="nav-text">مراحل التقارير</span></button></li>
             <li><button data-view="report"><span class="ico material-symbols-outlined">calendar_month</span><span class="nav-text">التقرير الدوري</span></button></li>
@@ -1097,6 +1098,10 @@
         <div id="ac-body"></div>
       </section>
 
+      <section class="view" id="view-certs">
+        <div class="page-head"><div><h2>شهادات المركز</h2><p>الشهادات الصادرة في نظام المركز، بحسب المرحلة والمسار والمجموعة. قراءة وتنزيل فقط.</p></div></div>
+        <div id="cr-body"></div>
+      </section>
       <section class="view" id="view-graduates">
         <div class="page-head"><div><h2>الشهادات والخريجون</h2><p>لكل مسار ومرحلة: الخريجون، والشهادات المطبوعة والموقّعة والمسلَّمة، والتقديرات، وأرقام الشهادات، وإرسال نموذج الخريجين لوزارة العمل. أعداد فقط بلا أسماء.</p></div></div>
         <div id="gr-body"></div>
@@ -1742,7 +1747,7 @@
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=363"></script>
+  <script src="src/profile.js?v=364"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1780,6 +1785,7 @@
   <script src="src/curriculum.js?v=3"></script>
   <script src="src/impact.js?v=2"></script>
   <script src="src/graduates.js?v=3"></script>
+  <script src="src/certificates.js?v=1"></script>
   <script src="src/media.js?v=2"></script>
   <script src="src/track-hub.js?v=4"></script>
   <script src="src/donor-report.js?v=1"></script>
@@ -1827,7 +1833,7 @@
   <script src="src/today-window.js?v=3"></script>
   <script src="src/coord.js?v=27"></script>
   <script src="src/nav-order.js?v=458"></script>
-  <script src="src/nav-merge.js?v=4"></script>
-  <script src="src/app.js?v=486"></script>
+  <script src="src/nav-merge.js?v=5"></script>
+  <script src="src/app.js?v=487"></script>
 </body>
 </html>

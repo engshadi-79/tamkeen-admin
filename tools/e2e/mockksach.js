@@ -80,6 +80,16 @@ http.createServer((req, res) => {
 
   if (url.pathname === "/__hits") return send(200, JSON.stringify(hits), "application/json");
   if (url.pathname === "/__students") return send(200, JSON.stringify(students), "application/json");
+  if (req.method === "GET" && url.pathname === "/admin/certificates") {          // الشهادات: صفحتان، بمرشح المسار
+    const track = url.searchParams.get("track_id") || "", page = Number(url.searchParams.get("page") || 1);
+    const all = [1, 2, 3].map((n) => ({ id: 900 + n, no: "CERT-STU-2026000" + n + "-00001-01", st: "خريج " + n, tr: n === 3 ? "مسار ب" : "مسار أ", tid: n === 3 ? "2" : "1", gr: "المجموعة " + (n === 2 ? "الثانية" : "الأولى"), sta: n === 3 ? "ملغاة" : "سارية" }))
+      .filter((c) => !track || c.tid === track);
+    const list = all.slice((page - 1) * 2, page * 2), next = all.length > page * 2 ? '<a rel="next" href="/admin/certificates?' + (track ? "track_id=" + track + "&" : "") + "page=" + (page + 1) + '">Next</a>' : "";
+    return send(200, '<main><form method="get"><select name="track_id"><option value="">الكل</option><option value="1">مسار أ</option><option value="2">مسار ب</option></select></form><table><thead><tr><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th><th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th>الإجراءات</th></tr></thead><tbody>'
+      + list.map((c) => "<tr><td>" + c.no + "</td><td>" + c.st + "</td><td>" + c.tr + "</td><td>" + c.gr + "</td><td>" + c.sta + '</td><td>2026-12-22</td><td><a href="/admin/certificates/' + c.id + '">عرض</a></td></tr>').join("") + "</tbody></table>" + next + "</main>");
+  }
+  const cert = req.method === "GET" && url.pathname.match(/^\/admin\/certificates\/(\d+)\/download$/);
+  if (cert) return cert[1] === "999" ? send(200, "<html>لا ملف</html>") : send(200, "%PDF-1.4\n" + "x".repeat(300) + "\n%%EOF " + cert[1], "application/pdf");
   if (req.method === "GET" && url.pathname === "/admin/students/export-excel") {   // «تصدير Excel»: أعمدة الطالب والمتقدم (الحالة الاجتماعية عند المتقدم فقط)
     const JSZip = require(path.join(__dirname, "..", "..", "vendor", "jszip.min.js"));
     const H = ["رقم الطالب", "اسم الطالب", "رقم الهوية", "الجوال 1", "الجنس", "الحالة الاجتماعية", "الحالة الاجتماعية للمتقدم"];

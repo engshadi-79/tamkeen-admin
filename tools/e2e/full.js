@@ -207,6 +207,19 @@ http.createServer((req, res) => {
     const hx = JSON.parse(await (await fetch("http://localhost:4197/__hits")).text()).slice(hitsBefore).filter((x) => !/__hits|favicon/.test(x));
     step("الإضافة طلبت التصدير مرة واحدة فقط وبـ GET فقط (لا قراءة صفحات ولا كتابة)", hx.filter((x) => /export-excel/.test(x)).length === 1 && hx.every((x) => /^GET /.test(x)), hx.join(" | ").slice(0, 160));
 
+    // أمرا الشهادات (قراءة فقط): القائمة بصفحتيها ومرشحها، ثم ملفات PDF
+    const hitsC = JSON.parse(await (await fetch("http://localhost:4197/__hits")).text()).length;
+    await stub.c.eval(`window.__out = null; window.__err = null;
+      App.centerAgent.run([{type:'certs',label:'ش',params:{}},{type:'certs',label:'ب',params:{track_id:'2'}},{type:'certfiles',label:'م',ids:['901','902','999','abc']}], {}).then((d) => { window.__out = d; }).catch((e) => { window.__err = e.message; }); 1`);
+    await waitFor(() => stub.c.eval("!!window.__out || !!window.__err"), 90000, "أوامر الشهادات");
+    const q4 = JSON.parse(await stub.c.eval("JSON.stringify(window.__out || {err: window.__err})"));
+    const C = (q4.results || [])[0] || {}, C2 = (q4.results || [])[1] || {}, F = (q4.results || [])[2] || {};
+    step("قائمة الشهادات تُقرأ من كل الصفحات بأعمدتها ومعرّفاتها وقائمة المسارات", C.type === "certs" && C.total === 3 && C.rows.map((r) => r.id).join() === "901,902,903" && C.rows[1].group === "المجموعة الثانية" && C.rows[2].status === "ملغاة" && C.tracks.length === 2, JSON.stringify([C.total, C.error, (C.rows || [])[1]]));
+    step("مرشح المسار يصل النظام فتعود شهاداته وحدها", C2.total === 1 && C2.rows[0].id === "903", JSON.stringify([C2.total, C2.error]));
+    step("ملفات الشهادات تُنزَّل PDF، وما ليس PDF يُذكر فشله، والمعرّف غير الرقمي يُهمل", F.type === "certfiles" && F.files.length === 2 && Buffer.from(F.files[0].b64, "base64").slice(0, 4).toString() === "%PDF" && F.failed.length === 1 && F.failed[0].id === "999", JSON.stringify([F.files && F.files.length, F.failed, F.error]));
+    const hc = JSON.parse(await (await fetch("http://localhost:4197/__hits")).text()).slice(hitsC).filter((x) => !/__hits|favicon/.test(x));
+    step("الشهادات: قراءة GET فقط، لا إصدار ولا إلغاء", hc.length >= 5 && hc.every((x) => /^GET /.test(x)) && !hc.some((x) => /issue|templates/.test(x)), hc.join(" | ").slice(0, 200));
+
     // أمر «cancel»: إلغاء طلب الطالب («ملغي») ثم إخراجه من مجموعته — بعد معاينة وموافقة
     const runCancel = async (items, approve, extra) => {
       await stub.c.eval(`window.__out = null; window.__err = null; window.__plan = null;
