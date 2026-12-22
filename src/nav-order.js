@@ -43,13 +43,35 @@
   const FAV_KEY = "tamkeen-admin:nav-fav-v1";
   const favs = () => { try { const v = JSON.parse(localStorage.getItem(FAV_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const real = (view) => document.querySelector('#primary-nav button[data-view="' + view + '"]');
+  /* الاستخدام: عدّاد ضغطات لكل صفحة في هذا المتصفح، يخفّ وزن القديم منه (يضعف إلى النصف كل أسبوعين) */
+  const USE_KEY = "tamkeen-admin:nav-use-v1";
+  const use = () => { try { const v = JSON.parse(localStorage.getItem(USE_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } };
+  const score = (u, now) => (u ? u.n * Math.pow(0.5, Math.max(0, (now - u.last) / 86400000) / 14) : 0);
+  function bump(view) {
+    const m = use(), now = Date.now(), u = m[view] || { n: 0, last: now };
+    m[view] = { n: score(u, now) + 1, last: now };          // يُثبَّت الوزن الحالي ثم يُضاف الضغط
+    try { localStorage.setItem(USE_KEY, JSON.stringify(m)); } catch (e) { /* ممتلئ */ }
+  }
+  /* الأكثر استخداماً: من بلغ وزنه ضغطتين فأكثر، بلا المفضلة، والظاهر لهذا المستخدم فقط */
+  function topUsed(max) {
+    const m = use(), now = Date.now(), f = favs();
+    return Object.keys(m).filter((v) => !f.includes(v)).map((v) => [v, score(m[v], now)]).filter((x) => x[1] >= 1.9)
+      .sort((a, b) => b[1] - a[1]).map((x) => real(x[0])).filter((b) => b && !b.hidden).slice(0, max || 5);
+  }
+  /* يرتّب كل قسم بالأكثر استخداماً أولاً، ويبقي ترتيب من لم يُستخدم كما هو */
+  function sortByUse() {
+    const m = use(), now = Date.now(), snap = snapshot(), out = {};
+    Object.keys(snap).forEach((g) => { out[g] = snap[g].map((v, i) => [v, i]).sort((a, b) => (score(m[b[0]], now) - score(m[a[0]], now)) || a[1] - b[1]).map((x) => x[0]); });
+    apply(out); save();
+  }
+  const itemsHtml = (list) => "<ul>" + list.map((b) => '<li><button type="button" data-fav-view="' + b.dataset.view + '"' + (b.classList.contains("active") ? ' class="active"' : "") + ">" + b.innerHTML + "</button></li>").join("") + "</ul>";
   function renderFav() {
     const nav = document.getElementById("primary-nav"); if (!nav) return;
     let box = document.getElementById("nav-fav");
-    const shown = favs().map(real).filter((b) => b && !b.hidden);
-    if (!shown.length) { if (box) box.remove(); return; }
+    const shown = favs().map(real).filter((b) => b && !b.hidden), often = topUsed(5);
+    if (!shown.length && !often.length) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement("li"); box.id = "nav-fav"; box.className = "nav-fav"; }
-    const html = '<span class="nav-fav-head">★ المفضلة</span><ul>' + shown.map((b) => '<li><button type="button" data-fav-view="' + b.dataset.view + '"' + (b.classList.contains("active") ? ' class="active"' : "") + ">" + b.innerHTML + "</button></li>").join("") + "</ul>";
+    const html = (shown.length ? '<span class="nav-fav-head">★ المفضلة</span>' + itemsHtml(shown) : "") + (often.length ? '<span class="nav-fav-head">↻ الأكثر استخداماً</span>' + itemsHtml(often) : "");
     if (box.innerHTML !== html) box.innerHTML = html;
     const first = nav.querySelector(".nav-group");
     if (first && box.nextElementSibling !== first) first.parentNode.insertBefore(box, first);
@@ -71,6 +93,8 @@
     if (btn) btn.textContent = on ? "تم الترتيب ✓" : "ترتيب القائمة";
     const reset = document.getElementById("btn-nav-reset");
     if (reset) reset.hidden = !on;
+    const byUse = document.getElementById("btn-nav-usage");
+    if (byUse) byUse.hidden = !on;
     document.querySelectorAll("#primary-nav .nav-move").forEach((x) => x.remove());
     if (!on) return;
     groups().forEach((g) => g.classList.add("open"));
@@ -95,7 +119,11 @@
     btn.title = "غيّر أماكن الصفحات في القائمة حسب رغبتك";
     const reset = document.createElement("button");
     reset.id = "btn-nav-reset"; reset.type = "button"; reset.textContent = "الترتيب الأصلي"; reset.hidden = true;
-    foot.prepend(btn, reset);
+    const byUse = document.createElement("button");
+    byUse.id = "btn-nav-usage"; byUse.type = "button"; byUse.textContent = "رتّب حسب الاستخدام"; byUse.hidden = true;
+    byUse.title = "يضع الأكثر استخداماً أولاً داخل كل قسم، ويمكنك تعديله بعدها";
+    foot.prepend(btn, byUse, reset);
+    byUse.addEventListener("click", () => { sortByUse(); setEdit(true); paintStars(); if (App.ui) App.ui.toast("رُتّبت صفحات كل قسم بالأكثر استخداماً"); });
     btn.addEventListener("click", () => { setEdit(!document.body.classList.contains("nav-editing")); paintStars(); });
     reset.addEventListener("click", () => {
       try { localStorage.removeItem(KEY); } catch (e) { /* */ }
@@ -108,6 +136,8 @@
     new MutationObserver((ms) => { if (ms.some((m) => m.target.matches && m.target.matches("button[data-view]"))) renderFav(); })
       .observe(nav, { subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
     nav.addEventListener("click", (e) => {
+      const v = e.target.closest("button[data-view]");
+      if (v && !document.body.classList.contains("nav-editing") && !e.target.closest("[data-nav-move],[data-nav-fav]")) { bump(v.dataset.view); setTimeout(renderFav, 0); }
       const f = e.target.closest("[data-fav-view]");
       if (f) { const t = real(f.dataset.favView); if (t) t.click(); return; }
       const s = e.target.closest("[data-nav-fav]");
@@ -119,5 +149,5 @@
     });
   }
 
-  App.navOrder = { init, apply, snapshot, renderFav, toggleFav, favs };
+  App.navOrder = { init, apply, snapshot, renderFav, toggleFav, favs, bump, topUsed, sortByUse, _use: use };
 })(window.App = window.App || {});

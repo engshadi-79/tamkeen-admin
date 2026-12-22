@@ -80,7 +80,8 @@
     finally { busy = false; const b = document.querySelector('[data-sc="zip"]'); if (b) b.disabled = false; }
   }
   document.addEventListener("click", (e) => {
-    const b = e.target.closest && e.target.closest("[data-sc]"); if (!b) return;
+    /* data-sc يستعمله أيضاً شريط نطاق «أوامر المركز» (tracks/stages): لا يخصّنا منه إلا زرّا الحزمة والقائمة */
+    const b = e.target.closest && e.target.closest('[data-sc="zip"],[data-sc="word"]'); if (!b) return;
     if (b.dataset.sc === "zip") { b.disabled = true; bundle().finally(() => { b.disabled = false; }); }
     else App.docRender.exportWord(blocks(cur()), "قائمة إقفال " + (cur().stage || "المرحلة"));
   });
