@@ -1379,10 +1379,23 @@
     if (!state.notify || typeof Notification === "undefined" || Notification.permission !== "granted" || document.visibilityState === "visible") return;
     try { new Notification("انتهى التنفيذ — " + (MODE_NAME[mode] || ""), { body: (runSummary(mode) || "اكتمل") + " · " + fmtElapsed(ms), tag: "cc-done" }); } catch (e) { /* غير مدعوم */ }
   }
+  /* ما وُفّر من الطلبات: مجموع ما أُرسل إلى المركز وما خُدم من الذاكرة في تشغيلات آخر 7 أيام (من السجل المحفوظ هنا) */
+  function savedWeek() {
+    const from = Date.now() - 7 * 86400000;
+    let sent = 0, cached = 0;
+    (state.runLog || []).forEach((e) => { if (Date.parse(e.at) >= from) { sent += e.sent || 0; cached += e.cached || 0; } });
+    const all = sent + cached;
+    return { sent, cached, pct: all ? Math.round((cached / all) * 100) : 0 };
+  }
+  function savedLine() {
+    const w = savedWeek();
+    if (!w.sent && !w.cached) return "";
+    return `<p class="cc-note" data-cc-saved><b>وُفِّر ${ui.fmt(w.cached)} طلباً هذا الأسبوع</b> (${ui.fmt(w.pct)}٪ من القراءات خُدمت من الذاكرة)، وأُرسل ${ui.fmt(w.sent)} إلى نظام المركز.</p>`;
+  }
   function logCard() {
     const rows = state.runLog.slice(0, 15);
-    return `<details class="cc-help" data-open="log" ${state.open.log ? "open" : ""}><summary>سجل العمليات (${ui.fmt(state.runLog.length)})</summary>
-      ${rows.length ? `<table class="cc-table"><thead><tr><th>الوقت</th><th>بواسطة</th><th>التبويب</th><th>النتيجة</th><th>المدة</th><th>أوامر القراءة</th></tr></thead><tbody>${rows.map((e) => `<tr><td>${esc(new Date(e.at).toLocaleString("ar"))}</td><td>${esc(e.by || "—")}</td><td>${esc(MODE_NAME[e.mode] || e.mode)}</td><td>${e.ok ? "" : "✗ "}${esc(e.info || "—")}</td><td>${esc(fmtElapsed(e.ms || 0))}</td><td>${e.sent == null ? "—" : ui.fmt(e.sent) + (e.cached ? ` <small>(+${ui.fmt(e.cached)} من الذاكرة)</small>` : "")}</td></tr>`).join("")}</tbody></table>
+    return `<details class="cc-help" data-open="log" ${state.open.log ? "open" : ""}><summary>سجل العمليات (${ui.fmt(state.runLog.length)})${savedWeek().cached ? " · وُفِّر " + ui.fmt(savedWeek().cached) + " طلباً هذا الأسبوع" : ""}</summary>
+      ${savedLine()}${rows.length ? `<table class="cc-table"><thead><tr><th>الوقت</th><th>بواسطة</th><th>التبويب</th><th>النتيجة</th><th>المدة</th><th>أوامر القراءة</th></tr></thead><tbody>${rows.map((e) => `<tr><td>${esc(new Date(e.at).toLocaleString("ar"))}</td><td>${esc(e.by || "—")}</td><td>${esc(MODE_NAME[e.mode] || e.mode)}</td><td>${e.ok ? "" : "✗ "}${esc(e.info || "—")}</td><td>${esc(fmtElapsed(e.ms || 0))}</td><td>${e.sent == null ? "—" : ui.fmt(e.sent) + (e.cached ? ` <small>(+${ui.fmt(e.cached)} من الذاكرة)</small>` : "")}</td></tr>`).join("")}</tbody></table>
       <button type="button" class="cc-link" data-cc="clear-log">مسح السجل</button>` : '<p class="cc-note">لا عمليات مسجّلة بعد.</p>'}
       <p class="cc-note">«أوامر القراءة» = ما أُرسل إلى نظام المركز في ذلك التشغيل (قد يقرأ الأمر الواحد عدة صفحات)، وبين القوسين ما خُدم من الذاكرة. يُحفظ في هذا المتصفح فقط، ولا يحوي أسماء ولا أرقاماً شخصية.</p></details>`;
   }
@@ -4444,7 +4457,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     return out;
   }
 
-  App.centerCmd = { shared: { off: (v) => { sharedOff = !!v; }, clear: sharedClear, stats: () => Object.assign({ size: shared.size }, sharedStats), key: sharedKey, ttl: sharedTtl, put: sharedPut, get: sharedGet }, allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, groupSizes, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
+  App.centerCmd = { saved: savedWeek, shared: { off: (v) => { sharedOff = !!v; }, clear: sharedClear, stats: () => Object.assign({ size: shared.size }, sharedStats), key: sharedKey, ttl: sharedTtl, put: sharedPut, get: sharedGet }, allowed: centerAllowed, renderDash, trainees, attBrief, attRisk, attDay, attDayDates, attForDay, _attDay: attDaySummary, missingBrief, studentsForStage, impactDay, trackStatRange, groupCounts, groupSizes, _setTrackAtt: (o) => { state.trackAtt = o; }, _impDay: impactFromOut, progress: () => { const pi = progressInfo(); return { busy: !!state.busy, text: pi.text || "", pct: pi.pct, i: pi.i, n: pi.n }; }, autoGather, autoModes: Object.keys(AUTO_RUN), busy: () => !!state.busy, searchIndex: () => centerSearchIndex(), openMode: (k) => openMode(k), _scope: { save: scopeSave, load: scopeLoad }, _monthly: { range: monthlyRange, compose: monthlyCompose },
     _gaps: { stats: gapStats, fields: gapFieldList, col: gapCol, enrichResult, blank: isBlankCell },
     _extras: { apply: applyExtras, seen: extraSeen },
     _wr: { readEdit: wrReadEdit, cmd: wrCommand, agentWrite: () => agentWrite() },
