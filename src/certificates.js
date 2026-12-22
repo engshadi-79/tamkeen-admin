@@ -9,7 +9,7 @@
   const MIN_VERSION = [1, 7, 0];
   const BATCH = 5;                                              // عدد الملفات في كل أمر تنزيل
   const STAGES = [["1", "المرحلة الأولى", /الاول/], ["2", "المرحلة الثانية", /الثان/], ["3", "المرحلة الثالثة", /الثالث/]];
-  const st = { stages: [], track: "", group: "", status: "سارية", q: "", rows: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
+  const st = { one: true, stages: [], track: "", group: "", status: "سارية", q: "", rows: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
 
   const field = (name) => (((App.centerSchema || {}).studentFilters || {}).fields || []).find((f) => f.name === name) || { options: [] };
   const trackOpts = () => field("track_id").options.filter((o) => o.v);
@@ -46,12 +46,25 @@
     return App.store.get().certCache;
   }
   const inScope = (r) => (!st.stages.length || st.stages.includes(r.stage)) && (!st.track || nk(r.track) === nk(trackTitle()));
+  /* شهادة واحدة لكل طالب: من له أكثر من شهادة (CERT-STU-…-01 و-02) تبقى صاحبة الرقم الأعلى في آخرها.
+     هكذا صدرت لطلاب الحلاقة شهادتان، والمعتمدة -02 (قالب «الحلاقة») كما حدّد المستخدم. */
+  const holder = (no) => stuOf(no).replace(/-\d{1,3}$/, "");
+  const serial = (no) => Number((String(no).match(/-(\d{1,3})$/) || [0, 0])[1]);
+  function onePerStudent(rows) {
+    const best = new Map();
+    rows.forEach((r) => { const k = /STU-\d+-\d+-\d+$/i.test(r.no) ? holder(r.no) : r.id, b = best.get(k); if (!b || serial(r.no) > serial(b.no)) best.set(k, r); });
+    const keep = new Set(best.values());
+    return rows.filter((r) => keep.has(r));
+  }
+  /* بعد النطاق والحالة (فلا تُختار ملغاة على سارية)، وقبل المجموعة والبحث */
+  const scoped = () => (st.rows || []).filter((r) => inScope(r) && (!st.status || nk(r.status).includes(nk(st.status))));
   const view = () => {
     if (!st.rows) return [];
     const q = nk(st.q).toLowerCase();
-    return st.rows.filter((r) => inScope(r) && (!st.group || r.group === st.group) && (!st.status || nk(r.status).includes(nk(st.status)))
+    return (st.one ? onePerStudent(scoped()) : scoped()).filter((r) => (!st.group || r.group === st.group)
       && (!q || nk(r.student + " " + r.no).toLowerCase().includes(q)));
   };
+  const hidden = () => { if (!st.one || !st.rows) return 0; const l = scoped(); return l.length - onePerStudent(l).length; };
   const groups = () => [...new Set((st.rows || []).filter(inScope).map((r) => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
 
   async function ensureAgent() {
@@ -224,6 +237,7 @@
       + sel("cr-track", "المسار", opt("", "كل المسارات", st.track) + trackOpts().map((o) => opt(o.v, o.t, st.track)).join(""))
       + (st.rows ? sel("cr-group", "المجموعة", opt("", "كل المجموعات", st.group) + groups().map((g) => opt(g, g, st.group)).join("")) : "")
       + sel("cr-status-f", "الحالة", opt("سارية", "سارية", st.status) + opt("ملغاة", "ملغاة", st.status) + opt("", "الكل", st.status))
+      + '<div class="field"><span>المكرر</span><div><label class="cc-chk"><input type="checkbox" data-cr="one"' + (st.one ? " checked" : "") + "> <span>شهادة واحدة لكل طالب</span></label></div></div>"
       + '</div><div class="btn-row"><button type="button" class="btn" data-cr="fetch"' + (st.busy ? " disabled" : "") + ">" + (st.rows ? "حدّث من المركز" : "جلب الشهادات من المركز") + "</button>"
       + (st.rows ? '<button type="button" class="btn secondary" data-cr="forget"' + (st.busy ? " disabled" : "") + ">امسح المحفوظ</button>" : "") + "</div>"
       + (when ? '<p class="cc-note">محفوظة في حسابك من جلب ' + esc(when) + " — تُعرض بلا قراءة جديدة من المركز.</p>" : "")
@@ -234,7 +248,7 @@
         + '<button type="button" class="btn" data-cr="merge"' + (st.busy || !picked.length ? " disabled" : "") + ">🖨️ طباعة المحدد في PDF واحد (" + picked.length + ")</button>"
         + '<button type="button" class="btn secondary" data-cr="tracks"' + (st.busy || !l.length ? " disabled" : "") + ">PDF لكل مسار (" + (picked.length ? "المحدد" : "المعروض") + ")</button>"
         + '<button type="button" class="btn secondary" data-cr="zip"' + (st.busy || !picked.length ? " disabled" : "") + ">تنزيل ملفات منفصلة (ZIP)</button></div>"
-        + '<p class="cc-note">عُرض ' + l.length + " من " + st.rows.length + " شهادة" + (st.truncated ? " (القائمة أطول من حدّ القراءة، فضيّق المرشح)" : "") + ".</p>"
+        + '<p class="cc-note">عُرض ' + l.length + " من " + st.rows.length + " شهادة" + (hidden() ? " · أُخفيت " + hidden() + " مكررة (تبقى المنتهية بأعلى رقم)" : "") + (st.truncated ? " (القائمة أطول من حدّ القراءة، فضيّق المرشح)" : "") + ".</p>"
         + '<div id="cr-table">' + table() + "</div></div>" : "");
   }
 
@@ -255,6 +269,7 @@
     const t = e.target; if (!t || !t.closest || !t.closest("#view-certs")) return;
     if (t.dataset.cr === "pick") { if (t.checked) st.sel.add(t.dataset.id); else st.sel.delete(t.dataset.id); render(); }
     else if (t.dataset.cr === "all") { view().forEach((r) => { if (t.checked) st.sel.add(r.id); else st.sel.delete(r.id); }); render(); }
+    else if (t.dataset.cr === "one") { st.one = t.checked; st.sel.clear(); render(); }
     else if (t.dataset.cr === "stage") { st.stages = t.checked ? [...new Set(st.stages.concat(t.value))] : st.stages.filter((x) => x !== t.value); st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-track") { st.track = t.value; st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-group") { st.group = t.value; st.sel.clear(); render(); }
@@ -265,5 +280,5 @@
     st.q = e.target.value; const box = $("cr-table"); if (box) box.innerHTML = table();
   });
 
-  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget };
+  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget, _one: onePerStudent };
 })(window.App = window.App || {});

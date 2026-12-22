@@ -848,16 +848,26 @@ async function readColMarked(col: string, known: unknown) {
   return mark ? { ...data, mark } : data;
 }
 
+/* قيود في «settings» للمدير وحده (فيها أسماء طلاب: قائمة الشهادات المحفوظة):
+   لا تُرسَل إلى غيره، ولا يُقبل منه تعديلها ولا حذفها. */
+const ADMIN_SETTINGS = new Set(["certCache"]);
+
 async function syncAll(cols: Record<string, any>, user: any, marks: Record<string, unknown> = {}) {
   const result: Record<string, unknown> = {};
   for (const name of Object.keys(cols || {})) {
     if (!COL_NAME.test(name) || PRIVATE_COLS.has(name)) continue;
     const c = cols[name] || {};
-    const recs = c.records || [];
-    const del = c.deleted || {};
-    result[name] = (recs.length || Object.keys(del).length)
+    const guarded = name === "settings" && !user.admin;
+    const recs = (c.records || []).filter((r: any) => !(guarded && ADMIN_SETTINGS.has(String(r?.id))));
+    const del = Object.fromEntries(Object.entries(c.deleted || {}).filter(([id]) => !(guarded && ADMIN_SETTINGS.has(id)))) as Record<string, string>;
+    const out: any = (recs.length || Object.keys(del).length)
       ? await mergeCol(name, recs, del, user, name === "letterApprovals")
       : await readColMarked(name, marks ? marks[name] : null);
+    if (guarded && out && Array.isArray(out.records)) {
+      out.records = out.records.filter((r: any) => !ADMIN_SETTINGS.has(String(r?.id)));
+      ADMIN_SETTINGS.forEach((id) => { if (out.deleted) delete out.deleted[id]; });
+    }
+    result[name] = out;
   }
   return result;
 }

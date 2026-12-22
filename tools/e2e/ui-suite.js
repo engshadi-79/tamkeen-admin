@@ -1238,6 +1238,12 @@ async function suite() {
           ok("الشهادات: تصفية المجموعة", C.view().map((r) => r.id).join() === "2" && document.querySelectorAll("#cr-list tbody tr").length === 1, C.view().map((r) => r.id).join());
           S.group = ""; S.status = ""; C.render();
           ok("الشهادات: «الكل» يعيد الملغاة ضمن المرحلة، ومن ليس من طلابها لا يظهر", C.view().map((r) => r.id).join() === "1,2,3", C.view().map((r) => r.id).join());
+          { const keepR = S.rows, two = (id, n, ser, sta) => Object.assign(cert(id, n, "المجموعة الأولى", sta), { no: "CERT-STU-2026" + n + "-00001-" + ser, stage: "3" });
+            S.rows = [two(11, "0001", "01"), two(12, "0001", "02"), two(13, "0002", "01"), two(14, "0003", "01"), two(15, "0003", "02", "ملغاة")]; S.status = "سارية"; S.one = true; C.render();
+            const v1 = C.view().map((r) => r.id).join(), note = document.getElementById("cr-body").textContent;
+            document.querySelector('#view-certs [data-cr="one"]').click(); const v2 = C.view().map((r) => r.id).join();
+            ok("الشهادات: شهادة واحدة لكل طالب (المنتهية بأعلى رقم)، ولا تُختار ملغاة على سارية، والخيار يعيد المكررة", v1 === "12,13,14" && /أُخفيت 1 مكررة/.test(note) && v2 === "11,12,13,14", v1 + " | " + v2);
+            S.one = true; S.status = ""; S.rows = keepR; C.render(); }
           await C._download(C.view()); const zip = got[got.length - 1];
           ok("الشهادات: تنزيل عدة شهادات ملف ZIP واحد، وأمر الملفات بمعرّفاتها", !!zip && /^الشهادات .*\.zip$/.test(zip[0]) && zip[1] > 100 && sent[sent.length - 1][0].type === "certfiles" && sent[sent.length - 1][0].ids.join() === "1,2,3", JSON.stringify([got, S.err]));
           await C._download([C.view()[0]]); ok("الشهادات: تنزيل شهادة واحدة ملف PDF باسم صاحبها", /^خريج 0001 - CERT-.*\.pdf$/.test(got[got.length - 1][0]), got[got.length - 1][0]);
