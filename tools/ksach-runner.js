@@ -28,6 +28,9 @@
     ["GET", /^\/admin\/training-attendances(\?[^#]*)?$/],          // قائمة جلسات الحضور (قراءة فقط)
     ["GET", /^\/admin\/training-attendances\/\d+\/edit$/],       // حضور جلسة واحدة — قراءة فقط، لا يُحفَظ منه شيء
     ["GET", /^\/admin\/students\/export-excel(\?[^#]*)?$/],
+    // الشهادات الصادرة: القائمة وملف PDF لشهادة موجودة — قراءة فقط، لا إصدار ولا إلغاء — 1.7.0
+    ["GET", /^\/admin\/certificates(\?[^#]*)?$/],
+    ["GET", /^\/admin\/certificates\/\d+\/download$/],
     // إلغاء طلب طالب وإخراجه من مجموعته (أمر cancel — بعد معاينة وموافقة صريحة فقط)
     ["GET", /^\/admin\/applications\/\d+$/],                       // صفحة الطلب: الحالة الحالية ونموذج «تغيير الحالة السريع»
     ["POST", /^\/admin\/applications\/\d+\/change-status$/],      // تغيير حالة الطلب (PATCH عبر _method)
@@ -339,6 +342,63 @@
     log("القائمة: " + out.rows.length + " صفاً");
 
     if (cmd.details && !stopped) await addDetails(out, MAX_DETAILS);
+    return out;
+  }
+
+  /* ===== الشهادات الصادرة (قراءة فقط): القائمة بمرشحاتها، وملفات PDF لشهادات موجودة. لا إصدار ولا إلغاء ===== */
+  const MAX_CERT_PAGES = 80, MAX_CERT_FILES = 15, MAX_CERT_BYTES = 8 * 1024 * 1024, MAX_CERT_TOTAL = 40 * 1024 * 1024;
+  async function cmdCerts(cmd, index) {
+    const out = { index, type: "certs", label: cmd.label || "", params: cmd.params || {}, rows: [], tracks: [], total: 0, truncated: false };
+    let path = "/admin/certificates" + (Object.keys(out.params).length ? "?" + qs(out.params) : "");
+    for (let page = 1; path && !stopped; page++) {
+      if (page > MAX_CERT_PAGES) { out.truncated = true; break; }
+      say("قراءة الشهادات — صفحة " + page + " (" + out.rows.length + " شهادة)");
+      await sleep(GET_GAP);
+      const { doc } = await http("GET", path);
+      if (page === 1) {
+        const sel = doc.querySelector('select[name="track_id"]');
+        if (sel) out.tracks = [...sel.options].filter((o) => o.value).map((o) => ({ v: o.value, t: clean(o.textContent) }));
+      }
+      const heads = [...doc.querySelectorAll("table thead th")].map((t) => clean(t.textContent));
+      const col = (rx, d) => { const i = heads.findIndex((h) => rx.test(h)); return i >= 0 ? i : d; };
+      const iNo = col(/رقم/, 0), iSt = col(/^الطالب/, 1), iTr = col(/المسار/, 2), iGr = col(/المجموعة/, 3), iSta = col(/الحالة/, 4), iDt = col(/تاريخ/, 5);
+      doc.querySelectorAll("table tbody tr").forEach((tr) => {
+        const id = [...tr.querySelectorAll("a[href]")].map((a) => (new URL(a.getAttribute("href"), location.origin).pathname.match(/^\/admin\/certificates\/(\d+)$/) || [])[1]).find(Boolean);
+        if (!id) return;
+        const cell = (i) => (tr.cells[i] ? clean(tr.cells[i].textContent) : "");
+        out.rows.push({ id, no: cell(iNo), student: cell(iSt), track: cell(iTr), group: cell(iGr), status: cell(iSta), date: cell(iDt) });
+      });
+      path = nextPath(doc);
+    }
+    out.total = out.rows.length;
+    log("الشهادات: " + out.total);
+    return out;
+  }
+  async function cmdCertFiles(cmd, index) {
+    const out = { index, type: "certfiles", label: cmd.label || "", files: [], failed: [] };
+    const ids = (cmd.ids || []).map(String).filter((x) => /^\d+$/.test(x)).slice(0, MAX_CERT_FILES);
+    let total = 0;
+    for (let i = 0; i < ids.length && !stopped; i++) {
+      const id = ids[i];
+      say("تنزيل الشهادة " + (i + 1) + " من " + ids.length + "…");
+      await sleep(GET_GAP);
+      try {
+        const path = "/admin/certificates/" + id + "/download";
+        guard("GET", path);
+        const res = await fetch(path, { credentials: "same-origin", redirect: "follow" });
+        if (/\/login/i.test(new URL(res.url).pathname)) throw new Error("انتهت الجلسة — سجّل الدخول ثم أعد التشغيل");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.length < 100 || buf[0] !== 0x25 || buf[1] !== 0x50 || buf[2] !== 0x44 || buf[3] !== 0x46) throw new Error("لم يرجع النظام ملف PDF");
+        if (buf.length > MAX_CERT_BYTES || total + buf.length > MAX_CERT_TOTAL) throw new Error("ملف كبير جداً");
+        total += buf.length;
+        let bin = ""; for (let k = 0; k < buf.length; k += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(k, k + 0x8000));
+        out.files.push({ id, b64: btoa(bin), bytes: buf.length });
+      } catch (e) {
+        if (/الجلسة/.test(e.message)) throw e;
+        out.failed.push({ id, error: e.message });
+      }
+    }
     return out;
   }
 
@@ -1094,7 +1154,7 @@
     const cmd = pack.commands[i];
     window.__kxCmd = { i: i + 1, n: pack.commands.length };
     try {
-      const fn = { lookup: cmdLookup, list: cmdList, register: cmdRegister, page: cmdPage, attendance: cmdAttendance, export: cmdExport, cancel: cmdCancel, apps: cmdApps, appstatus: cmdAppStatus, stustatus: cmdStuStatus, move: cmdMove, edit: cmdEdit }[cmd.type];
+      const fn = { lookup: cmdLookup, list: cmdList, register: cmdRegister, page: cmdPage, attendance: cmdAttendance, export: cmdExport, certs: cmdCerts, certfiles: cmdCertFiles, cancel: cmdCancel, apps: cmdApps, appstatus: cmdAppStatus, stustatus: cmdStuStatus, move: cmdMove, edit: cmdEdit }[cmd.type];
       if (!fn) { results.push({ index: i, type: cmd.type, error: "نوع أمر غير معروف" }); continue; }
       results.push(await fn(cmd, i));
     } catch (e) {

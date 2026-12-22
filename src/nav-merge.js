@@ -13,6 +13,7 @@
     { k: "count", title: "الجرد", ico: "inventory_2", tabs: [["inventory", "جرد المسارات"], ["mycount", "جردي اليوم"]] },
     { k: "files", title: "أدوات الملفات", ico: "transform", tabs: [["converter", "تحويل ملف حسب قالب"], ["rtl", "تصحيح اتجاه Word و PPT"], ["sheets", "جداول البيانات"]] },
     { k: "party", title: "الفعاليات والضيافة", ico: "celebration", tabs: [["events", "الاحتفالات"], ["hospitality", "كشف توزيع الضيافة"]] },
+    { k: "certs", title: "الشهادات والخريجون", ico: "workspace_premium", tabs: [["graduates", "الخريجون"], ["certs", "شهادات المركز"]] },
     { k: "log", title: "سجل التعديلات", ico: "history", tabs: [["history", "سجل الأقسام"], ["audit", "سجل صفحات المشروع"]] },
   ];
   const nav = () => document.getElementById("primary-nav");
