@@ -1197,8 +1197,9 @@ async function suite() {
           ok("بطاقة المسار: بقايا المركز في مرحلة سابقة لا تُعتمد ولا تُنتج تعارضاً", !cs.some((c) => c.stage === "المرحلة الأولى"), JSON.stringify(cs.map((c) => c.stage)));
           ok("بطاقة المسار: التعارض يظهر تنبيهاً وبرتقالياً، والمتّفق لا", mk.conflict && !bar.conflict && al.length === 1 && /التسويق/.test(al[0].title) && /37/.test(al[0].sub), JSON.stringify(al));
           ok("بطاقة المسار: خطة السدّ تملأ الفارغ فقط ولا تلمس ما فيه قيمة", pl.length === 1 && /حلاقة/.test(pl[0].title) && pl[0].changes.length === 3, JSON.stringify(pl.map((x) => [x.title, x.changes])));
+          const fa = H.fillAlert(); ok("بطاقة المسار: اقتراح السدّ يظهر في «ما يحتاجني اليوم» ما دامت هناك خانات فارغة", !!fa && /1 مساراً/.test(fa.title) && App.coord.needs(App.ui.todayISO()).some((n) => /خانات فارغة/.test(n.title)), JSON.stringify(fa));
           pl.forEach((x) => x.apply());
-          ok("بطاقة المسار: بعد التطبيق تمتلئ الخانات من المركز وتبقى القيم المكتوبة", st.admissions[0].accepted === 55 && st.graduates[0].enrolled === 55 && st.curriculum[0].n3 === 55 && st.admissions[1].accepted === 40 && st.graduates[1].enrolled === 37 && st.curriculum[1].n3 === 40 && H.plan().length === 0);
+          ok("بطاقة المسار: بعد التطبيق تمتلئ الخانات من المركز وتبقى القيم المكتوبة", st.admissions[0].accepted === 55 && st.graduates[0].enrolled === 55 && st.curriculum[0].n3 === 55 && st.admissions[1].accepted === 40 && st.graduates[1].enrolled === 37 && st.curriculum[1].n3 === 40 && H.plan().length === 0 && H.fillAlert() === null);
           ok("بطاقة المسار: القسم يظهر في «حال المشروع» وتنبيه التعارض في «ما يحتاجني اليوم»", /data-th="fill"/.test(H.html()) && App.coord.needs(App.ui.todayISO()).some((n) => /متعارضة/.test(n.title)));
           st.admissions = k0.a; st.graduates = k0.g; st.curriculum = k0.c; if (k0.cs) st.centerSummary = k0.cs; else delete st.centerSummary; }
         { const NM = App.navMerge, B = (v) => document.querySelector('#primary-nav button[data-view="' + v + '"]'), hid0 = {};
@@ -1215,6 +1216,20 @@ async function suite() {
           ok("دمج القائمة: إن بقيت صفحة واحدة لمستخدم ما ظهرت باسمها الأصلي بلا شريط", B("staffatt").querySelector(".nav-text").textContent === "دوام الموظفين" && !lis("staffatt").classList.contains("nav-merged") && !document.querySelector("#view-staffatt > .merge-tabs"), B("staffatt").querySelector(".nav-text").textContent);
           Object.keys(hid0).forEach((v) => { B(v).hidden = hid0[v]; }); NM.sync(); location.hash = "#dashboard"; await wait(100);
           ok("دمج القائمة: أزرار الصفحات كلها باقية (38) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 38 && vis() < 38, String(vis())); }
+        { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
+          localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
+          localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
+          ok("ابدأ يومك: تذكير بالنسخ الاحتياطي حين لا نسخة أو مضى أسبوع، ويزول بعد نسخة جديدة", n1.length === 1 && /لم تُنزَّل/.test(n1[0].title) && n2.length === 0, JSON.stringify([n1.length, n2.length]));
+          localStorage.setItem(BK, String(Date.now() - 9 * 86400000)); const n3 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
+          ok("ابدأ يومك: نسخة عمرها تسعة أيام تُذكَّر بها", n3.length === 1 && /9 أيام/.test(n3[0].title), n3[0] && n3[0].title);
+          if (b0 === null) localStorage.removeItem(BK); else localStorage.setItem(BK, b0); }
+        { const body = await tabTo("today"), card = body.querySelector(".co-now");
+          ok("ابدأ يومك: بطاقة «الأهم الآن» تقدّم العاجل بحدّ خمسة بنود", !card || (card.querySelectorAll("li").length <= 5 && /الأهم الآن/.test(card.textContent)), card && card.textContent.slice(0, 80)); }
+        { const NM = App.navMerge, mm = NM.MERGES.find((m) => m.k === "home"), B = (v) => document.querySelector('#primary-nav button[data-view="' + v + '"]'), hid0 = {};
+          ["coord", "overview", "dashboard"].forEach((v) => { hid0[v] = B(v).hidden; B(v).hidden = false; }); NM.sync();
+          const names = [...document.querySelectorAll("#view-overview > .merge-tabs button")].map((x) => x.textContent).join("،");
+          ok("الدمج: اللوحات الثلاث في بند واحد بتبويبات", !!mm && names === "لوحة المنسق،اللوحة الرئيسية،حال المشروع" && !document.querySelector('#primary-nav .nav-group[data-group="tools"]') && !!document.querySelector('.nav-group[data-group="system"] [data-view="converter"]'), names);
+          Object.keys(hid0).forEach((v) => { B(v).hidden = hid0[v]; }); NM.sync(); }
         { const DR = App.docRender, ex0 = DR.exportWord, st = App.store.get(), keepP = st.stagePlans; let n = 0; DR.exportWord = () => { n++; };
           st.stagePlans = [Object.assign(App.plans.create(), { start: "2026-11-15", first: "stt" })];
           const box = document.createElement("div"); box.innerHTML = '<input type="checkbox" data-sc="stages" value="x"><input type="checkbox" data-sc="tracks" value="y"><button type="button" data-sc="word">w</button>'; document.body.appendChild(box);
@@ -1458,7 +1473,7 @@ async function suite() {
           ok("تعبئة من ملف: معاينة ثم ملء الفارغ فقط، ويطابق الاسم المسجَّل، وملف صفحة أخرى يُرفض", shownF && x.job === "قديمة" && x.phone === "0590000000" && x.docs.cv === "2026-08-01" && H.staffMeta["سعيد محمد أبو عبد الله"].from === "2026-05-01" && s.staffFiles["منى سالم"].kind === "مدرب" && App.staffAtt.roster().length === 2 && wrong && !document.getElementById("fill-dlg"), JSON.stringify([shownF, x, App.staffAtt.roster(), wrong])); }
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,tools,system" && top.includes("coord") && top.includes("admreports") && n === 38 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 38 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }

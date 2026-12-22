@@ -74,6 +74,12 @@
     }));
   }
 
+  /* اقتراح سدّ: يظهر في «ما يحتاجني اليوم» متى صارت في بطاقات المسارات خانات فارغة يمكن سدّها من مصدر آخر */
+  function fillAlert() {
+    const n = plan().length;
+    return n ? { tone: "info", title: n + " مساراً فيه خانات فارغة يمكن سدّها من أعداد المركز والقبول", sub: "افتح «حال المشروع» واضغط «سدّ الخانات الفارغة»" } : null;
+  }
+
   function html() {
     const l = cards();
     if (!l.length) return "";
@@ -92,5 +98,5 @@
     App.fill.preview(plan(), () => { if (App.overview) App.overview.render(); });
   });
 
-  App.trackHub = { cards, plan, alerts, html };
+  App.trackHub = { cards, plan, alerts, fillAlert, html };
 })(window.App = window.App || {});

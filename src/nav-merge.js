@@ -5,12 +5,13 @@
 (function (App) {
   "use strict";
   const MERGES = [
+    { k: "home", title: "الرئيسية", ico: "space_dashboard", tabs: [["coord", "لوحة المنسق"], ["dashboard", "اللوحة الرئيسية"], ["overview", "حال المشروع"]] },
     { k: "reports", title: "التقارير", ico: "assignment", tabs: [["admreports", "التقارير الإدارية"], ["reportsguide", "مراحل التقارير"], ["report", "التقرير الدوري"], ["donor", "تقرير الجهة الداعمة"]] },
     { k: "staff", title: "الموظفون", ico: "badge", tabs: [["staff", "الموظفون والمدربون"], ["staffatt", "دوام الموظفين"], ["staffeval", "تقييم الموظفين"]] },
     { k: "docs", title: "الوثائق والتعاميم", ico: "verified", tabs: [["licenses", "التراخيص والوثائق الرسمية"], ["regulations", "اللوائح والتعميمات"]] },
     { k: "mail", title: "المراسلات", ico: "mark_email_read", tabs: [["registry", "الوارد والصادر"], ["letters", "المراسلات والخطابات"]] },
     { k: "count", title: "الجرد", ico: "inventory_2", tabs: [["inventory", "جرد المسارات"], ["mycount", "جردي اليوم"]] },
-    { k: "files", title: "أدوات الملفات", ico: "transform", tabs: [["converter", "تحويل ملف حسب قالب"], ["rtl", "تصحيح اتجاه Word و PPT"]] },
+    { k: "files", title: "أدوات الملفات", ico: "transform", tabs: [["converter", "تحويل ملف حسب قالب"], ["rtl", "تصحيح اتجاه Word و PPT"], ["sheets", "جداول البيانات"]] },
     { k: "party", title: "الفعاليات والضيافة", ico: "celebration", tabs: [["events", "الاحتفالات"], ["hospitality", "كشف توزيع الضيافة"]] },
     { k: "log", title: "سجل التعديلات", ico: "history", tabs: [["history", "سجل الأقسام"], ["audit", "سجل صفحات المشروع"]] },
   ];
@@ -88,7 +89,9 @@
       const b = btn(t.dataset.mergeView); if (b) b.click();
     });
     sync();
-    new MutationObserver(later).observe(nav(), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    /* تغيّر «hidden» (صلاحيات) يعيد ترتيب الدمج؛ وتغيّر «class» (الصفحة المفتوحة) يكفيه التلوين فوراً */
+    new MutationObserver((ms) => { if (ms.some((m) => m.attributeName === "hidden")) later(); else paint(); })
+      .observe(nav(), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
     window.addEventListener("hashchange", later);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
