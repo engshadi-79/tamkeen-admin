@@ -257,3 +257,19 @@ html.ui2:root:root:root:root .co-now .co-now-t b { font-size: 14px; line-height:
 html.ui2:root:root:root:root .co-now .co-now-t small { font-size: 12px; opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.ui2:root:root:root:root .co-now .co-now-l li > .btn { white-space: nowrap; }
 @media (max-width: 560px) { html.ui2:root:root:root:root .co-now .co-now-l li { grid-template-columns: minmax(0, 1fr) auto; } html.ui2:root:root:root:root .co-now .co-chip { grid-column: 1 / -1; justify-self: start; } }
+
+/* مربعات المجموعات تحت «الأهم الآن»: الأسلوب نفسه — رأس بعدّاد، وكل بند بطاقة بحدّ ملوّن وأزرار مدمجة */
+html.ui2:root:root:root:root .co-grid .co-card { padding: 14px 16px; }
+html.ui2:root:root:root:root .co-grid .co-card .co-now-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+html.ui2:root:root:root:root .co-grid .co-card .co-now-h h3 { margin: 0; font-size: 1rem; }
+html.ui2:root:root:root:root .co-grid .co-card .co-now-n { font-size: 12px; font-weight: 700; min-width: 24px; text-align: center; padding: 2px 9px; border-radius: 999px; background: rgba(127, 140, 160, .18); }
+html.ui2:root:root:root:root .co-grid .co-card ul { display: flex; flex-direction: column; gap: 8px; }
+html.ui2:root:root:root:root .co-grid .co-card li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(127, 140, 160, .22); border-inline-start: 4px solid #94a3b8; background: rgba(127, 140, 160, .05); }
+html.ui2:root:root:root:root .co-grid .co-card li.co-bad { border-inline-start-color: #d64545; background: rgba(214, 69, 69, .07); }
+html.ui2:root:root:root:root .co-grid .co-card li.co-warn { border-inline-start-color: #e0a100; background: rgba(224, 161, 0, .08); }
+html.ui2:root:root:root:root .co-grid .co-card li.co-info { border-inline-start-color: #4338ca; }
+html.ui2:root:root:root:root .co-grid .co-card .co-now-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: inherit; text-decoration: none; padding: 0; border: 0; background: transparent; }
+html.ui2:root:root:root:root .co-grid .co-card .co-now-t b { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+html.ui2:root:root:root:root .co-grid .co-card .co-now-t small { font-size: 12px; opacity: .72; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.ui2:root:root:root:root .co-grid .co-card .co-acts { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px; padding: 3px 10px; white-space: nowrap; }

@@ -283,9 +283,9 @@
     return top + now + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
       if (!items.length) return "";
-      return '<div class="card co-card"><h3>' + g + " <small>(" + items.length + ")</small></h3><ul>" + items.slice(0, 8).map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"' + (x.href === "#coord" ? ' data-co-goto="' + (g === "المشكلات" ? "issues" : g === "المتدربون" ? "absent" : "follow") + '"' : "") + "><span>" + TONE[x.tone] + " <b>" + esc(x.title) + "</b></span>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</a>"
+      return '<div class="card co-card"><div class="co-now-h"><h3>' + g + '</h3><span class="co-now-n">' + items.length + "</span></div><ul>" + items.slice(0, 8).map((x) => '<li class="co-' + x.tone + '"><a class="co-now-t" href="' + x.href + '"' + goto(x) + "><b>" + esc(x.title) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</a>"
         + '<span class="co-acts">' + (x.done ? '<button type="button" class="btn secondary small" data-co="done" data-kind="' + x.done.kind + '" data-id="' + esc(x.done.id) + '" data-name="' + esc(x.done.name || "") + '">' + (x.done.kind === "waive" ? "اعتبره معتمداً" : "✓ تم") + "</button>" : "")
-        + '<button type="button" class="btn secondary small" data-co="snooze" data-key="' + esc(x.key) + '">أجّل للغد</button></span></li>').join("")
+        + '<button type="button" class="btn secondary small" data-co="snooze" data-key="' + esc(x.key) + '">أجّل</button></span></li>').join("")
         + "</ul>" + (items.length > 8 ? '<p class="cc-note">و' + (items.length - 8) + " غيرها في صفحتها.</p>" : "") + "</div>";
     }).join("") + "</div>";
   }
