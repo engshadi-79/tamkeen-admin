@@ -30,11 +30,13 @@
     gradRows().forEach((x) => { const c = at(x.track, x.stage); if (c) c.grad = x; });
     const cur = curRows();
     cur.forEach((x) => STAGES.forEach((s, i) => { if (num(x["n" + (i + 1)])) at(x.track, s); }));
-    const cs = centerStages();
-    Object.keys(cs).forEach((st) => Object.keys(cs[st] || {}).forEach((t) => {
-      const v = cs[st][t], n = num(v.m) + num(v.f) + num(v.u);
-      if (n && STAGES.includes(st)) { const c = at(t, st); if (c) c.cen = n; }
-    }));
+    /* قراءة المركز تخصّ المرحلة الحالية وحدها: أكبر المراحل عدداً؛ وما سواها بقايا قليلة من مراحل سابقة لا يُعتمد عليها */
+    const cs = centerStages(), tot = (st) => Object.values(cs[st] || {}).reduce((a, v) => a + num(v.m) + num(v.f) + num(v.u), 0);
+    const now = STAGES.filter((st) => tot(st) > 0).sort((x, y) => tot(y) - tot(x))[0];
+    if (now) Object.keys(cs[now] || {}).forEach((t) => {
+      const v = cs[now][t], n = num(v.m) + num(v.f) + num(v.u);
+      if (n) { const c = at(t, now); if (c) c.cen = n; }
+    });
     return [...map.values()].map((c) => {
       const i = STAGES.indexOf(c.stage) + 1;
       c.cur = cur.find((x) => key(x.track) === c.key) || null;
