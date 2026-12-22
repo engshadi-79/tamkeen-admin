@@ -1191,9 +1191,10 @@ async function suite() {
           st.admissions = [{ id: "h1", stage: S3, track: "الحلاقة الرجالية", seats: 200, accepted: 0 }, { id: "h2", stage: S3, track: "التسويق الرقمي", seats: 50, accepted: 40 }];
           st.graduates = [{ id: "g1", stage: S3, track: "الحلاقة الرجالية", enrolled: 0 }, { id: "g2", stage: S3, track: "التسويق الرقمي", enrolled: 37 }];
           st.curriculum = [{ id: "c1", track: "الحلاقة الرجالية", n3: 0 }, { id: "c2", track: "التسويق الرقمي", n3: 40 }];
-          st.centerSummary = Object.assign({}, st.centerSummary, { sex: { at: "2026-12-20T00:00:00Z", stages: { [S3]: { "الحلاقة الرجالية": { m: 55, f: 0, u: 0 } } } } });
+          st.centerSummary = Object.assign({}, st.centerSummary, { sex: { at: "2026-12-20T00:00:00Z", stages: { [S3]: { "الحلاقة الرجالية": { m: 55, f: 0, u: 0 } }, "المرحلة الأولى": { "التسويق الرقمي": { m: 2, f: 0, u: 0 } } } } });
           const cs = H.cards(), bar = cs.find((c) => /حلاقة/.test(c.track)), mk = cs.find((c) => /تسويق/.test(c.track)), al = H.alerts(), pl = H.plan();
           ok("بطاقة المسار: تجمع المصادر الأربعة لكل مسار ومرحلة", !!bar && bar.v.center === 55 && bar.seats === 200 && !!mk && mk.v.accepted === 40 && mk.v.enrolled === 37 && mk.v.curN === 40, JSON.stringify(cs.map((c) => [c.track, c.v])));
+          ok("بطاقة المسار: بقايا المركز في مرحلة سابقة لا تُعتمد ولا تُنتج تعارضاً", !cs.some((c) => c.stage === "المرحلة الأولى"), JSON.stringify(cs.map((c) => c.stage)));
           ok("بطاقة المسار: التعارض يظهر تنبيهاً وبرتقالياً، والمتّفق لا", mk.conflict && !bar.conflict && al.length === 1 && /التسويق/.test(al[0].title) && /37/.test(al[0].sub), JSON.stringify(al));
           ok("بطاقة المسار: خطة السدّ تملأ الفارغ فقط ولا تلمس ما فيه قيمة", pl.length === 1 && /حلاقة/.test(pl[0].title) && pl[0].changes.length === 3, JSON.stringify(pl.map((x) => [x.title, x.changes])));
           pl.forEach((x) => x.apply());
