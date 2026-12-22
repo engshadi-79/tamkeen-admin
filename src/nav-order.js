@@ -53,10 +53,17 @@
     try { localStorage.setItem(USE_KEY, JSON.stringify(m)); } catch (e) { /* ممتلئ */ }
   }
   /* الأكثر استخداماً: من بلغ وزنه ضغطتين فأكثر، بلا المفضلة، والظاهر لهذا المستخدم فقط */
+  /* صفحات المجموعة المدمجة تُعدّ مكاناً واحداً: يظهر منها أكثرها استخداماً وحده (وإلا أضاء بندان معاً) */
+  const groupOf = (v) => {
+    const g = App.navMerge && App.navMerge.MERGES.find((x) => x.tabs.some((t) => t[0] === v));
+    return g && document.querySelector('#primary-nav button[data-merged="' + g.k + '"]') ? "merge:" + g.k : v;
+  };
   function topUsed(max) {
-    const m = use(), now = Date.now(), f = favs();
-    return Object.keys(m).filter((v) => !f.includes(v)).map((v) => [v, score(m[v], now)]).filter((x) => x[1] >= 1.9)
-      .sort((a, b) => b[1] - a[1]).map((x) => real(x[0])).filter((b) => b && !b.hidden).slice(0, max || 5);
+    const m = use(), now = Date.now(), seen = new Set(favs().map(groupOf));
+    return Object.keys(m).map((v) => [v, score(m[v], now)]).filter((x) => x[1] >= 1.9)
+      .sort((a, b) => b[1] - a[1]).map((x) => [x[0], real(x[0])]).filter((x) => x[1] && !x[1].hidden)
+      .filter((x) => { const k = groupOf(x[0]); if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((x) => x[1]).slice(0, max || 5);
   }
   /* يرتّب كل قسم بالأكثر استخداماً أولاً، ويبقي ترتيب من لم يُستخدم كما هو */
   function sortByUse() {

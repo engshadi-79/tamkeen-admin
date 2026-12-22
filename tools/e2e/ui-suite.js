@@ -1355,6 +1355,13 @@ async function suite() {
           localStorage.setItem(UK, JSON.stringify({ [pick[0]]: { n: 9, last: now }, [pick[1]]: { n: 5, last: now }, [pick[2]]: { n: 1, last: now }, [pick[3]]: { n: 40, last: now - 120 * 86400000 } }));
           N.renderFav(); const often = [...document.querySelectorAll("#nav-fav [data-fav-view]")].map((b) => b.dataset.favView);
           ok("القائمة: «الأكثر استخداماً» ترتّب بالوزن، وتهمل الضعيف والقديم جداً", pick.length >= 4 && JSON.stringify(often) === JSON.stringify([pick[0], pick[1]]) && /الأكثر استخداماً/.test(document.getElementById("nav-fav").textContent), JSON.stringify(often));
+          { const B = (v) => document.querySelector('#primary-nav button[data-view="' + v + '"]'), hid = ["graduates", "certs"].map((v) => [v, B(v).hidden]); hid.forEach(([v]) => { B(v).hidden = false; }); App.navMerge.sync();
+            localStorage.setItem(UK, JSON.stringify({ certs: { n: 9, last: Date.now() }, graduates: { n: 7, last: Date.now() }, [pick[0]]: { n: 3, last: Date.now() } })); hid.forEach(([v]) => { B(v).hidden = false; }); N.renderFav();
+            const top = N.topUsed(5).map((b) => b.dataset.view);
+            ok("القائمة: صفحتا المجموعة الواحدة بند واحد في «الأكثر استخداماً»", top.join() === "certs," + pick[0], top.join());
+            const fv = document.querySelector('#nav-fav [data-fav-view="' + pick[0] + '"]'), real = B(pick[0]), cs = (el) => { const x = getComputedStyle(el); return [x.color, x.backgroundColor, x.fontSize, x.fontWeight].join(); };
+            ok("القائمة: أزرار «الأكثر استخداماً» بألوان أزرار القائمة نفسها", !!fv && !real.classList.contains("active") && cs(fv) === cs(real), fv && cs(fv) + " | " + cs(real));
+            hid.forEach(([v, h]) => { B(v).hidden = h; }); App.navMerge.sync(); }
           localStorage.removeItem(UK); const real0 = document.querySelector('#primary-nav button[data-view="' + pick[2] + '"]'); real0.click(); real0.click(); await wait(60);
           const u = JSON.parse(localStorage.getItem(UK) || "{}")[pick[2]];
           ok("القائمة: كل ضغطة على صفحة تُحسب، ومن بلغ ضغطتين يدخل «الأكثر استخداماً»", !!u && u.n >= 1.9 && N.topUsed(5).some((b) => b.dataset.view === pick[2]), JSON.stringify(u));
