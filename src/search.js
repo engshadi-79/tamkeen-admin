@@ -22,7 +22,7 @@
     document.querySelectorAll("#primary-nav button[data-view]").forEach((b) => {
       const view = b.dataset.view;
       if (b.hidden || !canSee(view)) return;
-      const name = (b.querySelector(".nav-text") || b).textContent.trim(), g = b.closest(".nav-group"), head = g && g.querySelector(".nav-head");
+      const name = b.dataset.orig || (b.querySelector(".nav-text") || b).textContent.trim(), g = b.closest(".nav-group"), head = g && g.querySelector(".nav-head");
       out.push({ group: "الصفحات", view, icon: "📄", title: name, sub: head ? head.textContent.trim() : "", text: "" });
     });
     if (canSee("registry") && App.registry) {
