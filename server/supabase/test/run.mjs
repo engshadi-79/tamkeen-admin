@@ -487,5 +487,18 @@ check("سجل العمليات لا يحوي نص الملاحظة", !JSON.strin
 check("البحث في المحتوى لا يصل إليها", !JSON.stringify(await post({ action: "search", token: NU, q: "سرّ-التقييم" })).includes("n1"));
 check("المدير يحذف", (await post({ action: "staffNoteDelete", token: T, id: "n1" })).ok === true && (await post({ action: "staffNotes", token: T })).notes.length === 0);
 
+// قائمة الشهادات المحفوظة (أسماء طلاب): للمدير وحده
+{ const S0 = (tk, records, deleted) => post({ action: "syncAll", token: tk, cols: { settings: { records: records || [], deleted: deleted || {} } } });
+  const at = () => new Date().toISOString();
+  await S0(T, [{ id: "certCache", value: null, rows: [{ student: "اسم-طالب-سرّي" }], updatedAt: at() }, { id: "signer", value: "فلان", updatedAt: at() }]);
+  const adm = await S0(T), usr = await S0(NU);
+  check("المدير يستلم قائمة الشهادات المحفوظة", JSON.stringify(adm).includes("اسم-طالب-سرّي"), adm.settings && adm.settings.records.map((r) => r.id));
+  check("غير المدير لا يستلمها، وتصله بقية الإعدادات", !JSON.stringify(usr).includes("اسم-طالب-سرّي") && usr.settings.records.some((r) => r.id === "signer"), usr.settings && usr.settings.records.map((r) => r.id));
+  const usr2 = await S0(NU, [{ id: "signer", value: "علان", updatedAt: new Date(Date.now() + 1000).toISOString() }]);
+  check("غير المدير لا يستلمها حتى بعد كتابته في الإعدادات", !JSON.stringify(usr2).includes("اسم-طالب-سرّي"), usr2.settings && usr2.settings.records.map((r) => r.id));
+  await S0(NU, [{ id: "certCache", rows: [], updatedAt: new Date(Date.now() + 5000).toISOString() }], { certCache: new Date(Date.now() + 9000).toISOString() });
+  check("غير المدير لا يعدّلها ولا يحذفها", JSON.stringify(await S0(T)).includes("اسم-طالب-سرّي"));
+}
+
 console.log(`\nنجح ${pass} · فشل ${fail}`);
 process.exit(fail ? 1 : 0);
