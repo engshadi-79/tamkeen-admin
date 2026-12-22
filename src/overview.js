@@ -38,7 +38,7 @@
       + n.map((x) => '<tr><td>' + esc(x.group) + '</td><td class="' + (x.tone === "bad" ? "sf-warn" : "") + '"><b>' + esc(x.title) + "</b></td><td>" + esc(x.sub) + '</td><td><button type="button" class="btn secondary small" data-ov="' + GROUPS[x.group] + '">افتح</button></td></tr>').join("")
       + "</tbody></table></div>" : "<p>لا شيء يحتاج تدخلاً في صفحات المشروع الآن.</p>") + "</div>";
   }
-  function render() { const box = $("ov-body"); if (box) box.innerHTML = tiles() + list(); }
+  function render() { const box = $("ov-body"); if (box) box.innerHTML = tiles() + list() + (App.trackHub ? safe(() => App.trackHub.html(), "") : ""); }
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("[data-ov]"); if (!b) return;
