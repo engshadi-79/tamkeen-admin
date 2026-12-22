@@ -1175,6 +1175,11 @@ async function suite() {
           ok("المخزن المشترك: القراءة نفسها تُطلب من المركز مرة واحدة فقط", n1 > 0 && n2 === n1 && SH.stats().hit > st0.hit, JSON.stringify([n1, n2, SH.stats()]));
           cc.state.forceFresh = true; await run("dq", "run-dq", 900); cc.state.forceFresh = false;
           ok("المخزن المشترك: «حدّث» يتجاوزه ويقرأ من المركز", calls > n2, String(calls));
+          { const L0 = cc.state.runLog, at = new Date().toISOString(), old = new Date(Date.now() - 9 * 86400000).toISOString();
+            cc.state.runLog = [{ at, mode: "dq", ok: true, sent: 3, cached: 9 }, { at, mode: "dq", ok: true, sent: 1, cached: 3 }, { at: old, mode: "dq", ok: true, sent: 50, cached: 50 }]; cc.render();
+            const w = App.centerCmd.saved(), txt = (document.querySelector("[data-cc-saved]") || {}).textContent || "";
+            ok("مؤشر التوفير: يجمع آخر 7 أيام فقط ويعرض النسبة", w.sent === 4 && w.cached === 12 && w.pct === 75 && /75/.test(txt) && /12/.test(txt), JSON.stringify(w) + " | " + txt);
+            cc.state.runLog = L0; cc.render(); }
           App.centerAgent.run = ag0;
           const k = SH.key({ type: "list", label: "أ", params: { track_id: "1" } }), k2 = SH.key({ type: "list", label: "ب", params: { track_id: "1" } });
           ok("المخزن المشترك: المفتاح لا يتأثر بالتسمية، وأوامر الكتابة والملفات لا تُحفظ", !!k && k === k2 && SH.key({ type: "cancel", items: [] }) === "" && SH.key({ type: "export", params: {} }) === "", k);
