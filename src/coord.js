@@ -277,7 +277,9 @@
     const top = (App.trackStats ? safe(() => App.trackStats.html(), "") : "") + (App.coordDay ? safe(() => App.coordDay.html(), "") : "") + snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
     if (!list.length) return top + '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
     const first = list.filter((x) => x.tone === "bad").concat(list.filter((x) => x.tone === "warn")).slice(0, 5);
-    const now = first.length ? '<div class="card co-card co-now"><h3>الأهم الآن <small>(' + first.length + " من " + list.length + ")</small></h3><ul>" + first.map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"' + (x.href === "#coord" ? ' data-co-goto="' + (x.group === "المهارات الحياتية" ? "lifeskills" : x.group === "المشكلات" ? "issues" : x.group === "المتدربون" ? "absent" : "follow") + '"' : "") + "><b>" + esc(x.group) + "</b> — " + esc(x.title) + "</a>" + (x.sub ? " <small>" + esc(x.sub) + "</small>" : "") + "</li>").join("") + "</ul></div>" : "";
+    const goto = (x) => (x.href === "#coord" ? ' data-co-goto="' + (x.group === "المهارات الحياتية" ? "lifeskills" : x.group === "المشكلات" ? "issues" : x.group === "المتدربون" ? "absent" : "follow") + '"' : "");
+    const now = first.length ? '<div class="card co-now"><div class="co-now-h"><h3>الأهم الآن</h3><span class="co-now-n">' + first.length + " من " + list.length + '</span></div><ul class="co-now-l">'
+      + first.map((x) => '<li class="co-' + x.tone + '"><span class="co-chip">' + esc(x.group) + '</span><a class="co-now-t" href="' + x.href + '"' + goto(x) + "><b>" + esc(x.title) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + '</a><button type="button" class="btn secondary small" data-co="snooze" data-key="' + esc(x.key) + '">أجّل</button></li>').join("") + "</ul></div>" : "";
     return top + now + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
       if (!items.length) return "";

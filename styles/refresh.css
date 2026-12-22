@@ -237,3 +237,23 @@ html.ui2:root:root:root:root :is(#u-, .sidebar) #primary-nav:not(.searching) .na
 .merge-tabs button[aria-selected="true"] { opacity: 1; font-weight: 700; background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
 :root[data-theme="dark"] .merge-tabs button[aria-selected="true"] { background: rgba(255, 255, 255, .14); color: #c7d2fe; box-shadow: none; }
 @media print { .merge-tabs { display: none; } }
+
+/* ابدأ يومك: «الأهم الآن» بطاقات أنيقة بدل صفوف عريضة؛ المجموعة شارة، والعنوان سطر، والتفصيل سطر واحد مقصوص */
+html.ui2:root:root:root:root .co-now { padding: 14px 16px; margin: 0 0 14px; }
+html.ui2:root:root:root:root .co-now .co-now-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+html.ui2:root:root:root:root .co-now .co-now-h h3 { margin: 0; font-size: 1.05rem; }
+html.ui2:root:root:root:root .co-now .co-now-n { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: rgba(127, 140, 160, .16); opacity: .85; }
+html.ui2:root:root:root:root .co-now .co-now-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 8px; }
+html.ui2:root:root:root:root .co-now .co-now-l li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(127, 140, 160, .22); border-inline-start: 4px solid #94a3b8; background: rgba(127, 140, 160, .05); }
+html.ui2:root:root:root:root .co-now .co-now-l li.co-bad { border-inline-start-color: #d64545; background: rgba(214, 69, 69, .07); }
+html.ui2:root:root:root:root .co-now .co-now-l li.co-warn { border-inline-start-color: #e0a100; background: rgba(224, 161, 0, .08); }
+html.ui2:root:root:root:root .co-now .co-chip { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: rgba(127, 140, 160, .2); white-space: nowrap; }
+html.ui2:root:root:root:root .co-now li.co-bad .co-chip { background: rgba(214, 69, 69, .18); color: #b91c1c; }
+html.ui2:root:root:root:root .co-now li.co-warn .co-chip { background: rgba(224, 161, 0, .22); color: #92400e; }
+:root[data-theme="dark"] .co-now li.co-bad .co-chip { color: #fca5a5; }
+:root[data-theme="dark"] .co-now li.co-warn .co-chip { color: #fcd34d; }
+html.ui2:root:root:root:root .co-now .co-now-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: inherit; text-decoration: none; padding: 0; border: 0; }
+html.ui2:root:root:root:root .co-now .co-now-t b { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+html.ui2:root:root:root:root .co-now .co-now-t small { font-size: 12px; opacity: .72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.ui2:root:root:root:root .co-now .co-now-l li > .btn { white-space: nowrap; }
+@media (max-width: 560px) { html.ui2:root:root:root:root .co-now .co-now-l li { grid-template-columns: minmax(0, 1fr) auto; } html.ui2:root:root:root:root .co-now .co-chip { grid-column: 1 / -1; justify-self: start; } }
