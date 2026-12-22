@@ -731,7 +731,7 @@ body.has-trial-bar #login-screen { top: 38px; }
 .hos-tick.on { background: #A9D08E; }
 .hos-table td.hos-total { font-weight: 700; background: #DDEBF7; }
 .hos-sum th, .hos-sum td { background: #FFE699 !important; color: #111; font-weight: 700; }
-.hos-grand th, .hos-grand td { background: #1F3864 !important; color: #fff; font-weight: 700; font-size: .9rem; }
+.hos-grand th, .hos-grand td { background: #fff !important; color: #1F3864 !important; font-weight: 700; font-size: .9rem; border-top: 2px solid #1F3864; }
 @media print {
   .hos-wrap { overflow: visible; }
   .hos-table { font-size: 7pt; }

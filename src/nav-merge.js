@@ -80,7 +80,8 @@
   }
 
   let queued = false;
-  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; sync(); }); };
+  /* مؤقّت لا requestAnimationFrame: الأخير يتوقف في تبويب غير ظاهر فيتأخر الدمج والتلوين */
+  const later = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; sync(); }, 0); };
 
   function init() {
     if (!nav()) return;
@@ -90,7 +91,7 @@
     });
     sync();
     /* تغيّر «hidden» (صلاحيات) يعيد ترتيب الدمج؛ وتغيّر «class» (الصفحة المفتوحة) يكفيه التلوين فوراً */
-    new MutationObserver((ms) => { if (ms.some((m) => m.attributeName === "hidden")) later(); else paint(); })
+    new MutationObserver((ms) => { if (ms.some((m) => m.attributeName === "hidden")) later(); paint(); })
       .observe(nav(), { subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
     window.addEventListener("hashchange", later);
   }
