@@ -115,6 +115,8 @@
       if (inv.low.length) add("الجرد", "warn", inv.low.length + " صنفاً بلغ حدّه الأدنى", inv.low.map((x) => x.name).slice(0, 3).join("، "), "#inventory");
     });
     safe(() => App.trackHub.alerts().forEach((a) => add("القبول", a.tone, a.title, a.sub, "#overview")));
+    safe(() => { const f = App.trackHub.fillAlert(); if (f) add("القبول", f.tone, f.title, f.sub, "#overview"); });
+    safe(() => { const a = App.backupBox.age(); if (a == null || a >= 7) add("النسخ الاحتياطي", "warn", a == null ? "لم تُنزَّل نسخة احتياطية على هذا الجهاز بعد" : "آخر نسخة احتياطية قبل " + a + " أيام", "تبويب النسخ الاحتياطية في لوحة المنسق", "#coord"); });
     safe(() => App.lifeSkills.alerts(day).forEach((a) => add("المهارات الحياتية", a.tone, a.title, a.sub, "#coord")));
     safe(() => App.licenses.alerts(day).forEach(({ x, s }) => add("التراخيص", s.k === "bad" || (s.left != null && s.left < 0) ? "bad" : "warn", x.name, s.t + (x.expires ? " (" + dmy(x.expires) + ")" : "") + (x.issuer ? " — " + x.issuer : ""), "#licenses")));
     safe(() => App.media.alerts(day).forEach((a) => add("الإعلام", a.tone, a.title, a.sub, "#media")));
@@ -249,7 +251,7 @@
 
   /* ===== الصفحة ===== */
   let tab = "today", owner = "";
-  const GROUPS = ["الخطة", "المتكررة", "المهام", "الوارد", "المشكلات", "التقارير", "الموظفون", "المتدربون", "الجرد", "التراخيص", "المشتريات", "القبول", "التقييم", "الشهادات", "الإعلام", "اللوائح", "الاحتفالات"];
+  const GROUPS = ["الخطة", "المتكررة", "المهام", "الوارد", "المشكلات", "التقارير", "الموظفون", "المتدربون", "الجرد", "التراخيص", "المشتريات", "القبول", "التقييم", "الشهادات", "الإعلام", "اللوائح", "الاحتفالات", "النسخ الاحتياطي"];
   const TONE = { bad: "⛔", warn: "⚠️", info: "•" };
   const names = () => [...new Set((App.staffAtt ? App.staffAtt.roster() : []).concat(followUps().map((x) => x.owner).filter(Boolean)))];
   const datalist = (list) => '<datalist id="co-names">' + list.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>";
@@ -274,7 +276,9 @@
     const list = needs();
     const top = (App.trackStats ? safe(() => App.trackStats.html(), "") : "") + (App.coordDay ? safe(() => App.coordDay.html(), "") : "") + snapHtml() + compareHtml() + '<div class="pl-actions"><button type="button" class="btn secondary small" data-co="digest">📋 انسخ خلاصة اليوم</button></div>';
     if (!list.length) return top + '<div class="card"><p>✔ لا شيء يحتاجك اليوم.</p></div>';
-    return top + '<div class="co-grid">' + GROUPS.map((g) => {
+    const first = list.filter((x) => x.tone === "bad").concat(list.filter((x) => x.tone === "warn")).slice(0, 5);
+    const now = first.length ? '<div class="card co-card co-now"><h3>الأهم الآن <small>(' + first.length + " من " + list.length + ")</small></h3><ul>" + first.map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"' + (x.href === "#coord" ? ' data-co-goto="' + (x.group === "المهارات الحياتية" ? "lifeskills" : x.group === "المشكلات" ? "issues" : x.group === "المتدربون" ? "absent" : "follow") + '"' : "") + "><b>" + esc(x.group) + "</b> — " + esc(x.title) + "</a>" + (x.sub ? " <small>" + esc(x.sub) + "</small>" : "") + "</li>").join("") + "</ul></div>" : "";
+    return top + now + '<div class="co-grid">' + GROUPS.map((g) => {
       const items = list.filter((x) => x.group === g);
       if (!items.length) return "";
       return '<div class="card co-card"><h3>' + g + " <small>(" + items.length + ")</small></h3><ul>" + items.slice(0, 8).map((x) => '<li class="co-' + x.tone + '"><a href="' + x.href + '"' + (x.href === "#coord" ? ' data-co-goto="' + (g === "المشكلات" ? "issues" : g === "المتدربون" ? "absent" : "follow") + '"' : "") + "><span>" + TONE[x.tone] + " <b>" + esc(x.title) + "</b></span>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</a>"
