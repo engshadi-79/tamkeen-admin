@@ -1230,7 +1230,7 @@ async function suite() {
             : { type: "certfiles", files: c.ids.map((id) => ({ id, b64: btoa("%PDF-1.4 test " + id) })), failed: [] }) }; };
           location.hash = "#certs"; await wait(150); C.render();
           const tr = App.centerSchema.studentFilters.fields.find((f) => f.name === "track_id").options.find((o) => /حلاقة/.test(o.t));
-          S.stage = "3"; S.track = String(tr.v); await C._fetch();
+          S.stages = ["3"]; S.track = String(tr.v); await C._fetch();
           ok("الشهادات: الجلب يطلب القائمة وطلاب دورات المرحلة والمسار المختارين", sent.length === 1 && sent[0][0].type === "certs" && sent[0][0].params.track_id === String(tr.v) && sent[0].length === 2 && sent[0][1].type === "list" && !!sent[0][1].params.training_course_id && C.stageCourses("3", S.track).length === 1, JSON.stringify([sent[0] && sent[0].map((c) => [c.type, c.params])]));
           const v = C.view();
           ok("الشهادات: المرحلة تُصفّى برقم الطالب داخل رقم الشهادة، والملغاة تُخفى افتراضياً", v.map((r) => r.id).join() === "1,2" && C.groups().length === 2 && document.querySelectorAll("#cr-list tbody tr").length === 2, v.map((r) => r.id).join() + " " + C.groups().join("|") + " " + S.err);
@@ -1241,8 +1241,38 @@ async function suite() {
           await C._download(C.view()); const zip = got[got.length - 1];
           ok("الشهادات: تنزيل عدة شهادات ملف ZIP واحد، وأمر الملفات بمعرّفاتها", !!zip && /^الشهادات .*\.zip$/.test(zip[0]) && zip[1] > 100 && sent[sent.length - 1][0].type === "certfiles" && sent[sent.length - 1][0].ids.join() === "1,2,3", JSON.stringify([got, S.err]));
           await C._download([C.view()[0]]); ok("الشهادات: تنزيل شهادة واحدة ملف PDF باسم صاحبها", /^خريج 0001 - CERT-.*\.pdf$/.test(got[got.length - 1][0]), got[got.length - 1][0]);
+          await App.docx.load();
+          { /* شهادات وهمية بملفات PDF حقيقية: صفحة أو صفحتان لكل شهادة، ليُعدّ الدمج صفحاتها */
+            await new Promise((ok2, no) => { if (window.PDFLib) return ok2(); const sc = document.createElement("script"); sc.src = "vendor/pdf-lib.min.js"; sc.onload = ok2; sc.onerror = no; document.head.appendChild(sc); });
+            const mk = async (n) => { const d = await PDFLib.PDFDocument.create(); for (let i = 0; i < n; i++) d.addPage([300, 200]); return d.saveAsBase64(); };
+            const one = await mk(1), two = await mk(2), rows = S.rows, blobs = [], cu = URL.createObjectURL;
+            S.rows = [cert(1, "0001", "المجموعة الأولى"), cert(2, "0002", "المجموعة الثانية"), Object.assign(cert(3, "0003", "المجموعة الأولى"), { track: "مسار التسويق الرقمي" })]; S.stuStage = null; S.status = ""; S.group = "";
+            const run0 = ag.run; ag.run = async (cmds) => ({ results: cmds.map((c) => ({ type: "certfiles", files: c.ids.map((id) => ({ id, b64: id === "2" ? two : one })), failed: [] })) });
+            App.ui.download = (name, blob) => { got.push([name, blob.size]); blobs.push(blob); }; URL.createObjectURL = (b) => { blobs.push(b); return cu.call(URL, b); };
+            await C._merged(S.rows.slice(), "one"); URL.createObjectURL = cu;
+            const dlg = document.getElementById("cr-dlg"), all = await PDFLib.PDFDocument.load(await blobs[blobs.length - 1].arrayBuffer());
+            ok("الشهادات: «طباعة المحدد» ملف PDF واحد بكل صفحات الشهادات مع زر طباعة وتنزيل", !!dlg && all.getPageCount() === 4 && !!dlg.querySelector('[data-cr="print"]') && /\.pdf$/.test(dlg.querySelector("a[download]").getAttribute("download")) && /3 شهادة · 4 صفحة/.test(dlg.textContent), (dlg ? dlg.textContent : "بلا نافذة") + " " + S.err);
+            dlg.querySelector('[data-cr="close"]').click(); got.length = 0; blobs.length = 0;
+            await C._merged(S.rows.slice(), "tracks");
+            const z = await JSZip.loadAsync(await blobs[blobs.length - 1].arrayBuffer()), names = Object.keys(z.files).sort();
+            const pages = []; for (const n of names) pages.push((await PDFLib.PDFDocument.load(await z.files[n].async("uint8array"))).getPageCount());
+            ok("الشهادات: «PDF لكل مسار» ملف مستقل لكل مسار بصفحاته، مجموعة في ZIP", names.length === 2 && names.some((n) => /التسويق الرقمي \(1\)\.pdf/.test(n)) && names.some((n) => /الحلاقة الرجالية \(2\)\.pdf/.test(n)) && pages.sort().join() === "1,3", names.join(" | ") + " " + pages.join());
+            { /* مرحلتان معاً: كل دورة تعيد طلابها، وملف واحد بشهادات المرحلتين مرتبة بالمرحلة */
+              const opts = App.centerSchema.studentFilters.fields.find((f) => f.name === "training_course_id").options;
+              const seen = [];
+              ag.run = async (cmds) => { seen.push(cmds); return { results: cmds.map((c) => c.type === "certs" ? { type: "certs", rows: [cert(1, "0001", "المجموعة الأولى"), cert(2, "0002", "المجموعة الأولى"), cert(3, "0003", "المجموعة الأولى")] }
+                : c.type === "list" ? { type: "list", rows: [{ cells: [/الثالث/.test(opts.find((o) => o.v === c.params.training_course_id).t) ? "STU-20260001-00001" : "STU-20260002-00001"] }] }
+                : { type: "certfiles", files: c.ids.map((id) => ({ id, b64: one })), failed: [] }) }; };
+              S.status = "سارية"; S.stages = ["3", "2"]; S.track = String(tr.v); await C._fetch();
+              const rowsNow = C.view(), lists = seen[0].filter((c) => c.type === "list").length;
+              ok("الشهادات: اختيار مرحلتين يجلب دورة كل مرحلة ويعرض شهاداتهما معاً بعمود المرحلة", lists === 2 && rowsNow.map((r) => r.id + ":" + r.stage).join() === "1:3,2:2" && /المرحلة الثانية/.test(document.querySelector("#cr-list").textContent) && /المرحلة الثالثة/.test(document.querySelector("#cr-list").textContent), lists + " " + rowsNow.map((r) => r.id + ":" + r.stage).join() + " " + S.err);
+              blobs.length = 0; URL.createObjectURL = (b) => { blobs.push(b); return cu.call(URL, b); }; await C._merged(rowsNow, "one"); URL.createObjectURL = cu;
+              const d2 = document.getElementById("cr-dlg"), pc = (await PDFLib.PDFDocument.load(await blobs[blobs.length - 1].arrayBuffer())).getPageCount(), fn = d2 && d2.querySelector("a[download]").getAttribute("download");
+              ok("الشهادات: المرحلتان في ملف PDF واحد، واسمه يذكرهما، والثانية قبل الثالثة", pc === 2 && /المرحلة 2\+3/.test(fn || "") && seen[seen.length - 1][0].ids.join() === "2,1", pc + " " + fn + " " + seen[seen.length - 1][0].ids);
+              d2.querySelector('[data-cr="close"]').click(); S.stages = []; S.stuStage = null; S.track = ""; }
+            ag.run = run0; S.rows = rows; App.ui.download = (name, blob) => got.push([name, blob.size]); }
           ag.version = () => "1.6.2"; await C._fetch(); ok("الشهادات: إضافة قديمة تُطلب تحديثها ولا يُرسل أي أمر", /1\.7\.0/.test(S.err) && sent[sent.length - 1][0].type === "certfiles", S.err);
-          ag.run = k0.run; ag.ready = k0.ready; ag.version = k0.version; App.ui.download = dl0; S.rows = null; S.stuByStage = null; S.stage = ""; S.track = ""; S.status = "سارية"; S.err = ""; S.sel.clear(); location.hash = "#dashboard"; await wait(100); }
+          ag.run = k0.run; ag.ready = k0.ready; ag.version = k0.version; App.ui.download = dl0; S.rows = null; S.stuStage = null; S.stages = []; S.track = ""; S.status = "سارية"; S.err = ""; S.sel.clear(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");

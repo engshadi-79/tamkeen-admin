@@ -8,7 +8,7 @@
   const MIN_VERSION = [1, 7, 0];
   const BATCH = 5;                                              // عدد الملفات في كل أمر تنزيل
   const STAGES = [["1", "المرحلة الأولى", /الاول/], ["2", "المرحلة الثانية", /الثان/], ["3", "المرحلة الثالثة", /الثالث/]];
-  const st = { stage: "", track: "", group: "", status: "سارية", q: "", rows: null, stuByStage: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
+  const st = { stages: [], track: "", group: "", status: "سارية", q: "", rows: null, stuStage: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
 
   const field = (name) => (((App.centerSchema || {}).studentFilters || {}).fields || []).find((f) => f.name === name) || { options: [] };
   const trackOpts = () => field("track_id").options.filter((o) => o.v);
@@ -19,19 +19,22 @@
   };
   /* رقم الطالب داخل رقم الشهادة: CERT-STU-… ← STU-… */
   const stuOf = (no) => String(no || "").replace(/^CERT-/i, "");
-  const inSet = (no, set) => {
+  const stageOf = (no, map) => {                      // المرحلة من رقم الطالب داخل رقم الشهادة، وإلا ""
     const s = stuOf(no);
-    if (set.has(s)) return true;
-    for (let i = s.lastIndexOf("-"); i > 3; i = s.lastIndexOf("-", i - 1)) if (set.has(s.slice(0, i))) return true;
-    return false;
+    if (map.has(s)) return map.get(s);
+    for (let i = s.lastIndexOf("-"); i > 3; i = s.lastIndexOf("-", i - 1)) if (map.has(s.slice(0, i))) return map.get(s.slice(0, i));
+    return "";
   };
+  const stageName = (k) => (STAGES.find((s) => s[0] === k) || ["", ""])[1];
+  /* «المرحلة 1+2» لاسم الملف */
+  const stagesTag = () => (st.stuStage && st.stages.length ? " - المرحلة " + st.stages.slice().sort().join("+") : "");
   const view = () => {
     if (!st.rows) return [];
     const q = nk(st.q).toLowerCase();
     return st.rows.filter((r) => (!st.group || r.group === st.group) && (!st.status || nk(r.status).includes(nk(st.status)))
-      && (!st.stuByStage || inSet(r.no, st.stuByStage)) && (!q || nk(r.student + " " + r.no).toLowerCase().includes(q)));
+      && (!st.stuStage || r.stage) && (!q || nk(r.student + " " + r.no).toLowerCase().includes(q)));
   };
-  const groups = () => [...new Set((st.rows || []).filter((r) => !st.stuByStage || inSet(r.no, st.stuByStage)).map((r) => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  const groups = () => [...new Set((st.rows || []).filter((r) => !st.stuStage || r.stage).map((r) => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
 
   async function ensureAgent() {
     if (!App.centerAgent || !(await App.centerAgent.ready(800))) throw new Error("إضافة «وكيل تمكين» غير موصولة. ثبّتها ثم حدّث الصفحة (F5).");
@@ -47,22 +50,23 @@
 
   async function fetchList() {
     if (st.busy) return;
-    st.busy = true; st.err = ""; st.msg = "جارٍ الاتصال بنظام المركز…"; st.rows = null; st.stuByStage = null; st.group = ""; st.sel.clear(); render();
+    st.busy = true; st.err = ""; st.msg = "جارٍ الاتصال بنظام المركز…"; st.rows = null; st.stuStage = null; st.group = ""; st.sel.clear(); render();
     try {
       await ensureAgent();
-      const courses = st.stage ? stageCourses(st.stage, st.track) : [];
-      if (st.stage && !courses.length) throw new Error("لا دورة لهذه المرحلة" + (st.track ? " في هذا المسار" : "") + " في قائمة المركز المحفوظة.");
+      const courses = st.stages.slice().sort().flatMap((k) => stageCourses(k, st.track).map((c) => Object.assign({ stage: k }, c)));
+      if (st.stages.length && !courses.length) throw new Error("لا دورة لهذه المراحل" + (st.track ? " في هذا المسار" : "") + " في قائمة المركز المحفوظة.");
       const cmds = [{ type: "certs", label: "الشهادات الصادرة", params: st.track ? { track_id: String(st.track) } : {} }]
         .concat(courses.map((c) => ({ type: "list", label: c.t, params: { training_course_id: String(c.v) } })));
       const res = await send(cmds);
       const certs = res[0];
       if (!certs || certs.type !== "certs") throw new Error("لم تصل قائمة الشهادات من الإضافة.");
       st.rows = certs.rows || []; st.truncated = !!certs.truncated; st.at = new Date();
-      if (st.stage) {
-        const set = new Set();
-        res.slice(1).forEach((r) => ((r && r.rows) || []).forEach((row) => (row.cells || []).forEach((c) => (String(c).match(/STU-[\d-]+/g) || []).forEach((x) => set.add(x)))));
-        if (!set.size) throw new Error("لم أجد أرقام طلاب لهذه المرحلة، فلا يمكن تصفية الشهادات بها. اختر «كل المراحل».");
-        st.stuByStage = set;
+      if (st.stages.length) {
+        const map = new Map();
+        res.slice(1).forEach((r, i) => ((r && r.rows) || []).forEach((row) => (row.cells || []).forEach((c) => (String(c).match(/STU-[\d-]+/g) || []).forEach((x) => map.set(x, courses[i].stage)))));
+        if (!map.size) throw new Error("لم أجد أرقام طلاب لهذه المراحل، فلا يمكن تصفية الشهادات بها. ألغِ تحديد المراحل لعرض الكل.");
+        st.stuStage = map;
+        st.rows.forEach((r) => { r.stage = stageOf(r.no, map); });
       }
       st.msg = "";
     } catch (e) { st.err = e.message || String(e); st.rows = null; }
@@ -105,25 +109,81 @@
     finally { st.busy = false; render(); }
   }
 
+  /* ===== دمج الشهادات في ملف PDF واحد (مكتبة pdf-lib محلية، تُحمَّل عند أول استعمال؛ لا شيء يخرج من المتصفح) ===== */
+  let libLoad = null;
+  const loadLib = () => {
+    if (window.PDFLib) return Promise.resolve();
+    libLoad = libLoad || new Promise((resolve, reject) => {
+      const s = document.createElement("script"); s.src = "vendor/pdf-lib.min.js";
+      s.onload = resolve; s.onerror = () => { libLoad = null; s.remove(); reject(new Error("تعذّر تحميل مكتبة دمج PDF. تحقق من الاتصال ثم أعد المحاولة.")); };
+      document.head.appendChild(s);
+    });
+    return libLoad;
+  };
+  /* ترتيب الطباعة: المسار ثم المرحلة ثم المجموعة ثم الاسم */
+  const ordered = (rows) => rows.slice().sort((a, b) => String(a.track).localeCompare(String(b.track), "ar") || String(a.stage || "").localeCompare(String(b.stage || "")) || String(a.group).localeCompare(String(b.group), "ar") || String(a.student).localeCompare(String(b.student), "ar"));
+  async function merge(list) {                                 // list ← [{ row, bytes }]
+    const P = window.PDFLib, out = await P.PDFDocument.create(), bad = [];
+    for (const { row, bytes } of list) {
+      try { const src = await P.PDFDocument.load(bytes, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); }
+      catch (e) { bad.push(row); }
+    }
+    if (!out.getPageCount()) throw new Error("تعذّر دمج الملفات: لا صفحة صالحة.");
+    return { bytes: await out.save(), pages: out.getPageCount(), bad };
+  }
+  /* mode: "one" ملف واحد للطباعة · "tracks" ملف لكل مسار */
+  async function merged(rows, mode) {
+    if (st.busy || !rows.length) return;
+    st.busy = true; st.err = ""; render();
+    try {
+      await ensureAgent(); await loadLib();
+      const list = ordered(rows), { got, failed } = await files(list);
+      const have = list.filter((r) => got.has(String(r.id))).map((r) => ({ row: r, bytes: got.get(String(r.id)) }));
+      if (!have.length) throw new Error("لم يصل أي ملف" + (failed[0] ? " — " + failed[0].error : ""));
+      st.msg = "دمج " + have.length + " شهادة…"; const el = $("cr-status"); if (el) el.textContent = st.msg;
+      let missing = failed.length;
+      if (mode === "tracks") {
+        const by = new Map(); have.forEach((x) => { const k = x.row.track || "بلا مسار"; if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+        const made = [];
+        for (const [track, items] of by) { const m = await merge(items); missing += m.bad.length; made.push({ name: "شهادات " + safeName(track) + stagesTag() + " (" + (items.length - m.bad.length) + ").pdf", bytes: m.bytes }); }
+        if (made.length === 1) App.ui.download(made[0].name, new Blob([made[0].bytes], { type: "application/pdf" }));
+        else {
+          if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
+          const z = new window.JSZip(); made.forEach((f) => z.file(f.name, f.bytes));
+          App.ui.download("شهادات المسارات " + App.ui.todayISO() + ".zip", await z.generateAsync({ type: "blob", compression: "DEFLATE" }));
+        }
+        st.msg = "أُعدّ ملف PDF لكل مسار (" + made.length + ").";
+      } else {
+        const m = await merge(have); missing += m.bad.length;
+        const name = "شهادات " + App.ui.todayISO() + stagesTag() + " (" + (have.length - m.bad.length) + ").pdf";
+        showPdf(m.bytes, { title: (have.length - m.bad.length) + " شهادة · " + m.pages + " صفحة", file: name });
+        st.msg = "";
+      }
+      if (missing) st.msg += " تعذّر " + missing + " من الشهادات.";
+    } catch (e) { st.err = e.message || String(e); }
+    finally { st.busy = false; render(); }
+  }
+
   function showPdf(bytes, row) {
     const old = $("cr-dlg"); if (old) old.remove();
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const d = document.createElement("dialog"); d.id = "cr-dlg"; d.className = "cr-dlg"; d.dir = "rtl";
-    d.innerHTML = '<div class="btn-row"><b>' + esc(row.student || row.no) + '</b><button type="button" class="btn secondary" data-cr="close">إغلاق</button></div><iframe title="الشهادة" src="' + url + '"></iframe>';
+    d.innerHTML = '<div class="btn-row"><b>' + esc(row.title || row.student || row.no) + '</b><span class="cr-acts"><button type="button" class="btn" data-cr="print">طباعة</button><a class="btn secondary" href="' + url + '" download="' + esc(row.file || fileName(row)) + '">تنزيل</a><button type="button" class="btn secondary" data-cr="close">إغلاق</button></span></div><iframe title="الشهادة" src="' + url + '"></iframe>';
     d.addEventListener("close", () => { URL.revokeObjectURL(url); d.remove(); });
     document.body.appendChild(d);
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
   }
 
   const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? " selected" : "") + ">" + esc(t) + "</option>";
+  const stageChips = () => '<div class="field cr-stages"><span>المراحل (بلا تحديد = الكل)</span><div>' + STAGES.map((s) => '<label class="cc-chk"><input type="checkbox" data-cr="stage" value="' + s[0] + '"' + (st.stages.includes(s[0]) ? " checked" : "") + (st.busy ? " disabled" : "") + "> <span>" + s[1] + "</span></label>").join("") + "</div></div>";
   const sel = (id, label, options) => '<label class="field"><span>' + label + '</span><select id="' + id + '"' + (st.busy ? " disabled" : "") + ">" + options + "</select></label>";
 
   function table() {
     const l = view();
     if (!l.length) return "<p>لا شهادات تطابق الاختيار.</p>";
     const all = l.every((r) => st.sel.has(r.id));
-    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="cr-list"><thead><tr><th><input type="checkbox" data-cr="all" aria-label="تحديد الكل"' + (all ? " checked" : "") + '></th><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th><th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th></th></tr></thead><tbody>'
-      + l.map((r) => '<tr><td><input type="checkbox" data-cr="pick" data-id="' + esc(r.id) + '"' + (st.sel.has(r.id) ? " checked" : "") + '></td><td dir="ltr">' + esc(r.no) + "</td><td><b>" + esc(r.student) + "</b></td><td>" + esc(r.track) + "</td><td>" + esc(r.group) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.date)
+    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="cr-list"><thead><tr><th><input type="checkbox" data-cr="all" aria-label="تحديد الكل"' + (all ? " checked" : "") + '></th><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th>' + (st.stuStage ? "<th>المرحلة</th>" : "") + '<th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th></th></tr></thead><tbody>'
+      + l.map((r) => '<tr><td><input type="checkbox" data-cr="pick" data-id="' + esc(r.id) + '"' + (st.sel.has(r.id) ? " checked" : "") + '></td><td dir="ltr">' + esc(r.no) + "</td><td><b>" + esc(r.student) + "</b></td><td>" + esc(r.track) + "</td>" + (st.stuStage ? "<td>" + esc(stageName(r.stage)) + "</td>" : "") + "<td>" + esc(r.group) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.date)
         + '</td><td class="cr-acts"><button type="button" class="btn secondary small" data-cr="show" data-id="' + esc(r.id) + '">عرض</button><button type="button" class="btn secondary small" data-cr="one" data-id="' + esc(r.id) + '">تنزيل PDF</button></td></tr>').join("")
       + "</tbody></table></div>";
   }
@@ -133,7 +193,7 @@
     const l = view();
     const picked = l.filter((r) => st.sel.has(r.id));
     box.innerHTML = '<div class="card"><div class="sf-bar">'
-      + sel("cr-stage", "المرحلة", opt("", "كل المراحل", st.stage) + STAGES.map((s) => opt(s[0], s[1], st.stage)).join(""))
+      + stageChips()
       + sel("cr-track", "المسار", opt("", "كل المسارات", st.track) + trackOpts().map((o) => opt(o.v, o.t, st.track)).join(""))
       + (st.rows ? sel("cr-group", "المجموعة", opt("", "كل المجموعات", st.group) + groups().map((g) => opt(g, g, st.group)).join("")) : "")
       + sel("cr-status-f", "الحالة", opt("سارية", "سارية", st.status) + opt("ملغاة", "ملغاة", st.status) + opt("", "الكل", st.status))
@@ -141,7 +201,9 @@
       + '<p class="cc-note">قراءة فقط: لا يُصدَر ولا يُلغى شيء. يقرأ كل صفحات القائمة، فقد يستغرق دقيقة أو أكثر إن كثرت الشهادات.</p>'
       + '<p class="cc-note" id="cr-status" role="status">' + esc(st.msg) + "</p>" + (st.err ? '<p class="cc-alert warn">' + esc(st.err) + "</p>" : "") + "</div>"
       + (st.rows ? '<div class="card"><div class="sf-bar"><input type="search" id="cr-q" placeholder="ابحث بالاسم أو رقم الشهادة" value="' + esc(st.q) + '">'
-        + '<button type="button" class="btn" data-cr="zip"' + (st.busy || !picked.length ? " disabled" : "") + ">تنزيل المحدد (" + picked.length + ")</button></div>"
+        + '<button type="button" class="btn" data-cr="merge"' + (st.busy || !picked.length ? " disabled" : "") + ">🖨️ طباعة المحدد في PDF واحد (" + picked.length + ")</button>"
+        + '<button type="button" class="btn secondary" data-cr="tracks"' + (st.busy || !l.length ? " disabled" : "") + ">PDF لكل مسار (" + (picked.length ? "المحدد" : "المعروض") + ")</button>"
+        + '<button type="button" class="btn secondary" data-cr="zip"' + (st.busy || !picked.length ? " disabled" : "") + ">تنزيل ملفات منفصلة (ZIP)</button></div>"
         + '<p class="cc-note">عُرض ' + l.length + " من " + st.rows.length + " شهادة" + (st.truncated ? " (القائمة أطول من حدّ القراءة، فضيّق المرشح)" : "") + ".</p>"
         + '<div id="cr-table">' + table() + "</div></div>" : "");
   }
@@ -153,14 +215,17 @@
     if (act === "fetch") fetchList();
     else if (act === "close") { const d = $("cr-dlg"); if (d) { d.close(); d.remove(); } }
     else if (act === "zip") download(view().filter((r) => st.sel.has(r.id)));
+    else if (act === "print") { const f = document.querySelector("#cr-dlg iframe"); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { App.ui.toast("استعمل زر الطباعة داخل عارض الملف"); } }
+    else if (act === "merge") merged(view().filter((r) => st.sel.has(r.id)), "one");
+    else if (act === "tracks") { const l = view(), p = l.filter((r) => st.sel.has(r.id)); merged(p.length ? p : l, "tracks"); }
     else if (act === "one" || act === "show") { const r = rowById(b.dataset.id); if (r) download([r], act === "show"); }
   });
   document.addEventListener("change", (e) => {
     const t = e.target; if (!t || !t.closest || !t.closest("#view-certs")) return;
     if (t.dataset.cr === "pick") { if (t.checked) st.sel.add(t.dataset.id); else st.sel.delete(t.dataset.id); render(); }
     else if (t.dataset.cr === "all") { view().forEach((r) => { if (t.checked) st.sel.add(r.id); else st.sel.delete(r.id); }); render(); }
-    else if (t.id === "cr-stage") { st.stage = t.value; st.rows = null; st.stuByStage = null; st.err = ""; render(); }
-    else if (t.id === "cr-track") { st.track = t.value; st.rows = null; st.stuByStage = null; st.err = ""; render(); }
+    else if (t.dataset.cr === "stage") { st.stages = t.checked ? [...new Set(st.stages.concat(t.value))] : st.stages.filter((x) => x !== t.value); st.rows = null; st.stuStage = null; st.err = ""; render(); }
+    else if (t.id === "cr-track") { st.track = t.value; st.rows = null; st.stuStage = null; st.err = ""; render(); }
     else if (t.id === "cr-group") { st.group = t.value; st.sel.clear(); render(); }
     else if (t.id === "cr-status-f") { st.status = t.value; st.sel.clear(); render(); }
   });
@@ -169,5 +234,5 @@
     st.q = e.target.value; const box = $("cr-table"); if (box) box.innerHTML = table();
   });
 
-  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _inSet: inSet };
+  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf };
 })(window.App = window.App || {});

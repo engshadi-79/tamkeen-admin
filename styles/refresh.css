@@ -280,3 +280,4 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .cr-dlg { width: min(1000px, 96vw); height: 92vh; padding: 10px; border: 0; border-radius: 14px; }
 .cr-dlg iframe { width: 100%; height: calc(100% - 52px); border: 0; }
 .cr-dlg .btn-row { justify-content: space-between; align-items: center; margin: 0 0 8px; }
+.cr-stages > div { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
