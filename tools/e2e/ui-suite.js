@@ -1246,10 +1246,10 @@ async function suite() {
             await new Promise((ok2, no) => { if (window.PDFLib) return ok2(); const sc = document.createElement("script"); sc.src = "vendor/pdf-lib.min.js"; sc.onload = ok2; sc.onerror = no; document.head.appendChild(sc); });
             const mk = async (n) => { const d = await PDFLib.PDFDocument.create(); for (let i = 0; i < n; i++) d.addPage([300, 200]); return d.saveAsBase64(); };
             const one = await mk(1), two = await mk(2), rows = S.rows, blobs = [], cu = URL.createObjectURL;
-            S.rows = [cert(1, "0001", "المجموعة الأولى"), cert(2, "0002", "المجموعة الثانية"), Object.assign(cert(3, "0003", "المجموعة الأولى"), { track: "مسار التسويق الرقمي" })]; S.stuStage = null; S.status = ""; S.group = "";
+            S.rows = [cert(1, "0001", "المجموعة الأولى"), cert(2, "0002", "المجموعة الثانية"), Object.assign(cert(3, "0003", "المجموعة الأولى"), { track: "مسار التسويق الرقمي" })]; S.status = ""; S.group = "";
             const run0 = ag.run; ag.run = async (cmds) => ({ results: cmds.map((c) => ({ type: "certfiles", files: c.ids.map((id) => ({ id, b64: id === "2" ? two : one })), failed: [] })) });
             App.ui.download = (name, blob) => { got.push([name, blob.size]); blobs.push(blob); }; URL.createObjectURL = (b) => { blobs.push(b); return cu.call(URL, b); };
-            await C._merged(S.rows.slice(), "one"); URL.createObjectURL = cu;
+            S.stages = []; await C._merged(S.rows.slice(), "one"); URL.createObjectURL = cu;
             const dlg = document.getElementById("cr-dlg"), all = await PDFLib.PDFDocument.load(await blobs[blobs.length - 1].arrayBuffer());
             ok("الشهادات: «طباعة المحدد» ملف PDF واحد بكل صفحات الشهادات مع زر طباعة وتنزيل", !!dlg && all.getPageCount() === 4 && !!dlg.querySelector('[data-cr="print"]') && /\.pdf$/.test(dlg.querySelector("a[download]").getAttribute("download")) && /3 شهادة · 4 صفحة/.test(dlg.textContent), (dlg ? dlg.textContent : "بلا نافذة") + " " + S.err);
             dlg.querySelector('[data-cr="close"]').click(); got.length = 0; blobs.length = 0;
@@ -1269,10 +1269,10 @@ async function suite() {
               blobs.length = 0; URL.createObjectURL = (b) => { blobs.push(b); return cu.call(URL, b); }; await C._merged(rowsNow, "one"); URL.createObjectURL = cu;
               const d2 = document.getElementById("cr-dlg"), pc = (await PDFLib.PDFDocument.load(await blobs[blobs.length - 1].arrayBuffer())).getPageCount(), fn = d2 && d2.querySelector("a[download]").getAttribute("download");
               ok("الشهادات: المرحلتان في ملف PDF واحد، واسمه يذكرهما، والثانية قبل الثالثة", pc === 2 && /المرحلة 2\+3/.test(fn || "") && seen[seen.length - 1][0].ids.join() === "2,1", pc + " " + fn + " " + seen[seen.length - 1][0].ids);
-              d2.querySelector('[data-cr="close"]').click(); S.stages = []; S.stuStage = null; S.track = ""; }
+              d2.querySelector('[data-cr="close"]').click(); S.stages = []; S.track = ""; }
             ag.run = run0; S.rows = rows; App.ui.download = (name, blob) => got.push([name, blob.size]); }
           ag.version = () => "1.6.2"; await C._fetch(); ok("الشهادات: إضافة قديمة تُطلب تحديثها ولا يُرسل أي أمر", /1\.7\.0/.test(S.err) && sent[sent.length - 1][0].type === "certfiles", S.err);
-          ag.run = k0.run; ag.ready = k0.ready; ag.version = k0.version; App.ui.download = dl0; S.rows = null; S.stuStage = null; S.stages = []; S.track = ""; S.status = "سارية"; S.err = ""; S.sel.clear(); location.hash = "#dashboard"; await wait(100); }
+          ag.run = k0.run; ag.ready = k0.ready; ag.version = k0.version; App.ui.download = dl0; { const ids = S.rows.map((r) => r.id).join(); S.rows = null; S.stages = []; S.track = ""; C.render(); ok("الشهادات: القائمة محفوظة في الحساب وتعود بعد فراغ الذاكرة بلا أي قراءة", !!App.store.get().certCache && App.store.get().certCache.rows.length > 0 && !!S.rows && S.rows.length === App.store.get().certCache.rows.length && /محفوظة في حسابك/.test(document.getElementById("cr-body").textContent), ids + " | " + (S.rows || []).length); C._forget(); ok("الشهادات: «امسح المحفوظ» يحذفها من الحساب", !App.store.get().certCache && !S.rows); } S.rows = null; S.stages = []; S.track = ""; S.status = "سارية"; S.err = ""; S.sel.clear(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");

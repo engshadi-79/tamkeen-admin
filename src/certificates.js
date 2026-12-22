@@ -1,5 +1,6 @@
 /* شهادات المركز: جلب الشهادات الصادرة من نظام المركز بحسب المرحلة والمسار والمجموعة، وعرضها وتنزيلها.
-   قراءة فقط (لا إصدار ولا إلغاء)، ولا تبدأ إلا بضغطتك. القائمة وملفاتها في ذاكرة الصفحة وحدها: لا تُحفظ على القرص ولا في أي خدمة. */
+   قراءة فقط (لا إصدار ولا إلغاء)، ولا تبدأ إلا بضغطتك. القائمة ومرحلة كل شهادة تُحفظ في حسابك (certCache) فتبقى بعد تحديث الصفحة
+   بلا قراءة جديدة؛ أما ملفات PDF فلا تُحفظ. */
 (function (App) {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -8,7 +9,7 @@
   const MIN_VERSION = [1, 7, 0];
   const BATCH = 5;                                              // عدد الملفات في كل أمر تنزيل
   const STAGES = [["1", "المرحلة الأولى", /الاول/], ["2", "المرحلة الثانية", /الثان/], ["3", "المرحلة الثالثة", /الثالث/]];
-  const st = { stages: [], track: "", group: "", status: "سارية", q: "", rows: null, stuStage: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
+  const st = { stages: [], track: "", group: "", status: "سارية", q: "", rows: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
 
   const field = (name) => (((App.centerSchema || {}).studentFilters || {}).fields || []).find((f) => f.name === name) || { options: [] };
   const trackOpts = () => field("track_id").options.filter((o) => o.v);
@@ -27,14 +28,31 @@
   };
   const stageName = (k) => (STAGES.find((s) => s[0] === k) || ["", ""])[1];
   /* «المرحلة 1+2» لاسم الملف */
-  const stagesTag = () => (st.stuStage && st.stages.length ? " - المرحلة " + st.stages.slice().sort().join("+") : "");
+  const stagesTag = () => (st.stages.length ? " - المرحلة " + st.stages.slice().sort().join("+") : "");
+  const hasStages = () => (st.rows || []).some((r) => r.stage);
+  const trackTitle = () => { const o = trackOpts().find((x) => String(x.v) === String(st.track)); return o ? o.t : ""; };
+  /* المحفوظ في الحساب: { at, rows }. يُقرأ عند فتح الصفحة، ويُحدَّث بكل جلب */
+  const cache = () => { const c = App.store && App.store.get && App.store.get().certCache; return c && Array.isArray(c.rows) ? c : null; };
+  const loadCache = () => { const c = cache(); if (c && !st.rows) { st.rows = c.rows.map((r) => Object.assign({}, r)); st.at = c.at; st.truncated = !!c.truncated; } };
+  function saveCache(fresh, truncated, looked) {
+    const old = cache(), prev = new Map(((old && old.rows) || []).map((r) => [r.id, r]));
+    /* المرحلة المعروفة سابقاً تبقى، إلا إن كانت من المراحل التي قُرئ طلابها الآن ولم تعد الشهادة تطابقها */
+    fresh.forEach((r) => { const was = prev.has(r.id) ? prev.get(r.id).stage || "" : ""; if (!r.stage && was && !(looked || []).includes(was)) r.stage = was; });
+    const tt = nk(trackTitle());
+    const keep = st.track && old ? old.rows.filter((r) => nk(r.track) !== tt) : [];               // جلب مسار واحد لا يمسح غيره
+    const at = new Date().toISOString();
+    App.store.get().certCache = { at, rows: keep.concat(fresh), truncated: !!truncated };
+    App.store.save();
+    return App.store.get().certCache;
+  }
+  const inScope = (r) => (!st.stages.length || st.stages.includes(r.stage)) && (!st.track || nk(r.track) === nk(trackTitle()));
   const view = () => {
     if (!st.rows) return [];
     const q = nk(st.q).toLowerCase();
-    return st.rows.filter((r) => (!st.group || r.group === st.group) && (!st.status || nk(r.status).includes(nk(st.status)))
-      && (!st.stuStage || r.stage) && (!q || nk(r.student + " " + r.no).toLowerCase().includes(q)));
+    return st.rows.filter((r) => inScope(r) && (!st.group || r.group === st.group) && (!st.status || nk(r.status).includes(nk(st.status)))
+      && (!q || nk(r.student + " " + r.no).toLowerCase().includes(q)));
   };
-  const groups = () => [...new Set((st.rows || []).filter((r) => !st.stuStage || r.stage).map((r) => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+  const groups = () => [...new Set((st.rows || []).filter(inScope).map((r) => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
 
   async function ensureAgent() {
     if (!App.centerAgent || !(await App.centerAgent.ready(800))) throw new Error("إضافة «وكيل تمكين» غير موصولة. ثبّتها ثم حدّث الصفحة (F5).");
@@ -50,7 +68,7 @@
 
   async function fetchList() {
     if (st.busy) return;
-    st.busy = true; st.err = ""; st.msg = "جارٍ الاتصال بنظام المركز…"; st.rows = null; st.stuStage = null; st.group = ""; st.sel.clear(); render();
+    st.busy = true; st.err = ""; st.msg = "جارٍ الاتصال بنظام المركز…"; st.rows = null; st.group = ""; st.sel.clear(); render();
     try {
       await ensureAgent();
       const courses = st.stages.slice().sort().flatMap((k) => stageCourses(k, st.track).map((c) => Object.assign({ stage: k }, c)));
@@ -60,17 +78,23 @@
       const res = await send(cmds);
       const certs = res[0];
       if (!certs || certs.type !== "certs") throw new Error("لم تصل قائمة الشهادات من الإضافة.");
-      st.rows = certs.rows || []; st.truncated = !!certs.truncated; st.at = new Date();
+      const fresh = (certs.rows || []).map((r) => Object.assign({ stage: "" }, r));
       if (st.stages.length) {
         const map = new Map();
         res.slice(1).forEach((r, i) => ((r && r.rows) || []).forEach((row) => (row.cells || []).forEach((c) => (String(c).match(/STU-[\d-]+/g) || []).forEach((x) => map.set(x, courses[i].stage)))));
         if (!map.size) throw new Error("لم أجد أرقام طلاب لهذه المراحل، فلا يمكن تصفية الشهادات بها. ألغِ تحديد المراحل لعرض الكل.");
-        st.stuStage = map;
-        st.rows.forEach((r) => { r.stage = stageOf(r.no, map); });
+        fresh.forEach((r) => { r.stage = stageOf(r.no, map); });
       }
+      const saved = saveCache(fresh, certs.truncated, st.stages.slice());
+      st.rows = saved.rows.map((r) => Object.assign({}, r)); st.truncated = !!certs.truncated; st.at = saved.at;
       st.msg = "";
     } catch (e) { st.err = e.message || String(e); st.rows = null; }
     finally { st.busy = false; render(); }
+  }
+  function forget() {
+    delete App.store.get().certCache; App.store.save();
+    st.rows = null; st.at = null; st.sel.clear(); st.group = ""; st.err = ""; render();
+    App.ui.toast("مُسحت الشهادات المحفوظة");
   }
 
   const bytesOf = (b64) => { const bin = atob(b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; };
@@ -182,22 +206,28 @@
     const l = view();
     if (!l.length) return "<p>لا شهادات تطابق الاختيار.</p>";
     const all = l.every((r) => st.sel.has(r.id));
-    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="cr-list"><thead><tr><th><input type="checkbox" data-cr="all" aria-label="تحديد الكل"' + (all ? " checked" : "") + '></th><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th>' + (st.stuStage ? "<th>المرحلة</th>" : "") + '<th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th></th></tr></thead><tbody>'
-      + l.map((r) => '<tr><td><input type="checkbox" data-cr="pick" data-id="' + esc(r.id) + '"' + (st.sel.has(r.id) ? " checked" : "") + '></td><td dir="ltr">' + esc(r.no) + "</td><td><b>" + esc(r.student) + "</b></td><td>" + esc(r.track) + "</td>" + (st.stuStage ? "<td>" + esc(stageName(r.stage)) + "</td>" : "") + "<td>" + esc(r.group) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.date)
+    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="cr-list"><thead><tr><th><input type="checkbox" data-cr="all" aria-label="تحديد الكل"' + (all ? " checked" : "") + '></th><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th>' + (hasStages() ? "<th>المرحلة</th>" : "") + '<th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th></th></tr></thead><tbody>'
+      + l.map((r) => '<tr><td><input type="checkbox" data-cr="pick" data-id="' + esc(r.id) + '"' + (st.sel.has(r.id) ? " checked" : "") + '></td><td dir="ltr">' + esc(r.no) + "</td><td><b>" + esc(r.student) + "</b></td><td>" + esc(r.track) + "</td>" + (hasStages() ? "<td>" + esc(stageName(r.stage)) + "</td>" : "") + "<td>" + esc(r.group) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.date)
         + '</td><td class="cr-acts"><button type="button" class="btn secondary small" data-cr="show" data-id="' + esc(r.id) + '">عرض</button><button type="button" class="btn secondary small" data-cr="one" data-id="' + esc(r.id) + '">تنزيل PDF</button></td></tr>').join("")
       + "</tbody></table></div>";
   }
 
   function render() {
     const box = $("cr-body"); if (!box) return;
+    loadCache();
     const l = view();
+    const unknown = st.stages.length ? (st.rows || []).filter((r) => !r.stage && (!st.track || nk(r.track) === nk(trackTitle()))).length : 0;
+    const when = st.at ? new Date(st.at).toLocaleString("ar") : "";
     const picked = l.filter((r) => st.sel.has(r.id));
     box.innerHTML = '<div class="card"><div class="sf-bar">'
       + stageChips()
       + sel("cr-track", "المسار", opt("", "كل المسارات", st.track) + trackOpts().map((o) => opt(o.v, o.t, st.track)).join(""))
       + (st.rows ? sel("cr-group", "المجموعة", opt("", "كل المجموعات", st.group) + groups().map((g) => opt(g, g, st.group)).join("")) : "")
       + sel("cr-status-f", "الحالة", opt("سارية", "سارية", st.status) + opt("ملغاة", "ملغاة", st.status) + opt("", "الكل", st.status))
-      + '</div><div class="btn-row"><button type="button" class="btn" data-cr="fetch"' + (st.busy ? " disabled" : "") + ">جلب الشهادات من المركز</button></div>"
+      + '</div><div class="btn-row"><button type="button" class="btn" data-cr="fetch"' + (st.busy ? " disabled" : "") + ">" + (st.rows ? "حدّث من المركز" : "جلب الشهادات من المركز") + "</button>"
+      + (st.rows ? '<button type="button" class="btn secondary" data-cr="forget"' + (st.busy ? " disabled" : "") + ">امسح المحفوظ</button>" : "") + "</div>"
+      + (when ? '<p class="cc-note">محفوظة في حسابك من جلب ' + esc(when) + " — تُعرض بلا قراءة جديدة من المركز.</p>" : "")
+      + (unknown ? '<p class="cc-note">' + unknown + " شهادة بلا مرحلة معروفة؛ اضغط «حدّث من المركز» والمراحل محددة لمعرفتها.</p>" : "")
       + '<p class="cc-note">قراءة فقط: لا يُصدَر ولا يُلغى شيء. يقرأ كل صفحات القائمة، فقد يستغرق دقيقة أو أكثر إن كثرت الشهادات.</p>'
       + '<p class="cc-note" id="cr-status" role="status">' + esc(st.msg) + "</p>" + (st.err ? '<p class="cc-alert warn">' + esc(st.err) + "</p>" : "") + "</div>"
       + (st.rows ? '<div class="card"><div class="sf-bar"><input type="search" id="cr-q" placeholder="ابحث بالاسم أو رقم الشهادة" value="' + esc(st.q) + '">'
@@ -213,6 +243,7 @@
     const b = e.target.closest && e.target.closest("[data-cr]"); if (!b) return;
     const act = b.dataset.cr;
     if (act === "fetch") fetchList();
+    else if (act === "forget") forget();
     else if (act === "close") { const d = $("cr-dlg"); if (d) { d.close(); d.remove(); } }
     else if (act === "zip") download(view().filter((r) => st.sel.has(r.id)));
     else if (act === "print") { const f = document.querySelector("#cr-dlg iframe"); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { App.ui.toast("استعمل زر الطباعة داخل عارض الملف"); } }
@@ -224,8 +255,8 @@
     const t = e.target; if (!t || !t.closest || !t.closest("#view-certs")) return;
     if (t.dataset.cr === "pick") { if (t.checked) st.sel.add(t.dataset.id); else st.sel.delete(t.dataset.id); render(); }
     else if (t.dataset.cr === "all") { view().forEach((r) => { if (t.checked) st.sel.add(r.id); else st.sel.delete(r.id); }); render(); }
-    else if (t.dataset.cr === "stage") { st.stages = t.checked ? [...new Set(st.stages.concat(t.value))] : st.stages.filter((x) => x !== t.value); st.rows = null; st.stuStage = null; st.err = ""; render(); }
-    else if (t.id === "cr-track") { st.track = t.value; st.rows = null; st.stuStage = null; st.err = ""; render(); }
+    else if (t.dataset.cr === "stage") { st.stages = t.checked ? [...new Set(st.stages.concat(t.value))] : st.stages.filter((x) => x !== t.value); st.group = ""; st.sel.clear(); st.err = ""; render(); }
+    else if (t.id === "cr-track") { st.track = t.value; st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-group") { st.group = t.value; st.sel.clear(); render(); }
     else if (t.id === "cr-status-f") { st.status = t.value; st.sel.clear(); render(); }
   });
@@ -234,5 +265,5 @@
     st.q = e.target.value; const box = $("cr-table"); if (box) box.innerHTML = table();
   });
 
-  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf };
+  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget };
 })(window.App = window.App || {});
