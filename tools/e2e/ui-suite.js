@@ -1208,8 +1208,11 @@ async function suite() {
           ok("دمج القائمة: بند واحد باسم المجموعة وأخفيت بقية بنودها", head.querySelector(".nav-text").textContent === "الموظفون" && !lis("staff").classList.contains("nav-merged") && lis("staffatt").classList.contains("nav-merged") && lis("staffeval").classList.contains("nav-merged") && lis("letters").classList.contains("nav-merged") && !lis("registry").classList.contains("nav-merged"), [head.querySelector(".nav-text").textContent, B("registry").querySelector(".nav-text").textContent].join("|"));
           const bar = document.querySelector("#view-staffatt > .merge-tabs");
           ok("دمج القائمة: شريط تبويبات في كل صفحة من المجموعة بأسمائها الأصلية", !!bar && [...bar.querySelectorAll("button")].map((x) => x.textContent).join("،") === "الموظفون والمدربون،دوام الموظفين،تقييم الموظفين", bar && bar.textContent);
-          bar.querySelector('[data-merge-view="staffeval"]').click(); await wait(150);
-          ok("دمج القائمة: التبويب يفتح الصفحة ويُضاء ويُضاء بند المجموعة", document.getElementById("view-staffeval").classList.contains("active") && document.querySelector('#view-staffeval > .merge-tabs [aria-selected="true"]').dataset.mergeView === "staffeval" && head.classList.contains("active"), String(head.className));
+          const cv0 = App.profile.canView; App.profile.canView = () => true;      // الصلاحيات تُختبر في فحصها؛ هنا يُختبر الدمج وحده
+          /* النظام يعيد ضبط إخفاء بنود القائمة حسب الصلاحيات في الخلفية فيُلغي إظهارها هنا: نثبّته قبل الضغط مباشرة */
+          ["staff", "staffeval", "staffatt"].forEach((v) => { B(v).hidden = false; }); NM.sync();
+          bar.querySelector('[data-merge-view="staffeval"]').click(); await wait(300); App.profile.canView = cv0;
+          ok("دمج القائمة: التبويب يفتح الصفحة ويُضاء ويُضاء بند المجموعة", document.getElementById("view-staffeval").classList.contains("active") && document.querySelector('#view-staffeval > .merge-tabs [aria-selected="true"]').dataset.mergeView === "staffeval" && head.classList.contains("active"), JSON.stringify([document.getElementById("view-staffeval").className, String(head.className), location.hash]));
           document.getElementById("gs-open").click(); const g2 = document.getElementById("gs-input"); g2.value = "دوام الموظفين"; g2.dispatchEvent(new Event("input", { bubbles: true })); await wait(300);
           ok("دمج القائمة: البحث العام يجد الصفحة باسمها الأصلي", [...document.querySelectorAll("#gs-results .gs-item")].some((x) => x.textContent.includes("دوام الموظفين")), (document.getElementById("gs-results") || {}).textContent); document.querySelector("#gs-results") && document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
           B("staff").hidden = true; B("staffeval").hidden = true; NM.sync();
@@ -1675,6 +1678,10 @@ async function suite() {
     ok("أزرار نسخة المذيع ظاهرة وفعّالة", !!b.querySelector('[data-cc="pledge-ann-print"]') && !b.querySelector('[data-cc="pledge-ann-word"]').disabled, "btns");
     await App.docx.load();
     const annBytes = new Uint8Array(await App.docx.build(annB.blocks).arrayBuffer()); const annTxt = new TextDecoder("utf-8", { fatal: false }).decode(annBytes);
+    { const T0 = (o) => App.pledgeSheet.build(c.state.pledge.students, Object.assign({}, c.state.pledge.opts, { perPage: 9, split: "none" }, o), "announcer").blocks.find((x) => x.kind === "table"), SG = App.pledgeSheet.build(c.state.pledge.students, Object.assign({}, c.state.pledge.opts, { perPage: 9, split: "none", chairCol: true }), undefined).blocks.find((x) => x.kind === "table");
+      const on = T0({ chairCol: true }), off = T0({ chairCol: false }), ci = SG.headers.indexOf("الكرسي");
+      ok("نسخة المذيع: عمود «الكرسي» برقم كرسي كل خريج نفسه في كشف التوقيع", on.headers.join() === "م,الاسم,المرحلة,الكرسي" && on.rows.length === SG.rows.length && on.rows.every((r, i) => r.length === 4 && /^\d+$/.test(r[3]) && r[3] === SG.rows[i][ci] && r[1] === SG.rows[i][1]), JSON.stringify([on.headers, on.rows.slice(0, 3), SG.rows.slice(0, 3)]));
+      ok("نسخة المذيع: بإلغاء خيار «عمود الكرسي» تعود إلى ثلاثة أعمدة", off.headers.join() === "م,الاسم,المرحلة" && off.rows.every((r) => r.length === 3), off.headers.join()); }
     ok("Word المذيع: رؤوس م/الاسم/المرحلة وبلا «التوقيع» وخط 28 نصف نقطة", />المرحلة</.test(annTxt) && !/>التوقيع</.test(annTxt) && /w:sz w:val="28"/.test(annTxt), { len: annBytes.length });
     // Word على الترويسة: الملف يحوي الرقمين والأسماء
     await App.docx.load();

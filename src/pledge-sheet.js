@@ -40,6 +40,8 @@
   // كشف الوضع الصحي: الترتيب نفسه، بعمود «الوضع الصحي» بدل التوقيع
   const H_HEADERS = ["م", "الاسم", "رقم الهوية", "المرحلة", "الوضع الصحي"], H_WIDTHS = [0.07, 0.40, 0.18, 0.17, 0.18], H_ALIGN = ["center", "left", "center", "center", "center"];
   const A_HEADERS = ["م", "الاسم", "المرحلة"], A_WIDTHS = [0.1, 0.62, 0.28], A_ALIGN = ["center", "left", "center"];
+  // نسخة المذيع مع «الكرسي»: يقرأ المذيع رقم كرسي كل خريج بجانب اسمه (نفس أرقام بطاقات الكراسي وكشف التوقيع)
+  const AC_HEADERS = ["م", "الاسم", "المرحلة", "الكرسي"], AC_WIDTHS = [0.09, 0.54, 0.22, 0.15], AC_ALIGN = ["center", "left", "center", "center"];
 
   /* ترتيب أبجدي عربي يتجاهل «ال» والهمزات (نفس منطق ترتيب المحوّل) */
   const sortKey = (n) => clean(n).replace(/^ال/, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْ]/g, "");
@@ -120,6 +122,7 @@
 
     // رقم الكرسي: يبدأ من جديد في كل مسار بترتيب الطباعة نفسه (يطابق بطاقات الكراسي chairs())
     const chairCol = !ann && !hl && !!o.chairCol;
+    const annChair = ann && o.chairCol !== false;       // نسخة المذيع: عمود الكرسي مع كل ما يظهر فيه عمود الكرسي (يتبع خيار «عمود الكرسي»)
     const seats = seatMap(list, o, o.chairStart);
     // كشف التوقيع: رقم الكرسي غامق بحجم 16، وعرض الأعمدة حسب أطول نص فيها (واحد لكل الأوراق ليتطابق شكلها)
     const signHeads = chairCol ? C_HEADERS : HEADERS;
@@ -149,8 +152,8 @@
           kind: "table", headers: H_HEADERS, widths: H_WIDTHS, align: H_ALIGN, rowHeightTw: 480, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage), healthText(s)]),
         } : ann ? {
-          kind: "table", headers: A_HEADERS, widths: A_WIDTHS, align: A_ALIGN, colStyle: [null, { bold: true, sizePt: Number(o.announcerNamePt) || 18 }, null], fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)), rowHeightTw: 480, sizePt: Number(o.announcerSizePt) || 14,
-          rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.stage)]),
+          kind: "table", headers: annChair ? AC_HEADERS : A_HEADERS, widths: annChair ? AC_WIDTHS : A_WIDTHS, align: annChair ? AC_ALIGN : A_ALIGN, colStyle: [null, { bold: true, sizePt: Number(o.announcerNamePt) || 18 }, null].concat(annChair ? [{ bold: true, sizePt: Number(o.announcerNamePt) || 18 }] : []), fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)), rowHeightTw: 480, sizePt: Number(o.announcerSizePt) || 14,
+          rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.stage)].concat(annChair ? [String(seats.get(s))] : [])),
         } : {
           kind: "table", headers: signHeads, widths: signWidths, align: chairCol ? C_ALIGN : ALIGN, rowHeightTw: 480, colStyle, widthPt: signWidthPt || undefined, fills: chunk.map((s) => (isHear(s) ? { 1: HEAR_FILL } : null)),
           rows: chunk.map((s, i) => [String(ci * perPage + i + 1), clean(s.name), clean(s.id), clean(s.stage)].concat(chairCol ? [String(seats.get(s))] : [], [""])),

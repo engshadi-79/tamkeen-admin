@@ -574,7 +574,7 @@
         .hos-track td, .hos-staff td { background: #DDEBF7; }
         td.hos-total { font-weight: 700; }
         .hos-sum th, .hos-sum td { background: #FFE699; font-weight: 700; }
-        .hos-grand th, .hos-grand td { background: #1F3864; color: #fff; font-weight: 700; }
+        .hos-grand th, .hos-grand td { background: #fff; color: #1F3864; font-weight: 700; border-top: 2px solid #1F3864; }
       </style></head><body>
       <h1>${esc($("hos-title").textContent)}</h1>
       <p class="note">${esc(NOTE)}</p>
