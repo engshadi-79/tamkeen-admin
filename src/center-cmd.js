@@ -4034,6 +4034,7 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
       if (t.dataset.mon) { const k = t.dataset.mon; if (k === "thr") state.att.thr = Number(t.value) || 3; else if (k === "month") { state.monthly.month = t.value; state.monthly.out = null; } else state.monthly[k] = !!t.checked; return render(); }
       if (t.dataset.pledge === "status") { state.pledge.status = t.value; state.pledge.students = null; return render(); }
       if (t.dataset.hear != null) { hearSet(t.dataset.hear, !!t.checked); return render(); }
+      if (t.dataset.pltrack != null) { const set = new Set(state.pledge.only || []); if (t.checked) set.add(t.dataset.pltrack); else set.delete(t.dataset.pltrack); state.pledge.only = [...set]; return render(); }
       if (t.dataset.pl) {
         const k = t.dataset.pl, o = state.pledge.opts;
         o[k] = t.type === "checkbox" ? !!t.checked : t.value; pledgeSave();

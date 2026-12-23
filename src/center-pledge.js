@@ -29,7 +29,19 @@
   function pledgeStudents() {
     const c = state.pledge; if (state.enrich && (c.students || []).some((s) => !s.health)) pledgeFillGender();   // من الذاكرة فقط، بلا جلب من النظام
     const hm = hearGet(); (c.students || []).forEach((s) => { const v = hm[hearKey(s)]; if (typeof v === "boolean") s.hearing = v; else delete s.hearing; });   // تحديدك لكل طالب (يُحفظ على جهازك)
-    return c.students || [];
+    const only = pledgeOnly();
+    return only.length ? c.students.filter((s) => only.includes(trackOf(s))) : c.students || [];
+  }
+  /* المسارات المختارة للطباعة (بلا تحديد = الكل): تسري على كل المخرجات دون جلب جديد، وأرقام الكراسي تبدأ في كل مسار فلا تتغيّر */
+  const trackOf = (s) => String(s.track || "").trim() || "بلا مسار";
+  const pledgeOnly = () => { const c = state.pledge, have = new Set((c.students || []).map(trackOf)); return (c.only || []).filter((t) => have.has(t)); };
+  function pledgeTrackPick() {
+    const count = new Map(); (state.pledge.students || []).forEach((s) => { const k = trackOf(s); count.set(k, (count.get(k) || 0) + 1); });
+    if (count.size < 2) return "";
+    const on = pledgeOnly();
+    return '<fieldset class="cc-fs cc-pl-tracks"><legend>المسارات المطبوعة <small>(بلا تحديد = الكل)</small></legend><div class="cc-chips">'
+      + [...count.keys()].sort((a, b) => a.localeCompare(b, "ar")).map((t) => '<label class="cc-chk"><input type="checkbox" data-pltrack="' + esc(t) + '"' + (on.includes(t) ? " checked" : "") + "> <span>" + esc(t.replace(/^مسار\s*/, "")) + " (" + ui.fmt(count.get(t)) + ")</span></label>").join("")
+      + "</div>" + (on.length ? '<p class="cc-note">تُطبع ' + ui.fmt(pledgeStudents().length) + " من " + ui.fmt(state.pledge.students.length) + " طالباً، في كل الأزرار أدناه.</p>" : "") + "</fieldset>";
   }
   /* جنس كل طالب في الكشف: من ملف التصدير في الذاكرة (بالهوية) إن لم يكن معروفاً */
   function pledgeFillGender() {
@@ -164,6 +176,7 @@
         </div>
         <div class="cc-pl-step">
           <div class="cc-pl-h"><span class="cc-pl-num">٢</span><b>التصدير</b></div>
+          ${n ? pledgeTrackPick() : ""}
           <button type="button" class="btn navy cc-pl-all" data-cc="pledge-bundle" ${n ? "" : "disabled"} title="تعهد استلام الحقيبة، نسخة المذيع، كشوف رسائل SMS، أرقام الكراسي">⬇ تصدير الكل في ملف مضغوط واحد</button>
           <div class="cc-pl-tiles">
             <div class="cc-pl-tile"><div class="cc-pl-th"><span class="cc-pl-ico" aria-hidden="true">📝</span><div><b>كشف التوقيع</b><small>تعهد استلام الحقيبة</small></div></div><div class="cc-pl-tb"><button type="button" class="btn navy" data-cc="pledge-print" ${n ? "" : "disabled"}>طباعة</button><button type="button" class="btn secondary" data-cc="pledge-word" ${n ? "" : "disabled"}>Word</button></div></div>

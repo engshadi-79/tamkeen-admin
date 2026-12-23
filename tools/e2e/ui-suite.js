@@ -1875,6 +1875,16 @@ async function suite() {
         const off = A(l, { split: "track", genderSplit: false }).map((g) => g.base + ":" + g.rows.map((r) => r.name).join("+")), on = A(l, { split: "track", genderSplit: true }).map((g) => g.sex + "/" + g.base);
         ok("الكشوف: مسارات الإناث أولاً ثم المختلطة ثم الذكور، وداخل الورقة الإناث قبل الذكور", off.join(" | ") === "التجميل:بسمة | التطريز:سعاد | التسويق:هند+مروان | الاكسسوارات:زيد | الحلاقة:أحمد", off.join(" | "));
         ok("الكشوف المنفصلة: كل أوراق الإناث قبل كل أوراق الذكور", on.join(" | ") === "إناث/التجميل | إناث/التسويق | إناث/التطريز | ذكور/الاكسسوارات | ذكور/التسويق | ذكور/الحلاقة", on.join(" | ")); }
+      { const keepS = c.state.pledge.students, mk = (n, t) => ({ name: n, id: "90000" + n.length + t.length, track: t, gender: "ذكر", stage: "المرحلة الأولى", group: "G1" });
+        c.state.pledge.students = [mk("سالم أحمد", "مسار الحلاقة"), mk("هند علي", "مسار التطريز"), mk("منى سعيد", "مسار التطريز")]; c.state.pledge.only = []; c.render();
+        const box = () => b.querySelector('[data-pltrack="مسار التطريز"]');
+        const all = App.centerCmd.pledgeBlocks().students;
+        box().checked = true; box().dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+        const some = App.centerCmd.pledgeBlocks(), names = some.blocks.filter((x) => x.kind === "table").flatMap((x) => x.rows.map((r) => r[1])), txt = b.querySelector(".cc-pl-tracks").textContent;
+        ok("الكشوف: اختيار مسارات محددة للطباعة يسري على الكشف وأرقام الكراسي دون جلب جديد", all === 3 && some.students === 2 && names.length === 2 && !names.includes("سالم أحمد") && /تُطبع 2 من 3/.test(txt), [all, some.students, names.join("+"), txt].join(" | "));
+        box().checked = false; box().dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+        ok("الكشوف: إلغاء التحديد يعيد كل المسارات", App.centerCmd.pledgeBlocks().students === 3, String(App.centerCmd.pledgeBlocks().students));
+        c.state.pledge.students = keepS; c.state.pledge.only = []; c.render(); }
       {   // تنزيل Word وExcel لأرقام الكراسي
         const keepDl = App.ui.download, got = {}; App.ui.download = (name, blob) => { got[/\.docx$/.test(name) ? "w" : "x"] = { name, blob }; };
         b.querySelector('[data-cc="pledge-chairs-word"]').click(); for (let i = 0; i < 60 && !got.w; i++) await wait(100);
