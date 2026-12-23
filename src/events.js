@@ -155,8 +155,8 @@
   const imagesBox = (ev) => '<div class="card ev-imgs"><div class="ar-arc-head"><h3>مخطط وصور الحفل</h3><label class="btn secondary small">➕ إضافة صورة أو ملف Word<input type="file" id="ev-file" accept="image/*,.docx" multiple hidden></label></div>'
     + ((ev.images || []).length ? (ev.images || []).map((im, i) => '<figure><img src="' + esc(im.src) + '" alt="' + esc(im.caption || "مخطط الحفل") + '" loading="lazy"><figcaption><input data-ev-cap="' + i + '" placeholder="وصف الصورة (يُطبع تحتها)" value="' + esc(im.caption) + '"><button type="button" class="btn secondary small" data-ev-imgdel="' + i + '">حذف</button></figcaption></figure>').join("")
       : '<p class="cc-note">أضف صورة المخطط، أو اختر ملف Word الذي فيه التصوّر فتُستخرج صوره. تظهر في الطباعة وملف Word.</p>') + "</div>";
-  /* ===== تحديث الحفل من ملف Word المحدَّث: تُقرأ جداوله، ويُعرض ما اختلف «القديم ← الجديد»، ولا يُحفظ إلا ما تختاره =====
-     يُحدَّث المذكور في الملف فقط؛ وتاريخ الخطاب ليس تاريخ الحفل فلا يُستورد. */
+  /* ===== تحديث الحفل من ملف Word المحدَّث: كل ما اختلف أو أُضيف في الملف يُطبَّق مباشرة (بطلب المستخدم)، مع ملخص وزر تراجع =====
+     ما ليس في الملف يبقى كما هو؛ وتاريخ الخطاب ليس تاريخ الحفل فلا يُستورد. */
   const nk = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
   const clean = (s) => String(s || "").replace(/\s+/g, " ").replace(/^\s*(بتكليف|بتشكيل)[^:]*:\s*/, "").replace(/^مدرب من كل مسار\s*:\s*/, "").replace(/[\s.،]+$/, "").trim();
   const words = (s) => [...new Set(nk(clean(s)).replace(/[،,.:;"“”«»()\[\]+\/\\\-–—|·]/g, " ").split(" ").filter(Boolean))].sort().join(" ");
@@ -174,7 +174,7 @@
     const kids = (el, tag) => [...el.children].filter((x) => x.localName === tag && x.namespaceURI === W);
     const paraText = (p) => [...p.getElementsByTagNameNS(W, "*")].map((x) => (x.localName === "t" ? x.textContent : x.localName === "tab" || x.localName === "br" ? " " : "")).join("");
     const cellText = (c) => [...c.getElementsByTagNameNS(W, "p")].map(paraText).map((t) => t.trim()).filter(Boolean).join(" · ");
-    const out = { tracks: [], before: [], committees: [], program: [], after: [], staff: "" };
+    const out = { tracks: [], before: [], committees: [], program: [], after: [], access: [], safety: [], staff: "", hours: "" };
     [...dom.getElementsByTagNameNS(W, "tbl")].forEach((tbl) => {
       const rows = kids(tbl, "tr").map((tr) => kids(tr, "tc").map(cellText));
       if (rows.length < 2) return;
@@ -185,7 +185,19 @@
       else if (col(/^الفقره/) >= 0 && col(/التوقيت/) >= 0) out.program.push(...take({ title: col(/^الفقره/), owner: col(/المتحدث|المنفذ/), when: col(/التوقيت/), detail: col(/الملاحظات/) }).filter((r) => r.title));
       else if (col(/المرحله الزمنيه/) >= 0) out.after.push(...take({ when: col(/المرحله الزمنيه/), title: col(/البند/), detail: col(/اليه/) }).filter((r) => r.title));
       else if (col(/^التوقيت/) >= 0 && col(/البند/) >= 0) out.before.push(...take({ when: col(/^التوقيت/), title: col(/البند/), detail: col(/التفاصيل/), owner: col(/الجهه/) }).filter((r) => r.title));
-      else if (col(/الكادر الامني/) >= 0) out.staff = String(rows[1][col(/الكادر الامني/)] || "").trim();
+      else if (col(/الكادر الامني/) >= 0) { out.staff = String(rows[1][col(/الكادر الامني/)] || "").trim(); if (col(/مده البرنامج/) >= 0) out.hours = String(rows[1][col(/مده البرنامج/)] || "").trim(); }
+    });
+    /* البنود المنقّطة: «◆ 08:30 – 09:30 | الفقرة: التفاصيل» (الاستقبال)، و«◆ 1. الحالة: الإجراء» تحت محور السلامة، و«▪ البند: التنفيذ» (ذوو الإعاقة والإبداع) */
+    let inSafety = false;
+    [...dom.getElementsByTagNameNS(W, "p")].forEach((p) => {
+      const t = paraText(p).replace(/\s+/g, " ").trim(); if (!t) return;
+      const h = nk(t); if (/المحور/.test(h)) inSafety = /السلامه/.test(h);
+      const m = t.match(/^([◆▪])\s*(.+)$/); if (!m) return;
+      const body = m[2], colon = body.search(/:(?!\d)/), head = colon > 0 ? body.slice(0, colon).trim() : body, rest = colon > 0 ? body.slice(colon + 1).trim() : "";
+      const timed = head.match(/^(\d{1,2}:\d{2}\s*[–\-—]\s*\d{1,2}:\d{2})[^|]*\|\s*(.+)$/);
+      if (timed) out.program.push({ when: timed[1], title: timed[2], owner: "", detail: rest });
+      else if (m[1] === "▪" && rest) out.access.push({ title: head, detail: rest });
+      else if (m[1] === "◆" && inSafety && rest) out.safety.push({ title: head.replace(/^\d+\s*[.\-)]\s*/, ""), detail: rest });
     });
     if (!out.committees.length && !out.program.length && !out.tracks.length) throw new Error("لم أجد في الملف جداول اللجان أو البرنامج أو المسارات");
     return out;
@@ -198,6 +210,8 @@
     ["tracks", "المسارات", [["count", "عدد الخريجين", true], ["color", "لون المقاعد", true], ["place", "الموقع", false]], (r, x) => alike(r.name.replace(/^مسار\s*/, ""), x.name.replace(/^مسار\s*/, ""))],
     ["before", "قبل الحفل", [["owner", "المسؤول", true], ["detail", "التفاصيل", false]], (r, x) => alike(r.title, x.title)],
     ["after", "بعد الحفل", [["detail", "التنفيذ", false]], (r, x) => alike(r.title, x.title)],
+    ["access", "الوصول لذوي الإعاقة والإبداع", [["detail", "التنفيذ", false]], (r, x) => alike(r.title, x.title)],
+    ["safety", "الأمن والسلامة", [["detail", "الإجراء", false]], (r, x) => alike(r.title, x.title)],
   ];
   function diff(ev, doc) {
     const out = [];
@@ -221,33 +235,39 @@
         });
       });
     });
-    if (doc.staff && words(doc.staff) !== words(ev.staff)) out.push({ section: "بيانات الحفل", row: "الكادر الأمني واللوجستي", field: "النص", old: String(ev.staff || ""), neu: clean(doc.staff), checked: false, apply: () => { ev.staff = clean(doc.staff); } });
+    [["staff", "الكادر الأمني واللوجستي"], ["hours", "مدة البرنامج"]].forEach(([f, l]) => {
+      if (doc[f] && words(doc[f]) !== words(ev[f])) out.push({ section: "بيانات الحفل", row: l, field: "النص", old: String(ev[f] || ""), neu: clean(doc[f]), apply: () => { ev[f] = clean(doc[f]); } });
+    });
     return out;
   }
-  function diffDialog(items, ev) {
+  /* ما قبل آخر تحديث (بلا الصور) ليُسترجَع بضغطة */
+  const UNDO = ["tracks", "before", "committees", "program", "access", "safety", "after", "staff", "hours"];
+  function report(items) {
     const old = $("ev-diff"); if (old) old.remove();
     const d = document.createElement("dialog"); d.id = "ev-diff"; d.className = "fill-dlg ev-diff"; d.dir = "rtl";
-    d.innerHTML = "<h3>الفروق بين الحفل وملف Word (" + items.length + ")</h3><p class=\"cc-note\">المحدَّد: الأسماء والأعداد والمنفّذون. النصوص الوصفية غير محدَّدة، فاخترها إن أردت استبدالها.</p>"
-      + (items.length ? '<div class="fill-list">' + items.map((x, i) => '<label class="fill-row"><input type="checkbox" data-i="' + i + '"' + (x.checked ? " checked" : "") + "><span><b>" + esc(x.section) + " — " + esc(x.row) + "</b> <em>" + esc(x.field) + "</em><br>" + (x.old ? "<del>" + esc(x.old) + "</del><br>" : "") + "<ins>" + esc(x.neu) + "</ins></span></label>").join("") + "</div>" : "<p>لا فرق: الحفل مطابق للملف.</p>")
-      + '<div class="btn-row">' + (items.length ? '<button type="button" class="btn" data-d="ok">طبّق المحدد</button>' : "") + '<button type="button" class="btn secondary" data-d="no">إغلاق</button></div>';
+    d.innerHTML = "<h3>" + (items.length ? "حُدّث الحفل من الملف (" + items.length + " تغييراً)" : "لا فرق: الحفل مطابق للملف") + "</h3>"
+      + (items.length ? '<p class="cc-note">للرجوع عنها: زر «تراجع عن تحديث Word».</p><div class="fill-list">' + items.map((x) => '<div class="fill-row"><span><b>' + esc(x.section) + " — " + esc(x.row) + "</b> <em>" + esc(x.field) + "</em><br>" + (x.old ? "<del>" + esc(x.old) + "</del><br>" : "") + "<ins>" + esc(x.neu) + "</ins></span></div>").join("") + "</div>" : "")
+      + '<div class="btn-row"><button type="button" class="btn" data-d="no">تم</button></div>';
     document.body.appendChild(d);
     d.addEventListener("close", () => d.remove());
-    d.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-d]"); if (!b) return;
-      if (b.dataset.d === "ok") {
-        const on = [...d.querySelectorAll("input[data-i]")].filter((c) => c.checked).map((c) => items[+c.dataset.i]);
-        on.forEach((x) => x.apply());
-        if (on.length) { ev.updatedFromWord = new Date().toISOString(); save(); render(); }
-        App.ui.toast("طُبّق " + on.length + " تعديلاً");
-      }
-      d.close(); d.remove();
-    });
+    d.addEventListener("click", (e) => { if (e.target.closest("[data-d]")) { d.close(); d.remove(); } });
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
   }
   async function updateFromWord(file) {
     const ev = cur(); if (!ev || !file) return;
-    try { diffDialog(diff(ev, await parseWord(file)), ev); }
-    catch (e) { App.ui.toast("تعذّرت قراءة الملف: " + (e.message || e)); }
+    try {
+      const items = diff(ev, await parseWord(file));
+      if (items.length) {
+        const snap = JSON.stringify(Object.fromEntries(UNDO.map((k) => [k, ev[k]])));
+        items.forEach((x) => x.apply());
+        ev.wordUndo = snap; ev.updatedFromWord = new Date().toISOString(); save(); render();
+      }
+      report(items);
+    } catch (e) { App.ui.toast("تعذّرت قراءة الملف: " + (e.message || e)); }
+  }
+  function undoWord() {
+    const ev = cur(); if (!ev || !ev.wordUndo || !window.confirm("يعود الحفل إلى ما كان قبل آخر تحديث من Word. متابعة؟")) return;
+    Object.assign(ev, JSON.parse(ev.wordUndo)); delete ev.wordUndo; delete ev.updatedFromWord; save(); render(); App.ui.toast("رجعنا إلى ما قبل التحديث");
   }
 
   async function output(kind) {
@@ -265,7 +285,7 @@
     const ev = cur(); curId = ev ? ev.id : "";
     host.innerHTML = '<div class="card ev-bar"><label class="field"><span>الحفل</span><select id="ev-pick">' + list().map((e) => '<option value="' + esc(e.id) + '"' + (e.id === curId ? " selected" : "") + ">" + esc(e.title + (e.date ? " — " + e.date : "")) + "</option>").join("") + "</select></label>"
       + '<button type="button" class="btn navy" data-ev-act="new">➕ حفل جديد من النموذج</button>'
-      + (ev ? '<button type="button" class="btn secondary" data-ev-act="print">🖨️ طباعة على الترويسة</button><button type="button" class="btn secondary" data-ev-act="word">⬇️ Word</button><label class="btn secondary">⬆️ حدّث من ملف Word<input type="file" id="ev-word-up" accept=".docx" hidden></label><button type="button" class="btn secondary" data-ev-act="remove">🗑️ حذف الحفل</button>' : "") + "</div>"
+      + (ev ? '<button type="button" class="btn secondary" data-ev-act="print">🖨️ طباعة على الترويسة</button><button type="button" class="btn secondary" data-ev-act="word">⬇️ Word</button><label class="btn secondary">⬆️ حدّث من ملف Word<input type="file" id="ev-word-up" accept=".docx" hidden></label>' + (ev.wordUndo ? '<button type="button" class="btn secondary" data-ev-act="unword">↩️ تراجع عن تحديث Word</button>' : "") + '<button type="button" class="btn secondary" data-ev-act="remove">🗑️ حذف الحفل</button>' : "") + "</div>"
       + (!ev ? '<div class="card"><p class="cc-note">لا يوجد حفل بعد. اضغط «حفل جديد من النموذج» ليظهر لك قالب جاهز بخطواته ولجانه، ثم عدّله.</p></div>'
         : summary(ev) + '<div class="card ev-info">' + FIELDS.map(([f, l, t]) => '<label class="field"><span>' + l + '</span><input type="' + (t || "text") + '" data-ev-f="' + f + '" value="' + esc(ev[f]) + '"></label>').join("")
           + '<label class="field ev-wide"><span>ملاحظات عامة</span><textarea rows="2" data-ev-f="notes">' + esc(ev.notes) + "</textarea></label></div>"
@@ -311,6 +331,7 @@
     if (b.dataset.evAct === "new") return create();
     if (!ev) return;
     if (b.dataset.evAct === "print" || b.dataset.evAct === "word") return output(b.dataset.evAct);
+    if (b.dataset.evAct === "unword") return undoWord();
     if (b.dataset.evImgdel) { if (!window.confirm("حذف هذه الصورة؟")) return; ev.images.splice(+b.dataset.evImgdel, 1); save(); return render(); }
     if (b.dataset.evAct === "remove") { if (!window.confirm("يُحذف «" + ev.title + "» بكل بياناته. متابعة؟")) return; const l = list(); l.splice(l.indexOf(ev), 1); curId = ""; save(); return render(); }
     if (b.dataset.evAdd) { (ev[b.dataset.evAdd] = ev[b.dataset.evAdd] || []).push({}); open.add(b.dataset.evAdd); save(); return render(); }
