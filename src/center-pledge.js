@@ -185,7 +185,7 @@
           <label class="cc-field"><span>حالة الطالب</span><select data-pledge="status">${(filterField("status").options || []).map((x) => `<option value="${esc(x.v)}" ${String(c.status) === String(x.v) ? "selected" : ""}>${esc(x.t)}</option>`).join("")}</select></label>
           <label class="cc-chk"><input type="checkbox" data-pl="repeatPreamble" ${o.repeatPreamble ? "checked" : ""}> <span>كرّر الديباجة في أعلى كل ورقة</span></label>
           <label class="cc-chk"><input type="checkbox" data-pl="disabledLast" ${o.disabledLast ? "checked" : ""}> <span>أسماء ذوي الإعاقة في آخر كشف كل مسار${n ? " (" + ui.fmt(c.students.filter(App.pledgeSheet.isDis).length) + " طالباً معروفاً)" : ""}</span></label>
-          <label class="cc-chk"><input type="checkbox" data-pl="genderSplit" ${o.genderSplit ? "checked" : ""}> <span>كشف للذكور وكشف للإناث في كل مسار</span></label>
+          <label class="cc-chk"><input type="checkbox" data-pl="genderSplit" ${o.genderSplit ? "checked" : ""}> <span>كشف للإناث وكشف للذكور في كل مسار</span></label>
           <label class="cc-field"><span>تقسيم الأوراق</span><select data-pl="split"><option value="track"${sel("track", o.split)}>بحسب المسار (كل المراحل والمجموعات معاً)</option><option value="group"${sel("group", o.split)}>بحسب المجموعة</option><option value="none"${sel("none", o.split)}>كشف واحد للجميع</option></select></label>
         </div>
         <p class="cc-note">الرقم الأول هو عدد الأوراق يحسبه التطبيق، والثاني رقم الورقة: مجموعة من خمس أوراق تُرقَّم (5-1) إلى (5-5). الورقة الوحيدة بلا رقم. الأسماء مرتبة أبجدياً.</p>

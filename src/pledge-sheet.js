@@ -24,7 +24,7 @@
     chairCol: true,          // عمود «رقم الكرسي» قبل التوقيع في كشف التوقيع (نفس أرقام البطاقات)
   };
   /* «ذكر/أنثى» بأي صيغة ← ذكور / إناث / غير محدد */
-  const SEX_ORDER = ["ذكور", "إناث", "غير محدد"];
+  const SEX_ORDER = ["إناث", "ذكور", "غير محدد"];   // الإناث في بداية الكشوف والذكور في آخرها (بطلب المستخدم)
   const sexOf = (g) => { const t = clean(g).replace(/[أإآ]/g, "ا"); return /^(ذكر|ذكور|male|m)$/i.test(t) ? "ذكور" : /^(انثى|انثي|اناث|female|f)$/i.test(t) ? "إناث" : "غير محدد"; };
   const SEX_TITLE = { "ذكور": "كشف الذكور", "إناث": "كشف الإناث", "غير محدد": "جنس غير محدد" };
 
@@ -103,10 +103,17 @@
     const keyOf0 = o.split === "group" ? (s) => clean(s.group) || "—" : o.split === "none" ? () => "" : (s) => clean(s.track) || "—";
     const SEP = "\u0001", keyOf = o.genderSplit ? (s) => keyOf0(s) + SEP + sexOf(s.gender) : keyOf0;
     list.forEach((s) => { const k = keyOf(s); (groups.get(k) || groups.set(k, []).get(k)).push(s); });
-    const keys = [...groups.keys()].sort((a, b) => { const [ab, as] = a.split(SEP), [bb, bs] = b.split(SEP); return ab.localeCompare(bb, "ar", { numeric: true }) || SEX_ORDER.indexOf(as) - SEX_ORDER.indexOf(bs); });
-    return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => rank(a) - rank(b) || byName(a, b) : byName) }; });
+    /* الإناث أولاً والذكور آخراً في كل شيء:
+       - مع «كشف للإناث وكشف للذكور»: كل أوراق الإناث (لكل المسارات) ثم أوراق الذكور ثم غير المحدد.
+       - بدونه: المسارات التي كلها إناث أولاً، ثم المختلطة، ثم التي كلها ذكور؛ وداخل الورقة الإناث قبل الذكور. */
+    const sexRank = (s) => SEX_ORDER.indexOf(sexOf(s.gender));
+    const share = (k) => { const g = groups.get(k).map(sexRank).map((r) => (r === 0 ? 0 : r === 1 ? 2 : 1)); return g.reduce((a, b) => a + b, 0) / g.length; };   // 0 كلها إناث … 2 كلها ذكور
+    const keys = [...groups.keys()].sort((a, b) => { const [ab, as] = a.split(SEP), [bb, bs] = b.split(SEP);
+      return (o.genderSplit ? SEX_ORDER.indexOf(as) - SEX_ORDER.indexOf(bs) : share(a) - share(b)) || ab.localeCompare(bb, "ar", { numeric: true }); });
+    const bySexName = (a, b) => sexRank(a) - sexRank(b) || byName(a, b);
+    return keys.map((k) => { const [base, sex] = k.split(SEP); return { base, sex: sex || "", rows: groups.get(k).slice().sort(o.disabledLast ? (a, b) => rank(a) - rank(b) || bySexName(a, b) : bySexName) }; });
   }
-  /* أرقام الكراسي: يبدأ التسلسل من «start» من جديد في كل مسار (وذكور المسار وإناثه متتابعون) */
+  /* أرقام الكراسي: يبدأ التسلسل من «start» من جديد في كل مسار (إناث المسار أولاً ثم ذكوره، متتابعين) */
   function seatMap(students, options, start) {
     const first = Math.max(1, Math.round(Number(start)) || 1), next = new Map(), map = new Map();
     arrange(students, options).forEach((g) => g.rows.forEach((s) => { const k = clean(s.track) || "—", n = next.has(k) ? next.get(k) : first; map.set(s, n); next.set(k, n + 1); }));
