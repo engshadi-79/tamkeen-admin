@@ -1832,7 +1832,7 @@ async function suite() {
         : { type: "list", label: "مسار الحلاقة - المرحلة الأولى", params: cm.params, heads: ["الاسم", "رقم الطالب", "المجموعة", "رقم الهوية"], rows: [{ cells: ["أحمد", "S1", "S1G1", "500000001"] }, { cells: ["سارة", "S2", "S1G1", "500000002"] }, { cells: ["خالد", "S3", "S1G1", "500000003"] }, { cells: ["مجهول", "S4", "S1G1", "500000004"] }] }; }) });
       c.state.enrich = null; c.state.mode = "pledge"; c.state.pledge.students = null; c.state.pledge.opts = null; c.render();
       const gs = b.querySelector('[data-pl="genderSplit"]');
-      ok("خيار «كشف للذكور وكشف للإناث في كل مسار» موجود", !!gs, "opt");
+      ok("خيار «كشف للإناث وكشف للذكور في كل مسار» موجود", !!gs, "opt");
       gs.checked = true; gs.dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
       b.querySelector('[data-cc="run-pledge"]').click(); for (let i = 0; i < 80 && (!c.state.pledge.students || c.state.busy); i++) await wait(100); await wait(300);
       const stP = c.state.pledge.students || [];
@@ -1842,7 +1842,7 @@ async function suite() {
       ok("تنبيه «لا أعرف جنس 1 طالباً» مع زر الجلب", /لا أعرف جنس/.test(b.textContent) && !!b.querySelector('[data-cc="pledge-gender"]'), "warn");
       const pt = c.state.pledge.opts; const built = App.pledgeSheet.build(stP, Object.assign({}, pt, { perPage: 12 }));
       const subs = built.blocks.filter((x) => x.kind === "title" && x.sizePt === 12).map((x) => x.text);
-      ok("المستند: ورقة «كشف الذكور» ثم «كشف الإناث» ثم «جنس غير محدد» للمسار", subs.join() === "كشف الذكور,كشف الإناث,جنس غير محدد" && built.pages === 3, JSON.stringify({ subs, pages: built.pages }));
+      ok("المستند: ورقة «كشف الإناث» ثم «كشف الذكور» ثم «جنس غير محدد» للمسار", subs.join() === "كشف الإناث,كشف الذكور,جنس غير محدد" && built.pages === 3, JSON.stringify({ subs, pages: built.pages }));
       // أرقام الكراسي: الزر يرسل الأرقام بترتيب الكشوف
       ok("قسم «أرقام الكراسي» وزر الطباعة مع العدد (4 أرقام على ورقة A4 واحدة)", !!b.querySelector('[data-cc="pledge-chairs"]:not([disabled])') && /4 رقماً \(من 1 إلى 4\) على 1 ورقة A4/.test((b.querySelector(".cc-chairs") || {}).textContent || ""), (b.querySelector(".cc-chairs") || {}).textContent);
       {   // عرض الأعمدة حسب النص (بقياس الخط الفعلي)، والتوقيع يأخذ الباقي، والكرسي غامق 16، ولا خلية تنكسر
@@ -1869,7 +1869,12 @@ async function suite() {
       ok("خيار «عمود رقم الكرسي قبل التوقيع» مفعّل افتراضياً والكشف بستة أعمدة", !!b.querySelector('[data-pl="chairCol"]:checked') && App.pledgeSheet.build(stP, c.state.pledge.opts).blocks.find((x) => x.kind === "table").headers.join() === "م,الاسم,رقم الهوية,المرحلة,الكرسي,التوقيع", "col");
       const keepPr = App.chairNumbers.print; let gotCh = null; App.chairNumbers.print = (items, o) => { gotCh = { items, o }; return true; };
       b.querySelector('[data-cc="pledge-chairs"]').click(); await wait(100); App.chairNumbers.print = keepPr;
-      ok("الأرقام 1..4 بترتيب الكشوف (الذكور ثم الإناث ثم غير المحدد)", !!gotCh && gotCh.items.map((x) => x.n + ":" + x.name).join() === "1:أحمد,2:خالد,3:سارة,4:مجهول", gotCh && gotCh.items.map((x) => x.n + ":" + x.name).join());
+      ok("الأرقام 1..4 بترتيب الكشوف (الإناث ثم الذكور ثم غير المحدد)", !!gotCh && gotCh.items.map((x) => x.n + ":" + x.name).join() === "1:سارة,2:أحمد,3:خالد,4:مجهول", gotCh && gotCh.items.map((x) => x.n + ":" + x.name).join());
+      {   const A = App.pledgeSheet.arrange, st = (n, g, t, h) => ({ name: n, gender: g, track: t, health: h || "" });
+        const l = [st("أحمد", "ذكر", "الحلاقة"), st("مروان", "ذكر", "التسويق"), st("هند", "أنثى", "التسويق"), st("سعاد", "أنثى", "التطريز"), st("بسمة", "أنثى", "التجميل"), st("زيد", "ذكر", "الاكسسوارات")];
+        const off = A(l, { split: "track", genderSplit: false }).map((g) => g.base + ":" + g.rows.map((r) => r.name).join("+")), on = A(l, { split: "track", genderSplit: true }).map((g) => g.sex + "/" + g.base);
+        ok("الكشوف: مسارات الإناث أولاً ثم المختلطة ثم الذكور، وداخل الورقة الإناث قبل الذكور", off.join(" | ") === "التجميل:بسمة | التطريز:سعاد | التسويق:هند+مروان | الاكسسوارات:زيد | الحلاقة:أحمد", off.join(" | "));
+        ok("الكشوف المنفصلة: كل أوراق الإناث قبل كل أوراق الذكور", on.join(" | ") === "إناث/التجميل | إناث/التسويق | إناث/التطريز | ذكور/الاكسسوارات | ذكور/التسويق | ذكور/الحلاقة", on.join(" | ")); }
       {   // تنزيل Word وExcel لأرقام الكراسي
         const keepDl = App.ui.download, got = {}; App.ui.download = (name, blob) => { got[/\.docx$/.test(name) ? "w" : "x"] = { name, blob }; };
         b.querySelector('[data-cc="pledge-chairs-word"]').click(); for (let i = 0; i < 60 && !got.w; i++) await wait(100);
@@ -1880,7 +1885,7 @@ async function suite() {
         ok("«تنزيل Word»: ملف docx سليم البنية فيه الأرقام 1..4 والشعاران", !!got.w && perr === 0 && [...dx.matchAll(/<w:t>(\d+)<\/w:t>/g)].map((m) => m[1]).join() === "1,2,3,4" && !!zw.file("word/media/logo-right.png"), JSON.stringify({ name: got.w && got.w.name, perr }));
         const wbx = new ExcelJS.Workbook(); if (got.x) await wbx.xlsx.load(await got.x.blob.arrayBuffer());
         const wsx = wbx.worksheets[0], hx2 = wsx ? wsx.getRow(1).values.slice(1).map(String) : [], r2 = wsx ? wsx.getRow(2).values.slice(1).map(String) : [];
-        ok("«تنزيل Excel»: قائمة الكراسي بأعمدتها وبترتيب الكشوف", hx2.join() === "رقم الكرسي,الاسم,رقم الهوية,المسار,الجنس,المجموعة,المرحلة" && wsx.rowCount === 5 && r2[0] === "1" && r2[1] === "أحمد" && r2[2] === "500000001" && r2[4] === "ذكور", JSON.stringify({ hx2, r2, rows: wsx && wsx.rowCount }));
+        ok("«تنزيل Excel»: قائمة الكراسي بأعمدتها وبترتيب الكشوف", hx2.join() === "رقم الكرسي,الاسم,رقم الهوية,المسار,الجنس,المجموعة,المرحلة" && wsx.rowCount === 5 && r2[0] === "1" && r2[1] === "سارة" && r2[2] === "500000002" && r2[4] === "إناث", JSON.stringify({ hx2, r2, rows: wsx && wsx.rowCount }));
       }
       { const mk = (name, track) => ({ name, track, id: name, stage: "", group: "", gender: "" });
         const two = [mk("سمر", "مسار ب"), mk("أمل", "مسار أ"), mk("بتول", "مسار أ"), mk("دعاء", "مسار ب"), mk("تالا", "مسار ب")], o2 = { split: "track", chairCol: true };
