@@ -676,7 +676,7 @@
     const dnote = (d) => d && d.error ? `<p class="cc-alert warn">${esc(d.error)}</p>` : d ? `<p class="cc-note">بيانات كاملة لـ${ui.fmt(d.read)} من ${ui.fmt(d.of)}${d.capped ? " (الحد الأقصى للقراءة الكاملة؛ قسّم الطلب)" : ""}.</p>` : "";
     const lists = res.results.filter((r) => r.type === "list");
     const total = lists.reduce((a, r) => a + visibleRows(r).length, 0);
-    const head = lists.length ? `<div class="cc-stats"><span class="cc-stat"><b>${ui.fmt(total)}</b> صفاً</span><span class="cc-stat"><b>${ui.fmt(lists.length)}</b> ${lists.length === 1 ? "جدول" : "جداول"}</span>${lists.length > 1 ? '<button type="button" class="btn secondary small" data-cc="export-all" title="ملف Excel لكل مسار، مجمّعة في ملف مضغوط واحد">تنزيل الكل (ملف Excel لكل مسار في ملف مضغوط)</button>' : ""}</div>` : "";
+    const head = lists.length ? `<div class="cc-stats"><span class="cc-stat"><b>${ui.fmt(total)}</b> صفاً</span><span class="cc-stat"><b>${ui.fmt(lists.length)}</b> ${lists.length === 1 ? "جدول" : "جداول"}</span>${lists.length > 1 ? '<button type="button" class="btn secondary small" data-cc="export-all" title="ملف Excel لكل مسار، مجمّعة في ملف مضغوط واحد">تنزيل الكل (ملف Excel لكل مسار في ملف مضغوط)</button>' : ""}<button type="button" class="btn small" data-cc="export-sms" title="ملف Excel واحد لكل الجداول المعروضة: الاسم والجوال والمسار والمجموعة">📱 ملف رسائل SMS (Excel واحد)</button></div>` : "";
     const tools = colsBar() + formsCard();
     const body = res.results.map((r, i) => {
       if (r.type === "pending") return `<article class="cc-res"><p class="cc-note">⏳ قيد التنفيذ… ${esc(state.labels[i] || "أمر " + (i + 1))}</p></article>`;
@@ -700,6 +700,30 @@
     }).join("");
     const enrN = lists.reduce((a, r) => a + (r.enriched || 0), 0);
     return head + (enrN ? `<p class="cc-alert ok" role="status">✓ أُكملت <b>${ui.fmt(enrN)}</b> خلية فارغة من بيانات المتقدم (ملف التصدير: ${esc(state.enrich ? state.enrich.name : "")}).</p>` : "") + (lists.length ? gapNote(lists) : "") + (tools ? `<div class="cc-tools">${tools}</div>` : "") + body;
+  }
+
+  /* ملف الرسائل: كل الطلاب المعروضين في الجداول (بعد تصفية المجموعة) في ورقة واحدة: الاسم والجوال والمسار والمجموعة.
+     يُعدّ من الأعمدة الأصلية ولو أُخفيت من العرض، ويُحذف المكرر (الاسم والجوال معاً) ومن لا جوال له (ويُذكر عددهم). */
+  function smsSheet() {
+    const out = [], seen = new Set(); let noPhone = 0, noPhoneCol = 0;
+    ((state.results && state.results.results) || []).forEach((r, k) => {
+      if (!r || r.type !== "list") return;
+      const H = (r.heads || []).map((h) => clean(h));
+      const col = (...rx) => { for (const x of rx) { const i = H.findIndex((h) => x.test(h)); if (i >= 0) return i; } return -1; };
+      const iName = col(/^(ال)?اسم(\s*ال(طالب|رباعي|كامل|متقدم))?$/, /اسم/), iPhone = col(/^(رقم\s*)?(ال)?(جوال|هاتف)\s*1?$/, /تواصل\s*1|جوال|هاتف|موبايل/), iTrack = col(/مسار/), iGroup = groupCol(r);
+      const rows = visibleRows(r);
+      if (iPhone < 0) { noPhoneCol += rows.length; return; }
+      const fallback = String(state.labels[k] || r.label || "").replace(/\s*⚡\s*$/, "").replace(/\s*[—-]\s*المرحلة.*$/, "").trim();
+      rows.forEach((x) => {
+        const name = clean(x.cells[iName < 0 ? 0 : iName]);
+        const phone = clean(x.cells[iPhone]).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).split(/[\/،,]| - /)[0].replace(/[^\d+]/g, "");
+        if (phone.replace(/\D/g, "").length < 7) { noPhone++; return; }
+        const key = name + "|" + phone; if (seen.has(key)) return; seen.add(key);
+        out.push([name, phone, clean(iTrack >= 0 ? x.cells[iTrack] : "") || fallback, iGroup >= 0 ? clean(x.cells[iGroup]) : ""]);
+      });
+    });
+    out.sort((a, b) => a[2].localeCompare(b[2], "ar") || a[3].localeCompare(b[3], "ar") || a[0].localeCompare(b[0], "ar"));
+    return { rows: out, noPhone, noPhoneCol };
   }
 
   /* عمود «المجموعة» إن وُجد في جدول النظام: يتيح تصفية العرض والتنزيل بمجموعة */
@@ -3603,6 +3627,12 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
         } else if (act === "export-list") {
           const r = state.results.results[i];
           return exportBook((state.labels[i] || r.label || "قائمة الطلاب").replace(/[\\/:*?"<>|]/g, " ").slice(0, 80) + ".xlsx", ...shown(r.heads, visibleRows(r).map((x) => x.cells)));
+        } else if (act === "export-sms") {
+          const m = smsSheet();
+          if (!m.rows.length) return ui.toast(m.noPhoneCol ? "لا عمود «الجوال» في الجداول المعروضة: أعد تنفيذ التقرير مع بيانات الطالب الكاملة." : "لا أرقام جوال في النتيجة.");
+          await exportBook("رسائل SMS " + ui.todayISO() + " (" + m.rows.length + ").xlsx", ["اسم الطالب", "رقم الجوال", "المسار", "المجموعة"], m.rows);
+          const skip = m.noPhone + m.noPhoneCol;
+          return ui.toast("في الملف " + ui.fmt(m.rows.length) + " طالباً" + (skip ? "، وبلا رقم جوال " + ui.fmt(skip) : ""));
         } else if (act === "export-all") {
           /* ملف Excel مستقل لكل مسار/قائمة، مجمّعة في ملف مضغوط واحد */
           const zip = new JSZip(), used = new Set();

@@ -627,6 +627,18 @@ async function suite() {
   const za = capA && await JSZip.loadAsync(await capA.blob.arrayBuffer());
   const namesA = za ? Object.keys(za.files).sort() : [];
   ok("تنزيل الكل: zip فيه ملف Excel لكل مسار", !!capA && /\.zip$/.test(capA.n) && namesA.length === 2 && namesA.includes("الحلاقة الرجالية.xlsx") && namesA.includes("التسويق الرقمي.xlsx"), JSON.stringify(namesA));
+  { // ملف رسائل SMS: ملف Excel واحد بالاسم والجوال والمسار والمجموعة لكل الجداول
+    const H = ["اسم الطالب", "رقم الهوية", "الجوال 1", "المجموعة"];
+    c.state.labels = ["مسار الحلاقة الرجالية", "مسار التسويق الرقمي"];
+    c.state.results = { results: [{ type: "list", heads: H, rows: [{ cells: ["زيد", "1", "0591234567", "S3G2"] }, { cells: ["عمر", "2", "", "S3G2"] }] }, { type: "list", heads: H, rows: [{ cells: ["هند", "3", "٠٥٩٨٨٨٧٧٧٧ / 0567000000", "S3G1"] }, { cells: ["هند", "3", "0598887777", "S3G1"] }] }] }; c.render();
+    let cap = null; App.ui.download = (n, blob) => { cap = { n, blob }; };
+    b.querySelector('[data-cc="export-sms"]').click(); for (let k = 0; k < 60 && !cap; k++) await wait(150); App.ui.download = odA;
+    let got = []; if (cap) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await cap.blob.arrayBuffer()); wb.worksheets[0].eachRow((r) => got.push([1, 2, 3, 4].map((x) => r.getCell(x).value))); }
+    const flat = got.map((r) => r.join("|"));
+    ok("ملف SMS: ملف Excel واحد بالاسم والجوال والمسار والمجموعة، والصفر البادئ محفوظ، بلا مكرر ولا من لا جوال له", !!cap && /^رسائل SMS .* \(2\)\.xlsx$/.test(cap.n) && flat.includes("اسم الطالب|رقم الجوال|المسار|المجموعة") && flat.includes("زيد|0591234567|مسار الحلاقة الرجالية|S3G2") && flat.includes("هند|0598887777|مسار التسويق الرقمي|S3G1") && !flat.some((x) => /عمر/.test(x)), cap && cap.n + " " + flat.join(" ; "));
+    c.state.results = { results: [{ type: "list", heads: ["الاسم"], rows: [{ cells: ["أ"] }] }] }; c.render(); cap = null; App.ui.download = (n) => { cap = n; };
+    b.querySelector('[data-cc="export-sms"]').click(); await wait(200); App.ui.download = odA;
+    ok("ملف SMS: جدول بلا عمود جوال لا يُنزّل ملفاً فارغاً", cap === null, String(cap)); }
   c.state.results = null;
   ok("جدول الاختبارات يقبل بيانات المركز", typeof (App.examSheet || {}).useData === "function");
   // أعمدة الوقت اليدوية (ساعة الحضور/الخروج) لا تُملأ بعدد ساعات المسار
