@@ -1332,12 +1332,12 @@ async function suite() {
           s0.celebrations = [{ id: "t1", title: "حفل", date: "", tracks: [{ name: "الحلاقة الرجالية", count: "100", color: "رمادي" }], committees: [{ name: "البروتوكول والمراسم", members: "طلعت، أميرة", tasks: "مهام قديمة" }, { name: "منادي أسماء الخريجين", members: "م. شادي", tasks: "تلاوة الأسماء" }], program: [{ title: "فقرة فنية تراثية", owner: "تسجيل صوتي", when: "10:10 – 10:13", detail: "قديمة" }], before: [], after: [] }];
           location.hash = "#events"; await wait(200); E.render();
           await E.updateFromWord(file); await wait(100);
-          const dl = document.getElementById("ev-diff"), rowsOf = dl ? [...dl.querySelectorAll(".fill-row")].map((l) => [l.textContent, l.querySelector("input").checked]) : [];
-          const has = (re, on) => rowsOf.some((r) => re.test(r[0]) && r[1] === on);
-          ok("تحديث الحفل من Word: يعرض ما اختلف وحده، والأسماء والأعداد محدَّدة والنصوص الوصفية لا", !!dl && has(/البروتوكول.*الأعضاء.*محمد/, true) && has(/المنفّذ.*فاصل غنائي/, true) && has(/عدد الخريجين.*103/, true) && has(/المهام/, false) && has(/ملاحظات/, false) && !rowsOf.some((r) => /منادي/.test(r[0])), JSON.stringify(rowsOf.map((r) => r[0].slice(0, 60))));
-          dl.querySelector('[data-d="ok"]').click(); await wait(100);
-          const ev = s0.celebrations[0];
-          ok("تحديث الحفل من Word: يطبّق المحدد وحده ويحفظ ما سواه", ev.committees[0].members === "طلعت، أميرة، محمد" && ev.committees[0].tasks === "مهام قديمة" && ev.program[0].owner === "فاصل غنائي" && ev.program[0].detail === "قديمة" && ev.tracks[0].count === "103" && ev.committees[1].members === "م. شادي" && !!document.querySelector("#ev-word-up"), JSON.stringify([ev.committees[0], ev.program[0].owner, ev.tracks[0].count]));
+          const dl = document.getElementById("ev-diff"), ev = s0.celebrations[0];
+          ok("تحديث الحفل من Word: كل تغيير في الملف يُطبَّق مباشرة بلا تحديد، وما لم يتغيّر يبقى", !!dl && !dl.querySelector("input") && ev.committees[0].members === "طلعت، أميرة، محمد" && ev.committees[0].tasks === "الترحيب بالضيوف" && ev.program[0].owner === "فاصل غنائي" && ev.program[0].detail === "ملاحظة جديدة" && ev.tracks[0].count === "103" && ev.committees[1].members === "م. شادي", JSON.stringify([ev.committees, ev.program, ev.tracks]));
+          dl.querySelector("[data-d]").click(); const cf = window.confirm; window.confirm = () => true;
+          const u = document.querySelector('[data-ev-act="unword"]'); if (u) u.click(); window.confirm = cf; await wait(100);
+          const bk = s0.celebrations[0];
+          ok("تحديث الحفل من Word: «تراجع» يعيد ما كان", !!u && bk.committees[0].members === "طلعت، أميرة" && bk.program[0].owner === "تسجيل صوتي" && bk.tracks[0].count === "100" && !bk.wordUndo, JSON.stringify([bk.committees[0], bk.program[0].owner]));
           s0.celebrations = keep; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
