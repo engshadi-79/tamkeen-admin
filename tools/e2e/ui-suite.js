@@ -1320,6 +1320,25 @@ async function suite() {
         { const ic = await document.fonts.load('24px "Material Symbols Outlined"', "home"), ar = await document.fonts.load('400 16px "IBM Plex Sans Arabic"', "تمكين"), kf = await document.fonts.load('700 16px "Noto Kufi Arabic"', "تمكين");
           const ext = [...document.querySelectorAll('link[href*="fonts.g"]')].length, probe = document.createElement("span"); probe.className = "material-symbols-outlined"; probe.textContent = "home"; document.body.appendChild(probe); await document.fonts.ready; const w = probe.getBoundingClientRect().width; probe.remove();
           ok("الخطوط والأيقونات محلية: تُحمَّل من الموقع نفسه بلا Google، والأيقونة تظهر رمزاً لا كلمة", ic.length > 0 && ar.length > 0 && kf.length > 0 && ext === 0 && w > 10 && w < 32, [ic.length, ar.length, kf.length, ext, Math.round(w)].join()); }
+        { /* تحديث الحفل من Word: ملف صغير بجداول اللجان والبرنامج والمسارات */
+          if (!window.JSZip) await App.docx.load();
+          const cell = (t) => "<w:tc><w:p><w:r><w:t>" + t + "</w:t></w:r></w:p></w:tc>", tbl = (rows) => "<w:tbl>" + rows.map((r) => "<w:tr>" + r.map(cell).join("") + "</w:tr>").join("") + "</w:tbl>";
+          const xml = '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            + tbl([["م", "المسار التدريبي", "عدد الخريجين", "الترميز اللوني للمقاعد"], ["1", "مسار الحلاقة الرجالية", "103", "رمادي"], ["", "الإجمالي العام", "103", ""]])
+            + tbl([["اللجنة / الوظيفة", "الأسماء والعدد المعتمد", "المهام التشغيلية"], ["1. لجنة البروتوكول والمراسم", "بتكليف من د. فلان: طلعت، أميرة، محمد.", "الترحيب بالضيوف"], ["2. منادي أسماء الخريجين", "م. شادي.", "تلاوة الأسماء"]])
+            + tbl([["م", "الفقرة", "المتحدث / الجهة المنفذة", "التوقيت (من – إلى)", "الملاحظات"], ["1", "فقرة فنية", "فاصل غنائي", "10:10 – 10:13", "ملاحظة جديدة"]]) + "</w:body></w:document>";
+          const z = new JSZip(); z.file("word/document.xml", xml); const file = new File([await z.generateAsync({ type: "blob" })], "حفل.docx");
+          const E = App.events, s0 = App.store.get(), keep = s0.celebrations;
+          s0.celebrations = [{ id: "t1", title: "حفل", date: "", tracks: [{ name: "الحلاقة الرجالية", count: "100", color: "رمادي" }], committees: [{ name: "البروتوكول والمراسم", members: "طلعت، أميرة", tasks: "مهام قديمة" }, { name: "منادي أسماء الخريجين", members: "م. شادي", tasks: "تلاوة الأسماء" }], program: [{ title: "فقرة فنية تراثية", owner: "تسجيل صوتي", when: "10:10 – 10:13", detail: "قديمة" }], before: [], after: [] }];
+          location.hash = "#events"; await wait(200); E.render();
+          await E.updateFromWord(file); await wait(100);
+          const dl = document.getElementById("ev-diff"), rowsOf = dl ? [...dl.querySelectorAll(".fill-row")].map((l) => [l.textContent, l.querySelector("input").checked]) : [];
+          const has = (re, on) => rowsOf.some((r) => re.test(r[0]) && r[1] === on);
+          ok("تحديث الحفل من Word: يعرض ما اختلف وحده، والأسماء والأعداد محدَّدة والنصوص الوصفية لا", !!dl && has(/البروتوكول.*الأعضاء.*محمد/, true) && has(/المنفّذ.*فاصل غنائي/, true) && has(/عدد الخريجين.*103/, true) && has(/المهام/, false) && has(/ملاحظات/, false) && !rowsOf.some((r) => /منادي/.test(r[0])), JSON.stringify(rowsOf.map((r) => r[0].slice(0, 60))));
+          dl.querySelector('[data-d="ok"]').click(); await wait(100);
+          const ev = s0.celebrations[0];
+          ok("تحديث الحفل من Word: يطبّق المحدد وحده ويحفظ ما سواه", ev.committees[0].members === "طلعت، أميرة، محمد" && ev.committees[0].tasks === "مهام قديمة" && ev.program[0].owner === "فاصل غنائي" && ev.program[0].detail === "قديمة" && ev.tracks[0].count === "103" && ev.committees[1].members === "م. شادي" && !!document.querySelector("#ev-word-up"), JSON.stringify([ev.committees[0], ev.program[0].owner, ev.tracks[0].count]));
+          s0.celebrations = keep; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");

@@ -155,6 +155,101 @@
   const imagesBox = (ev) => '<div class="card ev-imgs"><div class="ar-arc-head"><h3>مخطط وصور الحفل</h3><label class="btn secondary small">➕ إضافة صورة أو ملف Word<input type="file" id="ev-file" accept="image/*,.docx" multiple hidden></label></div>'
     + ((ev.images || []).length ? (ev.images || []).map((im, i) => '<figure><img src="' + esc(im.src) + '" alt="' + esc(im.caption || "مخطط الحفل") + '" loading="lazy"><figcaption><input data-ev-cap="' + i + '" placeholder="وصف الصورة (يُطبع تحتها)" value="' + esc(im.caption) + '"><button type="button" class="btn secondary small" data-ev-imgdel="' + i + '">حذف</button></figcaption></figure>').join("")
       : '<p class="cc-note">أضف صورة المخطط، أو اختر ملف Word الذي فيه التصوّر فتُستخرج صوره. تظهر في الطباعة وملف Word.</p>') + "</div>";
+  /* ===== تحديث الحفل من ملف Word المحدَّث: تُقرأ جداوله، ويُعرض ما اختلف «القديم ← الجديد»، ولا يُحفظ إلا ما تختاره =====
+     يُحدَّث المذكور في الملف فقط؛ وتاريخ الخطاب ليس تاريخ الحفل فلا يُستورد. */
+  const nk = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").replace(/^\s*(بتكليف|بتشكيل)[^:]*:\s*/, "").replace(/^مدرب من كل مسار\s*:\s*/, "").replace(/[\s.،]+$/, "").trim();
+  const words = (s) => [...new Set(nk(clean(s)).replace(/[،,.:;"“”«»()\[\]+\/\\\-–—|·]/g, " ").split(" ").filter(Boolean))].sort().join(" ");
+  const timeKey = (s) => (String(s || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).match(/\d{1,2}:\d{2}/g) || []).join("-");
+  const STOP = /^(لجنه|قوه|طاقم|فريق|الفريق|و|في|من|علي|الي)$/;
+  const nameSet = (s) => new Set(nk(s).replace(/^\s*\d+\s*[.\-)]\s*/, "").replace(/[،,.:()\/\-–]/g, " ").split(" ").filter((w) => w && !STOP.test(w)).map((w) => w.replace(/^(وال|ال|و)(?=...)/, "")));
+  const alike = (a, b) => { const x = nameSet(a), y = nameSet(b); if (!x.size || !y.size) return 0; let n = 0; x.forEach((w) => { if (y.has(w)) n++; }); return n / Math.min(x.size, y.size); };
+
+  async function parseWord(file) {
+    if (!window.JSZip && App.docx && App.docx.load) await App.docx.load();
+    if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/jszip.min.js"; s.onload = res; s.onerror = () => rej(new Error("تعذّر تحميل قارئ Word")); document.head.append(s); });
+    const zip = await window.JSZip.loadAsync(file), main = zip.file("word/document.xml");
+    if (!main) throw new Error("ليس ملف Word");
+    const dom = new DOMParser().parseFromString(await main.async("string"), "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const kids = (el, tag) => [...el.children].filter((x) => x.localName === tag && x.namespaceURI === W);
+    const paraText = (p) => [...p.getElementsByTagNameNS(W, "*")].map((x) => (x.localName === "t" ? x.textContent : x.localName === "tab" || x.localName === "br" ? " " : "")).join("");
+    const cellText = (c) => [...c.getElementsByTagNameNS(W, "p")].map(paraText).map((t) => t.trim()).filter(Boolean).join(" · ");
+    const out = { tracks: [], before: [], committees: [], program: [], after: [], staff: "" };
+    [...dom.getElementsByTagNameNS(W, "tbl")].forEach((tbl) => {
+      const rows = kids(tbl, "tr").map((tr) => kids(tr, "tc").map(cellText));
+      if (rows.length < 2) return;
+      const head = rows[0].map(nk), col = (rx) => head.findIndex((h) => rx.test(h)), body = rows.slice(1);
+      const take = (map) => body.map((r) => Object.fromEntries(Object.entries(map).map(([k, i]) => [k, i >= 0 ? String(r[i] || "").trim() : ""])));
+      if (col(/عدد الخريجين/) >= 0 && col(/المسار/) >= 0) out.tracks.push(...take({ name: col(/المسار/), count: col(/عدد/), color: col(/لون|اللوني/), place: col(/موقع/) }).filter((r) => r.name && !/اجمالي/.test(nk(r.name))));
+      else if (col(/^اللجنه/) >= 0 && col(/الاسماء/) >= 0) out.committees.push(...take({ name: col(/^اللجنه/), members: col(/الاسماء/), tasks: col(/المهام/) }).filter((r) => r.name));
+      else if (col(/^الفقره/) >= 0 && col(/التوقيت/) >= 0) out.program.push(...take({ title: col(/^الفقره/), owner: col(/المتحدث|المنفذ/), when: col(/التوقيت/), detail: col(/الملاحظات/) }).filter((r) => r.title));
+      else if (col(/المرحله الزمنيه/) >= 0) out.after.push(...take({ when: col(/المرحله الزمنيه/), title: col(/البند/), detail: col(/اليه/) }).filter((r) => r.title));
+      else if (col(/^التوقيت/) >= 0 && col(/البند/) >= 0) out.before.push(...take({ when: col(/^التوقيت/), title: col(/البند/), detail: col(/التفاصيل/), owner: col(/الجهه/) }).filter((r) => r.title));
+      else if (col(/الكادر الامني/) >= 0) out.staff = String(rows[1][col(/الكادر الامني/)] || "").trim();
+    });
+    if (!out.committees.length && !out.program.length && !out.tracks.length) throw new Error("لم أجد في الملف جداول اللجان أو البرنامج أو المسارات");
+    return out;
+  }
+
+  /* الفروق بين الحفل الحالي والملف. facts (أسماء، منفّذ، عدد، لون، توقيت) تُحدَّد تلقائياً، والنصوص الوصفية تُترك لاختيارك */
+  const SPEC = [
+    ["committees", "اللجان", [["members", "الأعضاء", true], ["tasks", "المهام", false]], (r, x) => alike(r.name, x.name)],
+    ["program", "البرنامج", [["owner", "المنفّذ", true], ["when", "التوقيت", true], ["title", "الفقرة", false], ["detail", "ملاحظات", false]], (r, x) => (timeKey(r.when) && timeKey(r.when) === timeKey(x.when) ? 2 : alike(r.title, x.title))],
+    ["tracks", "المسارات", [["count", "عدد الخريجين", true], ["color", "لون المقاعد", true], ["place", "الموقع", false]], (r, x) => alike(r.name.replace(/^مسار\s*/, ""), x.name.replace(/^مسار\s*/, ""))],
+    ["before", "قبل الحفل", [["owner", "المسؤول", true], ["detail", "التفاصيل", false]], (r, x) => alike(r.title, x.title)],
+    ["after", "بعد الحفل", [["detail", "التنفيذ", false]], (r, x) => alike(r.title, x.title)],
+  ];
+  function diff(ev, doc) {
+    const out = [];
+    SPEC.forEach(([key, label, fields, score]) => {
+      const mine = ev[key] || [], used = new Set();
+      (doc[key] || []).forEach((x) => {
+        let best = null, top = 0;
+        mine.forEach((r) => { if (used.has(r)) return; const v = score({ name: "", title: "", when: "", ...r }, x); if (v > top) { top = v; best = r; } });
+        const title = String(x.name || x.title || "").replace(/^\s*\d+\s*[.\-)]\s*/, "");
+        if (!best || top < 0.6) {
+          const row = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "name" ? title : clean(v)]));
+          out.push({ section: label, row: title, field: "سطر جديد", old: "", neu: clean(x.members || x.owner || x.detail || x.count || ""), checked: false, apply: () => { (ev[key] = ev[key] || []).push(row); } });
+          return;
+        }
+        used.add(best);
+        fields.forEach(([f, name, fact]) => {
+          const neu = clean(x[f]);
+          if (!neu || words(neu) === words(best[f])) return;
+          if (f === "when" && timeKey(neu) === timeKey(best[f])) return;
+          out.push({ section: label, row: best.name || best.title || title, field: name, old: String(best[f] || ""), neu, checked: fact, apply: () => { best[f] = neu; } });
+        });
+      });
+    });
+    if (doc.staff && words(doc.staff) !== words(ev.staff)) out.push({ section: "بيانات الحفل", row: "الكادر الأمني واللوجستي", field: "النص", old: String(ev.staff || ""), neu: clean(doc.staff), checked: false, apply: () => { ev.staff = clean(doc.staff); } });
+    return out;
+  }
+  function diffDialog(items, ev) {
+    const old = $("ev-diff"); if (old) old.remove();
+    const d = document.createElement("dialog"); d.id = "ev-diff"; d.className = "fill-dlg ev-diff"; d.dir = "rtl";
+    d.innerHTML = "<h3>الفروق بين الحفل وملف Word (" + items.length + ")</h3><p class=\"cc-note\">المحدَّد: الأسماء والأعداد والمنفّذون. النصوص الوصفية غير محدَّدة، فاخترها إن أردت استبدالها.</p>"
+      + (items.length ? '<div class="fill-list">' + items.map((x, i) => '<label class="fill-row"><input type="checkbox" data-i="' + i + '"' + (x.checked ? " checked" : "") + "><span><b>" + esc(x.section) + " — " + esc(x.row) + "</b> <em>" + esc(x.field) + "</em><br>" + (x.old ? "<del>" + esc(x.old) + "</del><br>" : "") + "<ins>" + esc(x.neu) + "</ins></span></label>").join("") + "</div>" : "<p>لا فرق: الحفل مطابق للملف.</p>")
+      + '<div class="btn-row">' + (items.length ? '<button type="button" class="btn" data-d="ok">طبّق المحدد</button>' : "") + '<button type="button" class="btn secondary" data-d="no">إغلاق</button></div>';
+    document.body.appendChild(d);
+    d.addEventListener("close", () => d.remove());
+    d.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-d]"); if (!b) return;
+      if (b.dataset.d === "ok") {
+        const on = [...d.querySelectorAll("input[data-i]")].filter((c) => c.checked).map((c) => items[+c.dataset.i]);
+        on.forEach((x) => x.apply());
+        if (on.length) { ev.updatedFromWord = new Date().toISOString(); save(); render(); }
+        App.ui.toast("طُبّق " + on.length + " تعديلاً");
+      }
+      d.close(); d.remove();
+    });
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  }
+  async function updateFromWord(file) {
+    const ev = cur(); if (!ev || !file) return;
+    try { diffDialog(diff(ev, await parseWord(file)), ev); }
+    catch (e) { App.ui.toast("تعذّرت قراءة الملف: " + (e.message || e)); }
+  }
+
   async function output(kind) {
     const ev = cur(); if (!ev) return;
     if (kind === "print") return App.docRender.print(blocks(ev), ev.title, false);
@@ -170,7 +265,7 @@
     const ev = cur(); curId = ev ? ev.id : "";
     host.innerHTML = '<div class="card ev-bar"><label class="field"><span>الحفل</span><select id="ev-pick">' + list().map((e) => '<option value="' + esc(e.id) + '"' + (e.id === curId ? " selected" : "") + ">" + esc(e.title + (e.date ? " — " + e.date : "")) + "</option>").join("") + "</select></label>"
       + '<button type="button" class="btn navy" data-ev-act="new">➕ حفل جديد من النموذج</button>'
-      + (ev ? '<button type="button" class="btn secondary" data-ev-act="print">🖨️ طباعة على الترويسة</button><button type="button" class="btn secondary" data-ev-act="word">⬇️ Word</button><button type="button" class="btn secondary" data-ev-act="remove">🗑️ حذف الحفل</button>' : "") + "</div>"
+      + (ev ? '<button type="button" class="btn secondary" data-ev-act="print">🖨️ طباعة على الترويسة</button><button type="button" class="btn secondary" data-ev-act="word">⬇️ Word</button><label class="btn secondary">⬆️ حدّث من ملف Word<input type="file" id="ev-word-up" accept=".docx" hidden></label><button type="button" class="btn secondary" data-ev-act="remove">🗑️ حذف الحفل</button>' : "") + "</div>"
       + (!ev ? '<div class="card"><p class="cc-note">لا يوجد حفل بعد. اضغط «حفل جديد من النموذج» ليظهر لك قالب جاهز بخطواته ولجانه، ثم عدّله.</p></div>'
         : summary(ev) + '<div class="card ev-info">' + FIELDS.map(([f, l, t]) => '<label class="field"><span>' + l + '</span><input type="' + (t || "text") + '" data-ev-f="' + f + '" value="' + esc(ev[f]) + '"></label>').join("")
           + '<label class="field ev-wide"><span>ملاحظات عامة</span><textarea rows="2" data-ev-f="notes">' + esc(ev.notes) + "</textarea></label></div>"
@@ -226,6 +321,7 @@
     if (x.id === "ev-pick") { curId = x.value; return render(); }
     if (!ev) return;
     if (x.id === "ev-file") return addImages([...x.files]);
+    if (x.id === "ev-word-up") { const f = x.files[0]; x.value = ""; return updateFromWord(f); }
     if (x.dataset.evCap != null) { ev.images[+x.dataset.evCap].caption = x.value; return save(); }
     if (x.dataset.evCell) { const [k, i, f] = x.dataset.evCell.split(":"); ev[k][+i][f] = x.value; save(); if (f === "when" || f === "count") render(); return; }
     if (x.dataset.evDone) { const [k, i] = x.dataset.evDone.split(":"); ev[k][+i].done = x.checked; save(); return render(); }
@@ -237,5 +333,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  App.events = { addImages, render, create, blocks, progress, dueOf, template, _cur: cur };
+  App.events = { updateFromWord, parseWord, diff, addImages, render, create, blocks, progress, dueOf, template, _cur: cur };
 })(window.App = window.App || {});
