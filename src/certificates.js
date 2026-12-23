@@ -129,9 +129,9 @@
     }
     await App.docRender.exportWord(blocks, "كشف استلام الشهادات " + App.ui.todayISO());
   }
-  /* حجم التقديري: الشهادة الواحدة نحو 1.6 ميغابايت */
-  const MB_EACH = 1.6, BATCH_CERTS = 60, MAX_MERGE = 150;
-  const mb = (n) => Math.round(n * MB_EACH);
+  /* كل شهادة تُجلب من المركز نحو 1.6 ميغابايت وثانية تقريباً؛ والملف الناتج بعد الضغط صغير */
+  const BATCH_CERTS = 60;
+  const minutes = (n) => Math.max(1, Math.round((n * 1.2) / 60));
   /* دفعات الطباعة: كل مسار ومرحلة على حدة، وما زاد على 60 يُقسَّم */
   function batches(rows) {
     const by = new Map();
@@ -152,10 +152,10 @@
   const safeName = (s) => String(s || "").replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 100);
   const fileName = (r) => safeName((r.student || r.no) + " - " + r.no) + ".pdf";
 
-  async function files(rows) {
+  async function files(rows, done, total) {
     const got = new Map(), failed = [];
     for (let i = 0; i < rows.length; i += BATCH) {
-      st.msg = "تنزيل " + Math.min(rows.length, i + BATCH) + " من " + rows.length + "…"; const el = $("cr-status"); if (el) el.textContent = st.msg;
+      st.msg = "تنزيل " + Math.min(total || rows.length, (done || 0) + i + BATCH) + " من " + (total || rows.length) + "…"; const el = $("cr-status"); if (el) el.textContent = st.msg;
       const r = (await send([{ type: "certfiles", label: "ملفات الشهادات", ids: rows.slice(i, i + BATCH).map((x) => x.id) }]))[0];
       if (!r || r.type !== "certfiles") throw new Error("لم تصل الملفات من الإضافة.");
       r.files.forEach((f) => got.set(String(f.id), bytesOf(f.b64))); failed.push(...r.failed);
@@ -197,31 +197,52 @@
   };
   /* ترتيب الطباعة: المسار ثم المرحلة ثم المجموعة ثم الاسم */
   const ordered = (rows) => rows.slice().sort((a, b) => String(a.track).localeCompare(String(b.track), "ar") || String(a.stage || "").localeCompare(String(b.stage || "")) || String(a.group).localeCompare(String(b.group), "ar") || String(a.student).localeCompare(String(b.student), "ar"));
-  async function merge(list) {                                 // list ← [{ row, bytes }]
-    const P = window.PDFLib, out = await P.PDFDocument.create(), bad = [];
-    for (const { row, bytes } of list) {
-      try { const src = await P.PDFDocument.load(bytes, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); }
-      catch (e) { bad.push(row); }
+  /* ملف يُبنى شهادة شهادة، ويُضغط كل بضع عشرات (بلا فقد: نسخة واحدة من الخطوط والخلفية)، فلا تتراكم النسخ في الذاكرة */
+  const SHRINK_EVERY = 25;
+  async function builder() {
+    const P = window.PDFLib, doc = await P.PDFDocument.create(), bad = [];
+    let n = 0, since = 0;
+    return {
+      bad, get count() { return n; }, get pages() { return doc.getPageCount(); },
+      async add(row, bytes) {
+        try {
+          const src = await P.PDFDocument.load(bytes, { ignoreEncryption: true }); (await doc.copyPages(src, src.getPageIndices())).forEach((p) => doc.addPage(p)); n++;
+          if (++since >= SHRINK_EVERY) { since = 0; await App.pdfShrink(doc, P); }
+        } catch (e) { console.warn("certificates merge", e); bad.push(row); }
+      },
+      async bytes() { await App.pdfShrink(doc, P); return doc.save(); },
+    };
+  }
+  /* يجلب الملفات من المركز على دفعات صغيرة ويسلّم كلاً منها فوراً، فلا تبقى كلها في الذاكرة */
+  async function eachFile(rows, take) {
+    const failed = [];
+    for (let i = 0; i < rows.length; i += BATCH) {
+      const part = rows.slice(i, i + BATCH), res = await files(part, i, rows.length);
+      failed.push(...res.failed);
+      for (const r of part) if (res.got.has(String(r.id))) await take(r, res.got.get(String(r.id)));
     }
-    if (!out.getPageCount()) throw new Error("تعذّر دمج الملفات: لا صفحة صالحة.");
-    return { bytes: await out.save(), pages: out.getPageCount(), bad };
+    return failed;
   }
   /* mode: "one" ملف واحد للطباعة · "tracks" ملف لكل مسار */
   async function merged(rows, mode) {
     if (st.busy || !rows.length) return;
-    if (mode === "one" && rows.length > MAX_MERGE) { st.err = rows.length + " شهادة في ملف واحد تقارب " + mb(rows.length) + " ميغابايت وقد توقف المتصفح. اطبعها على الدفعات أدناه."; render(); return; }
     st.busy = true; st.err = ""; render();
     try {
       await ensureAgent(); await loadLib();
-      const list = ordered(rows), { got, failed } = await files(list);
-      const have = list.filter((r) => got.has(String(r.id))).map((r) => ({ row: r, bytes: got.get(String(r.id)) }));
-      if (!have.length) throw new Error("لم يصل أي ملف" + (failed[0] ? " — " + failed[0].error : ""));
-      st.msg = "دمج " + have.length + " شهادة…"; const el = $("cr-status"); if (el) el.textContent = st.msg;
-      let missing = failed.length;
+      const list = ordered(rows), by = new Map();
+      for (const r of list) { const k = mode === "tracks" ? r.track || "بلا مسار" : ""; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+      const made = []; let missing = 0, firstError = "";
+      for (const [track, part] of by) {
+        const b = await builder();
+        const failed = await eachFile(part, (r, bytes) => b.add(r, bytes));
+        missing += failed.length + b.bad.length; firstError = firstError || (failed[0] && failed[0].error) || "";
+        if (!b.count) continue;
+        st.msg = "ضغط " + b.count + " شهادة…"; const el = $("cr-status"); if (el) el.textContent = st.msg;
+        const bytes = await b.bytes();
+        made.push({ bytes, count: b.count, pages: b.pages, name: "شهادات " + (mode === "tracks" ? safeName(track) : App.ui.todayISO()) + stagesTag() + " (" + b.count + ").pdf" });
+      }
+      if (!made.length) throw new Error("لم يصل أي ملف" + (firstError ? " — " + firstError : ""));
       if (mode === "tracks") {
-        const by = new Map(); have.forEach((x) => { const k = x.row.track || "بلا مسار"; if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
-        const made = [];
-        for (const [track, items] of by) { const m = await merge(items); missing += m.bad.length; made.push({ name: "شهادات " + safeName(track) + stagesTag() + " (" + (items.length - m.bad.length) + ").pdf", bytes: m.bytes }); }
         if (made.length === 1) App.ui.download(made[0].name, new Blob([made[0].bytes], { type: "application/pdf" }));
         else {
           if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
@@ -230,13 +251,30 @@
         }
         st.msg = "أُعدّ ملف PDF لكل مسار (" + made.length + ").";
       } else {
-        const m = await merge(have); missing += m.bad.length;
-        const name = "شهادات " + App.ui.todayISO() + stagesTag() + " (" + (have.length - m.bad.length) + ").pdf";
-        showPdf(m.bytes, { title: (have.length - m.bad.length) + " شهادة · " + m.pages + " صفحة", file: name });
+        const m = made[0];
+        showPdf(m.bytes, { title: m.count + " شهادة · " + m.pages + " صفحة · " + sizeText(m.bytes.length), file: m.name });
         st.msg = "";
       }
       if (missing) st.msg += " تعذّر " + missing + " من الشهادات.";
     } catch (e) { st.err = e.message || String(e); }
+    finally { st.busy = false; render(); }
+  }
+
+  const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " ميغابايت" : Math.max(1, Math.round(n / 1024)) + " كيلوبايت");
+  /* ضغط ملف PDF من الجهاز (مثل ملفات الدفعات المدمجة): لا يُرفع إلى أي مكان */
+  async function compressFile(file) {
+    if (st.busy || !file) return;
+    st.busy = true; st.err = ""; st.msg = "جارٍ ضغط «" + file.name + "»…"; render();
+    try {
+      await loadLib();
+      const src = new Uint8Array(await file.arrayBuffer());
+      const doc = await window.PDFLib.PDFDocument.load(src, { updateMetadata: false });
+      await App.pdfShrink(doc, window.PDFLib);
+      const out = await doc.save();
+      if (out.length >= src.length * 0.97) { st.msg = "«" + file.name + "» لا مكرر فيه يستحق: بقي بحجمه " + sizeText(src.length) + "."; return; }
+      App.ui.download(file.name.replace(/\.pdf$/i, "") + " - مضغوط.pdf", new Blob([out], { type: "application/pdf" }));
+      st.msg = "ضُغط من " + sizeText(src.length) + " إلى " + sizeText(out.length) + " دون فقد في الجودة (" + doc.getPageCount() + " صفحة).";
+    } catch (e) { st.msg = ""; st.err = "تعذّر ضغط الملف: " + (/encrypt/i.test(e.message || "") ? "الملف محمي بكلمة مرور." : e.message || e); }
     finally { st.busy = false; render(); }
   }
 
@@ -265,8 +303,8 @@
   }
 
   function batchesCard(rows) {
-    if (rows.length <= BATCH_CERTS) return rows.length ? '<p class="cc-note">حجم ملف هذه الشهادات نحو ' + mb(rows.length) + " ميغابايت.</p>" : "";
-    return '<details class="cr-batches" open><summary>الحجم المتوقع نحو ' + mb(rows.length) + " ميغابايت — اطبع على دفعات</summary><div class=\"btn-row\">"
+    if (rows.length <= BATCH_CERTS) return "";
+    return '<details class="cr-batches"><summary>' + rows.length + " شهادة تحتاج نحو " + minutes(rows.length) + " دقيقة من المركز — أو اطبع دفعة دفعة</summary><div class=\"btn-row\">"
       + batches(rows).map((b, i) => '<button type="button" class="btn secondary small" data-cr="batch" data-i="' + i + '"' + (st.busy ? " disabled" : "") + ">" + esc(b.label) + " · " + b.rows.length + " شهادة</button>").join("") + "</div></details>";
   }
   function render() {
@@ -287,6 +325,7 @@
       + (st.rows ? '<button type="button" class="btn secondary" data-cr="forget"' + (st.busy ? " disabled" : "") + ">امسح المحفوظ</button>" : "") + "</div>"
       + (when ? '<p class="cc-note">محفوظة في حسابك من جلب ' + esc(when) + " — تُعرض بلا قراءة جديدة من المركز.</p>" : "")
       + (unknown ? '<p class="cc-note">' + unknown + " شهادة بلا مرحلة معروفة؛ اضغط «حدّث من المركز» والمراحل محددة لمعرفتها.</p>" : "")
+      + '<div class="btn-row"><label class="btn secondary cr-file">🗜️ ضغط ملف PDF من جهازك<input type="file" id="cr-compress" accept="application/pdf,.pdf" hidden' + (st.busy ? " disabled" : "") + "></label></div>"
       + '<p class="cc-note">قراءة فقط: لا يُصدَر ولا يُلغى شيء. يقرأ كل صفحات القائمة، فقد يستغرق دقيقة أو أكثر إن كثرت الشهادات.</p>'
       + '<p class="cc-note" id="cr-status" role="status">' + esc(st.msg) + "</p>" + (st.err ? '<p class="cc-alert warn">' + esc(st.err) + "</p>" : "") + "</div>"
       + (st.rows ? '<div class="card"><div class="sf-bar"><input type="search" id="cr-q" placeholder="ابحث بالاسم أو رقم الشهادة" value="' + esc(st.q) + '">'
@@ -325,6 +364,7 @@
     else if (t.dataset.cr === "stage") { st.stages = t.checked ? [...new Set(st.stages.concat(t.value))] : st.stages.filter((x) => x !== t.value); st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-track") { st.track = t.value; st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-group") { st.group = t.value; st.sel.clear(); render(); }
+    else if (t.id === "cr-compress") { const f = t.files && t.files[0]; t.value = ""; compressFile(f); }
     else if (t.id === "cr-dlv") { st.dlv = t.value; st.sel.clear(); render(); }
     else if (t.id === "cr-status-f") { st.status = t.value; st.sel.clear(); render(); }
   });
@@ -333,5 +373,5 @@
     st.q = e.target.value; const box = $("cr-table"); if (box) box.innerHTML = table();
   });
 
-  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget, _one: onePerStudent, _batches: batches, _mark: mark };
+  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget, _one: onePerStudent, _batches: batches, _mark: mark, _compress: compressFile };
 })(window.App = window.App || {});
