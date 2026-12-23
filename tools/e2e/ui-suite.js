@@ -1250,9 +1250,7 @@ async function suite() {
             ok("الشهادات: الدفعات لا تتجاوز 60 شهادة وتحوي الكل بلا تكرار", bs.every((x) => x.rows.length <= 60) && bs.length === 4 && new Set(bs.flatMap((x) => x.rows.map((r) => r.id))).size === 200, bs.map((x) => x.label + ":" + x.rows.length).join(" | "));
             S.rows = many; S.status = ""; S.one = false; C.render();
             const card = document.querySelector("#view-certs .cr-batches");
-            ok("الشهادات: المجموعة الكبيرة يظهر حجمها المتوقع وأزرار الدفعات", !!card && /320 ميغابايت/.test(card.textContent) && card.querySelectorAll('[data-cr="batch"]').length === 4, card && card.textContent.slice(0, 120));
-            const n0 = sent.length; await C._merged(many, "one");
-            ok("الشهادات: دمج مئات الشهادات يُمنع قبل أي تنزيل", /اطبعها على الدفعات/.test(S.err) && sent.length === n0, S.err);
+            ok("الشهادات: المجموعة الكبيرة يظهر حجمها المتوقع وأزرار الدفعات", !!card && /200 شهادة تحتاج نحو 4 دقيقة/.test(card.textContent) && card.querySelectorAll('[data-cr="batch"]').length === 4, card && card.textContent.slice(0, 120));
             S.err = ""; C._mark(many.slice(0, 3), true); S.dlv = "yes"; C.render(); const yes = C.view().length; S.dlv = "no"; const no = C.view().length; S.dlv = "";
             ok("الشهادات: التسليم يُسجَّل بتاريخه ويُصفّى به", yes === 3 && no === 197 && Object.keys(App.store.get().certCache.delivered).length === 3, yes + " " + no);
             C._forget(); const kept = Object.keys((App.store.get().certCache || {}).delivered || {}).length;
@@ -1293,6 +1291,17 @@ async function suite() {
               const d2 = document.getElementById("cr-dlg"), pc = (await PDFLib.PDFDocument.load(await blobs[blobs.length - 1].arrayBuffer())).getPageCount(), fn = d2 && d2.querySelector("a[download]").getAttribute("download");
               ok("الشهادات: المرحلتان في ملف PDF واحد، واسمه يذكرهما، والثانية قبل الثالثة", pc === 2 && /المرحلة 2\+3/.test(fn || "") && seen[seen.length - 1][0].ids.join() === "2,1", pc + " " + fn + " " + seen[seen.length - 1][0].ids);
               d2.querySelector('[data-cr="close"]').click(); S.stages = []; S.track = ""; }
+            { /* ضغط بلا فقد: دمج نسخ متطابقة من شهادة فيها صورة يبقي صورة واحدة */
+              const P = PDFLib, cv = document.createElement("canvas"); cv.width = 500; cv.height = 500; const cx = cv.getContext("2d"), px = cx.createImageData(500, 500); for (let i = 0; i < px.data.length; i++) px.data[i] = (i * 7919 + (i >> 3)) % 251; cx.putImageData(px, 0, 0);
+              const d1 = await P.PDFDocument.create(), img = await d1.embedPng(cv.toDataURL("image/png")); d1.addPage([300, 300]).drawImage(img, { x: 0, y: 0, width: 300, height: 300 });
+              const single = await d1.save(), all = await P.PDFDocument.create();
+              for (let k = 0; k < 6; k++) { const src = await P.PDFDocument.load(single); (await all.copyPages(src, [0])).forEach((pg) => all.addPage(pg)); }
+              const before = (await all.save()).length, removed = await App.pdfShrink(all, P), after = (await all.save()).length, back = await P.PDFDocument.load(await all.save());
+              ok("ضغط PDF: ست شهادات بالخلفية نفسها تصير بحجم واحدة تقريباً بكل صفحاتها", removed > 0 && before > single.length * 5 && after < single.length * 1.2 && back.getPageCount() === 6, [single.length, before, after, removed].join());
+              got.length = 0; const big = await (async () => { const a2 = await P.PDFDocument.create(); for (let k = 0; k < 4; k++) { const src = await P.PDFDocument.load(single); (await a2.copyPages(src, [0])).forEach((pg) => a2.addPage(pg)); } return a2.save(); })();
+              await C._compress(new File([big], "دفعة.pdf", { type: "application/pdf" }));
+              ok("ضغط PDF من الجهاز: ينزّل نسخة «مضغوط» ويذكر الحجمين", got.length === 1 && got[0][0] === "دفعة - مضغوط.pdf" && got[0][1] < big.length / 2 && /ضُغط من/.test(S.msg), JSON.stringify([got, S.msg, S.err]));
+              S.msg = ""; }
             ag.run = run0; S.rows = rows; App.ui.download = (name, blob) => got.push([name, blob.size]); }
           ag.version = () => "1.6.2"; await C._fetch(); ok("الشهادات: إضافة قديمة تُطلب تحديثها ولا يُرسل أي أمر", /1\.7\.0/.test(S.err) && sent[sent.length - 1][0].type === "certfiles", S.err);
           ag.run = k0.run; ag.ready = k0.ready; ag.version = k0.version; App.ui.download = dl0; { const ids = S.rows.map((r) => r.id).join(); S.rows = null; S.stages = []; S.track = ""; C.render(); ok("الشهادات: القائمة محفوظة في الحساب وتعود بعد فراغ الذاكرة بلا أي قراءة", !!App.store.get().certCache && App.store.get().certCache.rows.length > 0 && !!S.rows && S.rows.length === App.store.get().certCache.rows.length && /محفوظة في حسابك/.test(document.getElementById("cr-body").textContent), ids + " | " + (S.rows || []).length); C._forget(); ok("الشهادات: «امسح المحفوظ» يحذفها من الحساب", !App.store.get().certCache && !S.rows); } S.rows = null; S.stages = []; S.track = ""; S.status = "سارية"; S.err = ""; S.sel.clear(); location.hash = "#dashboard"; await wait(100); }
