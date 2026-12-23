@@ -1,0 +1,3 @@
+IBM Plex Sans Arabic, Noto Kufi Arabic, Cairo: SIL Open Font License 1.1 (https://openfontlicense.org).
+Material Symbols Outlined: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Downloaded from Google Fonts (fonts.gstatic.com), 2026-12-23.
