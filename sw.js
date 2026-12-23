@@ -1,10 +1,12 @@
 /* عامل الخدمة: يخزّن ملفات الأداة نفسها حتى تفتح بسرعة وعند ضعف الإنترنت.
    البيانات لا تُخزَّن هنا؛ فهي في المتصفح وفي خادم المركز. */
-const CACHE = "tamkeen-shell-v312";
+const CACHE = "tamkeen-shell-v313";
 const SHELL = [
   "./",
   "./index.html",
   "./styles/theme.css",
+  "./styles/fonts.css",
+  "./fonts/MaterialSymbolsOutlined.woff2",
   "./styles/executive.css",
   "./styles/center.css",
   "./styles/center-clean.css",

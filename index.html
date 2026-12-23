@@ -11,11 +11,8 @@
   <title>مساعد تمكين الإداري</title>
   <meta name="description" content="أداة إدارية لمتابعة المسارات والمراسلات والمهام في مشروع تمكين (PP-003)">
   <!-- خط IBM Plex Sans Arabic (ويليه Cairo): يُحمَّل عند توفر الإنترنت، وتعمل الأداة بخطوط النظام البديلة دون اتصال -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700;800&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/fonts.css?v=1">
   <!-- قالب Gentelella v4 كاملاً (مجمَّع من مصدره)، ثم تنسيقنا فوقه للغة والتخطيط -->
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles/gentelella.css?v=340">
   <link rel="stylesheet" href="styles/theme.css?v=445">
   <!-- هوية «تمكين التنفيذية»: طبقة الصبغ النهائية فوق كل ما سبق -->
@@ -1794,7 +1791,7 @@
   <script src="src/regulations.js?v=3"></script>
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/jszip.min.js"></script>
-  <script src="vendor/exceljs.min.js"></script>
+  <script src="vendor/exceljs.min.js" async></script><!-- لا يوقف فتح الصفحة: لا يُستعمل إلا عند تصدير Excel أو قراءته -->
   <script src="src/converter-core.js?v=461"></script>
   <script src="src/converter-store.js?v=340"></script>
   <script src="src/converter.js?v=459"></script>
