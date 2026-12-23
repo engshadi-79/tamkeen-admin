@@ -9,7 +9,7 @@
   const MIN_VERSION = [1, 7, 0];
   const BATCH = 5;                                              // عدد الملفات في كل أمر تنزيل
   const STAGES = [["1", "المرحلة الأولى", /الاول/], ["2", "المرحلة الثانية", /الثان/], ["3", "المرحلة الثالثة", /الثالث/]];
-  const st = { one: true, stages: [], track: "", group: "", status: "سارية", q: "", rows: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
+  const st = { dlv: "", one: true, stages: [], track: "", group: "", status: "سارية", q: "", rows: null, busy: false, msg: "", err: "", at: null, truncated: false, sel: new Set() };
 
   const field = (name) => (((App.centerSchema || {}).studentFilters || {}).fields || []).find((f) => f.name === name) || { options: [] };
   const trackOpts = () => field("track_id").options.filter((o) => o.v);
@@ -33,7 +33,7 @@
   const trackTitle = () => { const o = trackOpts().find((x) => String(x.v) === String(st.track)); return o ? o.t : ""; };
   /* المحفوظ في الحساب: { at, rows }. يُقرأ عند فتح الصفحة، ويُحدَّث بكل جلب */
   const cache = () => { const c = App.store && App.store.get && App.store.get().certCache; return c && Array.isArray(c.rows) ? c : null; };
-  const loadCache = () => { const c = cache(); if (c && !st.rows) { st.rows = c.rows.map((r) => Object.assign({}, r)); st.at = c.at; st.truncated = !!c.truncated; } };
+  const loadCache = () => { const c = cache(); if (c && c.rows.length && !st.rows) { st.rows = c.rows.map((r) => Object.assign({}, r)); st.at = c.at; st.truncated = !!c.truncated; } };
   function saveCache(fresh, truncated, looked) {
     const old = cache(), prev = new Map(((old && old.rows) || []).map((r) => [r.id, r]));
     /* المرحلة المعروفة سابقاً تبقى، إلا إن كانت من المراحل التي قُرئ طلابها الآن ولم تعد الشهادة تطابقها */
@@ -41,7 +41,7 @@
     const tt = nk(trackTitle());
     const keep = st.track && old ? old.rows.filter((r) => nk(r.track) !== tt) : [];               // جلب مسار واحد لا يمسح غيره
     const at = new Date().toISOString();
-    App.store.get().certCache = { at, rows: keep.concat(fresh), truncated: !!truncated };
+    App.store.get().certCache = { at, rows: keep.concat(fresh), truncated: !!truncated, delivered: (old && old.delivered) || (App.store.get().certCache || {}).delivered || {} };
     App.store.save();
     return App.store.get().certCache;
   }
@@ -62,6 +62,7 @@
     if (!st.rows) return [];
     const q = nk(st.q).toLowerCase();
     return (st.one ? onePerStudent(scoped()) : scoped()).filter((r) => (!st.group || r.group === st.group)
+      && (!st.dlv || (st.dlv === "yes") === !!delivered()[r.no])
       && (!q || nk(r.student + " " + r.no).toLowerCase().includes(q)));
   };
   const hidden = () => { if (!st.one || !st.rows) return 0; const l = scoped(); return l.length - onePerStudent(l).length; };
@@ -104,8 +105,45 @@
     } catch (e) { st.err = e.message || String(e); st.rows = null; }
     finally { st.busy = false; render(); }
   }
+  /* سجل التسليم: رقم الشهادة ← تاريخ التسليم. يبقى عبر «حدّث» و«امسح المحفوظ»، في السجل نفسه المقصور على المديرين */
+  const delivered = () => ((App.store.get().certCache || {}).delivered) || {};
+  function mark(rows, on) {
+    if (!rows.length) return;
+    const s = App.store.get(), c = s.certCache || { at: null, rows: [] }, d = Object.assign({}, c.delivered), today = App.ui.todayISO();
+    rows.forEach((r) => { if (on) d[r.no] = d[r.no] || today; else delete d[r.no]; });
+    s.certCache = Object.assign({}, c, { delivered: d }); App.store.save(); st.sel.clear(); render();
+    App.ui.toast(on ? "سُجّل تسليم " + rows.length + " شهادة" : "أُلغي تسليم " + rows.length + " شهادة");
+  }
+  const dmy = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "");
+  /* كشف استلام للتوقيع: جدول لكل مسار ومجموعة بالشهادات المحددة (أو المعروضة) */
+  async function receipt(rows) {
+    if (!rows.length) return;
+    const groupsOf = new Map();
+    ordered(rows).forEach((r) => { const k = [r.track || "بلا مسار", stageName(r.stage), r.group].filter(Boolean).join(" — "); if (!groupsOf.has(k)) groupsOf.set(k, []); groupsOf.get(k).push(r); });
+    const blocks = []; let i = 0;
+    for (const [k, list] of groupsOf) {
+      if (i++) blocks.push({ kind: "pagebreak" });
+      blocks.push({ kind: "title", text: "كشف استلام الشهادات" }, { kind: "title", text: k, sizePt: 13 },
+        { kind: "table", headers: ["م", "اسم الخريج", "رقم الشهادة", "تاريخ الاستلام", "التوقيع"], widths: [0.06, 0.34, 0.27, 0.13, 0.2], align: ["center", "left", "center", "center", "center"], rowHeightTw: 480,
+          rows: list.map((r, n) => [String(n + 1), r.student, r.no, dmy(delivered()[r.no]), ""]) });
+    }
+    await App.docRender.exportWord(blocks, "كشف استلام الشهادات " + App.ui.todayISO());
+  }
+  /* حجم التقديري: الشهادة الواحدة نحو 1.6 ميغابايت */
+  const MB_EACH = 1.6, BATCH_CERTS = 60, MAX_MERGE = 150;
+  const mb = (n) => Math.round(n * MB_EACH);
+  /* دفعات الطباعة: كل مسار ومرحلة على حدة، وما زاد على 60 يُقسَّم */
+  function batches(rows) {
+    const by = new Map();
+    ordered(rows).forEach((r) => { const k = [r.track || "بلا مسار", stageName(r.stage)].filter(Boolean).join(" — "); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+    const out = [];
+    by.forEach((list, k) => { const parts = Math.ceil(list.length / BATCH_CERTS); for (let i = 0; i < parts; i++) out.push({ label: k + (parts > 1 ? " (" + (i + 1) + " من " + parts + ")" : ""), rows: list.slice(i * BATCH_CERTS, (i + 1) * BATCH_CERTS) }); });
+    return out;
+  }
   function forget() {
-    delete App.store.get().certCache; App.store.save();
+    const d = delivered(); delete App.store.get().certCache;
+    if (Object.keys(d).length) App.store.get().certCache = { at: null, rows: [], delivered: d };
+    App.store.save();
     st.rows = null; st.at = null; st.sel.clear(); st.group = ""; st.err = ""; render();
     App.ui.toast("مُسحت الشهادات المحفوظة");
   }
@@ -171,6 +209,7 @@
   /* mode: "one" ملف واحد للطباعة · "tracks" ملف لكل مسار */
   async function merged(rows, mode) {
     if (st.busy || !rows.length) return;
+    if (mode === "one" && rows.length > MAX_MERGE) { st.err = rows.length + " شهادة في ملف واحد تقارب " + mb(rows.length) + " ميغابايت وقد توقف المتصفح. اطبعها على الدفعات أدناه."; render(); return; }
     st.busy = true; st.err = ""; render();
     try {
       await ensureAgent(); await loadLib();
@@ -219,12 +258,17 @@
     const l = view();
     if (!l.length) return "<p>لا شهادات تطابق الاختيار.</p>";
     const all = l.every((r) => st.sel.has(r.id));
-    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="cr-list"><thead><tr><th><input type="checkbox" data-cr="all" aria-label="تحديد الكل"' + (all ? " checked" : "") + '></th><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th>' + (hasStages() ? "<th>المرحلة</th>" : "") + '<th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th></th></tr></thead><tbody>'
-      + l.map((r) => '<tr><td><input type="checkbox" data-cr="pick" data-id="' + esc(r.id) + '"' + (st.sel.has(r.id) ? " checked" : "") + '></td><td dir="ltr">' + esc(r.no) + "</td><td><b>" + esc(r.student) + "</b></td><td>" + esc(r.track) + "</td>" + (hasStages() ? "<td>" + esc(stageName(r.stage)) + "</td>" : "") + "<td>" + esc(r.group) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.date)
+    return '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="cr-list"><thead><tr><th><input type="checkbox" data-cr="all" aria-label="تحديد الكل"' + (all ? " checked" : "") + '></th><th>رقم الشهادة</th><th>الطالب</th><th>المسار</th>' + (hasStages() ? "<th>المرحلة</th>" : "") + '<th>المجموعة</th><th>الحالة</th><th>تاريخ الإصدار</th><th>سُلّمت</th><th></th></tr></thead><tbody>'
+      + l.map((r) => '<tr><td><input type="checkbox" data-cr="pick" data-id="' + esc(r.id) + '"' + (st.sel.has(r.id) ? " checked" : "") + '></td><td dir="ltr">' + esc(r.no) + "</td><td><b>" + esc(r.student) + "</b></td><td>" + esc(r.track) + "</td>" + (hasStages() ? "<td>" + esc(stageName(r.stage)) + "</td>" : "") + "<td>" + esc(r.group) + "</td><td>" + esc(r.status) + "</td><td>" + esc(r.date) + "</td><td>" + (delivered()[r.no] ? "✓ " + esc(dmy(delivered()[r.no])) : "—")
         + '</td><td class="cr-acts"><button type="button" class="btn secondary small" data-cr="show" data-id="' + esc(r.id) + '">عرض</button><button type="button" class="btn secondary small" data-cr="one" data-id="' + esc(r.id) + '">تنزيل PDF</button></td></tr>').join("")
       + "</tbody></table></div>";
   }
 
+  function batchesCard(rows) {
+    if (rows.length <= BATCH_CERTS) return rows.length ? '<p class="cc-note">حجم ملف هذه الشهادات نحو ' + mb(rows.length) + " ميغابايت.</p>" : "";
+    return '<details class="cr-batches" open><summary>الحجم المتوقع نحو ' + mb(rows.length) + " ميغابايت — اطبع على دفعات</summary><div class=\"btn-row\">"
+      + batches(rows).map((b, i) => '<button type="button" class="btn secondary small" data-cr="batch" data-i="' + i + '"' + (st.busy ? " disabled" : "") + ">" + esc(b.label) + " · " + b.rows.length + " شهادة</button>").join("") + "</div></details>";
+  }
   function render() {
     const box = $("cr-body"); if (!box) return;
     loadCache();
@@ -236,6 +280,7 @@
       + stageChips()
       + sel("cr-track", "المسار", opt("", "كل المسارات", st.track) + trackOpts().map((o) => opt(o.v, o.t, st.track)).join(""))
       + (st.rows ? sel("cr-group", "المجموعة", opt("", "كل المجموعات", st.group) + groups().map((g) => opt(g, g, st.group)).join("")) : "")
+      + sel("cr-dlv", "التسليم", opt("", "الكل", st.dlv) + opt("no", "لم تُسلَّم", st.dlv) + opt("yes", "سُلّمت", st.dlv))
       + sel("cr-status-f", "الحالة", opt("سارية", "سارية", st.status) + opt("ملغاة", "ملغاة", st.status) + opt("", "الكل", st.status))
       + '<div class="field"><span>المكرر</span><div><label class="cc-chk"><input type="checkbox" data-cr="one"' + (st.one ? " checked" : "") + "> <span>شهادة واحدة لكل طالب</span></label></div></div>"
       + '</div><div class="btn-row"><button type="button" class="btn" data-cr="fetch"' + (st.busy ? " disabled" : "") + ">" + (st.rows ? "حدّث من المركز" : "جلب الشهادات من المركز") + "</button>"
@@ -249,6 +294,10 @@
         + '<button type="button" class="btn secondary" data-cr="tracks"' + (st.busy || !l.length ? " disabled" : "") + ">PDF لكل مسار (" + (picked.length ? "المحدد" : "المعروض") + ")</button>"
         + '<button type="button" class="btn secondary" data-cr="zip"' + (st.busy || !picked.length ? " disabled" : "") + ">تنزيل ملفات منفصلة (ZIP)</button></div>"
         + '<p class="cc-note">عُرض ' + l.length + " من " + st.rows.length + " شهادة" + (hidden() ? " · أُخفيت " + hidden() + " مكررة (تبقى المنتهية بأعلى رقم)" : "") + (st.truncated ? " (القائمة أطول من حدّ القراءة، فضيّق المرشح)" : "") + ".</p>"
+        + '<div class="btn-row"><button type="button" class="btn secondary" data-cr="mark"' + (!picked.length ? " disabled" : "") + ">✓ علّم المحدد مسلَّماً</button>"
+        + '<button type="button" class="btn secondary" data-cr="unmark"' + (!picked.some((r) => delivered()[r.no]) ? " disabled" : "") + ">ألغِ التسليم</button>"
+        + '<button type="button" class="btn secondary" data-cr="receipt"' + (!l.length ? " disabled" : "") + ">كشف الاستلام Word (" + (picked.length ? "المحدد" : "المعروض") + ")</button></div>"
+        + batchesCard(picked.length ? picked : l)
         + '<div id="cr-table">' + table() + "</div></div>" : "");
   }
 
@@ -261,6 +310,9 @@
     else if (act === "close") { const d = $("cr-dlg"); if (d) { d.close(); d.remove(); } }
     else if (act === "zip") download(view().filter((r) => st.sel.has(r.id)));
     else if (act === "print") { const f = document.querySelector("#cr-dlg iframe"); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { App.ui.toast("استعمل زر الطباعة داخل عارض الملف"); } }
+    else if (act === "mark" || act === "unmark") mark(view().filter((r) => st.sel.has(r.id)), act === "mark");
+    else if (act === "receipt") { const l = view(), p = l.filter((r) => st.sel.has(r.id)); receipt(p.length ? p : l); }
+    else if (act === "batch") { const l = view(), p = l.filter((r) => st.sel.has(r.id)), x = batches(p.length ? p : l)[+b.dataset.i]; if (x) merged(x.rows, "one"); }
     else if (act === "merge") merged(view().filter((r) => st.sel.has(r.id)), "one");
     else if (act === "tracks") { const l = view(), p = l.filter((r) => st.sel.has(r.id)); merged(p.length ? p : l, "tracks"); }
     else if (act === "one" || act === "show") { const r = rowById(b.dataset.id); if (r) download([r], act === "show"); }
@@ -273,6 +325,7 @@
     else if (t.dataset.cr === "stage") { st.stages = t.checked ? [...new Set(st.stages.concat(t.value))] : st.stages.filter((x) => x !== t.value); st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-track") { st.track = t.value; st.group = ""; st.sel.clear(); st.err = ""; render(); }
     else if (t.id === "cr-group") { st.group = t.value; st.sel.clear(); render(); }
+    else if (t.id === "cr-dlv") { st.dlv = t.value; st.sel.clear(); render(); }
     else if (t.id === "cr-status-f") { st.status = t.value; st.sel.clear(); render(); }
   });
   document.addEventListener("input", (e) => {
@@ -280,5 +333,5 @@
     st.q = e.target.value; const box = $("cr-table"); if (box) box.innerHTML = table();
   });
 
-  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget, _one: onePerStudent };
+  App.certificates = { render, view, groups, stageCourses, _state: st, _fetch: fetchList, _download: download, _merged: merged, _stageOf: stageOf, _forget: forget, _one: onePerStudent, _batches: batches, _mark: mark };
 })(window.App = window.App || {});

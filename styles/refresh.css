@@ -281,3 +281,4 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .cr-dlg iframe { width: 100%; height: calc(100% - 52px); border: 0; }
 .cr-dlg .btn-row { justify-content: space-between; align-items: center; margin: 0 0 8px; }
 .cr-stages > div { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+.cr-batches { margin: 0 0 10px; } .cr-batches summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; } .cr-batches .btn-row { flex-wrap: wrap; }

@@ -1244,6 +1244,23 @@ async function suite() {
             document.querySelector('#view-certs [data-cr="one"]').click(); const v2 = C.view().map((r) => r.id).join();
             ok("الشهادات: شهادة واحدة لكل طالب (المنتهية بأعلى رقم)، ولا تُختار ملغاة على سارية، والخيار يعيد المكررة", v1 === "12,13,14" && /أُخفيت 1 مكررة/.test(note) && v2 === "11,12,13,14", v1 + " | " + v2);
             S.one = true; S.status = ""; S.rows = keepR; C.render(); }
+          { const keepR = S.rows, s0 = App.store.get(), keepC = s0.certCache, ex0 = App.docRender.exportWord; let doc = null; App.docRender.exportWord = async (b, name) => { doc = { b, name }; };
+            const many = Array.from({ length: 200 }, (_, i) => Object.assign(cert(1000 + i, "7" + String(i).padStart(3, "0"), i % 2 ? "المجموعة الأولى" : "المجموعة الثانية"), { stage: "3" }));
+            const bs = C._batches(many);
+            ok("الشهادات: الدفعات لا تتجاوز 60 شهادة وتحوي الكل بلا تكرار", bs.every((x) => x.rows.length <= 60) && bs.length === 4 && new Set(bs.flatMap((x) => x.rows.map((r) => r.id))).size === 200, bs.map((x) => x.label + ":" + x.rows.length).join(" | "));
+            S.rows = many; S.status = ""; S.one = false; C.render();
+            const card = document.querySelector("#view-certs .cr-batches");
+            ok("الشهادات: المجموعة الكبيرة يظهر حجمها المتوقع وأزرار الدفعات", !!card && /320 ميغابايت/.test(card.textContent) && card.querySelectorAll('[data-cr="batch"]').length === 4, card && card.textContent.slice(0, 120));
+            const n0 = sent.length; await C._merged(many, "one");
+            ok("الشهادات: دمج مئات الشهادات يُمنع قبل أي تنزيل", /اطبعها على الدفعات/.test(S.err) && sent.length === n0, S.err);
+            S.err = ""; C._mark(many.slice(0, 3), true); S.dlv = "yes"; C.render(); const yes = C.view().length; S.dlv = "no"; const no = C.view().length; S.dlv = "";
+            ok("الشهادات: التسليم يُسجَّل بتاريخه ويُصفّى به", yes === 3 && no === 197 && Object.keys(App.store.get().certCache.delivered).length === 3, yes + " " + no);
+            C._forget(); const kept = Object.keys((App.store.get().certCache || {}).delivered || {}).length;
+            ok("الشهادات: «امسح المحفوظ» لا يمسح سجل التسليم", kept === 3 && !App.store.get().certCache.rows.length, String(kept));
+            S.rows = many.slice(0, 4); C.render(); document.querySelector('#view-certs [data-cr="receipt"]').click(); await wait(50);
+            const tb = doc && doc.b.find((x) => x.kind === "table");
+            ok("الشهادات: كشف الاستلام جدول لكل مسار ومجموعة بخانة توقيع", !!tb && tb.headers.join() === "م,اسم الخريج,رقم الشهادة,تاريخ الاستلام,التوقيع" && doc.b.filter((x) => x.kind === "table").reduce((n, x) => n + x.rows.length, 0) === 4 && /كشف استلام/.test(doc.name), doc && doc.name);
+            App.docRender.exportWord = ex0; S.rows = keepR; S.one = true; if (keepC) s0.certCache = keepC; else delete s0.certCache; C.render(); }
           await C._download(C.view()); const zip = got[got.length - 1];
           ok("الشهادات: تنزيل عدة شهادات ملف ZIP واحد، وأمر الملفات بمعرّفاتها", !!zip && /^الشهادات .*\.zip$/.test(zip[0]) && zip[1] > 100 && sent[sent.length - 1][0].type === "certfiles" && sent[sent.length - 1][0].ids.join() === "1,2,3", JSON.stringify([got, S.err]));
           await C._download([C.view()[0]]); ok("الشهادات: تنزيل شهادة واحدة ملف PDF باسم صاحبها", /^خريج 0001 - CERT-.*\.pdf$/.test(got[got.length - 1][0]), got[got.length - 1][0]);
