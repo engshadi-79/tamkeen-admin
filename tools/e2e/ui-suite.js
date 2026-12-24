@@ -1339,6 +1339,16 @@ async function suite() {
           const bk = s0.celebrations[0];
           ok("تحديث الحفل من Word: «تراجع» يعيد ما كان", !!u && bk.committees[0].members === "طلعت، أميرة" && bk.program[0].owner === "تسجيل صوتي" && bk.tracks[0].count === "100" && !bk.wordUndo, JSON.stringify([bk.committees[0], bk.program[0].owner]));
           s0.celebrations = keep; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+        { /* ازدحام Gemini: يُعاد الطلب تلقائياً ثم ينجح، دون أي طلب حقيقي */
+          const f0 = window.fetch, k0 = localStorage.getItem("tamkeen-admin:ai-settings"), set0 = App.ai.settings ? JSON.parse(JSON.stringify(App.ai.settings())) : null;
+          let posts = 0; const sse = 'data: {"candidates":[{"content":{"parts":[{"text":"تم"}]},"finishReason":"STOP"}]}\n\n';
+          window.fetch = async (url, o) => { if (!/generativelanguage/.test(String(url))) return f0(url, o); if (!o || o.method !== "POST") return new Response(JSON.stringify({ models: [] }), { status: 200 }); posts++; return posts <= 2 ? new Response(JSON.stringify({ error: { message: "overloaded" } }), { status: 503 }) : new Response(sse, { status: 200 }); };
+          App.ai.busyWaits = [10, 10]; App.ai.saveSettings(Object.assign({}, set0, { provider: "gemini", geminiKey: "test-key-busy-0001" }));
+          let out = "", err = ""; try { await App.ai.generate({ request: "x", context: "y", provider: "gemini", onText: (t) => { out += t; } }); } catch (e) { err = e.message; }
+          ok("Gemini مزدحم (503): تُعاد المحاولة تلقائياً بعد مهلة فينجح الطلب", !err && /تم/.test(String(out)) && posts === 3, [posts, out, err].join("|"));
+          posts = -100; let err2 = ""; try { await App.ai.generate({ request: "x", context: "y", provider: "gemini" }); } catch (e) { err2 = e.message; }
+          ok("Gemini مزدحم دائماً: ثلاث جولات ثم رسالة واضحة", /503/.test(err2) && posts === -100 + 6, [posts, err2].join("|"));
+          window.fetch = f0; delete App.ai.busyWaits; if (set0) App.ai.saveSettings(set0); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
