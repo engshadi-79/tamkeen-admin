@@ -231,7 +231,7 @@
     if (!text) { if (keep.length) return buildDay(); return say("اكتب يومك في المربع أولاً، أو اختر أعمالاً من القائمة المتكررة"); }
     const names = lines(settings().staff), carried = m.works.filter((w) => w.carried && String(w.work).trim());
     claimed = m.gather !== false && App.centerAgent && App.centerAgent.claim ? App.centerAgent.claim() : null;
-    say("يوزّع Claude كلامك على التقريرين…");
+    say("يوزّع الذكاء الاصطناعي كلامك على التقريرين…");
     let j;
     try { j = await core().splitNotes(text, { names, carried, date: m.date, pending: pending(m.date).filter((i) => i.age >= 1).map((i) => i.work.split(":")[0] + " (منذ " + i.age + " يوم)") }); } catch (e) { return say(e.message === "NO_KEY" ? "أدخل مفتاح الذكاء الاصطناعي أولاً من «الإعدادات»." : "تعذّر التوزيع: " + (e.message || e)); }
     const str = (v) => (Array.isArray(v) ? v.join(NL) : String(v == null ? "" : v)).trim();

@@ -257,6 +257,19 @@
   }
 
   /* يرسل الطلب ويستدعي onText مع كل جزء نصي يصل. يُرجع سبب التوقف: refusal | max_tokens | غير ذلك */
+  /* ازدحام خوادم Google (503) يزول غالباً خلال ثوانٍ: تُعاد المحاولة كاملة مرتين بمهلة قبل إظهار الخطأ */
+  const BUSY_WAITS = [8000, 20000];
+  async function whenBusy(run, signal, started) {
+    for (let i = 0; ; i++) {
+      try { return await run(); }
+      catch (e) {
+        if (i >= BUSY_WAITS.length || (started && started()) || !/مشغولة حالياً/.test((e && e.message) || "")) throw e;
+        if (App.ui && App.ui.toast) App.ui.toast("Gemini مزدحم، تُعاد المحاولة تلقائياً (" + (i + 1) + " من " + BUSY_WAITS.length + ")…");
+        await wait(App.ai.busyWaits ? App.ai.busyWaits[i] : BUSY_WAITS[i], signal);
+      }
+    }
+  }
+
   async function generate({ request, context, onText, signal, provider, systemPrompt }) {
     const s = loadSettings();
     const use = provider || s.provider; // يمكن اختيار الخدمة لكل طلب (مثل تحليل ملفات التقرير)
@@ -271,7 +284,7 @@
 
     if (use === "claude") return generateClaude({ key, userContent, onText, signal, model: s.claudeModel, systemPrompt });
     let began = false;
-    return withGeminiKeys(key, (k) => generateGemini({ key: k, userContent, onText: onText ? (t) => { began = true; onText(t); } : onText, signal, model: s.claudeModel, systemPrompt }), () => began);
+    return whenBusy(() => withGeminiKeys(key, (k) => generateGemini({ key: k, userContent, onText: onText ? (t) => { began = true; onText(t); } : onText, signal, model: s.claudeModel, systemPrompt }), () => began), signal, () => began);
   }
 
   /* ===== قراءة صور (رؤية): يرسل صوراً مع تعليمات ويعيد نصاً (JSON غالباً) ===== */
