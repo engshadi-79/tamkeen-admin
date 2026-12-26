@@ -1335,23 +1335,26 @@ ${notes}`,
         const tables = {}, fields = {};
         if (srcId === "PR-F01") {
           const acts = new Map(); let people = { "أفراد": [0, 0, false], "أسر": [0, 0, false] };
+          /* المسار الواحد باسم واحد ولو كُتب مختصراً في يوم («التجميل النسائي» = «التجميل النسائي - كوافير») */
+          const trackOf = (nm) => { const m = nm.match(/^تدريب (?:مسار )?(.+)$/); if (!m) return ""; const k = tkey(m[1]); return trackNames().find((x) => { const y = tkey(x); return y === k || y.startsWith(k) || k.startsWith(y); }) || ""; };
           /* صفوف الحالة (الاستبيانات والتعهدات والتوقيع وسير التدريب): مستهدفها ثابت ومنجزها تراكمي، فتؤخذ من آخر يوم لا مجموع الأيام */
           const STATE = /^\s*متابعة\s+(تعبئة|التوقيع|سير)/;
           es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => {
             tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
-              const nm = clean1(r[1]), sm = nm.match(STATE), k = sm ? "حالة:" + sm[1] : nm, a = acts.get(k) || { name: nm, unit: "", tg: null, ac: null, max: null, txt: [], state: !!sm };
+              const nm = clean1(r[1]), sm = nm.match(STATE), trk = sm ? "" : trackOf(nm), k = sm ? "حالة:" + sm[1] : trk ? "مسار:" + trk : nm, a = acts.get(k) || { name: nm, unit: "", tg: null, ac: null, max: null, byG: [null, null], txt: [], state: !!sm };
               if (sm && /تعبئة|التوقيع/.test(sm[1])) return;   // الاستبيانات والتوقيع متابعة يومية لا إنجاز أسبوعي
+              if (trk && nm.length > a.name.length) a.name = nm;
               if (!a.unit && clean1(r[2])) a.unit = clean1(r[2]);
               const tg = numOf(r[3]), ac = numOf(r[4]);
               if (a.state) { a.name = nm; if (clean1(r[2])) a.unit = clean1(r[2]); if (tg != null) a.tg = tg; if (ac != null) a.ac = ac; a.txt = clean1(r[5]) ? ["[" + e.date + "] " + clean1(r[5])] : []; }
-              else { if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) { a.ac = (a.ac || 0) + ac; a.max = Math.max(a.max || 0, ac); } if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); }
+              else { if (tg != null) a.tg = (a.tg || 0) + tg; if (ac != null) { a.ac = (a.ac || 0) + ac; a.max = Math.max(a.max || 0, ac); const g = groupOn(e.date).i ? 1 : 0; a.byG[g] = Math.max(a.byG[g] || 0, ac); } if (clean1(r[5])) a.txt.push("[" + e.date + "] " + clean1(r[5])); }
               acts.set(k, a);
             });
             tblOf(e, "t2").forEach((r) => { const p = people[clean1(r[0])]; if (!p) return; const tg = numOf(r[1]), ac = numOf(r[2]); if (tg != null) { p[0] += tg; p[2] = true; } if (ac != null) { p[1] += ac; p[2] = true; } });
           });
-          /* مسار التدريب: مستهدف المسار الواحد (لا مجموع الأيام) والفعلي أعلى ما سُجّل في يوم؛ ويصحّحه «طلاب موزعون» من المركز عند الجلب */
+          /* مسار التدريب: مستهدف المسار الواحد (لا مجموع الأيام)، والفعلي للمجموعتين معاً: أعلى حضور لكل مجموعة في يومها؛ ويصحّحه «طلاب موزعون» من المركز عند الجلب */
           const per = Math.round(num0(HDR().targetSurveys) / Math.max(1, trackNames().length));
-          tables.t1 = [...acts.values()].map((a) => { const tr = /^تدريب مسار/.test(a.name) && /متدرب/.test(a.unit); return ["", a.name, a.unit, tr && per ? String(per) : a.tg == null ? "" : String(a.tg), a.ac == null ? "" : String(tr && a.max != null ? a.max : a.ac), "", ""]; });
+          tables.t1 = [...acts.values()].map((a) => { const tr = /^تدريب مسار/.test(a.name) && /متدرب/.test(a.unit); return ["", a.name, a.unit, tr && per ? String(per) : a.tg == null ? "" : String(a.tg), a.ac == null ? "" : String(tr && a.max != null ? (a.byG[0] || 0) + (a.byG[1] || 0) : a.ac), "", ""]; });
           pctCol(tables.t1);
           const day = (key) => es.map((e) => (((e.d || {}).fields || {})[key]) || "");
           const res = headlines(day("2:أبرز الإنجازات")).map((x) => "- " + x);

@@ -1367,6 +1367,13 @@ async function suite() {
           const dg = App.coord.digest ? App.coord.digest("2026-12-26") : null;
           if (dg != null) ok("خلاصة اليوم: تذكر الحفل القريب وعدد الأيام", /\*الحفل\*: حفل — بعد 4 يوماً/.test(dg), dg.slice(-200));
           s0.celebrations = keep; s0.eventMarks = keepM || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+        { const C2 = App.centerCmd._test ? App.centerCmd._test : null, st0 = c.state, ag = App.centerAgent, r0 = ag.run, rd = ag.ready, keep = st0.groups; st0.groups = ["S3G2"];
+          const row = (n, g) => ({ cells: [n, "40000000" + n.length + g.length, g, "مدرب", "STU-" + n], course: "مسار الحلاقة - المرحلة الثالثة" });
+          ag.ready = async () => true; ag.run = async (cmds) => ({ results: cmds.map((x) => ({ type: "list", label: x.label, params: x.params, heads: ["الاسم", "رقم الهوية", "المجموعة", "المدرب", "رقم الطالب"], rows: [row("أ" + x.params.track_id, "S3G1"), row("بب" + x.params.track_id, "S3G2")] })) });
+          let got = null, err = ""; try { await App.centerCmd.autoGather("grpnow", {}); got = App.centerCmd.groupCounts(); } catch (e) { err = e.message; }
+          const per = got && got.tr[0];
+          ok("قراءة أعداد المجموعات للتقارير تشمل المجموعتين ولو كان مرشّح «المجموعات» محدداً، ويعود المرشّح بعدها", !!per && per[2] === 2 && st0.groups.join() === "S3G2", JSON.stringify([per, st0.groups, err]));
+          ag.run = r0; ag.ready = rd; st0.groups = keep; st0.grp.out = null; st0.resultError = ""; App.centerCmd.shared.clear(); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
@@ -2750,7 +2757,7 @@ async function suite() {
           document.getElementById("ar-rg-from").value = "2026-11-22"; document.getElementById("ar-rg-to").value = "2026-11-28"; document.querySelector('[data-ar-act="arc-range"]').click(); await wait(250);
           const w2 = AR._state(), pt = w2.tables.t1, p2 = w2.tables.t2;
           ok("تقرير الإنجاز الأسبوعي: «خذ البيانات» يجمع المستهدف والمنجز من يوميات الإنجاز (20 و15 فتظهر النسبة 75%) والمستفيدين، ويأخذ مستهدفات الغد صفوفاً",
-            pt.length === 2 && pt[0][1] === "تدريب" && pt[0][3] === "20" && pt[0][4] === "15" && pt[1][3] === "50" && pt[1][4] === "20" && pt[1][5] === "40%" && !/المستفيدون خلال/.test(w2.fields["1:النتائج والمستفيدون والمناطق"]) && !/2026|الغياب: 19/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && p2.length === 2 && p2[0][1] === "تدريب مسار التجميل", JSON.stringify(pt) + " | " + JSON.stringify(p2) + " | " + w2.fields["1:الانحرافات وأسباب التأخير"]);
+            pt.length === 2 && pt[0][1] === "تدريب" && pt[0][3] === "20" && pt[0][4] === "15" && pt[1][3] === "50" && pt[1][4] === "26" && pt[1][5] === "52%" && !/المستفيدون خلال/.test(w2.fields["1:النتائج والمستفيدون والمناطق"]) && !/2026|الغياب: 19/.test(w2.fields["1:الانحرافات وأسباب التأخير"]) && p2.length === 2 && p2[0][1] === "تدريب مسار التجميل", JSON.stringify(pt) + " | " + JSON.stringify(p2) + " | " + w2.fields["1:الانحرافات وأسباب التأخير"]);
           App.centerCmd.groupCounts = ogc2;
           const cellsTxt = AR.blocks().filter((b) => b.kind === "table").map((b) => JSON.stringify(b.rows)).join("");
           ok("نسبة الإنجاز الأسبوعية تُحسب تلقائياً من المجاميع المنقولة (15 ÷ 20 = 75%)", /75%/.test(cellsTxt), cellsTxt.slice(0, 120)); }
@@ -3284,7 +3291,13 @@ async function suite() {
             day("2026-12-03", [R("تدريب مسار التجميل النسائي - كوافير", "متدرب/ة", "26", "19", "الغياب: 7"), R("تدريب مسار التسويق الرقمي", "متدرب/ة", "23", "12", "الغياب: 7، بعذر: 4"), R(SV, "متدرب/ة", "250", "242", "المتبقي: 16"), R(SG2, "متدرب/ة", "250", "241", "المتبقي: 9"), R(RUN, "مسار", "5", "5")]);
             const o = AR._core.rangeOf("PR-F02", ["2026-11-28", "2026-12-03"]), t1 = o && o.out ? o.out.tables.t1 : [], g = (re) => t1.find((r) => re.test(r[1])) || [];
             const show = t1.map((r) => r[1].slice(0, 28) + " | " + r[3] + " | " + r[4]).join(" ؛ ");
-            ok("الأسبوعي: المسار مستهدفه 50 وفعليه أعلى يوم، وصف سير التدريب من آخر يوم، وصفا الاستبيانات والتوقيع محذوفان", t1.length === 3 && g(/كوافير/)[3] === "50" && g(/كوافير/)[4] === "25" && g(/التسويق/)[3] === "50" && g(/التسويق/)[4] === "22" && !t1.some((r) => /استبيانات|التوقيع/.test(r[1])) && g(/سير/)[3] === "5" && g(/سير/)[4] === "5", show);
+            ok("الأسبوعي: المسار مستهدفه 50 وفعليه المجموعتان، وصف سير التدريب من آخر يوم، وصفا الاستبيانات والتوقيع محذوفان", t1.length === 3 && g(/كوافير/)[3] === "50" && g(/كوافير/)[4] === "47" && g(/التسويق/)[3] === "50" && g(/التسويق/)[4] === "38" && !t1.some((r) => /استبيانات|التوقيع/.test(r[1])) && g(/سير/)[3] === "5" && g(/سير/)[4] === "5", show);
+            { /* المجموعتان تتناوبان على الأيام، والمسار المكتوب مختصراً في يوم لا يصير صفاً ثانياً */
+              const keys = Object.keys(A).filter((k) => /^PR-F01\|2026-09-/.test(k)); const d2 = (dt, rows) => { A["PR-F01|" + dt] = { id: "PR-F01", date: dt, savedAt: 1, d: { head: { day: dt }, fields: {}, tables: { t1: rows, t2: [] } } }; };
+              d2("2026-09-05", [R("تدريب مسار التجميل النسائي - كوافير", "متدرب/ة", "25", "23")]); d2("2026-09-06", [R("تدريب مسار التجميل النسائي", "متدرب/ة", "25", "20")]); d2("2026-09-07", [R("تدريب مسار التجميل النسائي - كوافير", "متدرب/ة", "25", "21")]);
+              const o2 = AR._core.rangeOf("PR-F02", ["2026-09-05", "2026-09-10"]), rows = ((o2 && o2.out && o2.out.tables.t1) || []).filter((r) => /التجميل/.test(r[1]));
+              ok("الأسبوعي من اليوميات: المسار صف واحد ولو اختُصر اسمه، وفعليه حضور المجموعتين معاً", rows.length === 1 && /كوافير/.test(rows[0][1]) && rows[0][4] === "43" && rows[0][5] === "86%", JSON.stringify(rows));
+              ["2026-09-05", "2026-09-06", "2026-09-07"].forEach((d) => { delete A["PR-F01|" + d]; }); }
             { const cc = App.centerCmd, og = cc.autoGather, ot = cc.groupCounts, oc = window.confirm; let ranFrom = "";
               cc.autoGather = async (mode) => { ranFrom = mode; return true; };
               cc.groupCounts = () => ({ stage: "المرحلة الثالثة", tr: [["التجميل النسائي - كوفير", 48, 50], ["التسويق الرقمي", 39, 40]] }); window.confirm = () => true;

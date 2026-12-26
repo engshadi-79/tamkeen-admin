@@ -4405,7 +4405,9 @@ const tnorm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").repla
     const f = AUTO_RUN[mode]; if (!f) throw new Error("لا جمع تلقائي لهذه الأداة");
     if (state.busy) throw new Error("أداة أخرى تعمل الآن؛ أعد المحاولة بعد انتهائها");
     state.resultError = "";
-    await f(p || {});
+    /* القراءة للتقارير واللوحات تشمل المجموعتين دائماً: مرشّح «المجموعات» أعلى الصفحة يخصّ ما تعرضه بنفسك وحده */
+    const keepGroups = state.groups; state.groups = [];
+    try { await f(p || {}); } finally { state.groups = keepGroups; }
     if (state.resultError) { const m = state.resultError; throw new Error(m); }
     return true;
   }
