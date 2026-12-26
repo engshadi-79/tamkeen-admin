@@ -1349,6 +1349,24 @@ async function suite() {
           posts = -100; let err2 = ""; try { await App.ai.generate({ request: "x", context: "y", provider: "gemini" }); } catch (e) { err2 = e.message; }
           ok("Gemini مزدحم دائماً: ثلاث جولات ثم رسالة واضحة", /503/.test(err2) && posts === -100 + 6, [posts, err2].join("|"));
           window.fetch = f0; delete App.ai.busyWaits; if (set0) App.ai.saveSettings(set0); }
+        { /* يوم الحفل: الحضور برقم الكرسي ثم التقرير الختامي */
+          const s0 = App.store.get(), keep = s0.celebrations, keepM = s0.eventMarks; s0.eventMarks = [];
+          s0.celebrations = [{ id: "d1", title: "حفل", date: "2026-12-30", tracks: [{ name: "الخياطة والتطريز", count: "5", color: "الأصفر" }, { name: "الحلاقة الرجالية", count: "٣", color: "الرمادي" }], program: [{ title: "الافتتاح", done: true }, { title: "الختام" }] }];
+          location.hash = "#events"; await wait(200); App.events.render();
+          const D = App.eventDay, ev = s0.celebrations[0];
+          document.querySelector(".ed-more").open = true;
+          const q = (x) => document.querySelector(x), type = async (v) => { q("#ed-n").value = v; q("#ed-form").requestSubmit(); await wait(50); return q("#ed-msg").textContent; };
+          const m1 = await type("2"), m2 = await type("٢"), m3 = await type("9");
+          const tap = async (n) => { const x = q('[data-ed-chair="' + n + '"]'); if (!x) return "لا مربع " + n + " :: " + ((q("#ed-body") || {}).textContent || "بلا قسم").slice(0, 80) + " :: " + JSON.stringify((App.store.get().celebrations || []).map((e) => [e.id, (e.tracks || []).length])); x.click(); await wait(30); return ""; };
+          const taps = [await tap(3), await tap(4), await tap(4)].join(""); await wait(50);
+          const st = D.stats(ev);
+          ok("يوم الحفل: إدخال رقم الكرسي (بالأرقام العربية أيضاً) والضغط على المربع، ولا يتكرر ولا يُقبل رقم خارج المسار", /✓ سُجّل الكرسي 2/.test(m1) && /مسجَّل من قبل/.test(m2) && /لا كرسي/.test(m3) && st.present === 2 && st.total === 8 && st.left === 6 && st.rows[0].absent.join() === "1,4,5" && !taps, JSON.stringify([m1, m2, m3, st.present, st.rows[0] && st.rows[0].absent, taps]));
+          ok("يوم الحفل: كل علامة قيد مستقل يُزامَن، بلا أسماء", s0.eventMarks.length === 3 && s0.eventMarks.every((m) => m.id === "d1|الخياطة والتطريز|" + m.n && !("name" in m)) && s0.eventMarks.filter((m) => m.on).length === 2, JSON.stringify(s0.eventMarks.map((m) => [m.n, m.on])));
+          ev.lessons = "زيادة كراسي الضيوف"; const rep = D.report(ev), tables = rep.filter((x) => x.kind === "table"), att = tables.find((x) => x.headers[0] === "المسار" && x.headers.includes("النسبة")), miss = tables.find((x) => x.headers[1] === "أرقام الكراسي");
+          ok("التقرير الختامي: الحضور والنسبة لكل مسار، وأرقام الكراسي المتبقية، وما نُفّذ، والدروس", !!att && att.rows[0].join("|") === "الخياطة والتطريز|5|2|3|40%" && att.rows[2].join("|") === "الإجمالي|8|2|6|25%" && !!miss && miss.rows.length === 1 && miss.rows[0][1] === "1، 4–5" && rep.some((x) => /نُفّذ 1 من 2/.test(x.text || "")) && rep.some((x) => x.text === "زيادة كراسي الضيوف"), JSON.stringify([att && att.rows, miss && miss.rows]));
+          const dg = App.coord.digest ? App.coord.digest("2026-12-26") : null;
+          if (dg != null) ok("خلاصة اليوم: تذكر الحفل القريب وعدد الأيام", /\*الحفل\*: حفل — بعد 4 يوماً/.test(dg), dg.slice(-200));
+          s0.celebrations = keep; s0.eventMarks = keepM || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
@@ -1894,6 +1912,13 @@ async function suite() {
         ok("الكشوف: اختيار مسارات محددة للطباعة يسري على الكشف وأرقام الكراسي دون جلب جديد", all === 3 && some.students === 2 && names.length === 2 && !names.includes("سالم أحمد") && /تُطبع 2 من 3/.test(txt), [all, some.students, names.join("+"), txt].join(" | "));
         box().checked = false; box().dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
         ok("الكشوف: إلغاء التحديد يعيد كل المسارات", App.centerCmd.pledgeBlocks().students === 3, String(App.centerCmd.pledgeBlocks().students));
+        { const s0 = App.store.get(), keepC = s0.celebrations, od = App.ui.download; s0.celebrations = [{ id: "c1", title: "حفل", tracks: [{ name: "الخياطة والتطريز", color: "الأصفر الذهبي" }, { name: "الحلاقة الرجالية", color: "الرمادي" }] }];
+          c.state.pledge.students = [Object.assign(mk("هند علي", "مسار التطريز والخياطة"), { phone: "0591111111" }), Object.assign(mk("سالم أحمد", "مسار الحلاقة الرجالية"), { phone: "0592222222" })]; c.render();
+          let zip = null; App.ui.download = (n, blob) => { zip = blob; };
+          b.querySelector('[data-cc="pledge-sms-xlsx"]').click(); for (let i = 0; i < 80 && !zip; i++) await wait(150); App.ui.download = od;
+          let flat = []; if (zip) { const z = await JSZip.loadAsync(await zip.arrayBuffer()), n = Object.keys(z.files).find((x) => /كل المسارات/.test(x)); if (n) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await z.files[n].async("arraybuffer")); wb.worksheets[0].eachRow((r) => flat.push([1, 3, 6, 7].map((i) => r.getCell(i).value).join("|"))); } }
+          ok("كشف رسائل SMS: رقم كرسي كل خريج ولون قطاع مساره من صفحة الاحتفالات", flat.includes("الاسم|رقم الجوال|رقم الكرسي|لون القطاع") && flat.includes("هند علي|0591111111|1|الأصفر الذهبي") && flat.includes("سالم أحمد|0592222222|1|الرمادي"), flat.join(" ; "));
+          s0.celebrations = keepC; }
         c.state.pledge.students = keepS; c.state.pledge.only = []; c.render(); }
       {   // تنزيل Word وExcel لأرقام الكراسي
         const keepDl = App.ui.download, got = {}; App.ui.download = (name, blob) => { got[/\.docx$/.test(name) ? "w" : "x"] = { name, blob }; };
