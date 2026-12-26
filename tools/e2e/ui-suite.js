@@ -1374,6 +1374,13 @@ async function suite() {
           const per = got && got.tr[0];
           ok("قراءة أعداد المجموعات للتقارير تشمل المجموعتين ولو كان مرشّح «المجموعات» محدداً، ويعود المرشّح بعدها", !!per && per[2] === 2 && st0.groups.join() === "S3G2", JSON.stringify([per, st0.groups, err]));
           ag.run = r0; ag.ready = rd; st0.groups = keep; st0.grp.out = null; st0.resultError = ""; App.centerCmd.shared.clear(); }
+        { /* سطر تالف (null) في تقرير واحد لا يوقف أرشيف التقارير */
+          const A = App.admReports._core.ARCH(), k = "AR-F01|2026-08-03"; location.hash = "#admreports"; await wait(200);
+          A[k] = { id: "AR-F01", date: "2026-08-03", savedAt: 1, d: { head: { day: "2026-08-03" }, fields: {}, tables: { t1: [["", "عمل تجريبي تالف", "", "منجز", ""]], t2: [null] } } };
+          App.admReports.render(); await wait(200); const tab = document.querySelector('#ar-arc-tabs [data-id="AR-F01"]'); let err = ""; try { tab.click(); } catch (e) { err = e.message; } await wait(200);
+          const rows = [...document.querySelectorAll("#ar-arc-list tr")].map((r) => r.textContent);
+          ok("أرشيف التقارير: سطر تالف في تقرير لا يوقف القائمة، ويُزال من التقرير", !err && rows.some((t) => /2026-08-03/.test(t)) && rows.every((t) => !/الأسبوعي|الشهري/.test(t.slice(0, 60))) && App.admReports._core.ARCH()[k].d.tables.t2.length === 0, JSON.stringify([err, rows.length, rows.slice(0, 2).map((t) => t.slice(0, 50))]));
+          document.querySelector('#ar-arc-tabs [data-id=""]').click(); delete A[k]; location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");

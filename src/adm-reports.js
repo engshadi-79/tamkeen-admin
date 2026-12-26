@@ -116,7 +116,7 @@
     let v = null; try { v = JSON.parse(localStorage.getItem(KEY + id) || "null"); } catch (e) { v = null; }
     /* بداية كل يوم: مسودة أمس تُحفظ في الأرشيف بتاريخها، ويفتح النموذج فارغاً بتاريخ اليوم (والقديم يُفتح من الأرشيف) */
     if (v && v.head && (v.openDay || iso10(v.head.prep)) !== iso(new Date())) { d = v; try { archiveNow(); } catch (e) { /* */ } v = null; }
-    d = v && v.head ? v : defaults(tpl());
+    d = v && v.head ? cleanTables(v) : defaults(tpl());
     refreshNo(); refreshFixed();
   }
   const saveSoon = () => { clearTimeout(timer); if (d) d.openDay = iso(new Date()); timer = setTimeout(() => { try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (e) { /* ممتلئ */ } renderPreview(); archSoon(); }, 300); };
@@ -811,7 +811,9 @@ ${notes}`,
 
   /* ===== الأرشيف: كل تقرير يُحفظ تلقائياً بنموذجه وتاريخه، ويُزامَن مع الإعدادات، فيُفتح في أي وقت ويُستعان به في تقارير أخرى ===== */
   const tombstone = (key) => { const st = store.get(); st.admArchiveDeleted = st.admArchiveDeleted || {}; st.admArchiveDeleted[key] = Date.now(); };   // الحذف المتعمّد وحده يزيل تقريراً عند المزامنة
-  const ARCH = () => { const st = store.get(); st.admArchive = st.admArchive || {}; return st.admArchive; };
+  /* سطر تالف في جدول (ليس مصفوفة) كان يوقف رسم الأرشيف كله: يُزال من التقرير */
+  const cleanTables = (dd) => { const t = dd && dd.tables; if (t) Object.keys(t).forEach((k) => { if (Array.isArray(t[k]) && !t[k].every(Array.isArray)) t[k] = t[k].filter(Array.isArray); }); return dd; };
+  const ARCH = () => { const st = store.get(); st.admArchive = st.admArchive || {}; Object.values(st.admArchive).forEach((e) => cleanTables(e && e.d)); return st.admArchive; };
   const iso10 = (x) => (/^\d{4}-\d{2}-\d{2}/.test(String(x || "")) ? String(x).slice(0, 10) : "");
   function dateOf(t, h) {
     const ks = t.head.map((x) => x[1]);
