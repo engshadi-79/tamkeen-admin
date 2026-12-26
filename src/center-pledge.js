@@ -273,13 +273,22 @@
     await App.docRender.exportWord(b.blocks, App.docRender.cleanFileName(title + (mode === "announcer" ? " - للمذيع" : "") + " " + ui.todayISO()));
   }
   /* كشف رسائل SMS: ملف كامل فيه كل المسارات، ثم ملف مستقل لكل مسار باسمه. الجوال والهوية نصّ حتى لا يضيع الصفر */
-  const SMS_HEADS = ["الاسم", "رقم الهوية", "رقم الجوال", "المسار", "المرحلة"];
+  const SMS_HEADS = ["الاسم", "رقم الهوية", "رقم الجوال", "المسار", "المرحلة", "رقم الكرسي", "لون القطاع"];
+  /* لون مقاعد المسار من صفحة الاحتفالات (أحدث حفل): تُطابَق الأسماء بالكلمات لأن صيغتها تختلف عن نظام المركز */
+  const trackWords = (t) => new Set(String(t || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/[()\/\-–]/g, " ").split(/\s+/).map((w) => w.replace(/^(وال|ال|و)(?=...)/, "")).filter((w) => w && w !== "مسار"));
+  function seatColor(track) {
+    const ev = (App.store.get().celebrations || [])[0], a = trackWords(track); let best = "", top = 0;
+    ((ev && ev.tracks) || []).forEach((t) => { const b = trackWords(t.name); let n = 0; b.forEach((w) => { if (a.has(w)) n++; }); const v = n / (Math.min(a.size, b.size) || 1); if (v > top && v >= 0.6) { top = v; best = String(t.color || ""); } });
+    return best;
+  }
   async function pledgeSmsXlsx() {
     const st = pledgeStudents(); if (!st.length) return false;
     const have = st.filter((s) => clean(s.phone)).length;
     if (!have) { state.resultError = "لا توجد أرقام جوالات في القائمة. اضغط «اجلب الطلاب من المركز» من جديد، أو ارفع ملف Excel فيه عمود «الجوال»."; render(); return false; }
     const list = st.slice().sort((a, b) => clean(a.track).localeCompare(clean(b.track), "ar") || clean(a.name).localeCompare(clean(b.name), "ar"));
-    const row = (s) => [clean(s.name), String(clean(s.id)), String(clean(s.phone)), clean(s.track), clean(s.stage)];
+    const o = state.pledge.opts || pledgeOpts(), seats = new Map(App.pledgeSheet.chairs(st, o, o.chairStart).map((x) => [x.name + "|" + x.id, x.n]));
+    const colors = new Map(), colorOf = (t) => { if (!colors.has(t)) colors.set(t, seatColor(t)); return colors.get(t); };
+    const row = (s) => [clean(s.name), String(clean(s.id)), String(clean(s.phone)), clean(s.track), clean(s.stage), seats.has(clean(s.name) + "|" + clean(s.id)) ? String(seats.get(clean(s.name) + "|" + clean(s.id))) : "", colorOf(clean(s.track))];
     const save = async (wb, name) => ui.download(name + " " + ui.todayISO() + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     const all = new ExcelJS.Workbook();
     fmtSheet(all.addWorksheet("كل المسارات"), SMS_HEADS, list.map(row));

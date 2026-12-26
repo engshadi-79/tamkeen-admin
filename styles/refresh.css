@@ -283,3 +283,15 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .cr-stages > div { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
 .cr-batches { margin: 0 0 10px; } .cr-batches summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; } .cr-batches .btn-row { flex-wrap: wrap; }
 .ev-diff { width: min(820px, 96vw); } .ev-diff .fill-row { align-items: flex-start; } .ev-diff del { opacity: .65; } .ev-diff ins { text-decoration: none; font-weight: 700; }
+
+/* يوم الحفل: أزرار كبيرة للمس من الجوال */
+.ed-total { font-size: 1.05rem; margin: 8px 0; }
+.ed-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.ed-track { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(127, 140, 160, .3); background: transparent; color: inherit; cursor: pointer; text-align: start; }
+.ed-track.on { border-color: #4338ca; background: rgba(67, 56, 202, .1); }
+.ed-enter { display: flex; gap: 8px; }
+.ed-enter input { flex: 1; min-width: 0; font-size: 1.2rem; padding: 8px 12px; text-align: center; }
+.ed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; max-height: 46vh; overflow: auto; }
+.ed-chair { min-height: 42px; border-radius: 8px; border: 1px solid rgba(127, 140, 160, .35); background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
+.ed-chair.on { background: #15803d; border-color: #15803d; color: #fff; }
+.ed-more summary { cursor: pointer; font-weight: 700; padding: 6px 0; }

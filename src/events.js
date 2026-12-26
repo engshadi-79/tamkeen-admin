@@ -289,7 +289,7 @@
       + (!ev ? '<div class="card"><p class="cc-note">لا يوجد حفل بعد. اضغط «حفل جديد من النموذج» ليظهر لك قالب جاهز بخطواته ولجانه، ثم عدّله.</p></div>'
         : summary(ev) + '<div class="card ev-info">' + FIELDS.map(([f, l, t]) => '<label class="field"><span>' + l + '</span><input type="' + (t || "text") + '" data-ev-f="' + f + '" value="' + esc(ev[f]) + '"></label>').join("")
           + '<label class="field ev-wide"><span>ملاحظات عامة</span><textarea rows="2" data-ev-f="notes">' + esc(ev.notes) + "</textarea></label></div>"
-          + imagesBox(ev) + SECTIONS.map((s) => section(ev, s)).join(""));
+          + (App.eventDay ? App.eventDay.card(ev) : "") + imagesBox(ev) + SECTIONS.map((s) => section(ev, s)).join(""));
   }
 
   /* ===== الطباعة وWord ===== */

@@ -134,6 +134,24 @@
     return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
   }
   /* رسالة قصيرة للإدارة: المهم فقط، ودوام الموظفين عدداً بلا أسماء */
+  function digestExtra(day) {
+    let text = "";
+    safe(() => {                                       // دوام آخر يوم سُجّل خلال الأيام الأربعة الماضية (يتخطى العطلة)
+      for (let i = 1; i <= 4; i++) {
+        const d = addDays(day, -i), r = App.staffAtt && App.staffAtt.get(d); if (!r) continue;
+        const c = {}; Object.values(r.marks || {}).forEach((m) => { c[m.s] = (c[m.s] || 0) + 1; });
+        const parts = ["غياب", "إجازة", "تأخير"].filter((k) => c[k]).map((k) => k + " " + c[k]);
+        text += "\n*دوام " + WD[at(d).getDay()] + " " + dmy(d) + "*: " + (parts.length ? parts.join("، ") : "لا غياب ولا إجازة") + "\n";
+        break;
+      }
+    });
+    safe(() => (store().celebrations || []).forEach((e) => {
+      if (!e.date || e.date < day || e.date > addDays(day, 14)) return;
+      const n = Math.round((at(e.date) - at(day)) / 86400000);
+      text += "\n*الحفل*: " + e.title + " — " + (n ? "بعد " + n + " يوماً" : "اليوم") + " (" + dmy(e.date) + ")\n";
+    }));
+    return text;
+  }
   function digest(now) {
     const day = now || today(), list = needs(day).filter((x) => x.tone !== "info");
     let text = "خلاصة يوم " + WD[at(day).getDay()] + " " + dmy(day) + "\n";
@@ -143,6 +161,7 @@
       if (g === "الموظفون") { text += "\n*" + g + "*: " + items.length + " غياب أو إجازة\n"; return; }
       text += "\n*" + g + "*\n" + items.slice(0, 4).map((x) => "• " + x.title + (x.sub ? " (" + x.sub + ")" : "")).join("\n") + (items.length > 4 ? "\n• و" + (items.length - 4) + " غيرها" : "") + "\n";
     });
+    text += digestExtra(day);
     return text + (list.length ? "" : "\nلا شيء عاجل.");
   }
 
