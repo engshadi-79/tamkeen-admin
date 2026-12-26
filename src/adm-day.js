@@ -263,7 +263,7 @@
     settings().staffTotal = staff ? String(staff.names.length) : m.total;
     const sd = core().withDoc("AR-F01", dt, (d) => {
       d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), w.status, w.follow]);
-      if (staff) { d.tables.t2 = [App.staffAtt.row(dt)]; d.staffAt = App.staffAtt.keyOf(staff); } else d.tables.t2 = [dutyRow()];
+      if (staff) { const sr = App.staffAtt.row(dt); d.tables.t2 = [sr || ["", "", "", "", ""]]; d.staffAt = App.staffAtt.keyOf(staff); } else d.tables.t2 = [dutyRow()];   // يوم العطلة: لا صف دوام، فيبقى سطر فارغ لا «null»
       d.fields[F.block] = m.block; d.fields[F.ask] = m.ask; d.fields[F.next] = m.next;
     });
     const names = new Set((settings().supplies || []).map((s) => String(s.name || "").trim()));
