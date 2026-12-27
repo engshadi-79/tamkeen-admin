@@ -1381,6 +1381,22 @@ async function suite() {
           const rows = [...document.querySelectorAll("#ar-arc-list tr")].map((r) => r.textContent);
           ok("أرشيف التقارير: سطر تالف في تقرير لا يوقف القائمة، ويُزال من التقرير", !err && rows.some((t) => /2026-08-03/.test(t)) && rows.every((t) => !/الأسبوعي|الشهري/.test(t.slice(0, 60))) && App.admReports._core.ARCH()[k].d.tables.t2.length === 0, JSON.stringify([err, rows.length, rows.slice(0, 2).map((t) => t.slice(0, 50))]));
           document.querySelector('#ar-arc-tabs [data-id=""]').click(); delete A[k]; location.hash = "#dashboard"; await wait(100); }
+        { /* كشف المستلمين من كشوف التوقيع: مطابقة من وقّع مع أصحاب الشهادات، بلا قراءة حقيقية */
+          const s0 = App.store.get(), keep = [s0.celebrations, s0.eventMarks, s0.certCache], R = App.eventReceipts, cs = App.centerSign, rs0 = cs.readSheets, pr0 = cs.prepare;
+          const cert = (n, name, tr) => ({ id: String(n), no: "CERT-STU-2026000" + n + "-00001-01", student: name, track: tr, status: "سارية" });
+          s0.eventMarks = []; s0.celebrations = [{ id: "r1", title: "حفل", tracks: [] }];
+          s0.certCache = { rows: [cert(1, "أحمد علي محمد سالم", "مسار الحلاقة"), cert(2, "خالد سعيد عمر", "مسار الحلاقة"), cert(3, "هند محمود خليل", "مسار التطريز"), Object.assign(cert(3, "هند محمود خليل", "مسار التطريز"), { no: "CERT-STU-20260003-00001-02" })] };
+          location.hash = "#events"; await wait(200); App.events.render();
+          ok("كشف المستلمين: البطاقة تعرض أصحاب الشهادات (طالب واحد ولو له شهادتان)", /0 استلموا من 3/.test(document.querySelector("#er-body").textContent.replace(/\s+/g, " ")) && R.grads().length === 3, document.querySelector("#er-body .ed-total").textContent);
+          cs.prepare = async (f) => ({ name: f.name, mime: "image/jpeg", data: "x" });
+          cs.readSheets = async () => ({ failed: [], quota: false, rows: [{ name: "احمد على محمد سالم", signed: true, file: "1.jpg" }, { name: "هند محمود خليل", signed: true, file: "1.jpg" }, { name: "خالد سعيد عمر", signed: false, file: "1.jpg" }, { name: "زياد مجهول تماماً", signed: true, file: "1.jpg" }] });
+          await R._read([new File(["x"], "1.jpg", { type: "image/jpeg" })]);
+          const on = s0.eventMarks.filter((m) => m.on).map((m) => m.cert).sort();
+          ok("كشف المستلمين: يُعلَّم من وقّع فقط، والمجهول يُذكر، والمحفوظ رقم الشهادة بلا أسماء", on.length === 2 && on[0].includes("20260001") && on[1].endsWith("-02") && R._state.unknown.length === 1 && s0.eventMarks.every((m) => !("name" in m)) && /عُلِّم 2 مستلماً/.test(R._state.msg), JSON.stringify([on, R._state.msg]));
+          const box = [...document.querySelectorAll("[data-er-cert]")].find((c) => /20260002/.test(c.dataset.erCert)); box.checked = true; box.dispatchEvent(new Event("change", { bubbles: true })); await wait(50);
+          const rep = R.report(s0.celebrations[0]), sum = rep.find((x) => x.kind === "table");
+          ok("كشف المستلمين: التعليم اليدوي يُحتسب، والكشف فيه ملخص لكل مسار وأسماء المستلمين", sum.rows[sum.rows.length - 1].join("|") === "الإجمالي|3|3|0" && rep.some((x) => /المستلمون — مسار الحلاقة/.test(x.text || "")) && !rep.some((x) => /لم يُسجَّل استلامهم/.test(x.text || "")), JSON.stringify(sum.rows));
+          cs.readSheets = rs0; cs.prepare = pr0; [s0.celebrations, s0.eventMarks, s0.certCache] = keep; if (!s0.certCache) delete s0.certCache; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
