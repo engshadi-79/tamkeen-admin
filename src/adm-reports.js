@@ -1199,6 +1199,7 @@ ${notes}`,
       if (out.nAdmin) parts.push(out.nAdmin + " نشاطاً من «" + m.label + "» بعد الصفوف الثابتة");
       const done = "أُخذ بتاريخ " + dt + ": " + (parts.join(" + ") || "الصفوف الثابتة") + ". " + notes.join(" ") + (notes.length ? " " : "") + "الصفوف الثابتة في أول الجدول؛ أكمل المستهدف والمنجز لباقي الأنشطة، وغذِّني بملاحظاتك لأعيد صياغتها.";
       /* ما لم يصل من المركز يُقال هنا بسببه، لا «انتهى الجلب» أخضر فوق جدول فارغ */
+      if (App.activities && App.activities.intoReport("PR-F01", dt, dt, { fields: d.fields, tables: { t1: [] } })) parts.push("الأنشطة الخارجية لهذا اليوم في «أبرز الإنجازات»");
       if (notes.length) progEnd(false, att || brief ? "اكتمل الجلب جزئياً" : "لم تصل أرقام من نظام المركز", notes.join(" "));
       else progEnd(true, "انتهى الجلب", parts.join(" + "));
       renderForm(); renderPreview(); aiStatus(done);
@@ -1536,12 +1537,13 @@ ${notes}`,
     const has = anyField(d.fields) || Object.keys(out.tables).some((id) => (d.tables[id] || []).some((r2) => r2.some((c, ci) => ci && String(c || "").trim())));
     if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في التقارير المؤرشفة. متابعة؟")) return;
     const cn = await centerAttendance(t, from, to, out);
+    const acts = App.activities ? App.activities.intoReport(t.id, from, to, out) : 0;   // الأنشطة والفعاليات الخارجية في الفترة
     if (tpl().id !== t.id) { aiStatus("تغيّر النموذج أثناء الجلب؛ أعد الضغط على «خذ البيانات».", true); return; }
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
     saveNow(); renderForm(); renderPreview();
     const unap = r.es.filter((e) => !isApproved(e.d)).length;
-    aiStatus((cn ? cn + " " : "") + (unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
+    aiStatus((cn ? cn + " " : "") + (acts ? "أُضيف " + acts + " نشاطاً خارجياً. " : "") + (unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
   }
   const arcF = { id: "", from: "", to: "", q: "" };
   function arcSnippet(e) {
