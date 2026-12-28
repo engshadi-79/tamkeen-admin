@@ -1230,7 +1230,7 @@ async function suite() {
           B("staff").hidden = true; B("staffeval").hidden = true; NM.sync();
           ok("دمج القائمة: إن بقيت صفحة واحدة لمستخدم ما ظهرت باسمها الأصلي بلا شريط", B("staffatt").querySelector(".nav-text").textContent === "دوام الموظفين" && !lis("staffatt").classList.contains("nav-merged") && !document.querySelector("#view-staffatt > .merge-tabs"), B("staffatt").querySelector(".nav-text").textContent);
           Object.keys(hid0).forEach((v) => { B(v).hidden = hid0[v]; }); NM.sync(); location.hash = "#dashboard"; await wait(100);
-          ok("دمج القائمة: أزرار الصفحات كلها باقية (39) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 39 && vis() < 39, String(vis())); }
+          ok("دمج القائمة: أزرار الصفحات كلها باقية (40) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 40 && vis() < 40, String(vis())); }
         { if (window.ExcelJS) { const wb = new ExcelJS.Workbook(), ws = App.hospitality._sheet(wb, 2026, 11); let row = null; ws.eachRow((r) => { if (String(r.getCell(1).value || "").startsWith("الإجمالي الكلي")) row = r; });
             const c1 = row && row.getCell(1), c2 = row && row.getCell(3), ok1 = (c) => c && c.fill.fgColor.argb === "FFFFFFFF" && c.font.color.argb === "FF1F3864" && c.border.top.style === "medium";
             ok("ملف Excel للضيافة: صف الإجمالي الكلي أبيض بنص كحلي وخط علوي سميك", !!row && ok1(c1) && ok1(c2), row && JSON.stringify([c1.fill, c1.font.color])); } }
@@ -1409,6 +1409,26 @@ async function suite() {
             const cv = await PDFLib.PDFDocument.create(); cv.addPage([200, 200]); cv.addPage([200, 200]); const pages = await R._pdfPages(new File([await cv.save()], "كشف.pdf", { type: "application/pdf" }));
             ok("كشوف PDF: كل صفحة تُقرأ وحدها", pages.length === 2 && pages.every((p) => p.mime === "application/pdf" && p.data.length > 100) && /ص2/.test(pages[1].name), pages.length); }
           cs.readSheets = rs0; cs.prepare = pr0; [s0.celebrations, s0.eventMarks, s0.certCache] = keep; if (!s0.certCache) delete s0.certCache; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+        { /* الأنشطة والفعاليات الخارجية: إضافة وصور وتقرير ودخولها تقارير الإنجاز */
+          const s0 = App.store.get(), keep = s0.activities, A = App.activities; s0.activities = [];
+          location.hash = "#activities"; await wait(200); A.render();
+          const view = document.getElementById("view-activities"), q = (x) => view.querySelector(x), set = (k, v) => { const el = q('[data-xa-f="' + k + '"]'); el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
+          q('[data-xa="new"]').click(); q('[data-xa="save"]').click();
+          const empty = s0.activities.length;
+          set("title", "معرض منتجات المتدربين"); set("date", "2026-09-10"); set("place", "دير البلح"); set("people", "١٢٠"); set("results", "بيع 30 قطعة\nإقبال واسع");
+          q('[data-xa="save"]').click(); await wait(100);
+          ok("الأنشطة: لا يُحفظ بلا اسم، ويُحفظ النشاط ويظهر", empty === 0 && s0.activities.length === 1 && /معرض منتجات المتدربين/.test(view.textContent) && /120 مستفيداً/.test(view.textContent), view.textContent.slice(0, 200));
+          const o2 = { fields: {}, tables: { t1: [] } }, n = A.intoReport("PR-F02", "2026-09-05", "2026-09-11", o2); A.intoReport("PR-F02", "2026-09-05", "2026-09-11", o2);
+          const o0 = { fields: {}, tables: {} }, none = A.intoReport("PR-F02", "2026-09-11", "2026-09-17", o0);
+          ok("الأنشطة: تدخل تقرير الإنجاز الأسبوعي لفترتها مرة واحدة (نصاً وصفاً)، لا خارجها", n === 1 && none === 0 && o2.tables.t1.length === 1 && o2.tables.t1[0][4] === "120" && o2.fields["1:النتائج والمستفيدون والمناطق"].split("\n").length === 1 && /معرض: معرض منتجات المتدربين — دير البلح \(120 مستفيداً\) بتاريخ 10\/09\/2026، بيع 30 قطعة؛ إقبال واسع/.test(o2.fields["1:النتائج والمستفيدون والمناطق"]), JSON.stringify(o2));
+          const rep = A.report(s0.activities[0]), sm = A.summary("", "");
+          ok("الأنشطة: تقرير النشاط وكشف الفترة", rep.some((x) => /تقرير نشاط: معرض/.test(x.text || "")) && rep.some((x) => x.kind === "signature") && sm.find((x) => x.kind === "table").rows.length === 1 && /مجموع المستفيدين: 120/.test(sm[sm.length - 1].text), JSON.stringify(sm[sm.length - 1]));
+          const cv = document.createElement("canvas"); cv.width = 2000; cv.height = 1000; const png = await new Promise((r) => cv.toBlob(r, "image/png"));
+          q('[data-xa="edit"]').click(); const inp = q("#xa-photos"), dt = new DataTransfer(); dt.items.add(new File([png], "a.png", { type: "image/png" })); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+          for (let i = 0; i < 40 && !q(".xa-form img"); i++) await wait(100); q('[data-xa="save"]').click(); await wait(100);
+          const ph = (s0.activities[0].photos || [])[0];
+          ok("الأنشطة: الصورة تُصغَّر وتُحفظ مع النشاط وتظهر في تقريره", !!ph && ph.w === 1000 && ph.h === 500 && A.report(s0.activities[0]).some((x) => x.kind === "image"), ph && [ph.w, ph.h, ph.src.length].join());
+          s0.activities = keep || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
           localStorage.setItem(BK, String(Date.now())); const n2 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");
@@ -1478,7 +1498,7 @@ async function suite() {
         const hit = [...document.querySelectorAll("#gs-results .gs-item")].find((b) => b.textContent.includes("اللوائح والتعميمات"));
         if (hit) hit.click(); await wait(200);
         const went = document.getElementById("view-regulations").classList.contains("active");
-        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 39 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
+        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 40 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
         if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav();
         { const snap0 = JSON.stringify(N.snapshot()), now = Date.now(), vis = (v) => { const b = document.querySelector('#primary-nav button[data-view="' + v + '"]'); return b && !b.hidden; };
           const pick = ["tasks", "registry", "meetings", "letters", "forms", "report"].filter(vis);
@@ -1673,7 +1693,7 @@ async function suite() {
           ok("تعبئة من ملف: معاينة ثم ملء الفارغ فقط، ويطابق الاسم المسجَّل، وملف صفحة أخرى يُرفض", shownF && x.job === "قديمة" && x.phone === "0590000000" && x.docs.cv === "2026-08-01" && H.staffMeta["سعيد محمد أبو عبد الله"].from === "2026-05-01" && s.staffFiles["منى سالم"].kind === "مدرب" && App.staffAtt.roster().length === 2 && wrong && !document.getElementById("fill-dlg"), JSON.stringify([shownF, x, App.staffAtt.roster(), wrong])); }
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 39 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 40 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
