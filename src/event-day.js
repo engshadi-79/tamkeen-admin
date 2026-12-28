@@ -70,10 +70,16 @@
 
   /* ===== التقرير الختامي ===== */
   function report(ev) {
-    const st = stats(ev), pc = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
+    const got = App.eventReceipts && App.eventReceipts.summary ? App.eventReceipts.summary(ev) : null;   // كشف المستلمين أولى من أرقام الكراسي
+    const st = got ? { rows: [], total: got.total, present: got.present, left: got.total - got.present } : stats(ev), pc = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
     const out = [{ kind: "title", text: "التقرير الختامي — " + ev.title }];
     const info = [["تاريخ الحفل", ev.date], ["المكان", ev.place], ["مدة البرنامج", ev.hours], ["الكادر", ev.staff]].filter((x) => x[1]);
     if (info.length) out.push({ kind: "table", headers: ["البند", "البيان"], widths: [0.3, 0.7], align: ["center", "left"], rows: info });
+    if (got) {
+      out.push({ kind: "title", text: "الحضور واستلام الحقائب (من كشوف التوقيع)", sizePt: 13 });
+      out.push({ kind: "table", headers: ["المسار", "الخريجون", "حضروا واستلموا", "لم يحضروا", "النسبة"], widths: [0.4, 0.15, 0.17, 0.15, 0.13], align: ["left", "center", "center", "center", "center"],
+        rows: got.rows.map((r) => [r.name, String(r.count), String(r.present), String(r.count - r.present), pc(r.present, r.count)]).concat([["الإجمالي", String(got.total), String(got.present), String(got.total - got.present), pc(got.present, got.total)]]) });
+    }
     if (st.rows.length) {
       out.push({ kind: "title", text: "الحضور واستلام الحقائب", sizePt: 13 });
       out.push({ kind: "table", headers: ["المسار", "الخريجون", "حضروا واستلموا", "لم يحضروا", "النسبة"], widths: [0.4, 0.15, 0.17, 0.15, 0.13], align: ["left", "center", "center", "center", "center"],

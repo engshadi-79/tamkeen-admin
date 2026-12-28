@@ -1396,6 +1396,18 @@ async function suite() {
           const box = [...document.querySelectorAll("[data-er-cert]")].find((c) => /20260002/.test(c.dataset.erCert)); box.checked = true; box.dispatchEvent(new Event("change", { bubbles: true })); await wait(50);
           const rep = R.report(s0.celebrations[0]), sum = rep.find((x) => x.kind === "table");
           ok("كشف المستلمين: التعليم اليدوي يُحتسب، والكشف فيه ملخص لكل مسار وأسماء المستلمين", sum.rows[sum.rows.length - 1].join("|") === "الإجمالي|3|3|0" && rep.some((x) => /المستلمون — مسار الحلاقة/.test(x.text || "")) && !rep.some((x) => /لم يُسجَّل استلامهم/.test(x.text || "")), JSON.stringify(sum.rows));
+          { const e1 = s0.celebrations[0], dl = () => Object.keys(s0.certCache.delivered || {}).sort();
+            ok("كشف المستلمين: من استلم تُسجَّل شهادته «سُلّمت»", dl().length === 3 && dl().every((k) => s0.eventMarks.some((m) => m.cert === k && m.on)), dl().join());
+            const b2 = [...document.querySelectorAll("[data-er-cert]")].find((c) => /20260002/.test(c.dataset.erCert)); b2.checked = false; b2.dispatchEvent(new Event("change", { bubbles: true })); await wait(50);
+            ok("كشف المستلمين: إلغاء الاستلام يلغي التسليم الذي سجّلناه", dl().length === 2 && !dl().some((k) => /20260002/.test(k)), dl().join());
+            const fr = App.eventDay.report(e1), t2 = fr.find((x) => x.kind === "table" && x.headers.includes("النسبة"));
+            ok("التقرير الختامي يأخذ الحضور من كشف المستلمين", !!t2 && t2.rows[t2.rows.length - 1].join("|") === "الإجمالي|3|2|1|67%" && !fr.some((x) => /لم يُسجَّل الحضور بأرقام/.test(x.text || "")), t2 && JSON.stringify(t2.rows));
+            const ks = s0.roster; s0.roster = [{ id: "x", values: { "اسم_الطالب": "خالد سعيد عمر", "الجوال_1": "0591234567" } }];
+            ok("من لم يستلم: اسمه وجواله من كشف الطلبة", JSON.stringify(R.followRows(e1).map((r) => r.slice(0, 2))) === JSON.stringify([["خالد سعيد عمر", "0591234567"]]), JSON.stringify(R.followRows(e1))); s0.roster = ks;
+            e1.bagsBought = "٥"; e1.bagsCounted = "2"; const bg = R.bagsReport(e1).find((x) => x.kind === "table").rows.map((r) => r[1]);
+            ok("محضر الحقائب: المفترض = المشتراة − المسلَّمة، والعجز يظهر", bg.join() === "5,2,3,2,عجز 1", bg.join());
+            const cv = await PDFLib.PDFDocument.create(); cv.addPage([200, 200]); cv.addPage([200, 200]); const pages = await R._pdfPages(new File([await cv.save()], "كشف.pdf", { type: "application/pdf" }));
+            ok("كشوف PDF: كل صفحة تُقرأ وحدها", pages.length === 2 && pages.every((p) => p.mime === "application/pdf" && p.data.length > 100) && /ص2/.test(pages[1].name), pages.length); }
           cs.readSheets = rs0; cs.prepare = pr0; [s0.celebrations, s0.eventMarks, s0.certCache] = keep; if (!s0.certCache) delete s0.certCache; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { const BK = "tamkeen-admin:backup-at", b0 = localStorage.getItem(BK), td = App.ui.todayISO();
           localStorage.removeItem(BK); const n1 = App.coord.needs(td).filter((n) => n.group === "النسخ الاحتياطي");

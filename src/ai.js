@@ -319,7 +319,7 @@
     throw new Error(geminiError(lastStatus, lastBody));
   }
   async function visionClaude({ key, prompt, images, system, signal, model }) {
-    const content = images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.mime, data: im.data } })).concat([{ type: "text", text: prompt }]);
+    const content = images.map((im) => ({ type: im.mime === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: im.mime, data: im.data } })).concat([{ type: "text", text: prompt }]);
     const res = await post("https://api.anthropic.com/v1/messages", {
       "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true",
     }, { model: model || CLAUDE_MODEL, max_tokens: 16000, system: system || "", messages: [{ role: "user", content }] }, signal);
