@@ -1409,6 +1409,24 @@ async function suite() {
             const cv = await PDFLib.PDFDocument.create(); cv.addPage([200, 200]); cv.addPage([200, 200]); const pages = await R._pdfPages(new File([await cv.save()], "كشف.pdf", { type: "application/pdf" }));
             ok("كشوف PDF: كل صفحة تُقرأ وحدها", pages.length === 2 && pages.every((p) => p.mime === "application/pdf" && p.data.length > 100) && /ص2/.test(pages[1].name), pages.length); }
           cs.readSheets = rs0; cs.prepare = pr0; [s0.celebrations, s0.eventMarks, s0.certCache] = keep; if (!s0.certCache) delete s0.certCache; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+        { /* حذف الموظفين: فردي وجماعي بتأكيد، مع التراجع، وبقاء أيام الدوام */
+          const H = App.admReports._core.HDR(), st = App.store.get(), keep = { staff: H.staff, meta: H.staffMeta, files: st.staffFiles }, S = App.staffFiles, oc = window.confirm;
+          H.staff = "سالم تجريبي\nمنى تجريبية\nهالة تجريبية"; H.staffMeta = { "منى تجريبية": { from: "2026-09-01" } }; st.staffFiles = { "منى تجريبية": { job: "مدربة", docs: {} } };
+          location.hash = "#staff"; await wait(200); S.render();
+          const v = document.getElementById("view-staff"), q = (x) => v.querySelector(x), listed = () => App.staffAtt.roster().join("|");
+          let asked = ""; window.confirm = (m) => { asked = m; return false; };
+          q('[data-sf="del"][data-n="منى تجريبية"]').click(); await wait(100);
+          ok("حذف موظف: يسأل أولاً، والإلغاء لا يحذف", /منى تجريبية/.test(asked) && App.staffAtt.roster().length === 3, asked.slice(0, 80));
+          window.confirm = () => true;
+          q('[data-sf="del"][data-n="منى تجريبية"]').click(); await wait(100);
+          ok("حذف موظف: يختفي من القائمة والدوام مع ملفه", listed() === "سالم تجريبي|هالة تجريبية" && !st.staffFiles["منى تجريبية"] && !H.staffMeta["منى تجريبية"] && !q('#sf-list [data-n="منى تجريبية"]'), listed());
+          q('[data-sf="undo"]').click(); await wait(100);
+          ok("حذف موظف: التراجع يعيده بملفه وترتيبه", listed() === "سالم تجريبي|منى تجريبية|هالة تجريبية" && st.staffFiles["منى تجريبية"].job === "مدربة" && H.staffMeta["منى تجريبية"].from === "2026-09-01", listed());
+          const tick = async (n) => { const c = q('[data-sf-mark="' + n + '"]'); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); await wait(100); };
+          await tick("سالم تجريبي"); await tick("هالة تجريبية");
+          q('[data-sf="del-marked"]').click(); await wait(100);
+          ok("حذف المحددين دفعة واحدة", listed() === "منى تجريبية" && !q('[data-sf="del-marked"]'), listed());
+          window.confirm = oc; H.staff = keep.staff; H.staffMeta = keep.meta; st.staffFiles = keep.files; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* الأنشطة والفعاليات الخارجية: إضافة وصور وتقرير ودخولها تقارير الإنجاز */
           const s0 = App.store.get(), keep = s0.activities, A = App.activities; s0.activities = [];
           location.hash = "#activities"; await wait(200); A.render();

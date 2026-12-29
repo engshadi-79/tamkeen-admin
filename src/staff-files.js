@@ -11,7 +11,8 @@
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
   const KINDS = ["موظف", "مدرب"];
   const DOCS = [["cv", "السيرة الذاتية"], ["conduct", "شهادة حسن السير والسلوك"], ["photo", "صورة شخصية"], ["card", "بطاقة الموظف (الكرنيه)"], ["contract", "العقد"], ["idcopy", "صورة الهوية"]];
-  let pick = "", filter = "", q = "";
+  let pick = "", filter = "", q = "", undo = null;
+  const marked = new Set();
 
   const SA = () => App.staffAtt;
   const names = () => (SA() ? SA().roster() : []);
@@ -56,7 +57,7 @@
 
   function profile(n) {
     const f = fileOf(n), m = meta(n), x = people().find((y) => y.n === n) || {};
-    return '<div class="card" id="sf-profile"><div class="cd-head"><h3>' + esc(n) + '</h3><button type="button" class="btn secondary small" data-sf="close">إغلاق الملف</button></div>'
+    return '<div class="card" id="sf-profile"><div class="cd-head"><h3>' + esc(n) + '</h3><button type="button" class="btn secondary small" data-sf="close">إغلاق الملف</button><button type="button" class="btn danger small" data-sf="del" data-n="' + esc(n) + '">حذف من القائمة</button></div>'
       + '<div class="sf-form">'
       + field("الصفة", '<select data-sf-f="kind">' + KINDS.map((k) => "<option" + (k === (f.kind || "موظف") ? " selected" : "") + ">" + k + "</option>").join("") + "</select>")
       + field("الوظيفة", inp("job", f.job)) + field("المسار", inp("track", f.track)) + field("الجوال", inp("phone", f.phone, "tel"))
@@ -77,8 +78,10 @@
     return '<div class="card"><div class="sf-bar"><input type="search" id="sf-q" placeholder="ابحث بالاسم أو الوظيفة أو المسار" value="' + esc(q) + '">'
       + '<select id="sf-filter">' + Object.keys(FL).map((k) => '<option value="' + k + '"' + (k === filter ? " selected" : "") + ">" + (FL[k] || "كل من على رأس عمله") + "</option>").join("") + "</select>"
       + '<button type="button" class="btn secondary small" data-sf="xlsx">⤓ الكشف Excel</button><button type="button" class="btn secondary small" data-sf="fill">📥 تعبئة من ملف</button></div>'
-      + (l.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sf-list"><thead><tr><th>الاسم</th><th>الصفة</th><th>الوظيفة</th><th>المسار</th><th>الجوال</th><th>الوثائق</th><th>غياب الشهر</th><th>رصيد الإجازة</th><th></th></tr></thead><tbody>'
-        + l.map((x) => "<tr" + (x.n === pick ? ' class="sf-sel"' : "") + "><td>" + esc(x.n) + "</td><td>" + esc(x.kind) + "</td><td>" + esc(x.job || "—") + "</td><td>" + esc(x.track || "—") + '</td><td dir="ltr">' + esc(x.phone || "—") + "</td><td" + (x.docs < DOCS.length ? ' class="sf-warn"' : "") + ">" + x.docs + " / " + DOCS.length + "</td><td>" + x.abs + "</td><td>" + (x.left == null ? "—" : x.left) + '</td><td><button type="button" class="btn secondary small" data-sf="open" data-n="' + esc(x.n) + '">الملف</button></td></tr>').join("")
+      + (undo ? '<div class="sf-bar sf-undo" role="status"><span>حُذف: <b>' + esc(undo.names.join("، ")) + '</b></span><button type="button" class="btn secondary small" data-sf="undo">تراجع عن الحذف</button></div>' : "")
+      + (marked.size ? '<div class="sf-bar"><button type="button" class="btn danger small" data-sf="del-marked">حذف المحددين (' + marked.size + ')</button><button type="button" class="btn secondary small" data-sf="unmark">إلغاء التحديد</button></div>' : "")
+      + (l.length ? '<div class="ar-grid-wrap"><table class="ar-grid sa-grid" id="sf-list"><thead><tr><th><input type="checkbox" data-sf-all aria-label="تحديد كل المعروضين"' + (l.every((x) => marked.has(x.n)) ? " checked" : "") + '></th><th>الاسم</th><th>الصفة</th><th>الوظيفة</th><th>المسار</th><th>الجوال</th><th>الوثائق</th><th>غياب الشهر</th><th>رصيد الإجازة</th><th></th></tr></thead><tbody>'
+        + l.map((x) => "<tr" + (x.n === pick ? ' class="sf-sel"' : "") + '><td><input type="checkbox" data-sf-mark="' + esc(x.n) + '" aria-label="تحديد ' + esc(x.n) + '"' + (marked.has(x.n) ? " checked" : "") + "></td><td>" + esc(x.n) + "</td><td>" + esc(x.kind) + "</td><td>" + esc(x.job || "—") + "</td><td>" + esc(x.track || "—") + '</td><td dir="ltr">' + esc(x.phone || "—") + "</td><td" + (x.docs < DOCS.length ? ' class="sf-warn"' : "") + ">" + x.docs + " / " + DOCS.length + "</td><td>" + x.abs + "</td><td>" + (x.left == null ? "—" : x.left) + '</td><td><button type="button" class="btn secondary small" data-sf="open" data-n="' + esc(x.n) + '">الملف</button> <button type="button" class="conv-link sf-x" data-sf="del" data-n="' + esc(x.n) + '" title="حذف من القائمة" aria-label="حذف ' + esc(x.n) + '">✕</button></td></tr>').join("")
         + "</tbody></table></div>" : "<p>" + (names().length ? "لا أحد يطابق البحث." : "لا أسماء بعد. أضف أول اسم من الأسفل.") + "</p>")
       + '<div class="sf-bar"><input type="text" id="sf-new" placeholder="اسم موظف أو مدرب جديد"><button type="button" class="btn small" data-sf="add">أضف</button></div>'
       + '<p class="cc-note">الأسماء هي نفسها أسماء «دوام الموظفين»؛ ومن انتهى عمله يبقى في سجله ويظهر في «انتهى عملهم».</p></div>';
@@ -88,6 +91,7 @@
     const box = $("sf-body"); if (!box) return;
     if (!SA() || !App.admReports) { box.innerHTML = '<div class="card"><p>يُحمَّل…</p></div>'; return; }
     if (pick && !names().includes(pick)) pick = "";
+    const all = names(); [...marked].forEach((n) => { if (!all.includes(n)) marked.delete(n); });
     box.innerHTML = tiles() + (pick ? profile(pick) : "") + list();
   }
 
@@ -139,6 +143,30 @@
     pick = n; App.store.save(); render();
   }
 
+  /* الحذف: الاسم من قائمة الفريق وملفه وبياناته. أيام الدوام المسجّلة تبقى في السجل، فإعادة الاسم تعيدها */
+  function remove(list, silent) {
+    const all = names(), gone = list.filter((n) => all.includes(n));
+    if (!gone.length) return false;
+    const who = gone.length === 1 ? "«" + gone[0] + "»" : gone.length + " أسماء:\n• " + gone.join("\n• ");
+    if (!silent && !window.confirm("حذف " + who + " من قائمة الموظفين والمدربين؟\n\nيُحذف من «دوام الموظفين» و«تقييم الموظفين» أيضاً مع ملفه ووثائقه.\nإن كان قد ترك العمل وتريد بقاء سجله، ألغِ وضع له «نهاية العمل» في ملفه.")) return false;
+    const H = App.admReports._core.HDR(), F = files(), M = Object.assign({}, H.staffMeta);
+    undo = { names: gone, staff: H.staff, files: {}, meta: {} };
+    gone.forEach((n) => { if (F[n]) undo.files[n] = F[n]; if (M[n]) undo.meta[n] = M[n]; delete F[n]; delete M[n]; marked.delete(n); });
+    H.staff = String(H.staff || "").split("\n").filter((x) => !gone.includes(x.trim())).join("\n");
+    H.staffMeta = M; if (gone.includes(pick)) pick = ""; App.store.save(); render();
+    return true;
+  }
+  function restore() {
+    if (!undo) return;
+    const H = App.admReports._core.HDR(), now = names();
+    // ما أُضيف بعد الحذف يبقى: نعيد الترتيب القديم ثم نلحق الجديد
+    const old = String(undo.staff || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    const back = old.filter((n) => now.includes(n) || undo.names.includes(n));
+    H.staff = back.concat(now.filter((n) => !back.includes(n))).join("\n");
+    Object.assign(files(), undo.files); H.staffMeta = Object.assign({}, H.staffMeta, undo.meta);
+    undo = null; App.store.save(); render();
+  }
+
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("[data-sf]"); if (!b) return;
     const a = b.dataset.sf;
@@ -148,10 +176,16 @@
     else if (a === "add") add(($("sf-new") || {}).value);
     else if (a === "xlsx") xlsx();
     else if (a === "fill") App.fill.open("staff", plan, render);
+    else if (a === "del") remove([b.dataset.n]);
+    else if (a === "del-marked") remove([...marked]);
+    else if (a === "unmark") { marked.clear(); render(); }
+    else if (a === "undo") restore();
   });
   document.addEventListener("change", (e) => {
     const x = e.target; if (!x.closest || !x.closest("#sf-body")) return;
-    if (x.id === "sf-filter") { filter = x.value; return render(); }
+    if (x.id === "sf-filter") { filter = x.value; marked.clear(); return render(); }
+    if (x.dataset.sfMark) { if (x.checked) marked.add(x.dataset.sfMark); else marked.delete(x.dataset.sfMark); return render(); }
+    if (x.hasAttribute("data-sf-all")) { x.closest("table").querySelectorAll("[data-sf-mark]").forEach((c) => { if (x.checked) marked.add(c.dataset.sfMark); else marked.delete(c.dataset.sfMark); }); return render(); }
     if (!pick) return;
     if (x.dataset.sfF) { put(pick, x.dataset.sfF, x.value.trim()); return render(); }
     if (x.dataset.sfM) { SA().setMeta(pick, x.dataset.sfM, x.value); return render(); }
@@ -159,9 +193,9 @@
   });
   document.addEventListener("input", (e) => {
     if (e.target.id !== "sf-q") return;
-    q = e.target.value; const pos = e.target.selectionStart; render(); const s = $("sf-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
+    q = e.target.value; marked.clear(); const pos = e.target.selectionStart; render(); const s = $("sf-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "sf-new") add(e.target.value); });
 
-  App.staffFiles = { render, people, stats, add, plan, DOCS };
+  App.staffFiles = { render, people, stats, add, plan, remove, restore, DOCS };
 })(window.App = window.App || {});
