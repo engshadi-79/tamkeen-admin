@@ -1460,6 +1460,18 @@ async function suite() {
             await type(q('[data-xp-k="quota"]'), "2"); }
           const res = E.blocks("result"), acc = E.blocks("accepted"), frm = E.blocks("forms"), att = E.blocks("attend");
           ok("المعارض: المستندات الأربعة", res.find((b) => b.kind === "table").headers.join() === "م,الاسم,عضو أول,عضو ثان,المجموع" && res.some((b) => b.kind === "signature") && acc.find((b) => b.kind === "table").rows.length === 2 && frm.some((b) => /عضو أول/.test(b.text || "")) && att.find((b) => b.kind === "table").rows.length === 3, "");
+          { /* معايير خاصة بالمعرض: تعديلها وتطبيقها على كل الزوايا دون ضياع الدرجات */
+            const before = E.total(x, p1);
+            q('[data-xp="crit"]').click(); await wait(100);
+            const opened = q("#xp-crit").open;
+            await type(q('[data-xp-k="criteria"]'), "الابتكار | 4\nالعرض | 3\nالالتزام | 3");
+            const form = E.blocks("forms").find((b) => b.kind === "table").headers.join();
+            q('[data-xp="add-corner"]').click(); await wait(100);
+            const copied = x.corners[1].criteria.map((k) => k.t).join();
+            x.corners[1].criteria = [{ t: "قديم", w: 5 }]; q('[data-xp="corner"][data-id="' + c.id + '"]').click(); await wait(100);
+            q('[data-xp="crit-all"]').click(); await wait(100);
+            ok("المعارض: معايير خاصة بالمعرض تظهر في الاستمارة وتُطبَّق على كل الزوايا ولا تضيع الدرجات", opened && /الابتكار \(4\),العرض \(3\),الالتزام \(3\)/.test(form) && copied === "الابتكار,العرض,الالتزام" && x.corners[1].criteria.length === 3 && E.total(x, p1) === before && q("#xp-crit").open, [form, copied, E.total(x, p1), before].join(" / "));
+            x.corners.splice(1, 1); E._state.crit = false; E.render(); }
           s0.expos[0].date = "2026-10-05"; E.toActivity(x); E.toActivity(x);
           ok("المعارض: يدخل الأنشطة الخارجية مرة واحدة", s0.activities.length === 1 && s0.activities[0].type === "معرض" && s0.activities[0].people === "2", JSON.stringify(s0.activities));
           window.confirm = oc; E._state.open = ""; E._state.member = ""; s0.expos = keep || []; s0.activities = keepA || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }

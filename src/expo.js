@@ -14,7 +14,7 @@
   const CRITERIA = [["جودة التنفيذ والتشطيب", 3], ["التصميم والأصالة التراثية", 2], ["جودة الخامات", 2], ["التغليف والعرض", 1], ["التسعير والقابلية التسويقية", 1], ["الجاهزية والأثر الاجتماعي", 1]];
   const newCorner = (name) => ({ id: uid("c"), name: name || "زاوية جديدة", criteria: CRITERIA.map(([t, w]) => ({ t, w })), people: [] });
   const newPerson = (name, phone) => ({ id: uid("p"), name, phone: phone || "", tables: "", stands: "", accepted: false, scores: {} });
-  const st = { open: "", corner: "", member: "", note: "" };
+  const st = { open: "", corner: "", member: "", note: "", crit: false };
 
   const expo = () => list().find((x) => x.id === st.open) || null;
   const cornerOf = (e) => e.corners.find((c) => c.id === st.corner) || e.corners[0] || null;
@@ -55,6 +55,16 @@
     if (!r.waiting && r.unscored) out.push("بلا درجات بعد: " + r.unscored + ".");
     if (pins) out.push("عدّلتَ بيدك: " + pins + ".");
     return out.join(" ");
+  }
+
+  /* تغيير معايير زاوية: إن بقي عددها ودرجاتها تبقى الدرجات التفصيلية، وإلا تُحفظ درجة كل عضو النهائية كما هي */
+  function setCriteria(c, crit) {
+    const same = crit.length === c.criteria.length && crit.every((k, i) => num(k.w) === num(c.criteria[i].w));
+    if (!same) c.people.forEach((p) => Object.keys(p.scores || {}).forEach((m) => {
+      const s = p.scores[m]; if (!(s.c || []).some((v) => num(v) !== null)) return;
+      const t = memberTotal(p, m); delete s.c; s.t = t === null ? "" : String(t);
+    }));
+    c.criteria = crit.map((k) => ({ t: k.t, w: k.w }));
   }
 
   /* ===== المستندات ===== */
@@ -245,13 +255,13 @@
       + field("approver", "اعتماد (الاسم)", e.approver) + field("approverTitle", "صفة المعتمِد", e.approverTitle)
       + '<label class="field xa-wide"><span>أعضاء لجنة التقييم (اسم في كل سطر)</span><textarea rows="4" data-xp-e="members">' + esc(e.members.join("\n")) + "</textarea></label></div></details></div>"
       + '<div class="card"><div class="xp-tabs" role="tablist">' + e.corners.map((k) => '<button type="button" role="tab" class="ar-tab" aria-selected="' + (c && k.id === c.id) + '" data-xp="corner" data-id="' + k.id + '">' + esc(k.name) + " <b>" + k.people.length + "</b></button>").join("") + btn("add-corner", "+ زاوية") + "</div>"
-      + (c ? "<details><summary>اسم الزاوية ومعاييرها (من " + maxOf(c) + ')</summary><label class="field"><span>اسم الزاوية</span><input data-xp-k="name" value="' + esc(c.name) + '"></label><label class="field"><span>المعايير: سطر لكل معيار، بصيغة «المعيار | الدرجة القصوى»</span><textarea rows="6" data-xp-k="criteria">' + esc(crit) + "</textarea></label>" + btn("rm-corner", "حذف هذه الزاوية") + "</details>"
+      + (c ? '<details class="xp-crit" id="xp-crit"' + (st.crit ? " open" : "") + "><summary>✏️ معايير التقييم لهذه الزاوية (من " + maxOf(c) + ') — تظهر في استمارة المقيّمين</summary><label class="field"><span>اسم الزاوية</span><input data-xp-k="name" value="' + esc(c.name) + '"></label><label class="field"><span>المعايير: سطر لكل معيار، بصيغة «المعيار | الدرجة القصوى»</span><textarea rows="6" data-xp-k="criteria">' + esc(crit) + "</textarea></label>" + (e.corners.length > 1 ? btn("crit-all", "طبّق هذه المعايير على كل زوايا المعرض") + " " : "") + btn("rm-corner", "حذف هذه الزاوية") + "</details>"
         + '<label class="field"><span>عدد المقبولات في هذه الزاوية</span><input type="number" min="0" data-xp-k="quota" value="' + esc(c.quota) + '"></label><p class="cc-note" id="xp-quota" role="status">' + esc(quotaNote(e, c)) + "</p>" + (c.people.some((p) => p.pin !== undefined) && num(c.quota) ? btn("unpin", "ألغِ تعديلاتي وأعد الترتيب التلقائي") : "")
         + '<label class="field"><span>إدخال الدرجات</span><select id="xp-member"><option value="">الدرجة النهائية لكل عضو</option>' + e.members.map((m) => '<option value="' + esc(m) + '"' + (m === st.member ? " selected" : "") + ">تفصيلي بالمعايير: " + esc(m) + "</option>").join("") + "</select></label>"
         + (c.people.length ? scoreTable(e, c) : '<p class="cc-note">لا متقدمات في هذه الزاوية بعد.</p>')
         + '<label class="field"><span>إضافة متقدمات (اسم في كل سطر)</span><textarea rows="2" id="xp-new"></textarea></label>' + btn("add-people", "أضف") : "")
       + "</div>"
-      + '<div class="card"><h3>المستندات على الترويسة</h3>' + Object.keys(DOCS).map((k) => '<div class="xp-doc"><span>' + DOCS[k][0] + "</span>" + btn("doc", "Word", "", ' data-k="' + k + '" data-h="word"') + btn("doc", "PDF", "", ' data-k="' + k + '" data-h="pdf"') + "</div>").join("")
+      + '<div class="card"><h3>المستندات على الترويسة</h3>' + Object.keys(DOCS).map((k) => '<div class="xp-doc"><span>' + DOCS[k][0] + "</span>" + btn("doc", "Word", "", ' data-k="' + k + '" data-h="word"') + btn("doc", "PDF", "", ' data-k="' + k + '" data-h="pdf"') + (k === "forms" && c ? " " + btn("crit", "✏️ تعديل المعايير") : "") + "</div>").join("")
       + '<p class="cc-note">تشمل كل الزوايا، كل زاوية في صفحة. اختيار عضو في «إدخال الدرجات» يضع اسمه ودرجاته على استمارته.</p></div>';
   }
 
@@ -282,7 +292,7 @@
     if (a === "activity") { applyAll(e); return toActivity(e); }
     if (a === "doc") return output(b.dataset.k, b.dataset.h);
     if (a === "corner") { st.corner = b.dataset.id; return render(); }
-    if (a === "add-corner") { const k = newCorner("زاوية " + (e.corners.length + 1)); e.corners.push(k); st.corner = k.id; App.store.save(); return render(); }
+    if (a === "add-corner") { const k = newCorner("زاوية " + (e.corners.length + 1)); if (c) setCriteria(k, c.criteria); e.corners.push(k); st.corner = k.id; App.store.save(); return render(); }
     if (!c) return;
     if (a === "rm-corner") { if (window.confirm("حذف زاوية «" + c.name + "» بمتقدماتها ودرجاتها؟")) { e.corners.splice(e.corners.indexOf(c), 1); st.corner = ""; App.store.save(); render(); } return; }
     if (a === "add-people") {
@@ -291,6 +301,8 @@
       if (names.length) { App.store.save(); render(); }
       return;
     }
+    if (a === "crit") { st.crit = true; render(); const d = $("xp-crit"); if (d) d.scrollIntoView({ block: "center" }); return; }
+    if (a === "crit-all") { if (!window.confirm("تحلّ معايير «" + c.name + "» محل معايير كل الزوايا في هذا المعرض. متابعة؟")) return; e.corners.forEach((k) => { if (k !== c) setCriteria(k, c.criteria); }); applyAll(e); App.store.save(); App.ui.toast("طُبّقت المعايير على كل الزوايا"); return render(); }
     if (a === "unpin") { c.people.forEach((p) => { delete p.pin; }); applyQuota(e, c); App.store.save(); return render(); }
     if (a === "rm-person") { const p = c.people.find((x) => x.id === b.dataset.p); if (p && window.confirm("حذف «" + p.name + "» من الزاوية؟")) { c.people.splice(c.people.indexOf(p), 1); applyQuota(e, c); App.store.save(); render(); } }
   });
@@ -310,7 +322,10 @@
     if (d.xpK) {
       if (d.xpK === "name") c.name = t.value.trim() || c.name;
       else if (d.xpK === "quota") c.quota = num(t.value) === null ? "" : String(Math.max(0, Math.floor(num(t.value))));
-      else c.criteria = t.value.split("\n").map((l) => { const [name, w] = l.split("|"); return { t: (name || "").trim(), w: num(w) || 1 }; }).filter((k) => k.t);
+      else {
+        const crit = t.value.split("\n").map((l) => { const [name, w] = l.split("|"); return { t: (name || "").trim(), w: num(w) || 1 }; }).filter((k) => k.t);
+        if (crit.length) setCriteria(c, crit); else App.ui.toast("اكتب معياراً واحداً على الأقل");
+      }
       applyQuota(e, c); App.store.save(); return render();
     }
     const p = c.people.find((x) => x.id === (d.p || d.xpOk)); if (!p) return;
@@ -326,6 +341,8 @@
     if (d.xpC !== undefined) { s.c = c.criteria.map((k, i) => (i === +d.xpC ? val : (s.c || [])[i] || "")); } else s.t = val;
     applyQuota(e, c); App.store.save(); refreshTotals(e, c);
   });
+
+  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; }, true);
 
   App.expo = { render, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
 })(window.App = window.App || {});
