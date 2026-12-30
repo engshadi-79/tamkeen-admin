@@ -11,7 +11,7 @@
     try {
       const [x] = await chrome.scripting.executeScript({ target: { tabId: waTab.id }, files: ["wa-reader.js"] }), r = x && x.result;
       if (!r || !r.ok) throw new Error((r && r.error) || "تعذّرت القراءة: حدّث صفحة واتساب ثم أعد المحاولة");
-      const s = await chrome.runtime.sendMessage({ type: "wa", chat: r.chat, items: r.items });
+      const s = await chrome.runtime.sendMessage({ type: "wa", chat: r.chat, items: r.items, skipped: r.skipped });
       if (!s || !s.ok) throw new Error((s && s.error) || "تعذّر الإرسال إلى تمكين");
       $("wa-msg").className = "ok"; $("wa-msg").textContent = "أُرسلت " + r.items.length + " رسالة من «" + (r.chat || "المحادثة المفتوحة") + "» إلى تمكين للمراجعة.";
     } catch (e) { $("wa-msg").className = "err"; $("wa-msg").textContent = e.message; $("wa-go").disabled = false; }

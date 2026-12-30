@@ -69,7 +69,7 @@
   function fromAgent(m) {
     const msgs = parseChat((m.items || []).map((x) => String(x.pre || "").trim() + " " + (x.image ? "صورة في واتساب (file attached)\n" : "") + String(x.text || "")).join("\n"));
     if (!msgs.length) return App.ui.toast("لم تُفهم تواريخ الرسائل: استعمل النسخ واللصق");
-    st.edit = null; preview(msgs); st.pre.chat = String(m.chat || ""); render(); const el = $("ta-pre"); if (el) el.scrollIntoView({ block: "start" });
+    st.edit = null; preview(msgs); st.pre.wa = true; st.pre.skipped = Number(m.skipped) || 0; st.pre.chat = /^(انقر|اضغط|click|tap)\s.*(معلومات|info)/i.test(m.chat || "") ? "" : String(m.chat || ""); render(); const el = $("ta-pre"); if (el) el.scrollIntoView({ block: "start" });
   }
   const post = (type) => window.postMessage({ type, source: "tamkeen-app" }, location.origin);
   window.addEventListener("message", (e) => {
@@ -81,7 +81,7 @@
   function preview(msgs, zip) {
     const seen = new Set(), rows = [];
     sorted(msgs).forEach((m) => { m.key = keyOf(m); if (seen.has(m.key)) return; seen.add(m.key); rows.push(m); });
-    st.pre = { rows, zip: zip || null, pick: new Set(rows.filter((m) => likely(m) && !saved(m)).map((m) => m.key)), sender: "", q: "", only: "likely" };
+    st.pre = { rows, zip: zip || null, pick: new Set(rows.filter((m) => likely(m) && !saved(m)).map((m) => m.key)), sender: "", q: "", only: rows.some(likely) ? "likely" : "" };   // لا شيء يشبه التعميم: اعرض الكل بدل قائمة فارغة
   }
   async function importFile(file) {
     try {
@@ -169,7 +169,8 @@
   }
   function preCard() {
     const p = st.pre, all = preRows(), rows = all.slice(0, SHOW), n = p.rows.filter((m) => p.pick.has(m.key) && !saved(m)).length, by = new Map(); p.rows.forEach((m) => by.set(m.sender, (by.get(m.sender) || 0) + 1));
-    return '<div class="card" id="ta-pre"><h3>اختر التعميمات من رسائل ' + (p.chat ? "«" + esc(p.chat) + "»" : "المجموعة") + '</h3><p class="cc-note">وصلت ' + p.rows.length + " رسالة. علّمتُ ما يشبه التعميم، فراجعه. لا يُحفظ إلا المعلَّم.</p>"
+    return '<div class="card" id="ta-pre"><h3>اختر التعميمات من رسائل ' + (p.chat ? "«" + esc(p.chat) + "»" : "المجموعة") + '</h3><p class="cc-note">وصلت ' + p.rows.length + " رسالة. " + (p.rows.some(likely) ? "علّمتُ ما يشبه التعميم، فراجعه." : "لم أجد بينها ما يشبه التعميم، فعلّم ما تريد بنفسك.") + " لا يُحفظ إلا المعلَّم.</p>"
+      + (p.wa ? '<p class="cc-note" id="ta-wa-note">' + (p.skipped ? "<b>" + p.skipped + " من الصور أو الملفات بلا نص لم تُقرأ</b>، فأضفها يدوياً. " : "") + "تُقرأ الرسائل المحمّلة في واتساب فقط: للأقدم مرّر إلى أعلى المحادثة حتى تظهر، ثم اضغط «اجلب التعميمات» مرة أخرى.</p>" : "")
       + '<div class="vs-bar"><input type="search" id="ta-pq" placeholder="ابحث في الرسائل" value="' + esc(p.q) + '"><select data-ta-p="only" aria-label="العرض">' + opts([["likely", "ما يشبه التعميم"], ["pick", "المعلَّمة فقط"], ["files", "ذات المرفقات"], ["", "كل الرسائل"]], p.only) + '</select><select data-ta-p="sender" aria-label="المرسل">' + opts([...by].sort((a, b) => b[1] - a[1]).map(([s, k]) => [s, s + " (" + k + ")"]), p.sender, "كل المرسلين") + "</select></div>"
       + '<div class="btn-row">' + btn("p-save", "احفظ " + n + " في الأرشيف", "small", n && !st.busy ? "" : " disabled") + btn("p-all", "علّم المعروض") + btn("p-none", "ألغِ تعليم المعروض") + btn("p-cancel", "إلغاء") + "</div>"
       + (rows.length ? '<div class="ta-pick">' + rows.map((m) => { const s = saved(m); return '<label class="ta-msg' + (s ? " saved" : "") + '"><input type="checkbox" data-ta-pick="' + m.key + '"' + (p.pick.has(m.key) && !s ? " checked" : "") + (s ? " disabled" : "") + "><span><small>" + dmy(m.date) + " " + esc(m.time) + " · " + esc(m.sender) + (s ? " · محفوظ من قبل" : "") + (m.files.length ? " · 📎 " + esc(m.files.map((f) => f.split("/").pop()).join("، ")) : "") + "</small>" + esc(m.text.length > 400 ? m.text.slice(0, 400) + "…" : m.text) + "</span></label>"; }).join("") + "</div>" + (all.length > SHOW ? '<p class="cc-note">يُعرض أحدث ' + SHOW + " من " + all.length + ": ضيّق البحث لترى غيرها.</p>" : "") : '<p class="cc-note">لا رسائل بهذا الاختيار.</p>') + "</div>";

@@ -6,7 +6,7 @@ const step = (n, ok, x) => { steps.push(ok); console.log((ok ? "✓ " : "✗ ") 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css" };
 const msg = (pre, body, extra) => '<div role="row">' + (extra || "") + '<div class="copyable-text" data-pre-plain-text="' + pre + '">' + body + "</div></div>";
 const sp = (t) => '<span dir="rtl" class="_ao3e selectable-text copyable-text"><span>' + t + "</span></span>";
-const WA = '<!doctype html><meta charset="utf-8"><title>واتساب</title><div id="side">محادثة خاصة لا تُقرأ</div><div id="main"><header><span dir="auto" title="مجموعة تجريبية">مجموعة تجريبية</span></header>'
+const WA = '<!doctype html><meta charset="utf-8"><title>واتساب</title><div id="side">محادثة خاصة لا تُقرأ</div><div id="main"><header><div><span dir="auto">مجموعة تجريبية</span></div><span title="انقر هنا للاطلاع على معلومات المجموعة">انقر هنا للاطلاع على معلومات المجموعة</span></header><div role="row"><div class="message-in"><img src="blob:http://x/2"></div></div>'
   + msg("[9:15 ص، 10/12/2026] مدير تجريبي: ", sp('<strong>تعميم إداري</strong> <img alt="📢" src="data:,"><br>يرجى من جميع الموظفين الالتزام بمواعيد الدوام<b id="rest"></b>') + '<div role="button" onclick="document.getElementById(\'rest\').textContent=\' الرسمي من الثامنة صباحاً.\';this.remove()">قراءة المزيد</div>')
   + msg("[9:20 ص، 10/12/2026] موظف تجريبي: ", '<div role="button"><span class="quoted-mention selectable-text">نص مقتبس لا يُقرأ</span></div>' + sp("تمام"))
   + msg("[9:30 ص، 11/12/2026] مدير تجريبي: ", sp("صورة الجدول الجديد لجميع الموظفين، يرجى الاطلاع عليه"), '<img src="blob:http://x/1">') + "</div>";
@@ -39,10 +39,11 @@ const until = async (fn, what, ms) => { const t0 = Date.now(); for (;;) { const 
     const p1 = await popup("http://localhost:4196/wa-empty"); await until(() => p1.eval("!document.getElementById('wa').hidden"), "ظهور الزر"); await p1.eval("document.getElementById('wa-go').click()"); await sleep(1200);
     step("بلا محادثة مفتوحة: رسالة واضحة ولا إرسال", /افتح مجموعة الموظفين/.test(await p1.eval("document.getElementById('wa-msg').textContent")));
     const p2 = await popup("http://localhost:4196/wa"); await until(() => p2.eval("!document.getElementById('wa').hidden"), "ظهور الزر"); await p2.eval("document.getElementById('wa-go').click()").catch(() => 0);
-    const got = JSON.parse(await until(() => app.eval("App.circulars._state.pre && JSON.stringify({ chat: App.circulars._state.pre.chat, rows: App.circulars._state.pre.rows, pick: App.circulars._state.pre.pick.size, hash: location.hash, saved: App.store.get().circulars.length })"), "وصول الرسائل إلى تمكين"));
+    const got = JSON.parse(await until(() => app.eval("App.circulars._state.pre && JSON.stringify({ chat: App.circulars._state.pre.chat, rows: App.circulars._state.pre.rows, pick: App.circulars._state.pre.pick.size, skipped: App.circulars._state.pre.skipped, note: (document.getElementById('ta-wa-note') || {}).textContent, hash: location.hash, saved: App.store.get().circulars.length })"), "وصول الرسائل إلى تمكين"));
     const long = got.rows.find((r) => /تعميم إداري/.test(r.text)), pic = got.rows.find((r) => /الجدول/.test(r.text));
     step("تصل رسائل المجموعة المفتوحة وحدها إلى المراجعة دون حفظ", got.chat === "مجموعة تجريبية" && got.rows.length === 3 && got.hash === "#circulars" && got.saved === 0 && got.pick === 2 && !/محادثة خاصة/.test(JSON.stringify(got)), JSON.stringify(got).slice(0, 700));
     step("التعميم الطويل كامل بأسطره وتاريخه، بلا المقتبس", !!long && /📢\nيرجى/.test(long.text) && /الثامنة صباحاً/.test(long.text) && !/قراءة المزيد/.test(long.text) && long.date === "2026-12-10" && long.time === "09:15" && long.sender === "مدير تجريبي" && !/مقتبس/.test(JSON.stringify(got)), long && long.text);
+    step("الصور بلا نص يُذكر عددها مع إرشاد للأقدم", got.skipped === 1 && /1 من الصور/.test(got.note) && /مرّر إلى أعلى/.test(got.note), got.note);
     step("الصورة تُذكر كمرفق ناقص", !!pic && pic.files.length === 1, JSON.stringify(pic));
     await app.eval("App.circulars._state.pre = null; App.circulars.render(); 1"); await sleep(700);
     step("لا تبقى الرسائل في الإضافة بعد التسليم", await app.eval("App.circulars._state.pre === null"));
