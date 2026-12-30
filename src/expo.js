@@ -1,0 +1,300 @@
+/* معارض المركز: زوايا ومعايير تقييم ولجنة ومتقدمات، ثم استمارات المقيّمين وكشف المقابلة والنتيجة النهائية وكشف المقبولات.
+   كل معرض قيد مستقل في قسم expos. لا أسماء في ملفات الموقع: تُدخَل أو تُستورد من ملف Word الخاص بالمعرض. الصفحة للمدير. */
+(function (App) {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => App.ui.esc(v == null ? "" : String(v));
+  const list = () => { const s = App.store.get(); return (s.expos = Array.isArray(s.expos) ? s.expos : []); };
+  const uid = (p) => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const latin = (v) => String(v == null ? "" : v).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".").trim();
+  const num = (v) => { const s = latin(v); return s === "" || !isFinite(+s) ? null : +s; };
+  const round = (v) => Math.round(v * 100) / 100;
+  const dmy = (d) => String(d || "").split("-").reverse().join("/");
+  const norm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, "");
+  const CRITERIA = [["جودة التنفيذ والتشطيب", 3], ["التصميم والأصالة التراثية", 2], ["جودة الخامات", 2], ["التغليف والعرض", 1], ["التسعير والقابلية التسويقية", 1], ["الجاهزية والأثر الاجتماعي", 1]];
+  const newCorner = (name) => ({ id: uid("c"), name: name || "زاوية جديدة", criteria: CRITERIA.map(([t, w]) => ({ t, w })), people: [] });
+  const newPerson = (name, phone) => ({ id: uid("p"), name, phone: phone || "", tables: "", stands: "", accepted: false, scores: {} });
+  const st = { open: "", corner: "", member: "", note: "" };
+
+  const expo = () => list().find((x) => x.id === st.open) || null;
+  const cornerOf = (e) => e.corners.find((c) => c.id === st.corner) || e.corners[0] || null;
+  /* درجة عضو لمتقدمة: مجموع المعايير إن أُدخل منها شيء، وإلا الدرجة المباشرة */
+  function memberTotal(p, m) {
+    const s = (p.scores || {})[m]; if (!s) return null;
+    const c = (s.c || []).map(num).filter((v) => v !== null);
+    return c.length ? round(c.reduce((a, b) => a + b, 0)) : num(s.t);
+  }
+  function total(e, p) { const v = e.members.map((m) => memberTotal(p, m)).filter((x) => x !== null); return v.length ? round(v.reduce((a, b) => a + b, 0)) : null; }
+  const maxOf = (c) => c.criteria.reduce((a, k) => a + (num(k.w) || 0), 0);
+  function ranks(e, c) {
+    const t = c.people.map((p) => total(e, p)), out = {};
+    c.people.forEach((p, i) => { out[p.id] = t[i] === null ? "" : 1 + t.filter((x) => x !== null && x > t[i]).length; });
+    return out;
+  }
+  const accepted = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter((p) => p.accepted).map((p) => ({ corner: c.name, p }))), []);
+
+  /* ===== المستندات ===== */
+  const head = (e, c, title) => [{ kind: "title", text: title }, { kind: "title", text: "معرض «" + e.name + "»", sizePt: 14 }].concat(c ? [{ kind: "bold", text: "الزاوية: " + c.name }] : []);
+  const pages = (e, one, make) => (one ? [one] : e.corners).filter((c) => c.people.length).reduce((out, c) => out.concat(out.length ? [{ kind: "pagebreak" }] : [], make(c)), []);
+  const show = (v) => (v === null || v === undefined ? "" : String(v));
+
+  function formBlocks(e, one) {
+    const who = e.members.includes(st.member) ? st.member : "";
+    return pages(e, one, (c) => {
+      const rest = 0.68 / c.criteria.length;
+      return head(e, c, "التقييم والمقابلات الشخصية").concat([
+        { kind: "table", headers: ["م", "الاسم"].concat(c.criteria.map((k) => k.t + " (" + k.w + ")")), widths: [0.05, 0.27].concat(c.criteria.map(() => rest)), widthPt: 540, sizePt: 10, rowHeightTw: 460,
+          align: ["center", "left"].concat(c.criteria.map(() => "center")),
+          rows: c.people.map((p, i) => [String(i + 1), p.name].concat(c.criteria.map((k, j) => show(who && ((p.scores || {})[who] || {}).c ? p.scores[who].c[j] : "")))) },
+        { kind: "para", text: "اسم عضو لجنة التقييم: " + (who || "……………………………………………") },
+        { kind: "para", text: "التوقيع: ……………………………………………" },
+      ]);
+    });
+  }
+  function resultBlocks(e, one) {
+    return pages(e, one, (c) => {
+      const rest = e.members.length ? 0.52 / e.members.length : 0;
+      const out = head(e, c, "التقييم النهائي للمتقدمات للمشاركة").concat([
+        { kind: "table", headers: ["م", "الاسم"].concat(e.members, ["المجموع"]), widths: [0.05, e.members.length ? 0.33 : 0.85].concat(e.members.map(() => rest), [0.1]), widthPt: 540, sizePt: 10, rowHeightTw: 420,
+          align: ["center", "left"].concat(e.members.map(() => "center"), ["center"]),
+          rows: c.people.map((p, i) => [String(i + 1), p.name].concat(e.members.map((m) => show(memberTotal(p, m))), [show(total(e, p))])) },
+        { kind: "para", text: "المجموع من " + maxOf(c) * e.members.length + " (" + e.members.length + " أعضاء × " + maxOf(c) + " درجات)", sizePt: 11 },
+      ]);
+      if (e.approver) out.push({ kind: "signature", lines: ["اعتماد " + e.approver, "……………………………………", e.approverTitle || ""] });
+      return out;
+    });
+  }
+  function attendBlocks(e, one) {
+    return pages(e, one, (c) => head(e, c, "كشف حضور مقابلة").concat([
+      { kind: "table", headers: ["م", "الاسم", "ساعة الحضور", "التوقيع"], widths: [0.07, 0.45, 0.2, 0.28], rowHeightTw: 560, align: ["center", "left", "center", "center"], rows: c.people.map((p, i) => [String(i + 1), p.name, "", ""]) },
+    ]));
+  }
+  function acceptedBlocks(e) {
+    const a = accepted(e); if (!a.length) return [];
+    let n = 0, last = "";
+    return head(e, null, "كشف أسماء صاحبات المشاريع المقبولة للمشاركة").concat([
+      { kind: "table", headers: ["م", "اسم الزاوية", "الاسم رباعي", "رقم الجوال", "عدد الطاولات", "عدد الستاندات"], widths: [0.06, 0.2, 0.36, 0.16, 0.11, 0.11], widthPt: 530, sizePt: 11, rowHeightTw: 420,
+        align: ["center", "left", "left", "center", "center", "center"],
+        rows: a.map((x) => { const first = x.corner !== last; last = x.corner; n = first ? 1 : n + 1; return [String(n), first ? x.corner : "", x.p.name, x.p.phone, x.p.tables, x.p.stands]; }) },
+      { kind: "para", text: "عدد المقبولات: " + a.length + " · الطاولات: " + a.reduce((s, x) => s + (num(x.p.tables) || 0), 0) + " · الستاندات: " + a.reduce((s, x) => s + (num(x.p.stands) || 0), 0) },
+    ]);
+  }
+  const DOCS = { forms: ["استمارات المقيّمين", formBlocks], attend: ["كشف حضور المقابلة", attendBlocks], result: ["النتيجة النهائية", resultBlocks], accepted: ["كشف المقبولات", acceptedBlocks] };
+  async function output(kind, how) {
+    const e = expo(); if (!e || !DOCS[kind]) return;
+    const blocks = DOCS[kind][1](e);
+    if (!blocks.length) return App.ui.toast(kind === "accepted" ? "علّم المقبولات أولاً" : "لا متقدمات بعد");
+    const name = App.docRender.cleanFileName(DOCS[kind][0] + " - معرض " + e.name);
+    if (how === "pdf") return App.docRender.exportPdf(blocks, name);
+    try { if (App.docx && App.docx.load) await App.docx.load(); } catch (x) { /* يُحمَّل عند الحاجة */ }
+    return App.docRender.exportWord(blocks, name);
+  }
+
+  /* ===== الاستيراد من ملف Word بالنماذج ===== */
+  function readDocx(xml) {
+    const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const doc = new DOMParser().parseFromString(xml, "application/xml"), body = doc.getElementsByTagNameNS(W, "body")[0];
+    if (!body) throw new Error("ملف Word غير مقروء");
+    const text = (el) => [...el.getElementsByTagNameNS(W, "p")].concat(el.localName === "p" ? [el] : []).map((p) => [...p.getElementsByTagNameNS(W, "t")].map((t) => t.textContent).join("")).join(" ").replace(/\s+/g, " ").trim();
+    return [...body.children].map((el) => el.localName === "p" ? { p: text(el) }
+      : el.localName === "tbl" ? { rows: [...el.children].filter((x) => x.localName === "tr").map((tr) => [...tr.children].filter((x) => x.localName === "tc").map(text)) } : null).filter(Boolean);
+  }
+  function parse(items) {
+    const e = { id: uid("xp"), name: "", date: "", place: "", members: [], approver: "", approverTitle: "", corners: [] }, warn = [];
+    let cur = null, wantTitle = false;
+    const corner = (name) => {
+      let c = e.corners.find((x) => norm(x.name) === norm(name));
+      if (!c) { c = newCorner(name); e.corners.push(c); }
+      return c;
+    };
+    const find = (c, name) => c.people.find((p) => norm(p.name) === norm(name));
+    items.forEach((it) => {
+      if (it.p !== undefined) {
+        const t = it.p; if (!t) return;
+        const x = t.match(/معرض\s*«([^»]+)»/); if (x && !e.name) e.name = x[1].trim();
+        const z = t.match(/^الزاوية[^:：]*[:：]\s*(.+)$/); if (z) cur = corner(z[1].trim());
+        const a = t.match(/^اعتماد\s+(.+)$/); if (a && !e.approver) { e.approver = a[1].trim(); wantTitle = true; return; }
+        if (wantTitle && /رئيس|مدير/.test(t)) { e.approverTitle = t.replace(/^[.…\s]+/, ""); wantTitle = false; }
+        return;
+      }
+      const h = it.rows[0] || [], body = it.rows.slice(1);
+      const col = (re) => h.findIndex((x) => re.test(x)), iName = col(/الاسم/), iPhone = col(/الجوال|الهاتف/);
+      if (iName < 0) return;
+      if (iPhone >= 0) {   // كشف المقبولات
+        const iCorner = col(/الزاوية/), iT = col(/الطاولات/), iS = col(/الستاند/);
+        let c = cur;
+        body.forEach((r) => {
+          if (iCorner >= 0 && r[iCorner]) c = corner(r[iCorner]);
+          const name = r[iName]; if (!name || !c) return;
+          let p = find(c, name);
+          if (!p) {
+            const other = e.corners.find((k) => k !== c && find(k, name));
+            warn.push("«" + name + "» في كشف المقبولات بزاوية «" + c.name + "» وليست في جدول تقييمها" + (other ? " (وردت في «" + other.name + "»)" : ""));
+            p = newPerson(name); c.people.push(p);
+          }
+          p.accepted = true; p.phone = r[iPhone] || p.phone; if (iT >= 0) p.tables = r[iT] || ""; if (iS >= 0) p.stands = r[iS] || "";
+        });
+        return;
+      }
+      if (!cur) return;
+      if (h.some((x) => /المجموع/.test(x))) {   // النتيجة النهائية: أسماء أعضاء اللجنة
+        const m = h.slice(iName + 1, col(/المجموع/)).filter(Boolean);
+        if (m.length && !e.members.length) e.members = m;
+      }
+      const w = body[0] && !body[0][iName] ? body[0].slice(iName + 1) : null;   // صف الدرجات القصوى
+      if (w && w.some((v) => num(v) !== null)) cur.criteria = h.slice(iName + 1).map((t, i) => ({ t, w: num(w[i]) || 1 })).filter((k) => k.t);
+      body.forEach((r) => {
+        const name = r[iName]; if (!name) return;
+        if (!find(cur, name)) cur.people.push(newPerson(name));
+        else if (w && !warn.some((x) => x.includes(name))) warn.push("«" + name + "» مكررة في زاوية «" + cur.name + "» فأُدخلت مرة واحدة");
+      });
+    });
+    if (!e.name) e.name = "معرض جديد";
+    return { expo: e, warn };
+  }
+  function add(res) {
+    const l = list(), i = l.findIndex((x) => norm(x.name) === norm(res.expo.name));
+    if (i >= 0 && !window.confirm("يوجد معرض بالاسم نفسه «" + res.expo.name + "». استبداله بما في الملف؟ تضيع درجاته ومقبولاته المسجّلة.")) return false;
+    if (i >= 0) { res.expo.id = l[i].id; res.expo.date = l[i].date; res.expo.place = l[i].place; l[i] = res.expo; } else l.push(res.expo);
+    st.open = res.expo.id; st.corner = ""; st.member = ""; st.note = res.warn.join("\n");
+    App.store.save(); render();
+    return true;
+  }
+  async function importFile(file) {
+    try {
+      if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
+      const z = await window.JSZip.loadAsync(await file.arrayBuffer()), f = z.file("word/document.xml");
+      if (!f) throw new Error("ليس ملف Word ‏(docx)");
+      const res = parse(readDocx(await f.async("string")));
+      if (!res.expo.corners.length) throw new Error("لم أجد زوايا في الملف (سطر يبدأ بـ«الزاوية …:» يليه جدول الأسماء)");
+      add(res);
+    } catch (e) { console.error(e); App.ui.toast("تعذّر الاستيراد: " + e.message); }
+  }
+
+  /* يدخل المعرض «الأنشطة الخارجية» فيظهر في تقارير الإنجاز */
+  function toActivity(e) {
+    if (!e.date) { App.ui.toast("اكتب تاريخ المعرض أولاً"); return false; }
+    const s = App.store.get(); s.activities = Array.isArray(s.activities) ? s.activities : [];
+    const id = "xa-" + e.id, n = accepted(e).length, i = s.activities.findIndex((a) => a.id === id);
+    const rec = Object.assign({ id, type: "معرض", photos: [], createdAt: new Date().toISOString() }, s.activities[i], { title: e.name, date: e.date, place: e.place, people: n ? String(n) : "",
+      details: "معرض بزوايا: " + e.corners.map((c) => c.name).join("، "), results: n ? "مشاركة " + n + " من صاحبات المشاريع" : "" });
+    if (i >= 0) s.activities[i] = rec; else s.activities.push(rec);
+    App.store.save(); App.ui.toast("أُضيف إلى الأنشطة الخارجية، ويدخل تقارير الإنجاز");
+    return true;
+  }
+
+  /* ===== الواجهة ===== */
+  const field = (k, label, v, type) => '<label class="field"><span>' + label + '</span><input type="' + (type || "text") + '" data-xp-e="' + k + '" value="' + esc(v) + '"></label>';
+  const btn = (a, t, cls, extra) => '<button type="button" class="btn ' + (cls || "secondary small") + '" data-xp="' + a + '"' + (extra || "") + ">" + t + "</button>";
+
+  function index() {
+    const l = list();
+    return '<div class="card"><div class="btn-row">' + btn("new", "➕ معرض جديد", "navy") + '<label class="btn secondary">📥 استيراد من ملف Word<input type="file" id="xp-file" accept=".docx" hidden></label></div>'
+      + '<p class="cc-note">الاستيراد يقرأ الزوايا ومعاييرها وأسماء المتقدمات ولجنة التقييم وكشف المقبولات من ملف النماذج نفسه.</p></div>'
+      + (l.length ? l.slice().reverse().map((e) => '<div class="card"><div class="xa-head"><h3>' + esc(e.name) + '</h3><span class="xa-tag">' + e.corners.length + " زوايا</span></div><p class=\"cc-note\">" + esc([dmy(e.date), e.place, e.corners.reduce((a, c) => a + c.people.length, 0) + " متقدمة", accepted(e).length + " مقبولة"].filter(Boolean).join(" · ")) + '</p><div class="btn-row">' + btn("open", "فتح", "small", ' data-id="' + esc(e.id) + '"') + btn("del", "حذف", "", ' data-id="' + esc(e.id) + '"') + "</div></div>").join("")
+        : '<div class="card"><p class="cc-note">لا معارض بعد.</p></div>');
+  }
+
+  function scoreTable(e, c) {
+    const rk = ranks(e, c), who = e.members.includes(st.member) ? st.member : "";
+    const cols = who ? c.criteria.map((k) => esc(k.t) + "<br><small>من " + esc(k.w) + "</small>") : e.members.map(esc);
+    const cell = (p, i) => {
+      if (who) { const v = (((p.scores || {})[who] || {}).c || [])[i]; return '<input class="xp-in" inputmode="decimal" data-xp-c="' + i + '" data-p="' + p.id + '" value="' + esc(v) + '">'; }
+      const m = e.members[i], s = (p.scores || {})[m], detail = s && (s.c || []).some((v) => num(v) !== null);
+      return '<input class="xp-in" inputmode="decimal" data-xp-m="' + i + '" data-p="' + p.id + '" value="' + esc(detail ? memberTotal(p, m) : (s || {}).t) + '"' + (detail ? ' readonly title="محسوبة من المعايير: عدّلها من الإدخال التفصيلي"' : "") + ">";
+    };
+    const inp = (p, k, v, cls) => '<input class="' + cls + '" data-xp-p="' + k + '" data-p="' + p.id + '" value="' + esc(v) + '">';
+    return '<div class="ar-grid-wrap"><table class="ar-grid xp-grid"><thead><tr><th>م</th><th>الاسم</th><th>الجوال</th>' + cols.map((h) => "<th>" + h + "</th>").join("") + "<th>المجموع</th><th>الترتيب</th><th>مقبولة</th><th>طاولات</th><th>ستاندات</th><th></th></tr></thead><tbody>"
+      + c.people.map((p, n) => "<tr><td>" + (n + 1) + "</td><td>" + inp(p, "name", p.name, "xp-name") + "</td><td>" + inp(p, "phone", p.phone, "xp-phone") + "</td>" + cols.map((x, i) => "<td>" + cell(p, i) + "</td>").join("")
+        + '<td class="xp-total" data-t="' + p.id + '">' + show(total(e, p)) + '</td><td data-r="' + p.id + '">' + rk[p.id] + '</td><td><input type="checkbox" data-xp-ok="' + p.id + '" aria-label="مقبولة"' + (p.accepted ? " checked" : "") + "></td><td>" + inp(p, "tables", p.tables, "xp-in") + "</td><td>" + inp(p, "stands", p.stands, "xp-in") + '</td><td><button type="button" class="conv-link" data-xp="rm-person" data-p="' + p.id + '" aria-label="حذف ' + esc(p.name) + '">✕</button></td></tr>').join("")
+      + "</tbody></table></div>";
+  }
+
+  function detail(e) {
+    const c = cornerOf(e);
+    const crit = c ? c.criteria.map((k) => k.t + " | " + k.w).join("\n") : "";
+    return '<div class="card"><div class="btn-row">' + btn("back", "← كل المعارض") + btn("activity", "أضفه إلى الإنجازات") + '</div><h3>' + esc(e.name) + "</h3>"
+      + (st.note ? '<div class="xp-note" role="status"><b>راجع ما في الملف:</b><br>' + esc(st.note).replace(/\n/g, "<br>") + " " + btn("note-x", "تم") + "</div>" : "")
+      + "<details" + (e.date && e.members.length ? "" : " open") + '><summary>بيانات المعرض ولجنة التقييم</summary><div class="xa-grid">' + field("name", "اسم المعرض", e.name) + field("date", "التاريخ", e.date, "date") + field("place", "المكان", e.place)
+      + field("approver", "اعتماد (الاسم)", e.approver) + field("approverTitle", "صفة المعتمِد", e.approverTitle)
+      + '<label class="field xa-wide"><span>أعضاء لجنة التقييم (اسم في كل سطر)</span><textarea rows="4" data-xp-e="members">' + esc(e.members.join("\n")) + "</textarea></label></div></details></div>"
+      + '<div class="card"><div class="xp-tabs" role="tablist">' + e.corners.map((k) => '<button type="button" role="tab" class="ar-tab" aria-selected="' + (c && k.id === c.id) + '" data-xp="corner" data-id="' + k.id + '">' + esc(k.name) + " <b>" + k.people.length + "</b></button>").join("") + btn("add-corner", "+ زاوية") + "</div>"
+      + (c ? "<details><summary>اسم الزاوية ومعاييرها (من " + maxOf(c) + ')</summary><label class="field"><span>اسم الزاوية</span><input data-xp-k="name" value="' + esc(c.name) + '"></label><label class="field"><span>المعايير: سطر لكل معيار، بصيغة «المعيار | الدرجة القصوى»</span><textarea rows="6" data-xp-k="criteria">' + esc(crit) + "</textarea></label>" + btn("rm-corner", "حذف هذه الزاوية") + "</details>"
+        + '<label class="field"><span>إدخال الدرجات</span><select id="xp-member"><option value="">الدرجة النهائية لكل عضو</option>' + e.members.map((m) => '<option value="' + esc(m) + '"' + (m === st.member ? " selected" : "") + ">تفصيلي بالمعايير: " + esc(m) + "</option>").join("") + "</select></label>"
+        + (c.people.length ? scoreTable(e, c) : '<p class="cc-note">لا متقدمات في هذه الزاوية بعد.</p>')
+        + '<label class="field"><span>إضافة متقدمات (اسم في كل سطر)</span><textarea rows="2" id="xp-new"></textarea></label>' + btn("add-people", "أضف") : "")
+      + "</div>"
+      + '<div class="card"><h3>المستندات على الترويسة</h3>' + Object.keys(DOCS).map((k) => '<div class="xp-doc"><span>' + DOCS[k][0] + "</span>" + btn("doc", "Word", "", ' data-k="' + k + '" data-h="word"') + btn("doc", "PDF", "", ' data-k="' + k + '" data-h="pdf"') + "</div>").join("")
+      + '<p class="cc-note">تشمل كل الزوايا، كل زاوية في صفحة. اختيار عضو في «إدخال الدرجات» يضع اسمه ودرجاته على استمارته.</p></div>';
+  }
+
+  function render() {
+    const box = $("xp-body"); if (!box) return;
+    const e = expo(); box.innerHTML = e ? detail(e) : index();
+  }
+
+  function refreshTotals(e, c) {
+    const rk = ranks(e, c), box = $("xp-body");
+    c.people.forEach((p) => {
+      const t = box.querySelector('[data-t="' + p.id + '"]'), r = box.querySelector('[data-r="' + p.id + '"]');
+      if (t) t.textContent = show(total(e, p)); if (r) r.textContent = rk[p.id];
+    });
+  }
+
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest && ev.target.closest("#view-expos [data-xp]"); if (!b) return;
+    const a = b.dataset.xp, e = expo(), c = e && cornerOf(e);
+    if (a === "new") { const x = { id: uid("xp"), name: "معرض جديد", date: "", place: "", members: [], approver: "", approverTitle: "", corners: [newCorner("الزاوية الأولى")] }; list().push(x); st.open = x.id; st.corner = ""; st.note = ""; App.store.save(); return render(); }
+    if (a === "open") { st.open = b.dataset.id; st.corner = ""; st.member = ""; st.note = ""; return render(); }
+    if (a === "del") { const x = list().find((y) => y.id === b.dataset.id); if (x && window.confirm("حذف معرض «" + x.name + "» بكل أسمائه ودرجاته؟")) { list().splice(list().indexOf(x), 1); App.store.save(); render(); } return; }
+    if (!e) return;
+    if (a === "back") { st.open = ""; st.note = ""; return render(); }
+    if (a === "note-x") { st.note = ""; return render(); }
+    if (a === "activity") return toActivity(e);
+    if (a === "doc") return output(b.dataset.k, b.dataset.h);
+    if (a === "corner") { st.corner = b.dataset.id; return render(); }
+    if (a === "add-corner") { const k = newCorner("زاوية " + (e.corners.length + 1)); e.corners.push(k); st.corner = k.id; App.store.save(); return render(); }
+    if (!c) return;
+    if (a === "rm-corner") { if (window.confirm("حذف زاوية «" + c.name + "» بمتقدماتها ودرجاتها؟")) { e.corners.splice(e.corners.indexOf(c), 1); st.corner = ""; App.store.save(); render(); } return; }
+    if (a === "add-people") {
+      const names = String($("xp-new").value || "").split("\n").map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+      names.forEach((n) => { if (!c.people.some((p) => norm(p.name) === norm(n))) c.people.push(newPerson(n)); });
+      if (names.length) { App.store.save(); render(); }
+      return;
+    }
+    if (a === "rm-person") { const p = c.people.find((x) => x.id === b.dataset.p); if (p && window.confirm("حذف «" + p.name + "» من الزاوية؟")) { c.people.splice(c.people.indexOf(p), 1); App.store.save(); render(); } }
+  });
+
+  document.addEventListener("change", (ev) => {
+    const t = ev.target; if (!t || !t.closest || !t.closest("#view-expos")) return;
+    if (t.id === "xp-file") { const f = t.files[0]; t.value = ""; if (f) importFile(f); return; }
+    const e = expo(); if (!e) return;
+    const c = cornerOf(e), d = t.dataset;
+    if (t.id === "xp-member") { st.member = t.value; return render(); }
+    if (d.xpE) {
+      if (d.xpE === "members") e.members = t.value.split("\n").map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i);
+      else e[d.xpE] = t.value.trim();
+      App.store.save(); return d.xpE === "members" || d.xpE === "name" ? render() : undefined;
+    }
+    if (!c) return;
+    if (d.xpK) {
+      if (d.xpK === "name") c.name = t.value.trim() || c.name;
+      else c.criteria = t.value.split("\n").map((l) => { const [name, w] = l.split("|"); return { t: (name || "").trim(), w: num(w) || 1 }; }).filter((k) => k.t);
+      App.store.save(); return render();
+    }
+    const p = c.people.find((x) => x.id === (d.p || d.xpOk)); if (!p) return;
+    if (d.xpOk) { p.accepted = t.checked; return App.store.save(); }
+    if (d.xpP) { p[d.xpP] = t.value.trim(); return App.store.save(); }
+    if (d.xpC === undefined && d.xpM === undefined) return;
+    const v = num(t.value), who = d.xpC !== undefined ? st.member : e.members[+d.xpM];
+    const max = d.xpC !== undefined ? num((c.criteria[+d.xpC] || {}).w) : maxOf(c);
+    if (t.value.trim() !== "" && (v === null || v < 0 || v > max)) { App.ui.toast("الدرجة رقم بين 0 و" + max); t.value = ""; }
+    const val = t.value.trim() === "" ? "" : String(num(t.value));
+    p.scores = p.scores || {};
+    const s = (p.scores[who] = p.scores[who] || {});
+    if (d.xpC !== undefined) { s.c = c.criteria.map((k, i) => (i === +d.xpC ? val : (s.c || [])[i] || "")); } else s.t = val;
+    App.store.save(); refreshTotals(e, c);
+  });
+
+  App.expo = { render, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
+})(window.App = window.App || {});
