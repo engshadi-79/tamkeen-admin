@@ -35,7 +35,7 @@
   /* صفوف قُرئت ← المستلمون المؤكَّدون، والمشكوك فيهم للمراجعة، ومن لم يُعرف */
   function apply(e, rows) {
     const list = grads(), signed = rows.filter((r) => r.signed === true);
-    const res = App.ccUtil.matchNames(list.map((g) => ({ name: g.student })), signed.map((r) => ({ name: r.name })));
+    const res = App.ccUtil.matchNames(list.map((g) => ({ name: bare(g.student) })), signed.map((r) => ({ name: r.name })));
     st.doubts = []; st.unknown = [];
     let sure = 0;
     res.pairs.forEach((p) => {
@@ -103,10 +103,12 @@
 
   /* ===== من لم يستلم: Excel بأرقام الجوال (من كشف الطلبة، بمطابقة الاسم) ورسالة جاهزة ===== */
   const missing = (e) => { const got = receivedSet(e); return grads().filter((g) => !got.has(g.no)); };
+  /* اسم الخريج في الشهادة ملصوق برقم هويته: المطابقة مع كشف الطلبة بالرقم أولاً ثم بالاسم دونه */
+  const bare = (s) => String(s || "").replace(/[\u200E\u200F]/g, "").replace(/\d{6,}/g, "").replace(/\s+/g, " ").trim();
   function phones() {
-    const by = new Map();
-    (App.store.get().roster || []).forEach((r) => { const v = r.values || r, k = App.ccUtil.arKey(v["اسم_الطالب"]), p = String(v["الجوال_1"] || "").trim(); if (k && p && !by.has(k)) by.set(k, p); });
-    return (name) => by.get(App.ccUtil.arKey(name)) || "";
+    const by = new Map(), ids = new Map();
+    (App.store.get().roster || []).forEach((r) => { const v = r.values || r, k = App.ccUtil.arKey(v["اسم_الطالب"]), p = String(v["الجوال_1"] || "").trim(), id = String(v["رقم_الهوية"] || "").replace(/\D/g, ""); if (!p) return; if (k && !by.has(k)) by.set(k, p); if (id && !ids.has(id)) ids.set(id, p); });
+    return (name) => ids.get((String(name).match(/\d{9}/) || [""])[0]) || by.get(App.ccUtil.arKey(bare(name))) || "";
   }
   const MSG = (e) => "السلام عليكم ورحمة الله،\nلم يُسجَّل استلامك الحقيبة التدريبية في «" + e.title + "».\nيرجى مراجعة مركز مسارات التمكين لاستلامها، ومعك إثبات الهوية.";
   const followRows = (e) => { const ph = phones(); return missing(e).map((g) => [g.student, ph(g.student), g.track, g.no]); };

@@ -8,6 +8,8 @@
   const uid = () => "v-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const norm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, "");
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  /* اسم الطالب في الشهادات يأتي ملصوقاً برقم هويته: يُفصل الرقم، ولا يُحفظ في المتابعة ولا يُطبع */
+  const person = (s) => { const x = String(s || "").replace(/[\u200E\u200F]/g, ""); return { name: clean(x.replace(/\d{6,}/g, "")), id: (x.match(/\d{9}/) || [""])[0] }; };
   const dmy = (d) => String(d || "").split("-").reverse().join("/");
   const STAGE = { 1: "الأولى", 2: "الثانية", 3: "الثالثة" };
   const RESULTS = ["تمت الزيارة", "لم يوجد", "تعذّر الوصول", "اعتذر", "مؤجلة"];
@@ -58,16 +60,16 @@
     return App.certificates && App.certificates._one ? App.certificates._one(rows) : rows;
   }
   function phones() {
-    const map = new Map();
-    (App.store.get().roster || []).forEach((r) => { const v = r.values || r, k = norm(v["اسم_الطالب"]), p = clean(v["الجوال_1"]); if (k && p) map.set(k, p); });
-    return map;
+    const ids = new Map(), names = new Map();
+    (App.store.get().roster || []).forEach((r) => { const v = r.values || r, p = clean(v["الجوال_1"]), k = norm(v["اسم_الطالب"]), id = String(v["رقم_الهوية"] || "").replace(/\D/g, ""); if (!p) return; if (id) ids.set(id, p); if (k) names.set(k, p); });
+    return (g) => ids.get(g.id) || names.get(norm(g.name)) || "";
   }
   /* يضيف الجديد فقط (بالاسم والمسار)، ويملأ الخانات الفارغة للموجود دون استبدال */
   function merge(records) {
     const have = new Map(list().map((p) => [norm(p.name) + "|" + norm(p.track), p]));
     let added = 0, filled = 0;
     records.forEach((r) => {
-      const name = clean(r.name); if (!name) return;
+      const name = person(r.name).name; if (!name) return;
       const key = norm(name) + "|" + norm(r.track);
       let p = have.get(key);
       if (!p) { p = { id: uid(), name, track: clean(r.track), stage: String(r.stage || ""), phone1: "", phone2: "", address: "", plan: "", team: "", log: [], createdAt: new Date().toISOString() }; list().push(p); have.set(key, p); added++; }
@@ -78,7 +80,7 @@
   }
   function addGraduates(track, stage) {
     const ph = phones();
-    const recs = graduates().filter((g) => (!track || g.track === track) && (!stage || String(g.stage) === stage)).map((g) => ({ name: g.student, track: g.track, stage: g.stage, phone1: ph.get(norm(g.student)) || "" }));
+    const recs = graduates().filter((g) => (!track || g.track === track) && (!stage || String(g.stage) === stage)).map((g) => { const who = person(g.student); return { name: who.name, track: g.track, stage: g.stage, phone1: ph(who) }; });
     const r = merge(recs);
     if (r.added || r.filled) App.store.save();
     return Object.assign({ found: recs.length }, r);
