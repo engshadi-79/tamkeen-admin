@@ -1,0 +1,249 @@
+/* الزيارات الميدانية للخريجين ومتابعتها: قائمة المتابعة، تخطيط الزيارة، سجل الزيارات ونتيجتها، كشف الفريق على الترويسة،
+   وملخص بالأعداد يدخل تقارير الإنجاز. كل خريج قيد مستقل في قسم visits. الأسماء من الشهادات المحفوظة أو من ملف المستخدم. الصفحة للمدير. */
+(function (App) {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => App.ui.esc(v == null ? "" : String(v));
+  const list = () => { const s = App.store.get(); return (s.visits = Array.isArray(s.visits) ? s.visits : []); };
+  const uid = () => "v-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const norm = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, "");
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const dmy = (d) => String(d || "").split("-").reverse().join("/");
+  const STAGE = { 1: "الأولى", 2: "الثانية", 3: "الثالثة" };
+  const RESULTS = ["تمت الزيارة", "لم يوجد", "تعذّر الوصول", "اعتذر", "مؤجلة"];
+  const WORK = ["مشروع خاص", "يعمل لدى جهة", "لا يعمل", "مشروع متوقف"];
+  const WORKING = [WORK[0], WORK[1]];
+  const NEEDS = ["أدوات ومعدات", "مواد خام", "تسويق", "تمويل", "تدريب إضافي"];
+  const STATUS = { none: "لم تُخطَّط", planned: "مخطط لها", late: "فات موعدها", done: "تمت" };
+  const st = { q: "", track: "", stage: "", status: "", open: "", sel: new Set(), shown: 100, date: "", team: "", from: "", to: "" };
+  const today = () => App.ui.todayISO();
+
+  const log = (p) => (p.log || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const lastDone = (p) => log(p).filter((v) => v.result === RESULTS[0]).pop() || null;
+  const statusOf = (p) => (p.plan ? (p.plan < today() ? "late" : "planned") : lastDone(p) ? "done" : "none");
+  const workOf = (p) => { const v = log(p).filter((x) => x.result === RESULTS[0] && x.work).pop(); return v ? v.work : ""; };
+
+  function summary(rows) {
+    const done = rows.filter(lastDone), known = done.filter(workOf), working = known.filter((p) => WORKING.includes(workOf(p)));
+    const needs = {}; NEEDS.forEach((n) => { needs[n] = done.filter((p) => (lastDone(p).needs || []).includes(n)).length; });
+    return { total: rows.length, done: done.length, planned: rows.filter((p) => p.plan).length, late: rows.filter((p) => statusOf(p) === "late").length,
+      known: known.length, working: working.length, rate: known.length ? Math.round((working.length / known.length) * 100) : null, needs };
+  }
+
+  /* ===== إضافة الأسماء ===== */
+  /* الخريجون من الشهادات المحفوظة (شهادة سارية لكل طالب)، وجوالهم من كشف الطلبة */
+  function graduates() {
+    const c = App.store.get().certCache, rows = ((c && c.rows) || []).filter((r) => !r.status || /سار/.test(r.status));
+    return App.certificates && App.certificates._one ? App.certificates._one(rows) : rows;
+  }
+  function phones() {
+    const map = new Map();
+    (App.store.get().roster || []).forEach((r) => { const v = r.values || r, k = norm(v["اسم_الطالب"]), p = clean(v["الجوال_1"]); if (k && p) map.set(k, p); });
+    return map;
+  }
+  /* يضيف الجديد فقط (بالاسم والمسار)، ويملأ الخانات الفارغة للموجود دون استبدال */
+  function merge(records) {
+    const have = new Map(list().map((p) => [norm(p.name) + "|" + norm(p.track), p]));
+    let added = 0, filled = 0;
+    records.forEach((r) => {
+      const name = clean(r.name); if (!name) return;
+      const key = norm(name) + "|" + norm(r.track);
+      let p = have.get(key);
+      if (!p) { p = { id: uid(), name, track: clean(r.track), stage: String(r.stage || ""), phone1: "", phone2: "", address: "", plan: "", team: "", log: [], createdAt: new Date().toISOString() }; list().push(p); have.set(key, p); added++; }
+      else if (["phone1", "phone2", "address"].some((k) => r[k] && !p[k])) filled++;
+      ["phone1", "phone2", "address"].forEach((k) => { if (r[k] && !p[k]) p[k] = clean(r[k]); });
+    });
+    return { added, filled };
+  }
+  function addGraduates(track, stage) {
+    const ph = phones();
+    const recs = graduates().filter((g) => (!track || g.track === track) && (!stage || String(g.stage) === stage)).map((g) => ({ name: g.student, track: g.track, stage: g.stage, phone1: ph.get(norm(g.student)) || "" }));
+    const r = merge(recs);
+    if (r.added || r.filled) App.store.save();
+    return Object.assign({ found: recs.length }, r);
+  }
+  /* ملف Word بجدول الكشف نفسه: م، اسم المسار، الاسم رباعي، رقم الجوال 1، رقم الجوال 2، العنوان */
+  function readTables(xml) {
+    const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const doc = new DOMParser().parseFromString(xml, "application/xml"), out = [];
+    [...doc.getElementsByTagNameNS(W, "tbl")].forEach((tbl) => {
+      const rows = [...tbl.getElementsByTagNameNS(W, "tr")].map((tr) => [...tr.getElementsByTagNameNS(W, "tc")].map((tc) => clean([...tc.getElementsByTagNameNS(W, "t")].map((t) => t.textContent).join(""))));
+      const h = rows[0] || [], col = (re) => h.findIndex((x) => re.test(x));
+      const iName = col(/الاسم|اسم الطالب|اسم الخريج/) , iTrack = col(/المسار/), i1 = col(/الجوال\s*1|^رقم الجوال$|الجوال$/), i2 = col(/الجوال\s*2/), iAddr = col(/العنوان/), iStage = col(/المرحلة/);
+      if (iName < 0 || iAddr < 0) return;
+      let track = "";
+      rows.slice(1).forEach((r) => {
+        if (iTrack >= 0 && r[iTrack]) track = r[iTrack];
+        if (r[iName]) out.push({ name: r[iName], track, stage: iStage >= 0 ? r[iStage] : "", phone1: i1 >= 0 ? r[i1] : "", phone2: i2 >= 0 ? r[i2] : "", address: r[iAddr] });
+      });
+    });
+    return out;
+  }
+  async function importFile(file) {
+    try {
+      if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
+      const z = await window.JSZip.loadAsync(await file.arrayBuffer()), f = z.file("word/document.xml");
+      if (!f) throw new Error("ليس ملف Word ‏(docx)");
+      const recs = readTables(await f.async("string"));
+      if (!recs.length) throw new Error("لا أسماء في الملف (المطلوب جدول فيه «الاسم» و«العنوان»، وصفوفه معبّأة)");
+      const r = merge(recs); App.store.save(); render();
+      App.ui.toast("أُضيف " + r.added + " · اكتملت بيانات " + r.filled);
+    } catch (e) { console.error(e); App.ui.toast("تعذّر الاستيراد: " + e.message); }
+  }
+
+  /* ===== المستندات ===== */
+  const byTrack = (rows) => { const m = new Map(); rows.forEach((p) => { const k = p.track || "بلا مسار"; if (!m.has(k)) m.set(k, []); m.get(k).push(p); }); return [...m].sort((a, b) => a[0].localeCompare(b[0], "ar")); };
+  const sortRows = (rows) => rows.slice().sort((a, b) => (a.track || "").localeCompare(b.track || "", "ar") || (a.address || "").localeCompare(b.address || "", "ar") || a.name.localeCompare(b.name, "ar"));
+  /* كشف الفريق: أعمدة كشف المستخدم، ثم نتيجة الزيارة والتوقيع. مرتّب بالمسار ثم العنوان */
+  function sheetBlocks(rows, date, team) {
+    const out = [{ kind: "title", text: "كشف خريجي المرحلة الأولى + المرحلة الثانية للزيارات الميدانية" }];
+    const meta = [date ? "تاريخ الزيارة: " + dmy(date) : "", team ? "فريق الزيارة: " + team : ""].filter(Boolean).join("     ");
+    if (meta) out.push({ kind: "bold", text: meta });
+    out.push({ kind: "table", headers: ["م", "اسم المسار", "الاسم رباعي", "رقم الجوال 1", "رقم الجوال 2", "العنوان بالتفصيل", "نتيجة الزيارة", "التوقيع"],
+      widths: [0.04, 0.11, 0.2, 0.11, 0.11, 0.19, 0.13, 0.11], widthPt: 560, sizePt: 9, rowHeightTw: 560, align: ["center", "left", "left", "center", "center", "left", "left", "center"],
+      rows: sortRows(rows).map((p, i) => [String(i + 1), p.track, p.name, p.phone1, p.phone2, p.address, "", ""]) });
+    return out;
+  }
+  /* التقرير: أعداد فقط بلا أسماء */
+  function reportBlocks(rows, from, to) {
+    const s = summary(rows), visits = inRange(from, to), period = from || to ? " (" + (from ? "من " + dmy(from) : "") + (to ? " إلى " + dmy(to) : "") + ")" : "";
+    const line = (name, l) => { const x = summary(l); return [name, String(x.total), String(x.done), String(x.working), x.rate === null ? "—" : x.rate + "%"]; };
+    return [{ kind: "title", text: "تقرير متابعة الخريجين والزيارات الميدانية" + period },
+      { kind: "table", headers: ["المسار", "في المتابعة", "تمت زيارتهم", "يعملون", "نسبة العمل"], widths: [0.36, 0.16, 0.18, 0.14, 0.16], align: ["left", "center", "center", "center", "center"],
+        rows: byTrack(rows).map(([k, l]) => line(k, l)).concat([line("الإجمالي", rows)]) },
+      { kind: "title", text: "حالة العمل لمن تمت زيارتهم", sizePt: 13 },
+      { kind: "table", headers: ["الحالة", "العدد"], widths: [0.6, 0.4], align: ["left", "center"], rows: WORK.map((w) => [w, String(rows.filter((p) => workOf(p) === w).length)]) },
+      { kind: "title", text: "الاحتياجات المرصودة", sizePt: 13 },
+      { kind: "table", headers: ["الاحتياج", "عدد الخريجين"], widths: [0.6, 0.4], align: ["left", "center"], rows: NEEDS.map((n) => [n, String(s.needs[n])]) },
+      { kind: "para", text: (from || to ? "الزيارات المنفذة خلال الفترة: " : "مجموع الزيارات المنفذة: ") + visits.length + ". نسبة العمل محسوبة ممن سُجّلت حالة عملهم." },
+      { kind: "signature", lines: ["منسق المشروع", ""] }];
+  }
+  async function output(blocks, name, how) {
+    name = App.docRender.cleanFileName(name);
+    if (how === "pdf") return App.docRender.exportPdf(blocks, name);
+    try { if (App.docx && App.docx.load) await App.docx.load(); } catch (x) { /* يُحمَّل عند الحاجة */ }
+    return App.docRender.exportWord(blocks, name);
+  }
+  async function excel(rows) {
+    if (!window.ExcelJS) return App.ui.toast("مكتبة Excel غير محمّلة");
+    const wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("المتابعة", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+    ws.addRow(["م", "اسم المسار", "الاسم رباعي", "المرحلة", "رقم الجوال 1", "رقم الجوال 2", "العنوان بالتفصيل", "حالة الزيارة", "موعد الزيارة", "آخر زيارة", "حالة العمل", "الدخل الشهري", "الاحتياجات", "ملاحظات"]);
+    sortRows(rows).forEach((p, i) => { const v = lastDone(p) || {}; ws.addRow([i + 1, p.track, p.name, STAGE[p.stage] || p.stage, p.phone1, p.phone2, p.address, STATUS[statusOf(p)], dmy(p.plan), dmy(v.date), workOf(p), v.income || "", (v.needs || []).join("، "), v.note || ""]); });
+    ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = [5, 18, 30, 9, 14, 14, 34, 12, 13, 13, 15, 12, 24, 34][i]; });
+    App.ui.download("متابعة الخريجين - " + today() + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  }
+
+  /* ===== في تقارير الإنجاز ===== */
+  const inRange = (from, to) => list().reduce((a, p) => a.concat((p.log || []).filter((v) => v.result === RESULTS[0] && (!from || v.date >= from) && (!to || v.date <= to)).map((v) => Object.assign({ p }, v))), []);
+  function intoReport(tplId, from, to, out) {
+    const visits = inRange(from, to); if (!visits.length || !out) return 0;
+    const key = tplId === "PR-F01" ? "2:أبرز الإنجازات" : tplId === "PR-F02" ? "1:النتائج والمستفيدون والمناطق" : tplId === "PR-F03" ? "1:المناطق والتغطية والفجوات" : "";
+    if (!key) return 0;
+    const fields = (out.fields = out.fields || {}), have = String(fields[key] || "");
+    if (have.includes("الزيارات الميدانية للخريجين:")) return 0;
+    const people = new Set(visits.map((v) => v.p.id)).size, working = new Set(visits.filter((v) => WORKING.includes(v.work)).map((v) => v.p.id)).size;
+    fields[key] = [have, "- الزيارات الميدانية للخريجين: " + visits.length + " زيارة شملت " + people + " من الخريجين" + (working ? "، منهم " + working + " يعملون" : "")].filter(Boolean).join("\n");
+    return visits.length;
+  }
+
+  /* ===== الواجهة ===== */
+  const filtered = () => { const q = norm(st.q); return list().filter((p) => (!q || norm(p.name + p.address + p.phone1 + p.phone2).includes(q)) && (!st.track || p.track === st.track) && (!st.stage || p.stage === st.stage) && (!st.status || statusOf(p) === st.status)); };
+  const btn = (a, t, cls, extra) => '<button type="button" class="btn ' + (cls || "secondary small") + '" data-vs="' + a + '"' + (extra || "") + ">" + t + "</button>";
+  const opts = (items, sel, all) => (all ? '<option value="">' + all + "</option>" : "") + items.map(([v, t]) => '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? " selected" : "") + ">" + esc(t) + "</option>").join("");
+  const lbl = (t, html) => '<label class="field"><span>' + t + "</span>" + html + "</label>";
+
+  function tiles() {
+    const s = summary(list());
+    return '<div class="vs-tiles">' + [["في المتابعة", s.total], ["تمت زيارتهم", s.done + (s.total ? " (" + Math.round((s.done / s.total) * 100) + "%)" : "")], ["مخطط لها", s.planned], ["فات موعدها", s.late], ["نسبة العاملين", s.rate === null ? "—" : s.rate + "%"]]
+      .map(([t, v]) => '<div class="vs-tile"><b>' + v + "</b><span>" + t + "</span></div>").join("") + "</div>";
+  }
+
+  function addCard() {
+    const g = graduates(), tracks = [...new Set(g.map((x) => x.track).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+    return "<details class=\"card\"" + (list().length ? "" : " open") + '><summary><b>➕ إضافة خريجين إلى المتابعة</b></summary>'
+      + (g.length ? '<div class="vs-bar">' + lbl("المسار", '<select id="vs-add-track">' + opts(tracks.map((t) => [t, t]), "", "كل المسارات") + "</select>") + lbl("المرحلة", '<select id="vs-add-stage">' + opts([["1", "الأولى"], ["2", "الثانية"]], "", "الأولى والثانية") + "</select>") + btn("add-grads", "أضف من الخريجين", "small") + "</div>"
+        : '<p class="cc-note">لإضافة الخريجين تلقائياً اجلب قائمة الشهادات أولاً من صفحة «شهادات المركز».</p>')
+      + '<div class="vs-bar"><label class="btn secondary small">📥 استيراد كشف Word معبّأ<input type="file" id="vs-file" accept=".docx" hidden></label>' + btn("blank", "كشف فارغ Word") + "</div>"
+      + '<div class="vs-bar">' + lbl("أو اسم واحد", '<input id="vs-one-name">') + lbl("المسار", '<input id="vs-one-track">') + btn("add-one", "أضف") + "</div></details>";
+  }
+
+  function profile(p) {
+    const inp = (k, t, type) => lbl(t, '<input type="' + (type || "text") + '" data-vs-p="' + k + '" value="' + esc(p[k]) + '">');
+    return '<div class="card" id="vs-profile"><div class="xa-head"><h3>' + esc(p.name) + "</h3>" + btn("close", "إغلاق") + '</div><p class="cc-note">' + esc([p.track, p.stage ? "المرحلة " + (STAGE[p.stage] || p.stage) : ""].filter(Boolean).join(" · ")) + "</p>"
+      + '<div class="xa-grid">' + inp("phone1", "رقم الجوال 1", "tel") + inp("phone2", "رقم الجوال 2", "tel") + inp("address", "العنوان بالتفصيل") + inp("plan", "موعد الزيارة القادمة", "date") + inp("team", "فريق الزيارة") + "</div>"
+      + "<h4>تسجيل زيارة</h4><div class=\"xa-grid\">" + lbl("التاريخ", '<input type="date" id="vs-v-date" value="' + today() + '">') + lbl("النتيجة", '<select id="vs-v-result">' + opts(RESULTS.map((r) => [r, r]), RESULTS[0]) + "</select>")
+      + lbl("حالة العمل", '<select id="vs-v-work">' + opts(WORK.map((r) => [r, r]), "", "لم تُحدَّد") + "</select>") + lbl("الدخل الشهري التقريبي", '<input id="vs-v-income" inputmode="numeric">') + lbl("الزائر", '<input id="vs-v-by" value="' + esc(p.team) + '">') + "</div>"
+      + '<div class="vs-needs"><span>الاحتياجات:</span>' + NEEDS.map((n) => '<label class="cc-chk"><input type="checkbox" data-vs-need="' + n + '"> ' + n + "</label>").join("") + "</div>"
+      + lbl("ملاحظات الزيارة", '<textarea rows="2" id="vs-v-note"></textarea>') + btn("visit", "حفظ الزيارة", "small")
+      + (log(p).length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>التاريخ</th><th>النتيجة</th><th>العمل</th><th>الدخل</th><th>الاحتياجات</th><th>ملاحظات</th><th></th></tr></thead><tbody>'
+        + log(p).reverse().map((v) => "<tr><td>" + dmy(v.date) + "</td><td>" + esc(v.result) + "</td><td>" + esc(v.work) + "</td><td>" + esc(v.income) + "</td><td>" + esc((v.needs || []).join("، ")) + "</td><td>" + esc(v.note) + '</td><td><button type="button" class="conv-link" data-vs="rm-visit" data-v="' + v.id + '" aria-label="حذف الزيارة">✕</button></td></tr>').join("") + "</tbody></table></div>" : "")
+      + '<div class="btn-row">' + btn("remove", "إزالة من المتابعة", "danger small") + "</div></div>";
+  }
+
+  function table() {
+    const rows = sortRows(filtered()), shown = rows.slice(0, st.shown), tracks = [...new Set(list().map((p) => p.track).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
+    return '<div class="card"><div class="vs-bar"><input type="search" id="vs-q" placeholder="ابحث بالاسم أو العنوان أو الجوال" value="' + esc(st.q) + '">'
+      + '<select data-vs-f="track" aria-label="المسار">' + opts(tracks.map((t) => [t, t]), st.track, "كل المسارات") + '</select><select data-vs-f="stage" aria-label="المرحلة">' + opts([["1", "المرحلة الأولى"], ["2", "المرحلة الثانية"]], st.stage, "كل المراحل") + '</select><select data-vs-f="status" aria-label="حالة الزيارة">' + opts(Object.entries(STATUS), st.status, "كل الحالات") + "</select></div>"
+      + '<div class="vs-bar">' + lbl("موعد الزيارة", '<input type="date" id="vs-date" value="' + esc(st.date) + '">') + lbl("فريق الزيارة", '<input id="vs-team" value="' + esc(st.team) + '">') + btn("plan", "حدّد الموعد للمعلَّمين (" + st.sel.size + ")", "small", st.sel.size ? "" : " disabled") + "</div>"
+      + '<div class="vs-bar"><span>كشف الفريق:</span>' + btn("sheet", "Word", "", ' data-h="word"') + btn("sheet", "PDF", "", ' data-h="pdf"') + btn("excel", "Excel") + "<span>التقرير:</span>" + btn("report", "Word", "", ' data-h="word"') + btn("report", "PDF", "", ' data-h="pdf"') + "</div>"
+      + '<p class="cc-note">كشف الفريق يشمل المعلَّمين، وإن لم تعلّم أحداً فكل المعروضين (' + rows.length + "). التقرير أعداد بلا أسماء.</p>"
+      + (rows.length ? '<div class="ar-grid-wrap"><table class="ar-grid vs-grid" id="vs-list"><thead><tr><th><input type="checkbox" data-vs-all aria-label="تحديد كل المعروضين"' + (rows.every((p) => st.sel.has(p.id)) ? " checked" : "") + "></th><th>م</th><th>الاسم</th><th>المسار</th><th>الجوال</th><th>العنوان</th><th>الزيارة</th><th>العمل</th><th></th></tr></thead><tbody>"
+        + shown.map((p, i) => { const s = statusOf(p); return '<tr><td><input type="checkbox" data-vs-pick="' + p.id + '" aria-label="تحديد ' + esc(p.name) + '"' + (st.sel.has(p.id) ? " checked" : "") + "></td><td>" + (i + 1) + "</td><td>" + esc(p.name) + "</td><td>" + esc(p.track) + '</td><td dir="ltr">' + esc(p.phone1) + "</td><td>" + esc(p.address) + '</td><td><span class="vs-st ' + s + '">' + STATUS[s] + (p.plan ? " " + dmy(p.plan) : "") + "</span></td><td>" + esc(workOf(p)) + "</td><td>" + btn("open", "فتح", "", ' data-id="' + p.id + '"') + "</td></tr>"; }).join("")
+        + "</tbody></table></div>" + (rows.length > shown.length ? btn("more", "اعرض المزيد (" + (rows.length - shown.length) + ")") : "") : '<p class="cc-note">' + (list().length ? "لا أحد يطابق التصفية." : "لا أحد في المتابعة بعد.") + "</p>")
+      + "</div>";
+  }
+
+  function render() {
+    const box = $("vs-body"); if (!box) return;
+    const ids = new Set(list().map((p) => p.id)); [...st.sel].forEach((id) => { if (!ids.has(id)) st.sel.delete(id); });
+    const p = list().find((x) => x.id === st.open);
+    box.innerHTML = tiles() + (p ? profile(p) : "") + addCard() + table();
+  }
+
+  const val = (id) => (($(id) || {}).value || "").trim();
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("#view-visits [data-vs]"); if (!b) return;
+    const a = b.dataset.vs, p = list().find((x) => x.id === st.open);
+    if (a === "add-grads") { const r = addGraduates(val("vs-add-track"), val("vs-add-stage")); render(); return App.ui.toast(r.found ? "أُضيف " + r.added + " من " + r.found : "لا خريجين بهذا الاختيار"); }
+    if (a === "add-one") { if (!val("vs-one-name")) return; const r = merge([{ name: val("vs-one-name"), track: val("vs-one-track") }]); App.store.save(); render(); return App.ui.toast(r.added ? "أُضيف" : "الاسم موجود في المسار نفسه"); }
+    if (a === "blank") { const blocks = sheetBlocks([], "", ""); blocks[blocks.length - 1].rows = Array.from({ length: 30 }, (x, i) => [String(i + 1), "", "", "", "", "", "", ""]); return output(blocks, "كشف الزيارات الميدانية - فارغ", "word"); }
+    if (a === "open") { st.open = b.dataset.id; render(); const el = $("vs-profile"); if (el) el.scrollIntoView({ block: "start" }); return; }
+    if (a === "close") { st.open = ""; return render(); }
+    if (a === "more") { st.shown += 200; return render(); }
+    const rows = filtered(), chosen = st.sel.size ? list().filter((x) => st.sel.has(x.id)) : rows;
+    if (a === "plan") {
+      if (!st.date) return App.ui.toast("اختر موعد الزيارة أولاً");
+      list().forEach((x) => { if (st.sel.has(x.id)) { x.plan = st.date; if (st.team) x.team = st.team; } });
+      App.store.save(); render(); return App.ui.toast("حُدّد الموعد");
+    }
+    if (a === "sheet") { if (!chosen.length) return App.ui.toast("لا أسماء في الكشف"); return output(sheetBlocks(chosen, st.date, st.team), "كشف الزيارات الميدانية " + (st.date || today()), b.dataset.h); }
+    if (a === "report") return output(reportBlocks(rows, st.from, st.to), "تقرير متابعة الخريجين " + today(), b.dataset.h);
+    if (a === "excel") return excel(chosen);
+    if (!p) return;
+    if (a === "visit") {
+      const v = { id: uid(), date: val("vs-v-date") || today(), result: val("vs-v-result"), work: val("vs-v-work"), income: val("vs-v-income"), by: val("vs-v-by"), note: val("vs-v-note"), needs: [...document.querySelectorAll("#view-visits [data-vs-need]:checked")].map((x) => x.dataset.vsNeed) };
+      p.log = (p.log || []).concat(v);
+      if (p.plan && v.date >= p.plan && v.result !== "مؤجلة") p.plan = "";   // نُفّذ الموعد
+      App.store.save(); render(); return App.ui.toast("حُفظت الزيارة");
+    }
+    if (a === "rm-visit") { if (window.confirm("حذف هذه الزيارة من السجل؟")) { p.log = p.log.filter((v) => v.id !== b.dataset.v); App.store.save(); render(); } return; }
+    if (a === "remove" && window.confirm("إزالة «" + p.name + "» من المتابعة مع سجل زياراته؟")) { list().splice(list().indexOf(p), 1); st.open = ""; App.store.save(); render(); }
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target; if (!t || !t.closest || !t.closest("#view-visits")) return;
+    const d = t.dataset;
+    if (t.id === "vs-file") { const f = t.files[0]; t.value = ""; if (f) importFile(f); return; }
+    if (d.vsF) { st[d.vsF] = t.value; st.sel.clear(); st.shown = 100; return render(); }
+    if (d.vsPick) { if (t.checked) st.sel.add(d.vsPick); else st.sel.delete(d.vsPick); return render(); }
+    if (t.hasAttribute("data-vs-all")) { filtered().forEach((p) => { if (t.checked) st.sel.add(p.id); else st.sel.delete(p.id); }); return render(); }
+    if (t.id === "vs-date") { st.date = t.value; return; }
+    if (t.id === "vs-team") { st.team = t.value.trim(); return; }
+    if (d.vsP) { const p = list().find((x) => x.id === st.open); if (p) { p[d.vsP] = t.value.trim(); App.store.save(); if (d.vsP === "plan") render(); } }
+  });
+  document.addEventListener("input", (e) => {
+    if (e.target.id !== "vs-q") return;
+    st.q = e.target.value; st.sel.clear(); const pos = e.target.selectionStart; render(); const s = $("vs-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
+  });
+
+  App.visits = { render, merge, addGraduates, readTables, importFile, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
+})(window.App = window.App || {});
