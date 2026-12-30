@@ -1230,7 +1230,7 @@ async function suite() {
           B("staff").hidden = true; B("staffeval").hidden = true; NM.sync();
           ok("دمج القائمة: إن بقيت صفحة واحدة لمستخدم ما ظهرت باسمها الأصلي بلا شريط", B("staffatt").querySelector(".nav-text").textContent === "دوام الموظفين" && !lis("staffatt").classList.contains("nav-merged") && !document.querySelector("#view-staffatt > .merge-tabs"), B("staffatt").querySelector(".nav-text").textContent);
           Object.keys(hid0).forEach((v) => { B(v).hidden = hid0[v]; }); NM.sync(); location.hash = "#dashboard"; await wait(100);
-          ok("دمج القائمة: أزرار الصفحات كلها باقية (41) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 41 && vis() < 40, String(vis())); }
+          ok("دمج القائمة: أزرار الصفحات كلها باقية (42) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 42 && vis() < 40, String(vis())); }
         { if (window.ExcelJS) { const wb = new ExcelJS.Workbook(), ws = App.hospitality._sheet(wb, 2026, 11); let row = null; ws.eachRow((r) => { if (String(r.getCell(1).value || "").startsWith("الإجمالي الكلي")) row = r; });
             const c1 = row && row.getCell(1), c2 = row && row.getCell(3), ok1 = (c) => c && c.fill.fgColor.argb === "FFFFFFFF" && c.font.color.argb === "FF1F3864" && c.border.top.style === "medium";
             ok("ملف Excel للضيافة: صف الإجمالي الكلي أبيض بنص كحلي وخط علوي سميك", !!row && ok1(c1) && ok1(c2), row && JSON.stringify([c1.fill, c1.font.color])); } }
@@ -1475,6 +1475,32 @@ async function suite() {
           s0.expos[0].date = "2026-10-05"; E.toActivity(x); E.toActivity(x);
           ok("المعارض: يدخل الأنشطة الخارجية مرة واحدة", s0.activities.length === 1 && s0.activities[0].type === "معرض" && s0.activities[0].people === "2", JSON.stringify(s0.activities));
           window.confirm = oc; E._state.open = ""; E._state.member = ""; s0.expos = keep || []; s0.activities = keepA || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+        { /* الزيارات الميدانية: من الخريجين، استيراد الكشف، التخطيط، تسجيل الزيارة، المستندات والإنجازات */
+          const s0 = App.store.get(), keep = { v: s0.visits, c: s0.certCache, r: s0.roster }, V = App.visits, oc = window.confirm; window.confirm = () => true; s0.visits = [];
+          s0.certCache = { at: null, delivered: {}, rows: [{ id: "a", no: "1", student: "خريج تجريبي أول", track: "التطريز", stage: "1", status: "سارية" }, { id: "b", no: "2", student: "خريج تجريبي ثان", track: "الحلاقة", stage: "2", status: "سارية" }] };
+          s0.roster = [{ id: "r1", values: { "اسم_الطالب": "خريج تجريبي أول", "الجوال_1": "0590000011" } }];
+          location.hash = "#visits"; await wait(200); V._state.open = ""; V.render();
+          const v = document.getElementById("view-visits"), q = (x) => v.querySelector(x);
+          q('[data-vs="add-grads"]').click(); await wait(100); q('[data-vs="add-grads"]').click(); await wait(100);
+          ok("الزيارات: إضافة الخريجين مرة واحدة بجوالاتهم من كشف الطلبة", s0.visits.length === 2 && s0.visits.find((p) => p.track === "التطريز").phone1 === "0590000011", JSON.stringify(s0.visits.map((p) => [p.name, p.phone1])));
+          await App.docx.load();
+          const file = App.docx.build([{ kind: "table", headers: ["م", "اسم المسار", "الاسم رباعي", "رقم الجوال 1", "رقم الجوال 2", "العنوان بالتفصيل"], widths: [0.1, 0.18, 0.18, 0.18, 0.18, 0.18], rows: [["1", "التطريز", "خريج تجريبي أول", "0599999999", "0560000001", "دير البلح - شارع تجريبي"], ["2", "", "خريج تجريبي ثالث", "0590000033", "", "خانيونس"], ["3", "", "", "", "", ""]] }]);
+          await V.importFile(file); await wait(150);
+          const p1 = s0.visits.find((p) => p.name === "خريج تجريبي أول");
+          ok("الزيارات: استيراد الكشف يكمل الفارغ ولا يستبدل ويضيف الجديد", s0.visits.length === 3 && p1.phone1 === "0590000011" && p1.phone2 === "0560000001" && /دير البلح/.test(p1.address) && s0.visits.some((p) => p.name === "خريج تجريبي ثالث" && p.track === "التطريز"), JSON.stringify(s0.visits.map((p) => [p.name, p.track])));
+          const pick = q('[data-vs-pick="' + p1.id + '"]'); pick.checked = true; pick.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+          const d = q("#vs-date"); d.value = "2020-01-05"; d.dispatchEvent(new Event("change", { bubbles: true }));
+          q('[data-vs="plan"]').click(); await wait(80);
+          ok("الزيارات: تحديد الموعد للمعلَّمين، والمتأخر يظهر", p1.plan === "2020-01-05" && V.statusOf(p1) === "late" && V.summary(s0.visits).late === 1 && /فات موعدها/.test(q("#vs-list").textContent), V.statusOf(p1));
+          q('[data-vs="open"][data-id="' + p1.id + '"]').click(); await wait(100);
+          q("#vs-v-date").value = "2026-10-06"; q("#vs-v-work").value = "مشروع خاص"; q('[data-vs-need="تمويل"]').checked = true; q('[data-vs="visit"]').click(); await wait(100);
+          const s = V.summary(s0.visits);
+          ok("الزيارات: تسجيل الزيارة ينهي الموعد ويحسب نسبة العمل والاحتياج", p1.log.length === 1 && !p1.plan && V.statusOf(p1) === "done" && s.done === 1 && s.rate === 100 && s.needs["تمويل"] === 1, JSON.stringify(s));
+          const sh = V.sheetBlocks(s0.visits, "2026-10-06", "فريق").find((b) => b.kind === "table"), rp = JSON.stringify(V.reportBlocks(s0.visits, "", ""));
+          ok("الزيارات: كشف الفريق بأعمدته، والتقرير أعداد بلا أسماء", sh.headers.length === 8 && sh.rows.length === 3 && !/خريج تجريبي/.test(rp) && /نسبة العمل/.test(rp), sh.headers.join());
+          const out = {}; const n = App.activities.intoReport("PR-F02", "2026-10-01", "2026-10-10", out);
+          ok("الزيارات: تدخل تقرير الإنجاز لفترتها مرة واحدة", n >= 1 && V.intoReport("PR-F02", "2026-10-01", "2026-10-10", out) === 0 && /الزيارات الميدانية للخريجين: 1 زيارة/.test(out.fields["1:النتائج والمستفيدون والمناطق"]), JSON.stringify(out));
+          window.confirm = oc; V._state.open = ""; V._state.sel.clear(); V._state.date = ""; s0.visits = keep.v || []; s0.certCache = keep.c; s0.roster = keep.r; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* الأنشطة والفعاليات الخارجية: إضافة وصور وتقرير ودخولها تقارير الإنجاز */
           const s0 = App.store.get(), keep = s0.activities, A = App.activities; s0.activities = [];
           location.hash = "#activities"; await wait(200); A.render();
@@ -1564,7 +1590,7 @@ async function suite() {
         const hit = [...document.querySelectorAll("#gs-results .gs-item")].find((b) => b.textContent.includes("اللوائح والتعميمات"));
         if (hit) hit.click(); await wait(200);
         const went = document.getElementById("view-regulations").classList.contains("active");
-        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 41 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
+        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 42 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
         if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav();
         { const snap0 = JSON.stringify(N.snapshot()), now = Date.now(), vis = (v) => { const b = document.querySelector('#primary-nav button[data-view="' + v + '"]'); return b && !b.hidden; };
           const pick = ["tasks", "registry", "meetings", "letters", "forms", "report"].filter(vis);
@@ -1759,7 +1785,7 @@ async function suite() {
           ok("تعبئة من ملف: معاينة ثم ملء الفارغ فقط، ويطابق الاسم المسجَّل، وملف صفحة أخرى يُرفض", shownF && x.job === "قديمة" && x.phone === "0590000000" && x.docs.cv === "2026-08-01" && H.staffMeta["سعيد محمد أبو عبد الله"].from === "2026-05-01" && s.staffFiles["منى سالم"].kind === "مدرب" && App.staffAtt.roster().length === 2 && wrong && !document.getElementById("fill-dlg"), JSON.stringify([shownF, x, App.staffAtt.roster(), wrong])); }
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 41 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 42 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }

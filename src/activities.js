@@ -17,7 +17,8 @@
 
   /* تُضاف إلى ناتج «خذ البيانات» في تقرير الإنجاز: أسطر في حقل النتائج، وصف في جدول المؤشرات */
   function intoReport(tplId, from, to, out) {
-    const acts = inRange(from, to); if (!acts.length || !out) return 0;
+    const visits = App.visits && out ? App.visits.intoReport(tplId, from, to, out) : 0;
+    const acts = inRange(from, to); if (!acts.length || !out) return visits ? 1 : 0;
     const fields = (out.fields = out.fields || {}), tables = (out.tables = out.tables || {});
     const add = (key) => {
       const have = String(fields[key] || ""), fresh = acts.filter((a) => !have.includes(a.title)).map((a) => "- " + line(a));
