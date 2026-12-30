@@ -153,19 +153,19 @@
   /* رسائل القبول والاعتذار: ينسخها المستخدم أو يصدّرها ويرسلها بنفسه. لا اعتذار لمن لم تُدخل درجتها */
   const MSGS = { ok: "السلام عليكم {الاسم}،\nيسرّنا إبلاغكم بقبول مشاركتكم في معرض «{المعرض}» ({الزاوية}) يوم {التاريخ} في {المكان}.\nنرجو تأكيد الحضور.\nمركز مسارات التمكين", no: "السلام عليكم {الاسم}،\nنشكركم على التقدم للمشاركة في معرض «{المعرض}». نعتذر عن عدم تمكننا من قبول مشاركتكم هذه المرة لمحدودية الأماكن، ونأمل مشاركتكم في معارض قادمة.\nمركز مسارات التمكين" };
   const msgText = (k) => ((App.store.get().expoMsgs || {})[k]) || MSGS[k];
-  function replies(e) {
-    applyAll(e);
-    return e.corners.reduce((a, c) => a.concat(c.people.map((p) => ({ p, corner: c.name, kind: p.accepted ? "ok" : total(e, p) !== null ? "no" : "" }))), []).filter((x) => x.kind).map((x) => Object.assign(x, { phone: App.visits.phone(x.p.phone), text: [["{الاسم}", x.p.name], ["{المعرض}", e.name], ["{الزاوية}", x.corner], ["{التاريخ}", dmy(e.date)], ["{المكان}", e.place]].reduce((t, [k, v]) => t.split(k).join(v || ""), msgText(x.kind)) }));
+  function replies(e) {   // حسب ترتيب الزوايا، والمقبولات أولاً في كل زاوية
+    applyAll(e); const pos = new Map(e.corners.map((c, i) => [c.name, i]));
+    return e.corners.reduce((a, c) => a.concat(c.people.map((p) => ({ p, corner: c.name, kind: p.accepted ? "ok" : total(e, p) !== null ? "no" : "" }))), []).filter((x) => x.kind).sort((a, b) => pos.get(a.corner) - pos.get(b.corner) || (a.kind === "ok" ? 0 : 1) - (b.kind === "ok" ? 0 : 1)).map((x) => Object.assign(x, { phone: App.visits.phone(x.p.phone), text: [["{الاسم}", x.p.name], ["{المعرض}", e.name], ["{الزاوية}", x.corner], ["{التاريخ}", dmy(e.date)], ["{المكان}", e.place]].reduce((t, [k, v]) => t.split(k).join(v || ""), msgText(x.kind)) }));
   }
   function repliesCard(e) {
     const all = replies(e), good = (x) => App.visits.goodPhone(x.phone); if (!e.corners.some((c) => c.people.length)) return "";
     const ta = (k, t) => '<label class="field xa-wide"><span>' + t + '</span><textarea rows="4" data-xp-msg="' + k + '">' + esc(msgText(k)) + "</textarea></label>";
     return '<details class="card" id="xp-msgs"' + (st.msgs ? " open" : "") + "><summary><b>✉️ رسائل القبول والاعتذار</b></summary>" + (e.date && e.place ? "" : '<p class="xp-note">اكتب تاريخ المعرض ومكانه أولاً: يظهران في رسالة القبول.</p>') + '<div class="xa-grid">' + ta("ok", "رسالة القبول") + ta("no", "رسالة الاعتذار") + '</div><p class="cc-note">يُستبدل {الاسم} و{المعرض} و{الزاوية} و{التاريخ} و{المكان} تلقائياً. الإرسال بيدك، ومن لم تُدخل درجتها لا رسالة لها.</p><div class="btn-row">' + btn("msg-xl", "⬇️ Excel: الجوال ونص الرسالة", "small", all.length ? "" : " disabled") + "</div>"
-      + (all.length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>الاسم</th><th>الزاوية</th><th>الرسالة</th><th></th></tr></thead><tbody>' + all.map((x) => "<tr><td>" + esc(x.p.name) + "</td><td>" + esc(x.corner) + '</td><td><span class="vs-st ' + (x.kind === "ok" ? "done" : "late") + '">' + (x.kind === "ok" ? "قبول" : "اعتذار") + "</span></td><td>" + btn("msg-copy", "نسخ", "", ' data-p="' + x.p.id + '"') + (good(x) ? ' <a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/' + App.ccUtil.waIntl(x.phone, "970") + "?text=" + encodeURIComponent(x.text) + '">واتساب</a>' : ' <small class="cc-note">بلا جوال صالح</small>') + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</details>";
+      + (all.length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>م</th><th>الزاوية</th><th>الاسم</th><th>الرسالة</th><th></th></tr></thead><tbody>' + all.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.corner) + "</td><td>" + esc(x.p.name) + '</td><td><span class="vs-st ' + (x.kind === "ok" ? "done" : "late") + '">' + (x.kind === "ok" ? "قبول" : "اعتذار") + "</span></td><td>" + btn("msg-copy", "نسخ", "", ' data-p="' + x.p.id + '"') + (good(x) ? ' <a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/' + App.ccUtil.waIntl(x.phone, "970") + "?text=" + encodeURIComponent(x.text) + '">واتساب</a>' : ' <small class="cc-note">بلا جوال صالح</small>') + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</details>";
   }
   async function repliesExcel(e) {
     const all = replies(e), ok = all.filter((x) => App.visits.goodPhone(x.phone)), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("الرسائل", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-    ws.addRow(["الاسم", "رقم الجوال", "نوع الرسالة", "نص الرسالة"]); ok.forEach((x) => ws.addRow([x.p.name, x.phone, x.kind === "ok" ? "قبول" : "اعتذار", x.text])); ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = [32, 14, 12, 90][i]; });
+    ws.addRow(["م", "اسم الزاوية", "الاسم", "رقم الجوال", "نوع الرسالة", "نص الرسالة"]); ok.forEach((x, i) => ws.addRow([i + 1, x.corner, x.p.name, x.phone, x.kind === "ok" ? "قبول" : "اعتذار", x.text])); ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = [6, 34, 32, 14, 12, 90][i]; }); ws.autoFilter = "A1:F1";
     App.ui.download(App.docRender.cleanFileName("رسائل معرض " + e.name) + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     if (ok.length < all.length) App.ui.toast("بلا رسالة لعدم صلاحية الجوال: " + (all.length - ok.length));
   }
@@ -423,5 +423,5 @@
 
   document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; if (ev.target.id === "xp-sales") st.sales = ev.target.open; if (ev.target.id === "xp-msgs") st.msgs = ev.target.open; }, true);
 
-  App.expo = { render, clone, replies, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
+  App.expo = { render, clone, replies, repliesExcel, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
 })(window.App = window.App || {});
