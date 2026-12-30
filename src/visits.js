@@ -10,6 +10,9 @@
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
   /* اسم الطالب في الشهادات يأتي ملصوقاً برقم هويته: يُفصل الرقم، ولا يُحفظ في المتابعة ولا يُطبع */
   const person = (s) => { const x = String(s || "").replace(/[\u200E\u200F]/g, ""); return { name: clean(x.replace(/\d{6,}/g, "")), id: (x.match(/\d{9}/) || [""])[0] }; };
+  /* الجوال بصيغة 05xxxxxxxx: يُحذف مفتاح الدولة ويُعاد الصفر الناقص؛ وما لا يصلح يبقى كما كُتب */
+  const phone = (v) => { const d = String(v == null ? "" : v).replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, "").replace(/^0+/, "").replace(/^97[02]0?/, ""); return /^5\d{8}$/.test(d) ? "0" + d : clean(v); };
+  const goodPhone = (v) => /^05\d{8}$/.test(String(v || ""));
   const dmy = (d) => String(d || "").split("-").reverse().join("/");
   const STAGE = { 1: "الأولى", 2: "الثانية", 3: "الثالثة" };
   const RESULTS = ["تمت الزيارة", "لم يوجد", "تعذّر الوصول", "اعتذر", "مؤجلة"];
@@ -74,9 +77,43 @@
       let p = have.get(key);
       if (!p) { p = { id: uid(), name, track: clean(r.track), stage: String(r.stage || ""), phone1: "", phone2: "", address: "", plan: "", team: "", log: [], createdAt: new Date().toISOString() }; list().push(p); have.set(key, p); added++; }
       else if (["phone1", "phone2", "address"].some((k) => r[k] && !p[k])) filled++;
-      ["phone1", "phone2", "address"].forEach((k) => { if (r[k] && !p[k]) p[k] = clean(r[k]); });
+      ["phone1", "phone2", "address"].forEach((k) => { if (r[k] && !p[k]) p[k] = k === "address" ? clean(r[k]) : phone(r[k]); });
     });
     return { added, filled };
+  }
+  /* إكمال الجوالات من ملف Excel (مثل كشف رسائل SMS): المطابقة برقم الهوية من الشهادات، ثم بالاسم إن لم يتكرر.
+     يملأ الفارغ ويصحّح غير الصالح فقط، ولا يضيف أسماء ولا يستبدل جوالاً صحيحاً */
+  function fillPhones(sheets) {
+    const ids = new Map(), names = new Map(), certIds = new Map(); let read = 0;
+    sheets.forEach((sh) => {
+      const H = sh.heads.map(clean), col = (re) => H.findIndex((x) => re.test(x));
+      const iId = col(/^رقم الهوية/), iName = col(/^(الاسم|اسم الطالب|اسم الخريج)/), i1 = col(/^(رقم )?الجوال( ?1)?$/), i2 = col(/^(رقم )?الجوال ?2$/);
+      if (i1 < 0 || (iId < 0 && iName < 0)) return;
+      sh.rows.forEach((r) => {
+        const e = { p1: phone(r[i1]), p2: i2 >= 0 ? phone(r[i2]) : "" }, id = iId >= 0 ? String(r[iId] || "").replace(/\D/g, "") : "", k = iName >= 0 ? norm(person(r[iName]).name) : "";
+        if (!e.p1 && !e.p2) return;
+        read++; if (id) ids.set(id, e); if (k) names.set(k, names.has(k) && names.get(k).p1 !== e.p1 ? {} : e);
+      });
+    });
+    const cache = App.store.get().certCache;
+    ((cache && cache.rows) || []).forEach((g) => { const w = person(g.student); if (w.id) certIds.set(norm(w.name) + "|" + norm(g.track), w.id); });
+    let filled = 0, fixed = 0;
+    list().forEach((p) => {
+      const e = ids.get(certIds.get(norm(p.name) + "|" + norm(p.track))) || names.get(norm(p.name)) || {}, was = p.phone1 || "";
+      p.phone1 = phone(was);
+      if (!goodPhone(p.phone1) && e.p1 && (!p.phone1 || goodPhone(e.p1))) p.phone1 = e.p1;
+      if (!p.phone2 && e.p2 && e.p2 !== p.phone1) p.phone2 = e.p2;
+      if (!was && p.phone1) filled++; else if (was !== p.phone1) fixed++;
+    });
+    return { read, filled, fixed, left: list().filter((p) => !p.phone1).length };
+  }
+  async function importPhones(file) {
+    try {
+      const r = fillPhones((await App.centerXl.readWorkbook(file)).sheets);
+      if (!r.read) throw new Error("لا جوالات في الملف (المطلوب عمود «رقم الجوال» مع «رقم الهوية» أو «الاسم»)");
+      App.store.save(); render();
+      App.ui.toast("اكتمل " + r.filled + " جوالاً · صُحّح " + r.fixed + " · بقي بلا جوال " + r.left);
+    } catch (e) { console.error(e); App.ui.toast("تعذّر الاستيراد: " + e.message); }
   }
   function addGraduates(track, stage) {
     const ph = phones();
@@ -190,16 +227,16 @@
       + (g.length ? '<div class="vs-bar">' + lbl("المسار", '<select id="vs-add-track">' + opts(tracks.map((t) => [t, t]), "", "كل المسارات") + "</select>") + lbl("المرحلة", '<select id="vs-add-stage">' + opts([["1", "الأولى"], ["2", "الثانية"]], "", "الأولى والثانية") + "</select>") + btn("add-grads", "أضف من الخريجين", "small") + "</div>"
         : '<p class="cc-note">لإضافة الخريجين تلقائياً اجلب قائمة الشهادات أولاً من صفحة «شهادات المركز».</p>')
       + '<div class="vs-bar"><label class="btn secondary small">📥 استيراد كشف Word معبّأ<input type="file" id="vs-file" accept=".docx" hidden></label>' + btn("blank", "كشف فارغ Word") + "</div>"
-      + '<div class="vs-bar">' + lbl("أو اسم واحد", '<input id="vs-one-name">') + lbl("المسار", '<input id="vs-one-track">') + btn("add-one", "أضف") + "</div></details>";
+      + '<div class="vs-bar">' + lbl("أو اسم واحد", '<input type="text" id="vs-one-name">') + lbl("المسار", '<input type="text" id="vs-one-track">') + btn("add-one", "أضف") + "</div></details>";
   }
 
   function profile(p) {
-    const inp = (k, t, type) => lbl(t, '<input type="' + (type || "text") + '" data-vs-p="' + k + '" value="' + esc(p[k]) + '">');
+    const inp = (k, t, type) => lbl(t, '<input type="' + (type === "tel" ? 'text" inputmode="tel" dir="ltr' : type || "text") + '" data-vs-p="' + k + '" value="' + esc(p[k]) + '">');
     return '<div class="card" id="vs-profile"><div class="xa-head"><h3>' + esc(p.name) + "</h3>" + btn("close", "إغلاق") + '</div><p class="cc-note">' + esc([p.track, p.stage ? "المرحلة " + (STAGE[p.stage] || p.stage) : ""].filter(Boolean).join(" · ")) + "</p>"
       + '<div class="xa-grid">' + inp("phone1", "رقم الجوال 1", "tel") + inp("phone2", "رقم الجوال 2", "tel") + inp("address", "العنوان بالتفصيل") + inp("plan", "موعد الزيارة القادمة", "date") + inp("team", "فريق الزيارة") + "</div>"
       + (followUps(p).length ? '<p class="cc-note">' + followUps(p).map((f) => "متابعة " + f.m + " أشهر: " + (f.visit ? "تمت " + dmy(f.visit.date) : today() >= f.until ? "فاتت" : "موعدها " + dmy(f.due))).join(" · ") + "</p>" : "")
       + "<h4>تسجيل زيارة</h4><div class=\"xa-grid\">" + lbl("التاريخ", '<input type="date" id="vs-v-date" value="' + today() + '">') + lbl("النتيجة", '<select id="vs-v-result">' + opts(RESULTS.map((r) => [r, r]), RESULTS[0]) + "</select>")
-      + lbl("حالة العمل", '<select id="vs-v-work">' + opts(WORK.map((r) => [r, r]), "", "لم تُحدَّد") + "</select>") + lbl("الدخل الشهري التقريبي", '<input id="vs-v-income" inputmode="numeric">') + lbl("الزائر", '<input id="vs-v-by" value="' + esc(p.team) + '">') + "</div>"
+      + lbl("حالة العمل", '<select id="vs-v-work">' + opts(WORK.map((r) => [r, r]), "", "لم تُحدَّد") + "</select>") + lbl("الدخل الشهري التقريبي", '<input type="text" id="vs-v-income" inputmode="numeric">') + lbl("الزائر", '<input type="text" id="vs-v-by" value="' + esc(p.team) + '">') + "</div>"
       + '<div class="vs-needs"><span>الاحتياجات:</span>' + NEEDS.map((n) => '<label class="cc-chk"><input type="checkbox" data-vs-need="' + n + '"> ' + n + "</label>").join("") + "</div>"
       + lbl("ملاحظات الزيارة", '<textarea rows="2" id="vs-v-note"></textarea>') + btn("visit", "حفظ الزيارة", "small")
       + (log(p).length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>التاريخ</th><th>النتيجة</th><th>العمل</th><th>الدخل</th><th>الاحتياجات</th><th>ملاحظات</th><th></th></tr></thead><tbody>'
@@ -211,8 +248,9 @@
     const rows = sortRows(filtered()), shown = rows.slice(0, st.shown), tracks = [...new Set(list().map((p) => p.track).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
     return '<div class="card"><div class="vs-bar"><input type="search" id="vs-q" placeholder="ابحث بالاسم أو العنوان أو الجوال" value="' + esc(st.q) + '">'
       + '<select data-vs-f="track" aria-label="المسار">' + opts(tracks.map((t) => [t, t]), st.track, "كل المسارات") + '</select><select data-vs-f="stage" aria-label="المرحلة">' + opts([["1", "المرحلة الأولى"], ["2", "المرحلة الثانية"]], st.stage, "كل المراحل") + '</select><select data-vs-f="status" aria-label="حالة الزيارة">' + opts(Object.entries(STATUS).concat(MARKS.map((m) => ["f" + m, "متابعة " + m + " أشهر مستحقة"])), st.status, "كل الحالات") + "</select></div>"
-      + '<div class="vs-bar">' + lbl("موعد الزيارة", '<input type="date" id="vs-date" value="' + esc(st.date) + '">') + lbl("فريق الزيارة", '<input id="vs-team" value="' + esc(st.team) + '">') + btn("plan", "حدّد الموعد للمعلَّمين (" + st.sel.size + ")", "small", st.sel.size ? "" : " disabled") + "</div>"
+      + '<div class="vs-bar">' + lbl("موعد الزيارة", '<input type="date" id="vs-date" value="' + esc(st.date) + '">') + lbl("فريق الزيارة", '<input type="text" id="vs-team" value="' + esc(st.team) + '">') + btn("plan", "حدّد الموعد للمعلَّمين (" + st.sel.size + ")", "small", st.sel.size ? "" : " disabled") + "</div>"
       + '<div class="vs-bar"><span>كشف الفريق:</span>' + btn("sheet", "Word", "", ' data-h="word"') + btn("sheet", "PDF", "", ' data-h="pdf"') + btn("excel", "Excel") + "<span>التقرير:</span>" + btn("report", "Word", "", ' data-h="word"') + btn("report", "PDF", "", ' data-h="pdf"') + "</div>"
+      + (list().some((p) => !goodPhone(p.phone1)) ? '<div class="vs-bar"><label class="btn secondary small">📱 أكمل الجوالات من Excel<input type="file" id="vs-phones" accept=".xlsx" hidden></label><span class="cc-note">بلا جوال: ' + list().filter((p) => !p.phone1).length + " · جوال غير صالح: " + list().filter((p) => p.phone1 && !goodPhone(p.phone1)).length + "</span></div>" : "")
       + '<p class="cc-note">كشف الفريق يشمل المعلَّمين، وإن لم تعلّم أحداً فكل المعروضين (' + rows.length + "). التقرير أعداد بلا أسماء.</p>"
       + (rows.length ? '<div class="ar-grid-wrap"><table class="ar-grid vs-grid" id="vs-list"><thead><tr><th><input type="checkbox" data-vs-all aria-label="تحديد كل المعروضين"' + (rows.every((p) => st.sel.has(p.id)) ? " checked" : "") + "></th><th>م</th><th>الاسم</th><th>المسار</th><th>الجوال</th><th>العنوان</th><th>الزيارة</th><th>العمل</th><th></th></tr></thead><tbody>"
         + shown.map((p, i) => { const s = statusOf(p); return '<tr><td><input type="checkbox" data-vs-pick="' + p.id + '" aria-label="تحديد ' + esc(p.name) + '"' + (st.sel.has(p.id) ? " checked" : "") + "></td><td>" + (i + 1) + "</td><td>" + esc(p.name) + "</td><td>" + esc(p.track) + '</td><td dir="ltr">' + esc(p.phone1) + "</td><td>" + esc(p.address) + '</td><td><span class="vs-st ' + s + '">' + STATUS[s] + (p.plan ? " " + dmy(p.plan) : "") + "</span>" + (dueNow(p) ? ' <span class="vs-st late">متابعة ' + dueNow(p).m + " أشهر</span>" : "") + "</td><td>" + esc(workOf(p)) + "</td><td>" + btn("open", "فتح", "", ' data-id="' + p.id + '"') + "</td></tr>"; }).join("")
@@ -260,17 +298,18 @@
     const t = e.target; if (!t || !t.closest || !t.closest("#view-visits")) return;
     const d = t.dataset;
     if (t.id === "vs-file") { const f = t.files[0]; t.value = ""; if (f) importFile(f); return; }
+    if (t.id === "vs-phones") { const f = t.files[0]; t.value = ""; if (f) importPhones(f); return; }
     if (d.vsF) { st[d.vsF] = t.value; st.sel.clear(); st.shown = 100; return render(); }
     if (d.vsPick) { if (t.checked) st.sel.add(d.vsPick); else st.sel.delete(d.vsPick); return render(); }
     if (t.hasAttribute("data-vs-all")) { filtered().forEach((p) => { if (t.checked) st.sel.add(p.id); else st.sel.delete(p.id); }); return render(); }
     if (t.id === "vs-date") { st.date = t.value; return; }
     if (t.id === "vs-team") { st.team = t.value.trim(); return; }
-    if (d.vsP) { const p = list().find((x) => x.id === st.open); if (p) { p[d.vsP] = t.value.trim(); App.store.save(); if (d.vsP === "plan") render(); } }
+    if (d.vsP) { const p = list().find((x) => x.id === st.open); if (p) { p[d.vsP] = /^phone/.test(d.vsP) ? phone(t.value) : t.value.trim(); t.value = p[d.vsP]; App.store.save(); if (d.vsP === "plan") render(); } }
   });
   document.addEventListener("input", (e) => {
     if (e.target.id !== "vs-q") return;
     st.q = e.target.value; st.sel.clear(); const pos = e.target.selectionStart; render(); const s = $("vs-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.visits = { render, followUps, followStats, dueNow, alerts, merge, addGraduates, readTables, importFile, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
+  App.visits = { render, followUps, followStats, dueNow, alerts, merge, addGraduates, fillPhones, importPhones, readTables, importFile, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
 })(window.App = window.App || {});
