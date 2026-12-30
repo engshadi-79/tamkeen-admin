@@ -84,6 +84,7 @@
             <li><button data-view="activities" data-admin-only hidden><span class="ico material-symbols-outlined">storefront</span><span class="nav-text">الأنشطة الخارجية</span></button></li>
             <li><button data-view="expos" data-admin-only hidden><span class="ico material-symbols-outlined">storefront</span><span class="nav-text">معارض المركز</span></button></li>
             <li><button data-view="visits" data-admin-only hidden><span class="ico material-symbols-outlined">storefront</span><span class="nav-text">الزيارات الميدانية</span></button></li>
+            <li><button data-view="stories" data-admin-only hidden><span class="ico material-symbols-outlined">badge</span><span class="nav-text">قصص النجاح</span></button></li>
             <li><button data-view="center"><span class="ico material-symbols-outlined">hub</span><span class="nav-text">أوامر نظام المركز</span></button></li>
             <li><button data-view="tasks"><span class="ico material-symbols-outlined">fact_check</span><span class="nav-text">المهام والمتابعات</span></button></li>
             <li><button data-view="registry"><span class="ico material-symbols-outlined">move_to_inbox</span><span class="nav-text">الوارد والصادر</span></button></li>
@@ -1114,6 +1115,10 @@
         <div class="page-head"><div><h2>الزيارات الميدانية ومتابعة الخريجين</h2><p>قائمة المتابعة، ومواعيد الزيارات وكشف الفريق، ونتيجة كل زيارة وحالة العمل والاحتياجات.</p></div></div>
         <div id="vs-body"></div>
       </section>
+      <section class="view" id="view-stories">
+        <div class="page-head"><div><h2>قصص النجاح</h2><p>ترشيح من الزيارات والمعارض، وموافقة النشر، وصفحة للمانح وكتيّب ونص للنشر.</p></div></div>
+        <div id="sy-body"></div>
+      </section>
       <section class="view" id="view-graduates">
         <div class="page-head"><div><h2>الشهادات والخريجون</h2><p>لكل مسار ومرحلة: الخريجون، والشهادات المطبوعة والموقّعة والمسلَّمة، والتقديرات، وأرقام الشهادات، وإرسال نموذج الخريجين لوزارة العمل. أعداد فقط بلا أسماء.</p></div></div>
         <div id="gr-body"></div>
@@ -1753,13 +1758,13 @@
   <script src="src/ai.js?v=348"></script>
   <script src="src/doc-render.js?v=349"></script>
   <script src="src/files-store.js?v=340"></script>
-  <script src="src/shared.js?v=436"></script>
+  <script src="src/shared.js?v=437"></script>
   <script src="src/cloud.js?v=406"></script>
   <script src="src/drive.js?v=340"></script>
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=367"></script>
+  <script src="src/profile.js?v=368"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1784,9 +1789,10 @@
   <script src="src/event-day.js?v=2"></script>
   <script src="src/event-receipts.js?v=3"></script>
   <script src="src/events.js?v=6"></script>
-  <script src="src/activities.js?v=2"></script>
+  <script src="src/activities.js?v=3"></script>
   <script src="src/expo.js?v=4"></script>
   <script src="src/visits.js?v=3"></script>
+  <script src="src/stories.js?v=1"></script>
   <script src="src/staff-eval.js?v=3"></script>
   <script src="src/plans-track.js?v=1"></script>
   <script src="src/plans-wizard.js?v=1"></script>
@@ -1849,9 +1855,9 @@
   <script src="src/stage-close.js?v=3"></script>
   <script src="src/track-stats.js?v=8"></script>
   <script src="src/today-window.js?v=3"></script>
-  <script src="src/coord.js?v=29"></script>
+  <script src="src/coord.js?v=30"></script>
   <script src="src/nav-order.js?v=459"></script>
   <script src="src/nav-merge.js?v=5"></script>
-  <script src="src/app.js?v=490"></script>
+  <script src="src/app.js?v=491"></script>
 </body>
 </html>
