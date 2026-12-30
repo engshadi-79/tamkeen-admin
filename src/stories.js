@@ -14,7 +14,6 @@
   const CONSENT = { "": "لم تُؤخذ بعد", full: "باسمه وصورته", alias: "باسم مستعار دون صور للوجه", none: "لا تُنشر" };
   const PARTS = [["before", "الوضع قبل التدريب"], ["challenge", "التحدي"], ["learned", "ما اكتسبه من التدريب"], ["now", "مشروعه أو عمله الآن"]];
   const NUMBERS = [["incomeBefore", "الدخل الشهري قبل (شيكل)"], ["incomeAfter", "الدخل الشهري بعد (شيكل)"], ["sales", "مبيعات المعارض (شيكل)"]];
-  const MAX_PHOTOS = 4;
   const st = { edit: null, status: "", busy: false, msg: "" };
 
   const publishable = (s) => s.consent === "full" || s.consent === "alias";
@@ -29,6 +28,14 @@
     return first.length > 2 && words(text).includes(first) && !words(shownName(s)).includes(first);
   }
   const photosFor = (s) => (s.photos || []).filter((p) => s.consent === "full" || (s.consent === "alias" && p.noFace));
+
+  /* الصور والفيديوهات روابط خارجية يضيفها المستخدم (Drive، يوتيوب، فيسبوك…): لا يُحفظ في الموقع إلا الرابط */
+  function cleanUrl(v) {
+    const t = String(v || "").trim(); if (!t || /\s/.test(t)) return "";
+    try { const u = new URL(/^[a-z][a-z\d+.-]*:/i.test(t) ? t : "https://" + t); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : ""; } catch (e) { return ""; }
+  }
+  const kindOf = (url) => (/youtu\.?be|vimeo\.com|tiktok\.com|\/(reel|reels|watch|videos?)\b|\.(mp4|mov|webm|m4v)(\?|$)/i.test(url) ? "فيديو" : "صورة");
+  const linksFor = (s) => (s.links || []).filter((l) => s.consent === "full" || (s.consent === "alias" && l.noFace));
 
   /* ===== الترشيح ===== */
   function candidates() {
@@ -53,7 +60,7 @@
     return [...out.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "ar"));
   }
   function create(data) {
-    return Object.assign({ id: uid(), name: "", alias: "", track: "", stage: "", area: "", before: "", challenge: "", learned: "", now: "", quote: "", incomeBefore: "", incomeAfter: "", sales: "", story: "", social: "", photos: [], consent: "", status: "draft", date: App.ui.todayISO(), createdAt: new Date().toISOString() }, data);
+    return Object.assign({ id: uid(), name: "", alias: "", track: "", stage: "", area: "", before: "", challenge: "", learned: "", now: "", quote: "", incomeBefore: "", incomeAfter: "", sales: "", story: "", social: "", links: [], consent: "", status: "draft", date: App.ui.todayISO(), createdAt: new Date().toISOString() }, data);
   }
 
   /* ===== المستندات ===== */
@@ -69,6 +76,8 @@
     const nums = NUMBERS.filter(([k]) => num(s[k])).map(([k, t]) => [t, String(num(s[k]))]);
     if (nums.length) out.push({ kind: "title", text: "بالأرقام", sizePt: 13 }, { kind: "table", headers: ["المؤشر", "القيمة"], widths: [0.6, 0.4], align: ["left", "center"], rows: nums });
     out.push(...images(s));
+    const links = linksFor(s);
+    if (links.length) out.push({ kind: "title", text: "الصور والفيديوهات", sizePt: 13 }, { kind: "table", headers: ["النوع", "الوصف", "الرابط"], widths: [0.12, 0.28, 0.6], align: ["center", "left", "left"], sizePt: 9, rows: links.map((l) => [l.kind, hide(s, l.title), l.url]) });
     out.push({ kind: "para", text: s.consent === "full" ? "نُشرت هذه القصة بموافقة صاحبها." : "نُشرت هذه القصة بموافقة صاحبها باسم مستعار.", sizePt: 10 });
     return out;
   }
@@ -116,7 +125,8 @@
     } catch (e) { st.msg = "تعذّرت الصياغة: " + e.message; }
     st.busy = false; if (st.edit === s) render();
   }
-  const socialText = (s) => String(s.social || "").trim() ? hide(s, s.social) : "✨ قصة نجاح من مركز مسارات التمكين\n" + shownName(s) + (s.track ? " — " + s.track : "") + (s.quote ? "\n«" + hide(s, s.quote).replace(/^[«"]+|[»"]+$/g, "") + "»" : s.now ? "\n" + hide(s, s.now) : "");
+  const socialText = (s) => socialBody(s) + linksFor(s).map((l) => "\n" + (l.kind === "فيديو" ? "🎬 " : "📷 ") + l.url).join("");
+  const socialBody = (s) => String(s.social || "").trim() ? hide(s, s.social) : "✨ قصة نجاح من مركز مسارات التمكين\n" + shownName(s) + (s.track ? " — " + s.track : "") + (s.quote ? "\n«" + hide(s, s.quote).replace(/^[«"]+|[»"]+$/g, "") + "»" : s.now ? "\n" + hide(s, s.now) : "");
 
   /* ===== في تقارير الإنجاز ===== */
   function intoReport(tplId, from, to, out) {
@@ -148,17 +158,6 @@
       im.src = src;
     });
   }
-  async function addPhotos(files) {
-    const s = st.edit; if (!s) return;
-    s.photos = s.photos || [];
-    for (const f of files) {
-      if (s.photos.length >= MAX_PHOTOS) { App.ui.toast("الحدّ " + MAX_PHOTOS + " صور للقصة"); break; }
-      const url = URL.createObjectURL(f);
-      try { s.photos.push(await redraw(url, "image/jpeg", 1000)); } catch (e) { App.ui.toast(e.message); }
-      finally { URL.revokeObjectURL(url); }
-    }
-    render();
-  }
 
   /* ===== الواجهة ===== */
   const btn = (a, t, cls, extra) => '<button type="button" class="btn ' + (cls || "secondary small") + '" data-sy="' + a + '"' + (extra || "") + ">" + t + "</button>";
@@ -172,9 +171,10 @@
       + select(s, "consent", "موافقة النشر", CONSENT) + (s.consent === "alias" ? inp(s, "alias", "الاسم المستعار") : "") + select(s, "status", "الحالة", STATUS) + '<label class="field"><span>تاريخ القصة</span><input type="date" data-sy-f="date" value="' + esc(s.date) + '"></label></div>'
       + (leaks(s) ? '<p class="xp-note">الاسم الأول الحقيقي يظهر في النص مع أن النشر باسم مستعار: عدّله قبل التصدير.</p>' : "")
       + '<h4>القصة</h4><div class="xa-grid">' + PARTS.map(([k, t]) => area(s, k, t)).join("") + area(s, "quote", "عبارة بلسانه") + NUMBERS.map(([k, t]) => inp(s, k, t)).join("") + "</div>"
-      + '<h4>الصور</h4><div class="xa-photos">' + (s.photos || []).map((p, i) => '<figure><img src="' + esc(p.src) + '" alt="صورة من القصة"><label class="cc-chk"><input type="checkbox" data-sy-face="' + i + '"' + (p.noFace ? " checked" : "") + "> بلا وجه</label>" + btn("rm-photo", "إزالة", "", ' data-i="' + i + '"') + "</figure>").join("")
-      + '<label class="btn secondary small">➕ صور (حتى ' + MAX_PHOTOS + ')<input type="file" id="sy-photos" accept="image/*" multiple hidden></label></div>'
-      + (s.consent === "alias" ? '<p class="cc-note">مع الاسم المستعار لا تُنشر إلا الصور المعلَّمة «بلا وجه».</p>' : "")
+      + '<h4>الصور والفيديوهات</h4><div class="xa-photos">' + (s.photos || []).map((p, i) => '<figure><img src="' + esc(p.src) + '" alt="صورة من القصة"><label class="cc-chk"><input type="checkbox" data-sy-face="' + i + '"' + (p.noFace ? " checked" : "") + "> بلا وجه</label>" + btn("rm-photo", "إزالة", "", ' data-i="' + i + '"') + "</figure>").join("")
+      + "</div>" + ((s.links || []).length ? '<div class="ar-grid-wrap"><table class="ar-grid" id="sy-links"><thead><tr><th>النوع</th><th>الوصف</th><th>الرابط</th><th>بلا وجه</th><th></th></tr></thead><tbody>' + s.links.map((l, i) => '<tr><td>' + esc(l.kind) + "</td><td>" + esc(l.title) + '</td><td dir="ltr"><a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">' + esc(l.url.length > 60 ? l.url.slice(0, 57) + "…" : l.url) + '</a></td><td><input type="checkbox" data-sy-lface="' + i + '" aria-label="بلا وجه"' + (l.noFace ? " checked" : "") + "></td><td>" + btn("rm-link", "إزالة", "", ' data-i="' + i + '"') + "</td></tr>").join("") + "</tbody></table></div>" : "")
+      + '<div class="xa-grid"><label class="field"><span>رابط صورة أو فيديو</span><input type="url" id="sy-url" dir="ltr" placeholder="https://"></label><label class="field"><span>الوصف (اختياري)</span><input type="text" id="sy-url-title"></label></div><div class="btn-row">' + btn("add-link", "➕ أضف الرابط") + '</div><p class="cc-note">تأكد أن الرابط مفتوح لمن سيصله (في Google Drive: «أي شخص لديه الرابط»).</p>'
+      + (s.consent === "alias" ? '<p class="cc-note">مع الاسم المستعار لا تُنشر إلا الروابط المعلَّمة «بلا وجه»، وتأكد أن الفيديو لا يذكر الاسم.</p>' : "")
       + '<h4>النص النهائي <small class="cc-note">(إن تركته فارغاً عُرضت الخانات أعلاه)</small></h4><div class="btn-row">' + btn("ai-story", "✨ صِغ القصة", "", st.busy ? " disabled" : "") + btn("ai-social", "✨ صِغ منشوراً قصيراً", "", st.busy ? " disabled" : "") + '</div><p class="cc-note" role="status">' + esc(st.msg || "لا يُرسل الاسم ولا الجوال إلى الذكاء الاصطناعي.") + "</p>"
       + '<div class="xa-grid">' + area(s, "story", "نص القصة", 7) + area(s, "social", "نص النشر على وسائل التواصل", 3) + "</div>"
       + '<div class="btn-row">' + btn("save", "حفظ القصة", "") + btn("cancel", "إلغاء", "secondary") + btn("doc", "صفحة المانح Word", "", ' data-h="word"') + btn("doc", "PDF", "", ' data-h="pdf"') + btn("copy", "انسخ نص النشر") + "</div></div>";
@@ -215,6 +215,12 @@
     if (a === "cancel") { st.edit = null; return render(); }
     if (a === "save") return save();
     if (a === "rm-photo") { s.photos.splice(+b.dataset.i, 1); return render(); }
+    if (a === "add-link") {
+      const url = cleanUrl(($("sy-url") || {}).value); if (!url) return App.ui.toast("الرابط غير صحيح: يجب أن يبدأ بـ https://");
+      s.links = s.links || []; if (s.links.some((l) => l.url === url)) return App.ui.toast("الرابط مضاف من قبل");
+      s.links.push({ url, kind: kindOf(url), title: $("sy-url-title").value.trim(), noFace: false }); return render();
+    }
+    if (a === "rm-link") { s.links.splice(+b.dataset.i, 1); return render(); }
     if (a === "ai-story") return draft("story");
     if (a === "ai-social") return draft("social");
     if (a === "doc") return guard(s) ? output(storyBlocks(s), "قصة نجاح - " + shownName(s), b.dataset.h) : undefined;
@@ -222,9 +228,9 @@
   });
   document.addEventListener("change", (e) => {
     const t = e.target; if (!t || !t.closest || !t.closest("#view-stories")) return;
-    if (t.id === "sy-photos") { const f = [...t.files]; t.value = ""; return addPhotos(f); }
     if (t.id === "sy-status") { st.status = t.value; return render(); }
     if (!st.edit) return;
+    if (t.dataset.syLface !== undefined) { st.edit.links[+t.dataset.syLface].noFace = t.checked; return; }
     if (t.dataset.syFace !== undefined) { st.edit.photos[+t.dataset.syFace].noFace = t.checked; return; }
     if (t.dataset.syF) { st.edit[t.dataset.syF] = t.value; if (t.dataset.syF === "consent") render(); }
   });

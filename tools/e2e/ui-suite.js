@@ -1523,8 +1523,34 @@ async function suite() {
             ok("الزيارات: إكمال الجوالات من Excel بالهوية دون استبدال الصحيح", s0.visits.map((p) => p.phone1).join("|") === "0590000011|0599000012|0590000013|" && s0.visits.length === 4 && !!q("#vs-phones"), JSON.stringify(s0.visits.map((p) => p.phone1)));
             V._state.open = "n1"; V.render(); await wait(60);
             const g = [...v.querySelectorAll("#vs-profile .xa-grid .field")].map((f) => { const c = f.querySelector("input,select"), a = c.getBoundingClientRect(), b = f.getBoundingClientRect(); return [Math.round(a.width - b.width), Math.round(a.height), getComputedStyle(c).borderTopStyle]; });
-            ok("الزيارات: خانات البطاقة بعرض واحد وتنسيق واحد", g.length === 10 && g.every((x) => Math.abs(x[0]) <= 1 && x[1] >= 38 && x[2] === "solid"), JSON.stringify(g));
+            ok("الزيارات: خانات البطاقة بعرض واحد وتنسيق واحد", g.length === 12 && g.every((x) => Math.abs(x[0]) <= 1 && x[1] >= 38 && x[2] === "solid"), JSON.stringify(g));
             V._state.open = ""; s0.visits = keep3; s0.certCache = kc; V.render(); }
+          { /* العناوين والعيّنة والجولات وشاشة اليوم */
+            const keep4 = s0.visits, km = s0.visitMsg, X = V._state, td = App.ui.todayISO(), fire = (el, val) => { if (el.type === "checkbox") el.checked = val; else el.value = val; el.dispatchEvent(new Event("change", { bubbles: true })); };
+            const mk = (i, track, extra) => Object.assign({ id: "t" + i, name: "عينة تجريبية رقم " + "أبتثجحخدذرزسشصضطظ"[i], track, stage: "1", phone1: "05900001" + String(10 + i), phone2: "", address: "", log: [] }, extra);
+            s0.visits = Array.from({ length: 12 }, (x, i) => mk(i, i < 8 ? "الحلاقة" : "التطريز")); s0.visits[1].phone1 = s0.visits[0].phone1;
+            const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("أ"), w2 = wb.addWorksheet("ب"); ws.addRow(["الاسم", "رقم الهوية", "الجوال 2", "المحافظة", "التجمع السكاني", "العنوان الحالي", "عنوان أول جلسة"]);
+            s0.visits.slice(0, 11).forEach((p, i) => ws.addRow([p.name, "9000001" + String(10 + i), i ? "-" : "0560000099", i % 2 ? "غزة" : "الوسطى", i % 2 ? "الرمال" : "دير البلح", i === 2 ? "" : "شارع " + i, "قاعة المركز"]));
+            w2.addRow(["الاسم", "رقم الهوية", "العنوان الحالي"]); w2.addRow([s0.visits[2].name, "900000112", "شارع مكمَّل"]);
+            await V.importPhones([new File([await wb.xlsx.writeBuffer()], "a.xlsx")]); await wait(80);
+            const a0 = s0.visits[0], a2 = s0.visits[2];
+            ok("الزيارات: إكمال العنوان والجوال الثاني من Excel", a0.phone2 === "0560000099" && s0.visits[1].phone2 === "" && V.place(a0) === "الوسطى - دير البلح - شارع 0" && a2.address === "شارع مكمَّل" && !s0.visits[11].gov, JSON.stringify([a0, a2]));
+            X.sel.clear(); X.keep = false; X.q = X.track = X.stage = X.gov = ""; X.open = ""; V.render();
+            const count = async (s) => { fire(q('[data-vs-f="status"]'), s); await wait(40); return v.querySelectorAll("#vs-list tbody tr").length; };
+            const c = [await count("shared"), await count("noaddr"), await count("badphone")]; await count("");
+            ok("الزيارات: تصفية الأرقام المشتركة وبلا عنوان", c.join() === "2,1,0", c.join());
+            const sm = V.sample(s0.visits, 6, false);
+            ok("الزيارات: العيّنة بنسبة المسارات دون تكرار", sm.length === 6 && new Set(sm).size === 6 && sm.filter((p) => p.track === "الحلاقة").length === 4 && V.sample(s0.visits, 99, true).length === 11, sm.length);
+            fire(q('[data-vs-s="n"]'), "11"); q('[data-vs="sample"]').click(); await wait(80);
+            fire(q('[data-vs-s="start"]'), "2099-01-01"); fire(q('[data-vs-s="per"]'), "4"); fire(q('[data-vs-s="off"]'), "56"); q('[data-vs="tour"]').click(); await wait(80);
+            const T = V.tours();
+            ok("الزيارات: الجولات متجاورة ولا تقع في العطلة ولا تزيد عن العدد", T.length === 4 && T.map((t) => t.date).join() === "2099-01-01,2099-01-04,2099-01-05,2099-01-06" && T.every((t) => t.people.length <= 4) && T.reduce((n, t) => n + t.people.length, 0) === 11 && T.every((t) => t.people.every((p) => p.gov === t.people[0].gov)), JSON.stringify(T.map((t) => [t.date, t.people.length, t.places])));
+            ok("الزيارات: كشف لكل يوم في مستند واحد", V.tourBlocks(T).filter((b) => b.kind === "table").length === 4 && V.tourBlocks(T).filter((b) => b.kind === "pagebreak").length === 3);
+            ok("الزيارات: رسالة الموعد بالاسم والتاريخ", V.message(a0, "2099-01-01").includes(a0.name) && V.message(a0, "2099-01-01").includes("01/01/2099") && !/[{}]/.test(V.message(a0, "2099-01-01")), V.message(a0, "2099-01-01"));
+            a0.plan = td; V.render(); q('[data-vs="day"][data-d="' + td + '"]').click(); await wait(80);
+            const card = q('.vs-visit[data-id="t0"]'), wa = card && card.querySelector('a[href^="https://wa.me/970"]'); card.open = true; card.querySelector('[data-vs-d="work"]').value = "مشروع خاص"; card.querySelector('.vs-needs input[value="تسويق"]').checked = true; card.querySelector('[data-vs="day-save"]').click(); await wait(80);
+            ok("الزيارات: شاشة اليوم تتصل وتحفظ النتيجة", !!wa && a0.log.length === 1 && a0.log[0].date === td && a0.log[0].needs[0] === "تسويق" && !a0.plan && /بقي 0/.test(q(".vs-day").textContent), JSON.stringify(a0.log));
+            X.day = ""; X.status = ""; X.sel.clear(); X.keep = false; X.start = ""; X.per = 8; X.off = "5"; X.n = 60; s0.visits = keep4; s0.visitMsg = km; V.render(); }
           window.confirm = oc; V._state.open = ""; V._state.sel.clear(); V._state.date = ""; s0.visits = keep.v || []; s0.certCache = keep.c; s0.roster = keep.r; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* قصص النجاح: الترشيح، موافقة النشر، الاسم المستعار، المستندات، الصياغة دون اسم، ودخولها الإنجازات */
           const s0 = App.store.get(), keep = { s: s0.stories, v: s0.visits, e: s0.expos }, S = App.stories, oc = window.confirm, gen = App.ai.generate, has = App.ai.hasKey; window.confirm = () => true;
@@ -1542,6 +1568,10 @@ async function suite() {
           s.photos = [{ src: "data:image/png;base64,iVBORw0KGgo=", w: 2, h: 2 }, { src: "data:image/png;base64,iVBORw0KGgo=", w: 2, h: 2, noFace: true }];
           const doc = JSON.stringify(S.storyBlocks(s));
           ok("القصص: الاسم المستعار يحلّ محل الاسم، ولا تُنشر إلا صور بلا وجه", !/سمر/.test(doc) && /أم تجريبي/.test(doc) && S.storyBlocks(s).filter((b) => b.kind === "image").length === 1 && !S.leaks(s) && S.leaks(Object.assign({}, s, { quote: "قالت سمر إنها بخير" })), doc.slice(0, 200));
+          const addL = async (u, t) => { q("#sy-url").value = u; q("#sy-url-title").value = t; q('[data-sy="add-link"]').click(); await wait(60); };
+          await addL("javascript:alert(1)", ""); await addL("https://youtu.be/abc", "لقاء"); await addL("drive.google.com/file/d/1", "منتجات"); await addL("https://youtu.be/abc", "مكرر");
+          const hid = JSON.stringify(S.storyBlocks(s)), fc = q('[data-sy-lface="1"]'); fc.checked = true; fc.dispatchEvent(new Event("change", { bubbles: true }));
+          ok("القصص: روابط خارجية للصور والفيديو، وما فيه وجه لا يُنشر مع الاسم المستعار", s.links.map((l) => l.kind).join() === "فيديو,صورة" && !/youtu|drive/.test(hid) && /drive\.google/.test(JSON.stringify(S.storyBlocks(s))) && !/youtu/.test(S.socialText(s)) && /drive\.google/.test(S.socialText(s)) && !q("input[type=file]"), JSON.stringify(s.links));
           let sent = ""; App.ai.hasKey = () => true; App.ai.generate = async (o) => { sent = o.context + o.request; o.onText("[الاسم] بدأت مشروعها."); };
           await S.draft("story"); await wait(80);
           ok("القصص: الصياغة لا ترسل الاسم ثم تعيد المستعار", !/سمر/.test(sent) && /\[الاسم\]/.test(sent) && s.story === "أم تجريبي بدأت مشروعها.", s.story);
