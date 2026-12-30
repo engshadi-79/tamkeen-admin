@@ -80,7 +80,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (type === "wa") {
       if (!(sender.url && sender.url.startsWith(POPUP))) return reply({ ok: false, error: "مصدر غير مسموح" });
       if (!Array.isArray(msg.items) || !msg.items.length) return reply({ ok: false, error: "لا رسائل" });
-      await chrome.storage.session.set({ wa: { chat: String(msg.chat || ""), items: msg.items, at: Date.now() } });
+      await chrome.storage.session.set({ wa: { chat: String(msg.chat || ""), items: msg.items, skipped: Number(msg.skipped) || 0, at: Date.now() } });
       const [t] = await chrome.tabs.query({ url: APPS.map((a) => a + "*") });
       let live = false;
       if (t) { try { const r = await chrome.tabs.sendMessage(t.id, { type: "wa-new" }); live = !!(r && r.ok); } catch (e) { /* الصفحة فُتحت قبل تحديث الإضافة */ } }
@@ -93,7 +93,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       const { wa } = await chrome.storage.session.get("wa");
       if (!wa) return reply({});
       await chrome.storage.session.remove("wa");
-      return reply(Date.now() - wa.at > TTL ? {} : { wa: { chat: wa.chat, items: wa.items } });
+      return reply(Date.now() - wa.at > TTL ? {} : { wa: { chat: wa.chat, items: wa.items, skipped: wa.skipped } });
     }
     if (type === "cancel") {
       if (!fromApp(sender)) return reply({});

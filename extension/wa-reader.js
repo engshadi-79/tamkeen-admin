@@ -29,7 +29,11 @@
     const image = !!(row && row.querySelector('img[src^="blob:"]'));
     if (text || image) items.push({ pre: el.getAttribute("data-pre-plain-text"), text, image });
   });
-  const title = main.querySelector("header span[title]") || main.querySelector('header span[dir="auto"]');
+  /* اسم المحادثة: أول نص في الرأس، دون سطر «انقر هنا للاطلاع على معلومات المجموعة» الذي تحته */
+  const HINT = /^(انقر|اضغط|click|tap)\s.*(معلومات|info)/i;
+  const title = [...main.querySelectorAll('header span[title], header span[dir="auto"]')].map((s) => (s.textContent || s.getAttribute("title") || "").trim()).find((t) => t && !HINT.test(t)) || "";
+  /* صور وملفات بلا نص: لا تُقرأ، فنذكر عددها */
+  const skipped = [...main.querySelectorAll('[role="row"]')].filter((r) => r.querySelector(".message-in, .message-out") && !r.querySelector("[data-pre-plain-text]")).length;
   if (!items.length) return { ok: false, error: "لم أجد رسائل نصية في هذه المحادثة. إن كانت الرسائل ظاهرة أمامك فقد غيّر واتساب صفحته: استعمل النسخ واللصق وأخبر من يصون الإضافة" };
-  return { ok: true, chat: title ? (title.getAttribute("title") || title.textContent).trim().slice(0, 80) : "", items: items.slice(-1000) };
+  return { ok: true, chat: title.slice(0, 80), skipped, items: items.slice(-1000) };
 })();
