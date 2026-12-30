@@ -119,13 +119,14 @@
   function paginate(container, list) {
     container.innerHTML = "";
     let body = newPage(container);
-    list.forEach((b) => {
+    list.forEach((b, li) => {
       if (b.kind === "pagebreak") { if (body.children.length) body = newPage(container); return; }
       if (b.kind === "pagenum") {   // رقم الصفحة: أسفل الصفحة في الوسط فوق شريط التذييل، لا يدخل في تدفّق النص
         if (b.text) { const el = document.createElement("div"); el.className = "lh-pagenum"; el.textContent = b.text; body.parentElement.appendChild(el); }
         return;
       }
       if (b.kind === "table") {
+        const titled = li > 0 && list[li - 1].kind === "title";
         let table = tableEl(b);
         body.appendChild(table); allowWide(body, b);
         if (overflows(body) && body.children.length > 1) {
@@ -142,6 +143,12 @@
             table = tableEl(b);
             body.appendChild(table); allowWide(body, b);
             table.tBodies[0].appendChild(tr);
+          } else if (overflows(body) && body.children.length > 1) {   // اتسعت الصفحة للرأس وحده: ينتقل الجدول بعنوانه وإلا قُصّ صفه الأول
+            const head = titled && table.previousElementSibling !== body.firstElementChild ? table.previousElementSibling : null;
+            table.remove(); if (head) head.remove();
+            body = newPage(container);
+            if (head) body.appendChild(head);
+            body.appendChild(table); allowWide(body, b);
           }
         });
         return;

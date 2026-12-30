@@ -47,7 +47,7 @@
     };
     const s = App.store.get();
     (s.visits || []).forEach((p) => {
-      const done = (p.log || []).filter((v) => v.result === "تمت الزيارة" && v.work).sort((a, b) => a.date.localeCompare(b.date)), last = done[done.length - 1];
+      const done = (p.log || []).filter((v) => /^(تمت الزيارة|تم الاتصال)$/.test(v.result) && v.work).sort((a, b) => a.date.localeCompare(b.date)), last = done[done.length - 1];
       if (!last || !/مشروع خاص|يعمل لدى/.test(last.work)) return;
       const f = App.visits ? App.visits.followUps(p).filter((x) => x.visit && /مشروع خاص|يعمل لدى/.test(x.visit.work)) : [];
       put(p.name, { track: p.track, stage: p.stage, now: last.work, incomeAfter: last.income, source: "الزيارات" }, (last.work === "مشروع خاص" ? 3 : 2) + f.length * 2,
@@ -78,8 +78,22 @@
     out.push(...images(s));
     const links = linksFor(s);
     if (links.length) out.push({ kind: "title", text: "الصور والفيديوهات", sizePt: 13 }, { kind: "table", headers: ["النوع", "الوصف", "الرابط"], widths: [0.12, 0.28, 0.6], align: ["center", "left", "left"], sizePt: 9, rows: links.map((l) => [l.kind, hide(s, l.title), l.url]) });
+    links.forEach((l) => { let qr = null; try { qr = App.qrImage && App.qrImage(l.url, 72); } catch (e) { /* رابط أطول من سعة الرمز */ } if (qr) out.push({ kind: "para", text: "امسح الرمز لفتح ال" + l.kind + (l.title ? ": " + hide(s, l.title) : ""), sizePt: 10 }, Object.assign({ kind: "image", alt: "رمز الرابط" }, qr)); });
     out.push({ kind: "para", text: s.consent === "full" ? "نُشرت هذه القصة بموافقة صاحبها." : "نُشرت هذه القصة بموافقة صاحبها باسم مستعار.", sizePt: 10 });
     return out;
+  }
+  /* نموذج موافقة يوقّعه صاحب القصة. s فارغة: نموذج للتعبئة باليد */
+  function consentBlocks(s) {
+    const v = s || {}, dots = "........................................", box = "☐ ";
+    return [{ kind: "title", text: "نموذج موافقة على نشر قصة نجاح" },
+      { kind: "table", headers: ["البند", "البيان"], widths: [0.25, 0.75], align: ["center", "left"], rowHeightTw: 480, rows: [["الاسم", v.name || ""], ["المسار", v.track || ""], ["المرحلة", v.stage === "1" ? "الأولى" : v.stage === "2" ? "الثانية" : v.stage || ""], ["رقم الجوال", ""]] },
+      { kind: "para", text: "أوافق على أن يستخدم مركز مسارات التمكين قصتي في تقاريره ومواده الإعلامية، وفق ما أختاره أدناه (ضع علامة أمام اختيار واحد):" },
+      { kind: "para", text: box + "النشر باسمي وصوري" }, { kind: "para", text: box + "النشر باسم مستعار، ودون صور يظهر فيها وجهي" }, { kind: "para", text: box + "لا أوافق على النشر" },
+      { kind: "para", text: "أين يُسمح بالنشر:   " + box + "تقارير الجهات المانحة      " + box + "صفحات التواصل الاجتماعي      " + box + "المطبوعات" },
+      { kind: "para", text: "شُرح لي الغرض من النشر، وموافقتي طوعية ولا تؤثر على أي خدمة أحصل عليها، ويحق لي سحبها في أي وقت بإبلاغ المركز، فيتوقف النشر الجديد بعد ذلك." },
+      { kind: "para", text: "إن كان صاحب القصة دون 18 عاماً يوقّع ولي أمره." },
+      { kind: "para", text: "الاسم: " + dots + "     التوقيع: ........................     التاريخ: ....../....../........" },
+      { kind: "para", text: "عن المركز: " + dots + "     التوقيع: ........................" }];
   }
   const bookList = () => list().filter((s) => publishable(s) && (s.status === "approved" || s.status === "published"));
   function bookBlocks() {
@@ -169,6 +183,8 @@
     return '<div class="card"><h3>' + (list().some((x) => x.id === s.id) ? "تعديل القصة" : "قصة جديدة") + "</h3>"
       + '<div class="xa-grid">' + inp(s, "name", "الاسم *") + inp(s, "track", "المسار") + inp(s, "stage", "المرحلة") + inp(s, "area", "المنطقة (بلا عنوان تفصيلي)")
       + select(s, "consent", "موافقة النشر", CONSENT) + (s.consent === "alias" ? inp(s, "alias", "الاسم المستعار") : "") + select(s, "status", "الحالة", STATUS) + '<label class="field"><span>تاريخ القصة</span><input type="date" data-sy-f="date" value="' + esc(s.date) + '"></label></div>'
+      + '<div class="vs-bar"><span>نموذج الموافقة للتوقيع:</span>' + btn("consent", "Word", "", ' data-h="word"') + btn("consent", "PDF", "", ' data-h="pdf"') + '</div><div class="xa-grid"><label class="field xa-wide"><span>رابط نسخة الموافقة الموقّعة</span><input type="url" dir="ltr" placeholder="https://" data-sy-f="consentUrl" value="' + esc(s.consentUrl) + '"></label></div>'
+      + (publishable(s) && !s.consentUrl ? '<p class="cc-note">لا نسخة موقّعة مرفقة: يحسن أن تحفظ رابطها قبل النشر.</p>' : "")
       + (leaks(s) ? '<p class="xp-note">الاسم الأول الحقيقي يظهر في النص مع أن النشر باسم مستعار: عدّله قبل التصدير.</p>' : "")
       + '<h4>القصة</h4><div class="xa-grid">' + PARTS.map(([k, t]) => area(s, k, t)).join("") + area(s, "quote", "عبارة بلسانه") + NUMBERS.map(([k, t]) => inp(s, k, t)).join("") + "</div>"
       + '<h4>الصور والفيديوهات</h4><div class="xa-photos">' + (s.photos || []).map((p, i) => '<figure><img src="' + esc(p.src) + '" alt="صورة من القصة"><label class="cc-chk"><input type="checkbox" data-sy-face="' + i + '"' + (p.noFace ? " checked" : "") + "> بلا وجه</label>" + btn("rm-photo", "إزالة", "", ' data-i="' + i + '"') + "</figure>").join("")
@@ -184,14 +200,14 @@
     const box = $("sy-body"); if (!box) return;
     if (st.edit) { box.innerHTML = form(st.edit); return; }
     const cand = candidates(), l = list().filter((s) => !st.status || s.status === st.status).slice().reverse(), book = bookList().length;
-    box.innerHTML = '<div class="card"><div class="btn-row">' + btn("new", "➕ قصة جديدة", "navy")
+    box.innerHTML = '<div class="card"><div class="btn-row">' + btn("new", "➕ قصة جديدة", "navy") + btn("consent", "نموذج موافقة فارغ PDF", "secondary", ' data-h="pdf"') + btn("consent", "Word", "secondary", ' data-h="word"')
       + '<label class="field" style="min-width:0"><span>الحالة</span><select id="sy-status"><option value="">الكل</option>' + Object.keys(STATUS).map((k) => '<option value="' + k + '"' + (st.status === k ? " selected" : "") + ">" + STATUS[k] + "</option>").join("") + "</select></label>"
       + btn("book", "⬇️ كتيّب القصص Word", "secondary", ' data-h="word"' + (book ? "" : " disabled")) + btn("book", "الكتيّب PDF", "secondary", ' data-h="pdf"' + (book ? "" : " disabled")) + "</div>"
       + '<p class="cc-note">' + list().length + " قصة · في الكتيّب " + book + " (المعتمدة والمنشورة الموافَق على نشرها).</p></div>"
       + '<details class="card"' + (list().length ? "" : " open") + "><summary><b>🌟 مرشّحون من الزيارات والمعارض (" + cand.length + ")</b></summary>"
       + (cand.length ? '<div class="ar-grid-wrap"><table class="ar-grid" id="sy-cand"><thead><tr><th>م</th><th>الاسم</th><th>سبب الترشيح</th><th></th></tr></thead><tbody>' + cand.slice(0, 20).map((c, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(c.name) + "</td><td>" + esc(c.why.join(" · ")) + "</td><td>" + btn("pick", "أنشئ قصة", "", ' data-n="' + esc(c.name) + '"') + "</td></tr>").join("") + "</tbody></table></div>"
         : '<p class="cc-note">يظهر هنا من تسجّل له عملاً في «الزيارات الميدانية»، أو مبيعات في «معارض المركز».</p>') + "</details>"
-      + (l.length ? l.map((s) => '<div class="card"><div class="xa-head"><h3>' + esc(s.name) + '</h3><span class="xa-tag">' + STATUS[s.status] + '</span></div><p class="cc-note">' + esc([s.track, s.area, dmy(s.date), "النشر: " + CONSENT[s.consent || ""]].filter(Boolean).join(" · ")) + '</p><div class="btn-row">' + btn("edit", "فتح", "small", ' data-id="' + s.id + '"') + btn("del", "حذف", "", ' data-id="' + s.id + '"') + "</div></div>").join("")
+      + (l.length ? l.map((s) => '<div class="card"><div class="xa-head"><h3>' + esc(s.name) + '</h3><span class="xa-tag">' + STATUS[s.status] + '</span></div><p class="cc-note">' + esc([s.track, s.area, dmy(s.date), "النشر: " + CONSENT[s.consent || ""], publishable(s) ? (s.consentUrl ? "الموافقة الموقّعة محفوظة" : "بلا نسخة موقّعة") : ""].filter(Boolean).join(" · ")) + '</p><div class="btn-row">' + btn("edit", "فتح", "small", ' data-id="' + s.id + '"') + btn("del", "حذف", "", ' data-id="' + s.id + '"') + "</div></div>").join("")
         : '<div class="card"><p class="cc-note">لا قصص بعد.</p></div>');
   }
 
@@ -211,6 +227,7 @@
     if (a === "edit") { st.edit = JSON.parse(JSON.stringify(x)); st.msg = ""; return render(); }
     if (a === "del") { if (x && window.confirm("حذف قصة «" + x.name + "»؟")) { list().splice(list().indexOf(x), 1); App.store.save(); render(); } return; }
     if (a === "book") return output(bookBlocks(), "كتيب قصص النجاح " + App.ui.todayISO(), b.dataset.h);
+    if (a === "consent") return output(consentBlocks(st.edit), "نموذج موافقة نشر" + (st.edit && st.edit.name ? " - " + st.edit.name : ""), b.dataset.h);
     const s = st.edit; if (!s) return;
     if (a === "cancel") { st.edit = null; return render(); }
     if (a === "save") return save();
@@ -232,9 +249,10 @@
     if (!st.edit) return;
     if (t.dataset.syLface !== undefined) { st.edit.links[+t.dataset.syLface].noFace = t.checked; return; }
     if (t.dataset.syFace !== undefined) { st.edit.photos[+t.dataset.syFace].noFace = t.checked; return; }
+    if (t.dataset.syF === "consentUrl") { const u = cleanUrl(t.value); if (t.value.trim() && !u) App.ui.toast("الرابط غير صحيح"); st.edit.consentUrl = t.value = u; return; }
     if (t.dataset.syF) { st.edit[t.dataset.syF] = t.value; if (t.dataset.syF === "consent") render(); }
   });
   document.addEventListener("input", (e) => { const t = e.target; if (t.dataset && t.dataset.syF && st.edit) st.edit[t.dataset.syF] = t.value; });
 
-  App.stories = { render, candidates, create, save, storyBlocks, bookBlocks, socialText, shownName, leaks, notes, draft, intoReport, alerts, _state: st };
+  App.stories = { render, candidates, create, save, storyBlocks, consentBlocks, bookBlocks, socialText, shownName, leaks, notes, draft, intoReport, alerts, _state: st };
 })(window.App = window.App || {});

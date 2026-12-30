@@ -669,5 +669,6 @@
     renderApprovals();
   }
 
+  App.qrImage = qrImage;
   App.letters = { init, render: renderPreview, blocks, startReply, openAiSettings, refreshTemplates: () => { renderSelect(); renderApprovals(); } };
 })(window.App = window.App || {});
