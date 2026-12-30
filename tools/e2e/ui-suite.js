@@ -1230,7 +1230,7 @@ async function suite() {
           B("staff").hidden = true; B("staffeval").hidden = true; NM.sync();
           ok("دمج القائمة: إن بقيت صفحة واحدة لمستخدم ما ظهرت باسمها الأصلي بلا شريط", B("staffatt").querySelector(".nav-text").textContent === "دوام الموظفين" && !lis("staffatt").classList.contains("nav-merged") && !document.querySelector("#view-staffatt > .merge-tabs"), B("staffatt").querySelector(".nav-text").textContent);
           Object.keys(hid0).forEach((v) => { B(v).hidden = hid0[v]; }); NM.sync(); location.hash = "#dashboard"; await wait(100);
-          ok("دمج القائمة: أزرار الصفحات كلها باقية (43) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 43 && vis() < 40, String(vis())); }
+          ok("دمج القائمة: أزرار الصفحات كلها باقية (44) والمعروض أقل", document.querySelectorAll("#primary-nav button[data-view]").length === 44 && vis() < 40, String(vis())); }
         { if (window.ExcelJS) { const wb = new ExcelJS.Workbook(), ws = App.hospitality._sheet(wb, 2026, 11); let row = null; ws.eachRow((r) => { if (String(r.getCell(1).value || "").startsWith("الإجمالي الكلي")) row = r; });
             const c1 = row && row.getCell(1), c2 = row && row.getCell(3), ok1 = (c) => c && c.fill.fgColor.argb === "FFFFFFFF" && c.font.color.argb === "FF1F3864" && c.border.top.style === "medium";
             ok("ملف Excel للضيافة: صف الإجمالي الكلي أبيض بنص كحلي وخط علوي سميك", !!row && ok1(c1) && ok1(c2), row && JSON.stringify([c1.fill, c1.font.color])); } }
@@ -1621,6 +1621,30 @@ async function suite() {
           const out = {}; App.activities.intoReport("PR-F03", "2026-10-01", "2026-10-31", out);
           ok("القصص: تُحفظ، وتدخل الكتيّب وتقرير الإنجاز", s0.stories.length === 1 && S.bookBlocks().some((b) => b.kind === "pagebreak") && /قصص النجاح الموثقة: 1 \(الحلاقة\)/.test(out.fields["1:المناطق والتغطية والفجوات"]) && !S.candidates().some((c) => c.name === "سمر تجريبية"), JSON.stringify(out));
           window.confirm = oc; S._state.edit = null; s0.stories = keep.s || []; s0.visits = keep.v || []; s0.expos = keep.e || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+        { /* أرشيف التعميمات: قراءة دردشة واتساب بصيغها، الاختيار، عدم التكرار، الصور، البحث، المستندات */
+          const q = (x) => document.querySelector("#view-circulars " + x), s0 = App.store.get(), keep = s0.circulars, C = App.circulars, X = C._state, oc = window.confirm; window.confirm = () => true; s0.circulars = [];
+          const long = "*تعميم إداري*\nيرجى من جميع الموظفين الالتزام بمواعيد الدوام الرسمي من الثامنة صباحاً.\nالبند الثاني: التوقيع يومياً";
+          const chat = ["\u200f30/11/2026، 9:15 م - الرسائل والمكالمات مشفرة تماماً", "٣٠/١١/٢٠٢٦، ٩:١٥\u202fم - المدير التجريبي: " + long, "01/12/2026، 10:00 ص - موظف تجريبي: تمام", "01/12/2026، 10:05 ص - المدير التجريبي: IMG-1.jpg (الملف مرفق)", "صورة التعميم الجديد", "01/12/2026، 10:06 ص - المدير التجريبي: <تم استبعاد الوسائط>", "02/12/2026، 11:00 ص - المدير التجريبي: خطة.pdf (الملف مرفق)"].join("\n");
+          const P = C.parseChat(chat, ["IMG-1.jpg"]);
+          ok("التعميمات: قراءة تصدير واتساب بالأرقام العربية وتعدد الأسطر", P.length === 4 && P[0].date === "2026-11-30" && P[0].time === "21:15" && P[0].sender === "المدير التجريبي" && /^تعميم إداري\n/.test(P[0].text) && /البند الثاني/.test(P[0].text) && P[2].files[0] === "IMG-1.jpg" && P[2].text === "صورة التعميم الجديد" && P[3].files[0] === "خطة.pdf", JSON.stringify(P));
+          const f1 = C.parseChat("[12/25/26, 9:05:10 AM] A B: hello\n[12/26/26, 12:05:10 AM] A B: x")[0], f2 = C.parseChat("[9:15 م، 5/12/2026] المدير: نص أول\n[9:16 م، 5/12/2026] المدير: نص ثان"), f3 = C.parseChat("[12/25/26, 9:05:10 AM] A B: hello\n[12/26/26, 12:05:10 AM] A B: x")[1];
+          ok("التعميمات: صيغة آيفون والشهر أولاً، والرسائل المنسوخة", f1.date === "2026-12-25" && f1.time === "09:05" && f3.time === "00:05" && f2.length === 2 && f2[0].date === "2026-12-05" && f2[0].time === "21:15", JSON.stringify([f1, f2]));
+          location.hash = "#circulars"; await wait(200);
+          const cv = document.createElement("canvas"); cv.width = 60; cv.height = 40; const z = new JSZip(); z.file("دردشة واتساب.txt", chat); z.file("IMG-1.jpg", await new Promise((r) => cv.toBlob(r, "image/jpeg")));
+          const zf = () => z.generateAsync({ type: "blob" }).then((b) => new File([b], "chat.zip"));
+          await C.importFile(await zf()); await wait(80);
+          const first = X.pre.pick.size, onlyV = q('[data-ta-p="only"]'); onlyV.value = "files"; onlyV.dispatchEvent(new Event("change", { bubbles: true })); await wait(40);
+          const boxes = document.querySelectorAll("#view-circulars [data-ta-pick]"); const n0 = s0.circulars.length; q('[data-ta="p-all"]').click(); await wait(40); q('[data-ta="p-save"]').click(); await wait(400);
+          const im = s0.circulars.find((c) => c.photos.length), pdfC = s0.circulars.find((c) => c.files.length), main = s0.circulars.find((c) => /الالتزام/.test(c.body));
+          ok("التعميمات: لا يُحفظ إلا المعلَّم، والصورة تُحفظ معه", first === 1 && boxes.length === 2 && n0 === 0 && s0.circulars.length === 3 && !!im && im.body === "صورة التعميم الجديد" && !!pdfC && pdfC.files[0] === "خطة.pdf" && !s0.circulars.some((c) => c.body === "تمام"), JSON.stringify(s0.circulars.map((c) => [c.title, c.photos.length, c.files])));
+          ok("التعميمات: العنوان والتصنيف تلقائيان", main.title === "تعميم إداري: يرجى من جميع الموظفين الالتزام بمواعيد الدوام الرسمي من الثامنة…" && main.cat === "دوام وإجازات", main.title + " / " + main.cat);
+          await C.importFile(await zf()); await wait(80); const again = X.pre.pick.size; q('[data-ta="p-cancel"]').click();
+          C.paste(long + " إضافي"); await wait(40); const pasted = !!X.edit && X.edit.date === App.ui.todayISO(); q('[data-ta="save"]').click(); await wait(60);
+          ok("التعميمات: رفع الملف ثانية لا يكرر، واللصق يفتح تعميماً جاهزاً", again === 0 && pasted && s0.circulars.length === 4, again + "/" + s0.circulars.length);
+          const sq = q("#ta-q"); sq.value = "صوره التعميم"; sq.dispatchEvent(new Event("input", { bubbles: true })); await wait(40); const hits = document.querySelectorAll("#view-circulars .ta-item").length; X.q = "";
+          const D = JSON.stringify(C.book(s0.circulars)); ok("التعميمات: البحث يتجاهل الهمزات والتاء، والمستند بلا اسم المرسل", hits === 1 && /كشف التعميمات/.test(D) && /البند الثاني/.test(D) && !/المدير التجريبي/.test(D) && C.blocks(im).some((b) => b.kind === "image"), String(hits));
+          C.render(); q('[data-ta="del"]').click(); await wait(40); ok("التعميمات: الحذف", s0.circulars.length === 3);
+          window.confirm = oc; X.edit = null; X.pre = null; s0.circulars = keep || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* الأنشطة والفعاليات الخارجية: إضافة وصور وتقرير ودخولها تقارير الإنجاز */
           const s0 = App.store.get(), keep = s0.activities, A = App.activities; s0.activities = [];
           location.hash = "#activities"; await wait(200); A.render();
@@ -1710,7 +1734,7 @@ async function suite() {
         const hit = [...document.querySelectorAll("#gs-results .gs-item")].find((b) => b.textContent.includes("اللوائح والتعميمات"));
         if (hit) hit.click(); await wait(200);
         const went = document.getElementById("view-regulations").classList.contains("active");
-        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 43 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
+        ok("القائمة: المفضلة تُثبّت الصفحة أعلى القائمة وتفتحها دون أن تكرّر أزرارها، والبحث يفتح الصفحة باسمها", none && onlyAllowed && JSON.stringify(items) === '["licenses","media"]' && opened && lit && views === 44 && !document.getElementById("nav-fav") && !!hit && went, JSON.stringify([none, onlyAllowed, items, opened, lit, views, !!hit, went]));
         if (old === null) localStorage.removeItem(FK); else localStorage.setItem(FK, old); mb.hidden = h0[0]; rb.hidden = h0[1]; N.renderFav();
         { const snap0 = JSON.stringify(N.snapshot()), now = Date.now(), vis = (v) => { const b = document.querySelector('#primary-nav button[data-view="' + v + '"]'); return b && !b.hidden; };
           const pick = ["tasks", "registry", "meetings", "letters", "forms", "report"].filter(vis);
@@ -1905,7 +1929,7 @@ async function suite() {
           ok("تعبئة من ملف: معاينة ثم ملء الفارغ فقط، ويطابق الاسم المسجَّل، وملف صفحة أخرى يُرفض", shownF && x.job === "قديمة" && x.phone === "0590000000" && x.docs.cv === "2026-08-01" && H.staffMeta["سعيد محمد أبو عبد الله"].from === "2026-05-01" && s.staffFiles["منى سالم"].kind === "مدرب" && App.staffAtt.roster().length === 2 && wrong && !document.getElementById("fill-dlg"), JSON.stringify([shownF, x, App.staffAtt.roster(), wrong])); }
         H.staff = st0; H.staffMeta = mt0; if (f0 === undefined) delete s.staffFiles; else s.staffFiles = f0; App.store.save(); window.confirm = oc2; }
       { const gs = [...document.querySelectorAll("#primary-nav > .nav-group")].map((g) => g.dataset.group), top = [...document.querySelectorAll('.nav-group[data-group="main"] button[data-view]')].map((b) => b.dataset.view), n = document.querySelectorAll("#primary-nav button[data-view]").length;
-        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 43 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
+        ok("القائمة: أقسام حسب مسار المشروع، واليومي أولها", gs.join() === "main,setup,team,training,reports,comms,system" && top.includes("coord") && top.includes("admreports") && n === 44 && !!document.querySelector('.nav-group[data-group="team"] [data-view="staffatt"]'), gs.join() + " " + n); }
       K.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; }); App.store.save(); window.confirm = oc;
       [["tamkeen-admin:gather-log", keepLog], ["tamkeen-admin:backup-at", keepBk]].forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
       await tabTo("today"); }
