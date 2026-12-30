@@ -1482,12 +1482,12 @@ async function suite() {
           window.confirm = oc; E._state.open = ""; E._state.member = ""; s0.expos = keep || []; s0.activities = keepA || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* الزيارات الميدانية: من الخريجين، استيراد الكشف، التخطيط، تسجيل الزيارة، المستندات والإنجازات */
           const s0 = App.store.get(), keep = { v: s0.visits, c: s0.certCache, r: s0.roster }, V = App.visits, oc = window.confirm; window.confirm = () => true; s0.visits = [];
-          s0.certCache = { at: null, delivered: {}, rows: [{ id: "a", no: "1", student: "خريج تجريبي أول", track: "التطريز", stage: "1", status: "سارية" }, { id: "b", no: "2", student: "خريج تجريبي ثان", track: "الحلاقة", stage: "2", status: "سارية" }] };
-          s0.roster = [{ id: "r1", values: { "اسم_الطالب": "خريج تجريبي أول", "الجوال_1": "0590000011" } }];
+          s0.certCache = { at: null, delivered: {}, rows: [{ id: "a", no: "1", student: "خريج تجريبي أول", track: "التطريز", stage: "1", status: "سارية" }, { id: "b", no: "2", student: "خريج تجريبي ثان \u200f900000002", track: "الحلاقة", stage: "2", status: "سارية" }] };
+          s0.roster = [{ id: "r1", values: { "اسم_الطالب": "خريج تجريبي أول", "الجوال_1": "0590000011" } }, { id: "r2", values: { "اسم_الطالب": "اسم مختلف في الكشف", "رقم_الهوية": "900000002", "الجوال_1": "0590000022" } }];
           location.hash = "#visits"; await wait(200); V._state.open = ""; V.render();
           const v = document.getElementById("view-visits"), q = (x) => v.querySelector(x);
           q('[data-vs="add-grads"]').click(); await wait(100); q('[data-vs="add-grads"]').click(); await wait(100);
-          ok("الزيارات: إضافة الخريجين مرة واحدة بجوالاتهم من كشف الطلبة", s0.visits.length === 2 && s0.visits.find((p) => p.track === "التطريز").phone1 === "0590000011", JSON.stringify(s0.visits.map((p) => [p.name, p.phone1])));
+          ok("الزيارات: إضافة الخريجين مرة واحدة بجوالاتهم من كشف الطلبة", s0.visits.length === 2 && s0.visits.find((p) => p.track === "التطريز").phone1 === "0590000011" && s0.visits.find((p) => p.track === "الحلاقة").phone1 === "0590000022" && s0.visits.find((p) => p.track === "الحلاقة").name === "خريج تجريبي ثان", JSON.stringify(s0.visits.map((p) => [p.name, p.phone1])));
           await App.docx.load();
           const file = App.docx.build([{ kind: "table", headers: ["م", "اسم المسار", "الاسم رباعي", "رقم الجوال 1", "رقم الجوال 2", "العنوان بالتفصيل"], widths: [0.1, 0.18, 0.18, 0.18, 0.18, 0.18], rows: [["1", "التطريز", "خريج تجريبي أول", "0599999999", "0560000001", "دير البلح - شارع تجريبي"], ["2", "", "خريج تجريبي ثالث", "0590000033", "", "خانيونس"], ["3", "", "", "", "", ""]] }]);
           await V.importFile(file); await wait(150);
