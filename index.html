@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="styles/center-clean.css?v=449">
   <link rel="stylesheet" href="styles/center-tidy.css?v=4">
   <link rel="stylesheet" href="styles/unify.css?v=25">
-  <link rel="stylesheet" href="styles/refresh.css?v=44">
+  <link rel="stylesheet" href="styles/refresh.css?v=45">
   <link rel="stylesheet" href="styles/munjez.css?v=13">
   <link rel="stylesheet" href="styles/cards.css?v=2">
   <script src="src/ui-look.js?v=4"></script>
@@ -96,6 +96,7 @@
           <ul>
             <li><button data-view="licenses"><span class="ico material-symbols-outlined">verified</span><span class="nav-text">التراخيص والوثائق الرسمية</span></button></li>
             <li><button data-view="regulations" data-admin-only hidden><span class="ico material-symbols-outlined">gavel</span><span class="nav-text">اللوائح والتعميمات</span></button></li>
+            <li><button data-view="circulars" data-admin-only hidden><span class="ico material-symbols-outlined">campaign</span><span class="nav-text">أرشيف تعميمات الموظفين</span></button></li>
             <li><button data-view="curriculum" data-admin-only hidden><span class="ico material-symbols-outlined">menu_book</span><span class="nav-text">المناهج والحقائب</span></button></li>
             <li><button data-view="purchases" data-admin-only hidden><span class="ico material-symbols-outlined">shopping_cart</span><span class="nav-text">المشتريات والموردون</span></button></li>
             <li><button data-view="office"><span class="ico material-symbols-outlined">apartment</span><span class="nav-text">مكتب المركز</span></button></li>
@@ -1143,6 +1144,11 @@
         <div id="md-body"></div>
       </section>
 
+      <section class="view" id="view-circulars">
+        <div class="page-head"><div><h2>أرشيف تعميمات الموظفين</h2><p>تعميمات مجموعة الموظفين على واتساب: محفوظة بتاريخها وتصنيفها، مع البحث في نصوصها.</p></div></div>
+        <div id="ta-body"></div>
+      </section>
+
       <section class="view" id="view-regulations">
         <div class="page-head"><div><h2>اللوائح والتعميمات</h2><p>سجل اللوائح والسياسات والإجراءات والتعميمات: رقمها وفئتها واعتمادها، والتوقيع بالعلم، وموعد المراجعة، ونص التعميم بتنزيل Word.</p></div></div>
         <div id="rl-body"></div>
@@ -1758,13 +1764,13 @@
   <script src="src/ai.js?v=348"></script>
   <script src="src/doc-render.js?v=351"></script>
   <script src="src/files-store.js?v=340"></script>
-  <script src="src/shared.js?v=439"></script>
+  <script src="src/shared.js?v=440"></script>
   <script src="src/cloud.js?v=406"></script>
   <script src="src/drive.js?v=340"></script>
   <script src="src/drive-ui.js?v=340"></script>
   <script src="src/rtl-fixer.js?v=340"></script>
   <script src="src/rtl-page.js?v=340"></script>
-  <script src="src/profile.js?v=368"></script>
+  <script src="src/profile.js?v=369"></script>
   <script src="src/admin.js?v=342"></script>
   <script src="src/roster.js?v=346"></script>
   <script src="src/inventory.js?v=344"></script>
@@ -1794,6 +1800,7 @@
   <script src="src/visits.js?v=6"></script>
   <script src="src/visits-more.js?v=1"></script>
   <script src="src/stories.js?v=4"></script>
+  <script src="src/circulars.js?v=1"></script>
   <script src="src/staff-eval.js?v=3"></script>
   <script src="src/plans-track.js?v=1"></script>
   <script src="src/plans-wizard.js?v=1"></script>
@@ -1858,7 +1865,7 @@
   <script src="src/today-window.js?v=3"></script>
   <script src="src/coord.js?v=30"></script>
   <script src="src/nav-order.js?v=459"></script>
-  <script src="src/nav-merge.js?v=5"></script>
-  <script src="src/app.js?v=491"></script>
+  <script src="src/nav-merge.js?v=6"></script>
+  <script src="src/app.js?v=492"></script>
 </body>
 </html>

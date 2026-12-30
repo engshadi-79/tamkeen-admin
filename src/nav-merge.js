@@ -8,7 +8,7 @@
     { k: "home", title: "الرئيسية", ico: "space_dashboard", tabs: [["coord", "لوحة المنسق"], ["dashboard", "اللوحة الرئيسية"], ["overview", "حال المشروع"]] },
     { k: "reports", title: "التقارير", ico: "assignment", tabs: [["admreports", "التقارير الإدارية"], ["reportsguide", "مراحل التقارير"], ["report", "التقرير الدوري"], ["donor", "تقرير الجهة الداعمة"]] },
     { k: "staff", title: "الموظفون", ico: "badge", tabs: [["staff", "الموظفون والمدربون"], ["staffatt", "دوام الموظفين"], ["staffeval", "تقييم الموظفين"]] },
-    { k: "docs", title: "الوثائق والتعاميم", ico: "verified", tabs: [["licenses", "التراخيص والوثائق الرسمية"], ["regulations", "اللوائح والتعميمات"]] },
+    { k: "docs", title: "الوثائق والتعاميم", ico: "verified", tabs: [["licenses", "التراخيص والوثائق الرسمية"], ["regulations", "اللوائح والتعميمات"], ["circulars", "أرشيف تعميمات الموظفين"]] },
     { k: "mail", title: "المراسلات", ico: "mark_email_read", tabs: [["registry", "الوارد والصادر"], ["letters", "المراسلات والخطابات"]] },
     { k: "count", title: "الجرد", ico: "inventory_2", tabs: [["inventory", "جرد المسارات"], ["mycount", "جردي اليوم"]] },
     { k: "files", title: "أدوات الملفات", ico: "transform", tabs: [["converter", "تحويل ملف حسب قالب"], ["rtl", "تصحيح اتجاه Word و PPT"], ["sheets", "جداول البيانات"]] },
