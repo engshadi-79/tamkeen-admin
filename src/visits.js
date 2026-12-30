@@ -23,6 +23,27 @@
   const statusOf = (p) => (p.plan ? (p.plan < today() ? "late" : "planned") : lastDone(p) ? "done" : "none");
   const workOf = (p) => { const v = log(p).filter((x) => x.result === RESULTS[0] && x.work).pop(); return v ? v.work : ""; };
 
+  /* المتابعة بعد 3 و6 أشهر من أول زيارة تمت. تُعدّ الزيارة متابعةً إن وقعت قبل موعدها بأسبوعين على الأكثر */
+  const MARKS = [3, 6], EARLY = 14;
+  const shift = (d, months, days) => { const x = new Date(d + "T12:00:00"), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + months); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()) - (days || 0)); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+  function followUps(p) {
+    const done = log(p).filter((v) => v.result === RESULTS[0]); if (!done.length) return [];
+    const first = done[0];
+    return MARKS.map((m, i) => {
+      const due = shift(first.date, m), from = shift(first.date, m, EARLY), until = MARKS[i + 1] ? shift(first.date, MARKS[i + 1], EARLY) : "9999-12-31";
+      return { m, due, from, until, visit: done.find((v) => v !== first && v.date >= from && v.date < until) || null };
+    });
+  }
+  /* المتابعة المستحقة الآن (إن وُجدت) */
+  const dueNow = (p) => followUps(p).find((f) => !f.visit && today() >= f.from && today() < f.until) || null;
+  const followStats = (rows) => MARKS.map((m, i) => {
+    const got = rows.map((p) => followUps(p)[i]).filter((f) => f && f.visit), known = got.filter((f) => f.visit.work), working = known.filter((f) => WORKING.includes(f.visit.work));
+    return { m, done: got.length, due: rows.filter((p) => (dueNow(p) || {}).m === m).length, known: known.length, working: working.length, rate: known.length ? Math.round((working.length / known.length) * 100) : null };
+  });
+  function alerts() {
+    return followStats(list()).filter((f) => f.due).map((f) => ({ tone: "warn", title: f.due + " خريجاً حان موعد متابعتهم بعد " + f.m + " أشهر", sub: "صفحة الزيارات الميدانية ← التصفية «متابعة " + f.m + " أشهر»" }));
+  }
+
   function summary(rows) {
     const done = rows.filter(lastDone), known = done.filter(workOf), working = known.filter((p) => WORKING.includes(workOf(p)));
     const needs = {}; NEEDS.forEach((n) => { needs[n] = done.filter((p) => (lastDone(p).needs || []).includes(n)).length; });
@@ -111,6 +132,9 @@
     return [{ kind: "title", text: "تقرير متابعة الخريجين والزيارات الميدانية" + period },
       { kind: "table", headers: ["المسار", "في المتابعة", "تمت زيارتهم", "يعملون", "نسبة العمل"], widths: [0.36, 0.16, 0.18, 0.14, 0.16], align: ["left", "center", "center", "center", "center"],
         rows: byTrack(rows).map(([k, l]) => line(k, l)).concat([line("الإجمالي", rows)]) },
+      { kind: "title", text: "استمرارية العمل (المتابعة بعد الزيارة الأولى)", sizePt: 13 },
+      { kind: "table", headers: ["المتابعة", "تمت", "مستحقة الآن", "ما زالوا يعملون", "نسبة الاستمرار"], widths: [0.28, 0.14, 0.18, 0.22, 0.18], align: ["left", "center", "center", "center", "center"],
+        rows: followStats(rows).map((f) => ["بعد " + f.m + " أشهر", String(f.done), String(f.due), String(f.working), f.rate === null ? "—" : f.rate + "%"]) },
       { kind: "title", text: "حالة العمل لمن تمت زيارتهم", sizePt: 13 },
       { kind: "table", headers: ["الحالة", "العدد"], widths: [0.6, 0.4], align: ["left", "center"], rows: WORK.map((w) => [w, String(rows.filter((p) => workOf(p) === w).length)]) },
       { kind: "title", text: "الاحتياجات المرصودة", sizePt: 13 },
@@ -147,14 +171,14 @@
   }
 
   /* ===== الواجهة ===== */
-  const filtered = () => { const q = norm(st.q); return list().filter((p) => (!q || norm(p.name + p.address + p.phone1 + p.phone2).includes(q)) && (!st.track || p.track === st.track) && (!st.stage || p.stage === st.stage) && (!st.status || statusOf(p) === st.status)); };
+  const filtered = () => { const q = norm(st.q); return list().filter((p) => (!q || norm(p.name + p.address + p.phone1 + p.phone2).includes(q)) && (!st.track || p.track === st.track) && (!st.stage || p.stage === st.stage) && (!st.status || (st.status.startsWith("f") ? "f" + ((dueNow(p) || {}).m || "") === st.status : statusOf(p) === st.status))); };
   const btn = (a, t, cls, extra) => '<button type="button" class="btn ' + (cls || "secondary small") + '" data-vs="' + a + '"' + (extra || "") + ">" + t + "</button>";
   const opts = (items, sel, all) => (all ? '<option value="">' + all + "</option>" : "") + items.map(([v, t]) => '<option value="' + esc(v) + '"' + (String(sel) === String(v) ? " selected" : "") + ">" + esc(t) + "</option>").join("");
   const lbl = (t, html) => '<label class="field"><span>' + t + "</span>" + html + "</label>";
 
   function tiles() {
     const s = summary(list());
-    return '<div class="vs-tiles">' + [["في المتابعة", s.total], ["تمت زيارتهم", s.done + (s.total ? " (" + Math.round((s.done / s.total) * 100) + "%)" : "")], ["مخطط لها", s.planned], ["فات موعدها", s.late], ["نسبة العاملين", s.rate === null ? "—" : s.rate + "%"]]
+    return '<div class="vs-tiles">' + [["في المتابعة", s.total], ["تمت زيارتهم", s.done + (s.total ? " (" + Math.round((s.done / s.total) * 100) + "%)" : "")], ["مخطط لها", s.planned], ["فات موعدها", s.late], ["نسبة العاملين", s.rate === null ? "—" : s.rate + "%"]].concat(followStats(list()).map((f) => ["متابعة " + f.m + " أشهر مستحقة", f.due]))
       .map(([t, v]) => '<div class="vs-tile"><b>' + v + "</b><span>" + t + "</span></div>").join("") + "</div>";
   }
 
@@ -171,6 +195,7 @@
     const inp = (k, t, type) => lbl(t, '<input type="' + (type || "text") + '" data-vs-p="' + k + '" value="' + esc(p[k]) + '">');
     return '<div class="card" id="vs-profile"><div class="xa-head"><h3>' + esc(p.name) + "</h3>" + btn("close", "إغلاق") + '</div><p class="cc-note">' + esc([p.track, p.stage ? "المرحلة " + (STAGE[p.stage] || p.stage) : ""].filter(Boolean).join(" · ")) + "</p>"
       + '<div class="xa-grid">' + inp("phone1", "رقم الجوال 1", "tel") + inp("phone2", "رقم الجوال 2", "tel") + inp("address", "العنوان بالتفصيل") + inp("plan", "موعد الزيارة القادمة", "date") + inp("team", "فريق الزيارة") + "</div>"
+      + (followUps(p).length ? '<p class="cc-note">' + followUps(p).map((f) => "متابعة " + f.m + " أشهر: " + (f.visit ? "تمت " + dmy(f.visit.date) : today() >= f.until ? "فاتت" : "موعدها " + dmy(f.due))).join(" · ") + "</p>" : "")
       + "<h4>تسجيل زيارة</h4><div class=\"xa-grid\">" + lbl("التاريخ", '<input type="date" id="vs-v-date" value="' + today() + '">') + lbl("النتيجة", '<select id="vs-v-result">' + opts(RESULTS.map((r) => [r, r]), RESULTS[0]) + "</select>")
       + lbl("حالة العمل", '<select id="vs-v-work">' + opts(WORK.map((r) => [r, r]), "", "لم تُحدَّد") + "</select>") + lbl("الدخل الشهري التقريبي", '<input id="vs-v-income" inputmode="numeric">') + lbl("الزائر", '<input id="vs-v-by" value="' + esc(p.team) + '">') + "</div>"
       + '<div class="vs-needs"><span>الاحتياجات:</span>' + NEEDS.map((n) => '<label class="cc-chk"><input type="checkbox" data-vs-need="' + n + '"> ' + n + "</label>").join("") + "</div>"
@@ -183,12 +208,12 @@
   function table() {
     const rows = sortRows(filtered()), shown = rows.slice(0, st.shown), tracks = [...new Set(list().map((p) => p.track).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
     return '<div class="card"><div class="vs-bar"><input type="search" id="vs-q" placeholder="ابحث بالاسم أو العنوان أو الجوال" value="' + esc(st.q) + '">'
-      + '<select data-vs-f="track" aria-label="المسار">' + opts(tracks.map((t) => [t, t]), st.track, "كل المسارات") + '</select><select data-vs-f="stage" aria-label="المرحلة">' + opts([["1", "المرحلة الأولى"], ["2", "المرحلة الثانية"]], st.stage, "كل المراحل") + '</select><select data-vs-f="status" aria-label="حالة الزيارة">' + opts(Object.entries(STATUS), st.status, "كل الحالات") + "</select></div>"
+      + '<select data-vs-f="track" aria-label="المسار">' + opts(tracks.map((t) => [t, t]), st.track, "كل المسارات") + '</select><select data-vs-f="stage" aria-label="المرحلة">' + opts([["1", "المرحلة الأولى"], ["2", "المرحلة الثانية"]], st.stage, "كل المراحل") + '</select><select data-vs-f="status" aria-label="حالة الزيارة">' + opts(Object.entries(STATUS).concat(MARKS.map((m) => ["f" + m, "متابعة " + m + " أشهر مستحقة"])), st.status, "كل الحالات") + "</select></div>"
       + '<div class="vs-bar">' + lbl("موعد الزيارة", '<input type="date" id="vs-date" value="' + esc(st.date) + '">') + lbl("فريق الزيارة", '<input id="vs-team" value="' + esc(st.team) + '">') + btn("plan", "حدّد الموعد للمعلَّمين (" + st.sel.size + ")", "small", st.sel.size ? "" : " disabled") + "</div>"
       + '<div class="vs-bar"><span>كشف الفريق:</span>' + btn("sheet", "Word", "", ' data-h="word"') + btn("sheet", "PDF", "", ' data-h="pdf"') + btn("excel", "Excel") + "<span>التقرير:</span>" + btn("report", "Word", "", ' data-h="word"') + btn("report", "PDF", "", ' data-h="pdf"') + "</div>"
       + '<p class="cc-note">كشف الفريق يشمل المعلَّمين، وإن لم تعلّم أحداً فكل المعروضين (' + rows.length + "). التقرير أعداد بلا أسماء.</p>"
       + (rows.length ? '<div class="ar-grid-wrap"><table class="ar-grid vs-grid" id="vs-list"><thead><tr><th><input type="checkbox" data-vs-all aria-label="تحديد كل المعروضين"' + (rows.every((p) => st.sel.has(p.id)) ? " checked" : "") + "></th><th>م</th><th>الاسم</th><th>المسار</th><th>الجوال</th><th>العنوان</th><th>الزيارة</th><th>العمل</th><th></th></tr></thead><tbody>"
-        + shown.map((p, i) => { const s = statusOf(p); return '<tr><td><input type="checkbox" data-vs-pick="' + p.id + '" aria-label="تحديد ' + esc(p.name) + '"' + (st.sel.has(p.id) ? " checked" : "") + "></td><td>" + (i + 1) + "</td><td>" + esc(p.name) + "</td><td>" + esc(p.track) + '</td><td dir="ltr">' + esc(p.phone1) + "</td><td>" + esc(p.address) + '</td><td><span class="vs-st ' + s + '">' + STATUS[s] + (p.plan ? " " + dmy(p.plan) : "") + "</span></td><td>" + esc(workOf(p)) + "</td><td>" + btn("open", "فتح", "", ' data-id="' + p.id + '"') + "</td></tr>"; }).join("")
+        + shown.map((p, i) => { const s = statusOf(p); return '<tr><td><input type="checkbox" data-vs-pick="' + p.id + '" aria-label="تحديد ' + esc(p.name) + '"' + (st.sel.has(p.id) ? " checked" : "") + "></td><td>" + (i + 1) + "</td><td>" + esc(p.name) + "</td><td>" + esc(p.track) + '</td><td dir="ltr">' + esc(p.phone1) + "</td><td>" + esc(p.address) + '</td><td><span class="vs-st ' + s + '">' + STATUS[s] + (p.plan ? " " + dmy(p.plan) : "") + "</span>" + (dueNow(p) ? ' <span class="vs-st late">متابعة ' + dueNow(p).m + " أشهر</span>" : "") + "</td><td>" + esc(workOf(p)) + "</td><td>" + btn("open", "فتح", "", ' data-id="' + p.id + '"') + "</td></tr>"; }).join("")
         + "</tbody></table></div>" + (rows.length > shown.length ? btn("more", "اعرض المزيد (" + (rows.length - shown.length) + ")") : "") : '<p class="cc-note">' + (list().length ? "لا أحد يطابق التصفية." : "لا أحد في المتابعة بعد.") + "</p>")
       + "</div>";
   }
@@ -245,5 +270,5 @@
     st.q = e.target.value; st.sel.clear(); const pos = e.target.selectionStart; render(); const s = $("vs-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.visits = { render, merge, addGraduates, readTables, importFile, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
+  App.visits = { render, followUps, followStats, dueNow, alerts, merge, addGraduates, readTables, importFile, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
 })(window.App = window.App || {});
