@@ -313,4 +313,16 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .xa-photos img { height: 96px; border-radius: 10px; object-fit: cover; }
 .xa-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .xa-head h3 { margin: 0; }
+.xa-grid .xa-wide, .xp-tabs { grid-column: 1 / -1; }
+.xp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.xp-grid input { border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 6px; min-height: 0; }
+.xp-grid .xp-in { width: 56px; text-align: center; }
+.xp-grid .xp-name { width: 220px; }
+.xp-grid .xp-phone { width: 118px; direction: ltr; }
+.xp-grid input[readonly] { background: #f1f5f9; }
+.xp-grid input[type="checkbox"] { width: 18px; height: 18px; }
+.xp-total { font-weight: 700; text-align: center; }
+.xp-note { background: #fef9c3; color: #1f2937; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.xp-doc { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.xp-doc span { min-width: 180px; }
 .xa-tag { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(67, 56, 202, .12); }
