@@ -33,6 +33,7 @@
     cells.forEach((c, i) => {
       const td = document.createElement("td");
       td.textContent = c == null ? "" : String(c);
+      if (/^https?:\/\/\S+$/.test(td.textContent)) { td.dir = "ltr"; td.style.overflowWrap = "anywhere"; }   // رابط طويل: يُكسر داخل خليته
       const fl = b.fills && b.fills[ri] && b.fills[ri][i];   // تعبئة خفيفة لخلية بعينها (مثل اسم الطالب المعلَّم)
       if (fl) { td.style.background = "#" + fl; td.style.setProperty("-webkit-print-color-adjust", "exact"); td.style.setProperty("print-color-adjust", "exact"); }
       if (b.align && b.align[i] === "center") td.style.textAlign = "center";
