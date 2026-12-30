@@ -33,6 +33,30 @@
   }
   const accepted = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter((p) => p.accepted).map((p) => ({ corner: c.name, p }))), []);
 
+  /* القبول التلقائي: أعلى «العدد المطلوب» مجموعاً في الزاوية. ما علّمته أو ألغيته بيدك (pin) يبقى،
+     والمتعادلات عند الحد يُقبلن جميعاً. لا يعمل قبل إدخال أي درجة، فيبقى كشف الملف المستورد كما هو. */
+  function applyQuota(e, c) {
+    const n = num(c.quota); if (n === null || n < 1) return { on: false };
+    const t = new Map(c.people.map((p) => [p.id, total(e, p)]));
+    const unscored = c.people.filter((p) => t.get(p.id) === null).length;
+    if (unscored === c.people.length) return { on: true, waiting: true };
+    const slots = Math.max(0, n - c.people.filter((p) => p.pin === true).length);
+    const order = c.people.filter((p) => p.pin === undefined && t.get(p.id) !== null).map((p) => t.get(p.id)).sort((a, b) => b - a);
+    const cut = !slots || !order.length ? null : order[Math.min(slots, order.length) - 1];
+    c.people.forEach((p) => { p.accepted = p.pin !== undefined ? p.pin : cut !== null && t.get(p.id) !== null && t.get(p.id) >= cut; });
+    return { on: true, unscored, count: c.people.filter((p) => p.accepted).length, n };
+  }
+  const applyAll = (e) => e.corners.forEach((c) => applyQuota(e, c));
+  function quotaNote(e, c) {
+    const r = applyQuota(e, c), pins = c.people.filter((p) => p.pin !== undefined).length;
+    if (!r.on) return "اكتب العدد ليُعلَّم المقبولات تلقائياً حسب الترتيب، أو علّمهن بيدك.";
+    const out = [r.waiting ? "يُعلَّم المقبولات تلقائياً عند إدخال الدرجات." : "مقبولة " + r.count + " من " + c.people.length + " حسب الترتيب."];
+    if (r.count > r.n) out.push("تعادل عند الحد: المقبولات أكثر من " + r.n + ".");
+    if (!r.waiting && r.unscored) out.push("بلا درجات بعد: " + r.unscored + ".");
+    if (pins) out.push("عدّلتَ بيدك: " + pins + ".");
+    return out.join(" ");
+  }
+
   /* ===== المستندات ===== */
   const head = (e, c, title) => [{ kind: "title", text: title }, { kind: "title", text: "معرض «" + e.name + "»", sizePt: 14 }].concat(c ? [{ kind: "bold", text: "الزاوية: " + c.name }] : []);
   const pages = (e, one, make) => (one ? [one] : e.corners).filter((c) => c.people.length).reduce((out, c) => out.concat(out.length ? [{ kind: "pagebreak" }] : [], make(c)), []);
@@ -82,6 +106,7 @@
   const DOCS = { forms: ["استمارات المقيّمين", formBlocks], attend: ["كشف حضور المقابلة", attendBlocks], result: ["النتيجة النهائية", resultBlocks], accepted: ["كشف المقبولات", acceptedBlocks] };
   async function output(kind, how) {
     const e = expo(); if (!e || !DOCS[kind]) return;
+    applyAll(e);
     const blocks = DOCS[kind][1](e);
     if (!blocks.length) return App.ui.toast(kind === "accepted" ? "علّم المقبولات أولاً" : "لا متقدمات بعد");
     const name = App.docRender.cleanFileName(DOCS[kind][0] + " - معرض " + e.name);
@@ -150,6 +175,7 @@
       });
     });
     if (!e.name) e.name = "معرض جديد";
+    e.corners.forEach((c) => { const n = c.people.filter((p) => p.accepted).length; if (n) c.quota = String(n); });
     return { expo: e, warn };
   }
   function add(res) {
@@ -220,6 +246,7 @@
       + '<label class="field xa-wide"><span>أعضاء لجنة التقييم (اسم في كل سطر)</span><textarea rows="4" data-xp-e="members">' + esc(e.members.join("\n")) + "</textarea></label></div></details></div>"
       + '<div class="card"><div class="xp-tabs" role="tablist">' + e.corners.map((k) => '<button type="button" role="tab" class="ar-tab" aria-selected="' + (c && k.id === c.id) + '" data-xp="corner" data-id="' + k.id + '">' + esc(k.name) + " <b>" + k.people.length + "</b></button>").join("") + btn("add-corner", "+ زاوية") + "</div>"
       + (c ? "<details><summary>اسم الزاوية ومعاييرها (من " + maxOf(c) + ')</summary><label class="field"><span>اسم الزاوية</span><input data-xp-k="name" value="' + esc(c.name) + '"></label><label class="field"><span>المعايير: سطر لكل معيار، بصيغة «المعيار | الدرجة القصوى»</span><textarea rows="6" data-xp-k="criteria">' + esc(crit) + "</textarea></label>" + btn("rm-corner", "حذف هذه الزاوية") + "</details>"
+        + '<label class="field"><span>عدد المقبولات في هذه الزاوية</span><input type="number" min="0" data-xp-k="quota" value="' + esc(c.quota) + '"></label><p class="cc-note" id="xp-quota" role="status">' + esc(quotaNote(e, c)) + "</p>" + (c.people.some((p) => p.pin !== undefined) && num(c.quota) ? btn("unpin", "ألغِ تعديلاتي وأعد الترتيب التلقائي") : "")
         + '<label class="field"><span>إدخال الدرجات</span><select id="xp-member"><option value="">الدرجة النهائية لكل عضو</option>' + e.members.map((m) => '<option value="' + esc(m) + '"' + (m === st.member ? " selected" : "") + ">تفصيلي بالمعايير: " + esc(m) + "</option>").join("") + "</select></label>"
         + (c.people.length ? scoreTable(e, c) : '<p class="cc-note">لا متقدمات في هذه الزاوية بعد.</p>')
         + '<label class="field"><span>إضافة متقدمات (اسم في كل سطر)</span><textarea rows="2" id="xp-new"></textarea></label>' + btn("add-people", "أضف") : "")
@@ -230,7 +257,7 @@
 
   function render() {
     const box = $("xp-body"); if (!box) return;
-    const e = expo(); box.innerHTML = e ? detail(e) : index();
+    const e = expo(); if (e) applyAll(e); box.innerHTML = e ? detail(e) : index();
   }
 
   function refreshTotals(e, c) {
@@ -239,6 +266,8 @@
       const t = box.querySelector('[data-t="' + p.id + '"]'), r = box.querySelector('[data-r="' + p.id + '"]');
       if (t) t.textContent = show(total(e, p)); if (r) r.textContent = rk[p.id];
     });
+    const note = $("xp-quota"); if (note) note.textContent = quotaNote(e, c);
+    c.people.forEach((p) => { const k = box.querySelector('[data-xp-ok="' + p.id + '"]'); if (k) k.checked = !!p.accepted; });
   }
 
   document.addEventListener("click", (ev) => {
@@ -250,7 +279,7 @@
     if (!e) return;
     if (a === "back") { st.open = ""; st.note = ""; return render(); }
     if (a === "note-x") { st.note = ""; return render(); }
-    if (a === "activity") return toActivity(e);
+    if (a === "activity") { applyAll(e); return toActivity(e); }
     if (a === "doc") return output(b.dataset.k, b.dataset.h);
     if (a === "corner") { st.corner = b.dataset.id; return render(); }
     if (a === "add-corner") { const k = newCorner("زاوية " + (e.corners.length + 1)); e.corners.push(k); st.corner = k.id; App.store.save(); return render(); }
@@ -262,7 +291,8 @@
       if (names.length) { App.store.save(); render(); }
       return;
     }
-    if (a === "rm-person") { const p = c.people.find((x) => x.id === b.dataset.p); if (p && window.confirm("حذف «" + p.name + "» من الزاوية؟")) { c.people.splice(c.people.indexOf(p), 1); App.store.save(); render(); } }
+    if (a === "unpin") { c.people.forEach((p) => { delete p.pin; }); applyQuota(e, c); App.store.save(); return render(); }
+    if (a === "rm-person") { const p = c.people.find((x) => x.id === b.dataset.p); if (p && window.confirm("حذف «" + p.name + "» من الزاوية؟")) { c.people.splice(c.people.indexOf(p), 1); applyQuota(e, c); App.store.save(); render(); } }
   });
 
   document.addEventListener("change", (ev) => {
@@ -279,11 +309,12 @@
     if (!c) return;
     if (d.xpK) {
       if (d.xpK === "name") c.name = t.value.trim() || c.name;
+      else if (d.xpK === "quota") c.quota = num(t.value) === null ? "" : String(Math.max(0, Math.floor(num(t.value))));
       else c.criteria = t.value.split("\n").map((l) => { const [name, w] = l.split("|"); return { t: (name || "").trim(), w: num(w) || 1 }; }).filter((k) => k.t);
-      App.store.save(); return render();
+      applyQuota(e, c); App.store.save(); return render();
     }
     const p = c.people.find((x) => x.id === (d.p || d.xpOk)); if (!p) return;
-    if (d.xpOk) { p.accepted = t.checked; return App.store.save(); }
+    if (d.xpOk) { p.accepted = t.checked; if (num(c.quota)) { p.pin = t.checked; applyQuota(e, c); App.store.save(); return render(); } return App.store.save(); }
     if (d.xpP) { p[d.xpP] = t.value.trim(); return App.store.save(); }
     if (d.xpC === undefined && d.xpM === undefined) return;
     const v = num(t.value), who = d.xpC !== undefined ? st.member : e.members[+d.xpM];
@@ -293,8 +324,8 @@
     p.scores = p.scores || {};
     const s = (p.scores[who] = p.scores[who] || {});
     if (d.xpC !== undefined) { s.c = c.criteria.map((k, i) => (i === +d.xpC ? val : (s.c || [])[i] || "")); } else s.t = val;
-    App.store.save(); refreshTotals(e, c);
+    applyQuota(e, c); App.store.save(); refreshTotals(e, c);
   });
 
-  App.expo = { render, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
+  App.expo = { render, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
 })(window.App = window.App || {});

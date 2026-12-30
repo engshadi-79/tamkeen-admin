@@ -1449,6 +1449,15 @@ async function suite() {
           await type(q("#xp-member"), "عضو أول");
           await type(q('[data-xp-c="0"][data-p="' + p1.id + '"]'), "2"); await type(q('[data-xp-c="1"][data-p="' + p1.id + '"]'), "2");
           ok("المعارض: الإدخال التفصيلي يجمع المعايير في درجة العضو", E.memberTotal(p1, "عضو أول") === 4 && E.total(x, p1) === 8, E.total(x, p1));
+          { /* القبول التلقائي حسب الترتيب */
+            const who = () => c.people.filter((p) => p.accepted).map((p) => p.name).join("|"), box = (p) => q('[data-xp-ok="' + p.id + '"]');
+            ok("المعارض: العدد المطلوب من الكشف، والقبول يتبع الترتيب لا الكشف", c.quota === "2" && who() === "أمل تجريبية|دينا تجريبية" && box(p2).checked && !box(c.people[2]).checked, c.quota + " " + who());
+            await type(q('[data-xp-k="quota"]'), "1"); const one = who();
+            box(p1).checked = true; box(p1).dispatchEvent(new Event("change", { bubbles: true })); await wait(80); const pinned = who();
+            q('[data-xp="unpin"]').click(); await wait(80);
+            const tie = { quota: "1", people: [{ id: "a", scores: { "عضو أول": { t: "4" } } }, { id: "b", scores: { "عضو أول": { t: "4" } } }, { id: "d", scores: {} }] }, r = E.applyQuota(x, tie);
+            ok("المعارض: تعديلك اليدوي يبقى ويمكن إلغاؤه، والتعادل عند الحد يقبل الاثنتين", one === "دينا تجريبية" && pinned === "أمل تجريبية" && who() === "دينا تجريبية" && r.count === 2 && tie.people[0].accepted && tie.people[1].accepted && !tie.people[2].accepted, [one, pinned, who(), r.count].join(" / "));
+            await type(q('[data-xp-k="quota"]'), "2"); }
           const res = E.blocks("result"), acc = E.blocks("accepted"), frm = E.blocks("forms"), att = E.blocks("attend");
           ok("المعارض: المستندات الأربعة", res.find((b) => b.kind === "table").headers.join() === "م,الاسم,عضو أول,عضو ثان,المجموع" && res.some((b) => b.kind === "signature") && acc.find((b) => b.kind === "table").rows.length === 2 && frm.some((b) => /عضو أول/.test(b.text || "")) && att.find((b) => b.kind === "table").rows.length === 3, "");
           s0.expos[0].date = "2026-10-05"; E.toActivity(x); E.toActivity(x);
