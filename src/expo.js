@@ -145,6 +145,30 @@
     const all = sellers(e), s = salesOf(all.map((x) => x.p));
     return "أُدخلت مبيعات " + s.entered + " من " + all.length + " · الإجمالي " + s.amount + " شيكلاً · " + s.pieces + " قطعة · " + s.orders + " طلبية لاحقة.";
   }
+  /* معرض جديد بزوايا السابق ومعاييره ولجنته، بلا متقدمات ولا تاريخ */
+  function clone(e) {
+    const x = { id: uid("xp"), name: e.name + " (نسخة)", date: "", place: e.place, members: e.members.slice(), approver: e.approver, approverTitle: e.approverTitle, corners: e.corners.map((c) => Object.assign(newCorner(c.name), { criteria: c.criteria.map((k) => ({ t: k.t, w: k.w })), quota: c.quota })) };
+    list().push(x); return x;
+  }
+  /* رسائل القبول والاعتذار: ينسخها المستخدم أو يصدّرها ويرسلها بنفسه. لا اعتذار لمن لم تُدخل درجتها */
+  const MSGS = { ok: "السلام عليكم {الاسم}،\nيسرّنا إبلاغكم بقبول مشاركتكم في معرض «{المعرض}» ({الزاوية}) يوم {التاريخ} في {المكان}.\nنرجو تأكيد الحضور.\nمركز مسارات التمكين", no: "السلام عليكم {الاسم}،\nنشكركم على التقدم للمشاركة في معرض «{المعرض}». نعتذر عن عدم تمكننا من قبول مشاركتكم هذه المرة لمحدودية الأماكن، ونأمل مشاركتكم في معارض قادمة.\nمركز مسارات التمكين" };
+  const msgText = (k) => ((App.store.get().expoMsgs || {})[k]) || MSGS[k];
+  function replies(e) {
+    applyAll(e);
+    return e.corners.reduce((a, c) => a.concat(c.people.map((p) => ({ p, corner: c.name, kind: p.accepted ? "ok" : total(e, p) !== null ? "no" : "" }))), []).filter((x) => x.kind).map((x) => Object.assign(x, { phone: App.visits.phone(x.p.phone), text: [["{الاسم}", x.p.name], ["{المعرض}", e.name], ["{الزاوية}", x.corner], ["{التاريخ}", dmy(e.date)], ["{المكان}", e.place]].reduce((t, [k, v]) => t.split(k).join(v || ""), msgText(x.kind)) }));
+  }
+  function repliesCard(e) {
+    const all = replies(e), good = (x) => App.visits.goodPhone(x.phone); if (!e.corners.some((c) => c.people.length)) return "";
+    const ta = (k, t) => '<label class="field xa-wide"><span>' + t + '</span><textarea rows="4" data-xp-msg="' + k + '">' + esc(msgText(k)) + "</textarea></label>";
+    return '<details class="card" id="xp-msgs"' + (st.msgs ? " open" : "") + "><summary><b>✉️ رسائل القبول والاعتذار</b></summary>" + (e.date && e.place ? "" : '<p class="xp-note">اكتب تاريخ المعرض ومكانه أولاً: يظهران في رسالة القبول.</p>') + '<div class="xa-grid">' + ta("ok", "رسالة القبول") + ta("no", "رسالة الاعتذار") + '</div><p class="cc-note">يُستبدل {الاسم} و{المعرض} و{الزاوية} و{التاريخ} و{المكان} تلقائياً. الإرسال بيدك، ومن لم تُدخل درجتها لا رسالة لها.</p><div class="btn-row">' + btn("msg-xl", "⬇️ Excel: الجوال ونص الرسالة", "small", all.length ? "" : " disabled") + "</div>"
+      + (all.length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>الاسم</th><th>الزاوية</th><th>الرسالة</th><th></th></tr></thead><tbody>' + all.map((x) => "<tr><td>" + esc(x.p.name) + "</td><td>" + esc(x.corner) + '</td><td><span class="vs-st ' + (x.kind === "ok" ? "done" : "late") + '">' + (x.kind === "ok" ? "قبول" : "اعتذار") + "</span></td><td>" + btn("msg-copy", "نسخ", "", ' data-p="' + x.p.id + '"') + (good(x) ? ' <a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/' + App.ccUtil.waIntl(x.phone, "970") + "?text=" + encodeURIComponent(x.text) + '">واتساب</a>' : ' <small class="cc-note">بلا جوال صالح</small>') + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</details>";
+  }
+  async function repliesExcel(e) {
+    const all = replies(e), ok = all.filter((x) => App.visits.goodPhone(x.phone)), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("الرسائل", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+    ws.addRow(["الاسم", "رقم الجوال", "نوع الرسالة", "نص الرسالة"]); ok.forEach((x) => ws.addRow([x.p.name, x.phone, x.kind === "ok" ? "قبول" : "اعتذار", x.text])); ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = [32, 14, 12, 90][i]; });
+    App.ui.download(App.docRender.cleanFileName("رسائل معرض " + e.name) + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    if (ok.length < all.length) App.ui.toast("بلا رسالة لعدم صلاحية الجوال: " + (all.length - ok.length));
+  }
   /* نص النتائج في «الأنشطة الخارجية» (فيدخل تقارير الإنجاز) */
   function resultsText(e) {
     const n = accepted(e).length, s = salesOf(sellers(e).map((x) => x.p));
@@ -269,7 +293,7 @@
     const l = list();
     return '<div class="card"><div class="btn-row">' + btn("new", "➕ معرض جديد", "navy") + '<label class="btn secondary">📥 استيراد من ملف Word<input type="file" id="xp-file" accept=".docx" hidden></label></div>'
       + '<p class="cc-note">الاستيراد يقرأ الزوايا ومعاييرها وأسماء المتقدمات ولجنة التقييم وكشف المقبولات من ملف النماذج نفسه.</p></div>'
-      + (l.length ? l.slice().reverse().map((e) => '<div class="card"><div class="xa-head"><h3>' + esc(e.name) + '</h3><span class="xa-tag">' + e.corners.length + " زوايا</span></div><p class=\"cc-note\">" + esc([dmy(e.date), e.place, e.corners.reduce((a, c) => a + c.people.length, 0) + " متقدمة", accepted(e).length + " مقبولة"].filter(Boolean).join(" · ")) + '</p><div class="btn-row">' + btn("open", "فتح", "small", ' data-id="' + esc(e.id) + '"') + btn("del", "حذف", "", ' data-id="' + esc(e.id) + '"') + "</div></div>").join("")
+      + (l.length ? l.slice().reverse().map((e) => '<div class="card"><div class="xa-head"><h3>' + esc(e.name) + '</h3><span class="xa-tag">' + e.corners.length + " زوايا</span></div><p class=\"cc-note\">" + esc([dmy(e.date), e.place, e.corners.reduce((a, c) => a + c.people.length, 0) + " متقدمة", accepted(e).length + " مقبولة"].filter(Boolean).join(" · ")) + '</p><div class="btn-row">' + btn("open", "فتح", "small", ' data-id="' + esc(e.id) + '"') + btn("clone", "نسخ لمعرض جديد", "", ' data-id="' + esc(e.id) + '"') + btn("del", "حذف", "", ' data-id="' + esc(e.id) + '"') + "</div></div>").join("")
         : '<div class="card"><p class="cc-note">لا معارض بعد.</p></div>');
   }
 
@@ -303,7 +327,7 @@
         + (c.people.length ? scoreTable(e, c) : '<p class="cc-note">لا متقدمات في هذه الزاوية بعد.</p>')
         + '<label class="field"><span>إضافة متقدمات (اسم في كل سطر)</span><textarea rows="2" id="xp-new"></textarea></label>' + btn("add-people", "أضف") : "")
       + "</div>"
-      + salesCard(e)
+      + repliesCard(e) + salesCard(e)
       + '<div class="card"><h3>المستندات على الترويسة</h3>' + Object.keys(DOCS).map((k) => '<div class="xp-doc"><span>' + DOCS[k][0] + "</span>" + btn("doc", "Word", "", ' data-k="' + k + '" data-h="word"') + btn("doc", "PDF", "", ' data-k="' + k + '" data-h="pdf"') + (k === "forms" && c ? " " + btn("crit", "✏️ تعديل المعايير") : "") + "</div>").join("")
       + '<p class="cc-note">تشمل كل الزوايا، كل زاوية في صفحة. اختيار عضو في «إدخال الدرجات» يضع اسمه ودرجاته على استمارته.</p></div>';
   }
@@ -328,10 +352,13 @@
     const a = b.dataset.xp, e = expo(), c = e && cornerOf(e);
     if (a === "new") { const x = { id: uid("xp"), name: "معرض جديد", date: "", place: "", members: [], approver: "", approverTitle: "", corners: [newCorner("الزاوية الأولى")] }; list().push(x); st.open = x.id; st.corner = ""; st.note = ""; App.store.save(); return render(); }
     if (a === "open") { st.open = b.dataset.id; st.corner = ""; st.member = ""; st.note = ""; return render(); }
+    if (a === "clone") { const y = list().find((z) => z.id === b.dataset.id); if (!y) return; const x = clone(y); st.open = x.id; st.corner = ""; st.member = ""; st.note = ""; App.store.save(); render(); return App.ui.toast("نُسخ المعرض: غيّر اسمه وتاريخه"); }
     if (a === "del") { const x = list().find((y) => y.id === b.dataset.id); if (x && window.confirm("حذف معرض «" + x.name + "» بكل أسمائه ودرجاته؟")) { list().splice(list().indexOf(x), 1); App.store.save(); render(); } return; }
     if (!e) return;
     if (a === "back") { st.open = ""; st.note = ""; return render(); }
     if (a === "note-x") { st.note = ""; return render(); }
+    if (a === "msg-xl") return e.date && e.place ? repliesExcel(e) : App.ui.toast("اكتب تاريخ المعرض ومكانه أولاً");
+    if (a === "msg-copy") { const x = replies(e).find((y) => y.p.id === b.dataset.p); return x && navigator.clipboard.writeText(x.text).then(() => App.ui.toast("نُسخت الرسالة"), () => App.ui.toast("تعذّر النسخ")); }
     if (a === "activity") { applyAll(e); return toActivity(e); }
     if (a === "doc") return output(b.dataset.k, b.dataset.h);
     if (a === "corner") { st.corner = b.dataset.id; return render(); }
@@ -363,6 +390,7 @@
       const sum = $("xp-sales-sum"); if (sum) sum.textContent = salesLine(e);
       return;
     }
+    if (d.xpMsg) { const s = App.store.get(); s.expoMsgs = Object.assign({}, s.expoMsgs, { [d.xpMsg]: t.value.trim() }); App.store.save(); return render(); }
     if (t.id === "xp-member") { st.member = t.value; return render(); }
     if (d.xpE) {
       if (d.xpE === "members") e.members = t.value.split("\n").map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i);
@@ -393,7 +421,7 @@
     applyQuota(e, c); App.store.save(); refreshTotals(e, c);
   });
 
-  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; if (ev.target.id === "xp-sales") st.sales = ev.target.open; }, true);
+  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; if (ev.target.id === "xp-sales") st.sales = ev.target.open; if (ev.target.id === "xp-msgs") st.msgs = ev.target.open; }, true);
 
-  App.expo = { render, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
+  App.expo = { render, clone, replies, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
 })(window.App = window.App || {});
