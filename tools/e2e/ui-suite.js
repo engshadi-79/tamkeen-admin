@@ -1472,8 +1472,13 @@ async function suite() {
             q('[data-xp="crit-all"]').click(); await wait(100);
             ok("المعارض: معايير خاصة بالمعرض تظهر في الاستمارة وتُطبَّق على كل الزوايا ولا تضيع الدرجات", opened && /الابتكار \(4\),العرض \(3\),الالتزام \(3\)/.test(form) && copied === "الابتكار,العرض,الالتزام" && x.corners[1].criteria.length === 3 && E.total(x, p1) === before && q("#xp-crit").open, [form, copied, E.total(x, p1), before].join(" / "));
             x.corners.splice(1, 1); E._state.crit = false; E.render(); }
+          { /* مبيعات المشاركات */
+            const who = E.sellers(x).map((y) => y.p), cell = (p, k) => q('[data-xp-s="' + k + '"][data-p="' + p.id + '"]');
+            await type(cell(who[0], "amount"), "١٥٠"); await type(cell(who[0], "pieces"), "6"); await type(cell(who[1], "amount"), "50"); await type(cell(who[1], "orders"), "2");
+            const t = E.salesOf(E.sellers(x).map((y) => y.p)), rep = E.blocks("sales").filter((b) => b.kind === "table");
+            ok("المعارض: مبيعات كل مشاركة ومجموعها وتقريرها", t.amount === 200 && t.pieces === 6 && t.orders === 2 && t.entered === 2 && rep.length === 2 && rep[1].rows.length === 2 && /الإجمالي 200 شيكلاً/.test(q("#xp-sales-sum").textContent), JSON.stringify(t)); }
           s0.expos[0].date = "2026-10-05"; E.toActivity(x); E.toActivity(x);
-          ok("المعارض: يدخل الأنشطة الخارجية مرة واحدة", s0.activities.length === 1 && s0.activities[0].type === "معرض" && s0.activities[0].people === "2", JSON.stringify(s0.activities));
+          ok("المعارض: يدخل الأنشطة الخارجية مرة واحدة", s0.activities.length === 1 && s0.activities[0].type === "معرض" && s0.activities[0].people === "2" && /مبيعات 200 شيكلاً/.test(s0.activities[0].results), JSON.stringify(s0.activities));
           window.confirm = oc; E._state.open = ""; E._state.member = ""; s0.expos = keep || []; s0.activities = keepA || []; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* الزيارات الميدانية: من الخريجين، استيراد الكشف، التخطيط، تسجيل الزيارة، المستندات والإنجازات */
           const s0 = App.store.get(), keep = { v: s0.visits, c: s0.certCache, r: s0.roster }, V = App.visits, oc = window.confirm; window.confirm = () => true; s0.visits = [];
@@ -1500,6 +1505,16 @@ async function suite() {
           ok("الزيارات: كشف الفريق بأعمدته، والتقرير أعداد بلا أسماء", sh.headers.length === 8 && sh.rows.length === 3 && !/خريج تجريبي/.test(rp) && /نسبة العمل/.test(rp), sh.headers.join());
           const out = {}; const n = App.activities.intoReport("PR-F02", "2026-10-01", "2026-10-10", out);
           ok("الزيارات: تدخل تقرير الإنجاز لفترتها مرة واحدة", n >= 1 && V.intoReport("PR-F02", "2026-10-01", "2026-10-10", out) === 0 && /الزيارات الميدانية للخريجين: 1 زيارة/.test(out.fields["1:النتائج والمستفيدون والمناطق"]), JSON.stringify(out));
+          { /* المتابعة بعد 3 و6 أشهر */
+            const ago = (m) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - m); d.setDate(1); return d.toISOString().slice(0, 10); };
+            const done = (date, work) => ({ id: "x" + date, date, result: "تمت الزيارة", work, needs: [] });
+            const a = { id: "m3", log: [done(ago(4), "مشروع خاص")] }, b = { id: "m6", log: [done(ago(7), "مشروع خاص"), done(ago(4), "يعمل لدى جهة")] }, c2 = { id: "new", log: [done(App.ui.todayISO(), "لا يعمل")] };
+            const f = V.followStats([a, b, c2]);
+            ok("الزيارات: المتابعة المستحقة بعد 3 و6 أشهر ونسبة الاستمرار", (V.dueNow(a) || {}).m === 3 && (V.dueNow(b) || {}).m === 6 && !V.dueNow(c2) && f[0].done === 1 && f[0].rate === 100 && f[0].due === 1 && f[1].due === 1, JSON.stringify(f));
+            const keep2 = s0.visits; s0.visits = [Object.assign({ name: "متابعة تجريبية", track: "التطريز", phone1: "", phone2: "", address: "" }, a)];
+            V.render(); const sel = q('[data-vs-f="status"]'); sel.value = "f3"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+            ok("الزيارات: تصفية المتابعة المستحقة، وتنبيهها في لوحة المنسق", /متابعة تجريبية/.test(q("#vs-list").textContent) && V.alerts().length === 1 && /بعد 3 أشهر/.test(V.alerts()[0].title), JSON.stringify(V.alerts()));
+            V._state.status = ""; s0.visits = keep2; V.render(); }
           window.confirm = oc; V._state.open = ""; V._state.sel.clear(); V._state.date = ""; s0.visits = keep.v || []; s0.certCache = keep.c; s0.roster = keep.r; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* الأنشطة والفعاليات الخارجية: إضافة وصور وتقرير ودخولها تقارير الإنجاز */
           const s0 = App.store.get(), keep = s0.activities, A = App.activities; s0.activities = [];

@@ -113,12 +113,54 @@
       { kind: "para", text: "عدد المقبولات: " + a.length + " · الطاولات: " + a.reduce((s, x) => s + (num(x.p.tables) || 0), 0) + " · الستاندات: " + a.reduce((s, x) => s + (num(x.p.stands) || 0), 0) },
     ]);
   }
-  const DOCS = { forms: ["استمارات المقيّمين", formBlocks], attend: ["كشف حضور المقابلة", attendBlocks], result: ["النتيجة النهائية", resultBlocks], accepted: ["كشف المقبولات", acceptedBlocks] };
+  /* مبيعات كل مشاركة بعد المعرض (بالشيكل) */
+  const SALES = [["amount", "المبيعات (شيكل)"], ["pieces", "القطع المباعة"], ["orders", "طلبيات لاحقة"]];
+  const sold = (p) => num((p.sales || {}).amount) !== null;
+  function salesOf(rows) {
+    const out = { entered: rows.filter(sold).length, amount: 0, pieces: 0, orders: 0 };
+    rows.forEach((p) => SALES.forEach(([k]) => { out[k] = round(out[k] + (num((p.sales || {})[k]) || 0)); }));
+    return out;
+  }
+  const sellers = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter((p) => p.accepted || sold(p)).map((p) => ({ corner: c.name, p }))), []);
+  function salesBlocks(e) {
+    const all = sellers(e); if (!all.some((x) => sold(x.p))) return [];
+    const by = e.corners.map((c) => [c.name, all.filter((x) => x.corner === c.name).map((x) => x.p)]).filter(([, l]) => l.length);
+    const line = (name, l) => { const s = salesOf(l); return [name, String(l.length), String(s.entered), String(s.amount), String(s.pieces), String(s.orders)]; };
+    return head(e, null, "تقرير مبيعات المعرض").concat([
+      { kind: "table", headers: ["الزاوية", "المشاركات", "أُدخلت مبيعاتهن", "المبيعات (شيكل)", "القطع", "الطلبيات"], widths: [0.3, 0.13, 0.15, 0.18, 0.11, 0.13], widthPt: 530, sizePt: 11, align: ["left", "center", "center", "center", "center", "center"],
+        rows: by.map(([n, l]) => line(n, l)).concat([line("الإجمالي", all.map((x) => x.p))]) },
+      { kind: "title", text: "مبيعات كل مشاركة", sizePt: 13 },
+      { kind: "table", headers: ["م", "الزاوية", "الاسم", "المبيعات (شيكل)", "القطع", "الطلبيات", "ملاحظات"], widths: [0.05, 0.17, 0.28, 0.14, 0.09, 0.09, 0.18], widthPt: 540, sizePt: 10, align: ["center", "left", "left", "center", "center", "center", "left"],
+        rows: all.map((x, i) => { const s = x.p.sales || {}; return [String(i + 1), x.corner, x.p.name, show(s.amount), show(s.pieces), show(s.orders), show(s.note)]; }) },
+    ]);
+  }
+  function salesCard(e) {
+    const all = sellers(e), s = salesOf(all.map((x) => x.p));
+    if (!all.length) return "";
+    const inp = (p, k, v, cls) => '<input class="' + cls + '" data-xp-s="' + k + '" data-p="' + p.id + '" value="' + esc(v) + '"' + (cls === "xp-in" ? ' inputmode="decimal"' : "") + ">";
+    return '<details class="card" id="xp-sales"' + (st.sales || s.entered ? " open" : "") + '><summary><b>💰 مبيعات المشاركات</b></summary><p class="cc-note" id="xp-sales-sum" role="status">' + esc(salesLine(e)) + '</p><div class="ar-grid-wrap"><table class="ar-grid xp-grid"><thead><tr><th>م</th><th>الزاوية</th><th>الاسم</th>' + SALES.map(([, t]) => "<th>" + t + "</th>").join("") + "<th>ملاحظات</th></tr></thead><tbody>"
+      + all.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.corner) + "</td><td>" + esc(x.p.name) + "</td>" + SALES.map(([k]) => "<td>" + inp(x.p, k, (x.p.sales || {})[k], "xp-in") + "</td>").join("") + "<td>" + inp(x.p, "note", (x.p.sales || {}).note, "xp-name") + "</td></tr>").join("") + "</tbody></table></div></details>";
+  }
+  function salesLine(e) {
+    const all = sellers(e), s = salesOf(all.map((x) => x.p));
+    return "أُدخلت مبيعات " + s.entered + " من " + all.length + " · الإجمالي " + s.amount + " شيكلاً · " + s.pieces + " قطعة · " + s.orders + " طلبية لاحقة.";
+  }
+  /* نص النتائج في «الأنشطة الخارجية» (فيدخل تقارير الإنجاز) */
+  function resultsText(e) {
+    const n = accepted(e).length, s = salesOf(sellers(e).map((x) => x.p));
+    return [n ? "مشاركة " + n + " من صاحبات المشاريع" : "", s.entered ? "مبيعات " + s.amount + " شيكلاً" + (s.pieces ? " (" + s.pieces + " قطعة)" : "") + (s.orders ? " و" + s.orders + " طلبية لاحقة" : "") : ""].filter(Boolean).join("، ");
+  }
+  function syncActivity(e) {
+    const a = (App.store.get().activities || []).find((x) => x.id === "xa-" + e.id);
+    if (a) a.results = resultsText(e);
+  }
+
+  const DOCS = { forms: ["استمارات المقيّمين", formBlocks], attend: ["كشف حضور المقابلة", attendBlocks], result: ["النتيجة النهائية", resultBlocks], accepted: ["كشف المقبولات", acceptedBlocks], sales: ["تقرير المبيعات", salesBlocks] };
   async function output(kind, how) {
     const e = expo(); if (!e || !DOCS[kind]) return;
     applyAll(e);
     const blocks = DOCS[kind][1](e);
-    if (!blocks.length) return App.ui.toast(kind === "accepted" ? "علّم المقبولات أولاً" : "لا متقدمات بعد");
+    if (!blocks.length) return App.ui.toast(kind === "accepted" ? "علّم المقبولات أولاً" : kind === "sales" ? "أدخل المبيعات أولاً" : "لا متقدمات بعد");
     const name = App.docRender.cleanFileName(DOCS[kind][0] + " - معرض " + e.name);
     if (how === "pdf") return App.docRender.exportPdf(blocks, name);
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (x) { /* يُحمَّل عند الحاجة */ }
@@ -213,7 +255,7 @@
     const s = App.store.get(); s.activities = Array.isArray(s.activities) ? s.activities : [];
     const id = "xa-" + e.id, n = accepted(e).length, i = s.activities.findIndex((a) => a.id === id);
     const rec = Object.assign({ id, type: "معرض", photos: [], createdAt: new Date().toISOString() }, s.activities[i], { title: e.name, date: e.date, place: e.place, people: n ? String(n) : "",
-      details: "معرض بزوايا: " + e.corners.map((c) => c.name).join("، "), results: n ? "مشاركة " + n + " من صاحبات المشاريع" : "" });
+      details: "معرض بزوايا: " + e.corners.map((c) => c.name).join("، "), results: resultsText(e) });
     if (i >= 0) s.activities[i] = rec; else s.activities.push(rec);
     App.store.save(); App.ui.toast("أُضيف إلى الأنشطة الخارجية، ويدخل تقارير الإنجاز");
     return true;
@@ -261,6 +303,7 @@
         + (c.people.length ? scoreTable(e, c) : '<p class="cc-note">لا متقدمات في هذه الزاوية بعد.</p>')
         + '<label class="field"><span>إضافة متقدمات (اسم في كل سطر)</span><textarea rows="2" id="xp-new"></textarea></label>' + btn("add-people", "أضف") : "")
       + "</div>"
+      + salesCard(e)
       + '<div class="card"><h3>المستندات على الترويسة</h3>' + Object.keys(DOCS).map((k) => '<div class="xp-doc"><span>' + DOCS[k][0] + "</span>" + btn("doc", "Word", "", ' data-k="' + k + '" data-h="word"') + btn("doc", "PDF", "", ' data-k="' + k + '" data-h="pdf"') + (k === "forms" && c ? " " + btn("crit", "✏️ تعديل المعايير") : "") + "</div>").join("")
       + '<p class="cc-note">تشمل كل الزوايا، كل زاوية في صفحة. اختيار عضو في «إدخال الدرجات» يضع اسمه ودرجاته على استمارته.</p></div>';
   }
@@ -312,6 +355,14 @@
     if (t.id === "xp-file") { const f = t.files[0]; t.value = ""; if (f) importFile(f); return; }
     const e = expo(); if (!e) return;
     const c = cornerOf(e), d = t.dataset;
+    if (d.xpS) {
+      const p = e.corners.reduce((a, k) => a.concat(k.people), []).find((x) => x.id === d.p); if (!p) return;
+      let v = t.value.trim();
+      if (d.xpS !== "note" && v !== "") { if (num(v) === null || num(v) < 0) { App.ui.toast("اكتب رقماً"); v = ""; } else v = String(num(v)); t.value = v; }
+      p.sales = Object.assign({}, p.sales, { [d.xpS]: v }); syncActivity(e); App.store.save();
+      const sum = $("xp-sales-sum"); if (sum) sum.textContent = salesLine(e);
+      return;
+    }
     if (t.id === "xp-member") { st.member = t.value; return render(); }
     if (d.xpE) {
       if (d.xpE === "members") e.members = t.value.split("\n").map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i);
@@ -342,7 +393,7 @@
     applyQuota(e, c); App.store.save(); refreshTotals(e, c);
   });
 
-  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; }, true);
+  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; if (ev.target.id === "xp-sales") st.sales = ev.target.open; }, true);
 
-  App.expo = { render, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
+  App.expo = { render, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
 })(window.App = window.App || {});

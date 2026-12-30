@@ -124,6 +124,7 @@
     safe(() => App.graduates.alerts(day).forEach((a) => add("الشهادات", a.tone, a.title, a.sub, "#graduates")));
     safe(() => App.impact.alerts().forEach((a) => add("التقييم", a.tone, a.title, a.sub, "#impact")));
     safe(() => App.admissions.alerts(day).forEach((a) => add("القبول", a.tone, a.title, a.sub, "#admissions")));
+    safe(() => App.visits.alerts().forEach((a) => add("الزيارات", a.tone, a.title, a.sub, "#visits")));
     safe(() => App.purchases.alerts(day).forEach((a) => add("المشتريات", a.tone, a.title, a.sub, "#purchases")));
     safe(() => (store().events || []).forEach((ev) => {
       if (!ev.date || ev.date < day || ev.date > addDays(day, 30)) return;
