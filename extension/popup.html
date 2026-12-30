@@ -11,13 +11,20 @@
   #info { background: #f3f5f9; border-radius: 8px; padding: 8px 10px; font-size: 13px; min-height: 20px; }
   button { margin-top: 10px; width: 100%; padding: 9px; border: 0; border-radius: 8px; background: #1d8f85; color: #fff; font: inherit; cursor: pointer; }
   button:disabled { background: #b8c2cf; cursor: default; }
-  #msg { margin-top: 8px; font-size: 13px; }
+  #msg, #wa-msg { margin-top: 8px; font-size: 13px; }
+  hr { border: 0; border-top: 1px solid #e3e8f0; margin: 14px 0; }
   .err { color: #c0392b; }
   .ok { color: #1d8f85; }
 </style>
 </head>
 <body>
   <h1>وكيل تمكين</h1>
+  <section id="wa" hidden>
+    <p>افتح <b>مجموعة الموظفين</b> في واتساب، ثم اضغط الزر. تُقرأ الرسائل المحمّلة في المحادثة المفتوحة فقط، وتراجعها في تمكين قبل الحفظ.</p>
+    <button id="wa-go">اجلب التعميمات</button>
+    <div id="wa-msg"></div>
+    <hr>
+  </section>
   <p>اختر <b>ملف الأوامر</b> الذي أنشأه تمكين (<span dir="ltr">ksach-commands.json</span>). تظهر لك <b>معاينة</b> في نظام المركز، ولا يُكتب شيء حتى تضغط «نفّذ» هناك.</p>
   <input type="file" id="f" accept=".json">
   <div id="info">لم يُختر ملف.</div>

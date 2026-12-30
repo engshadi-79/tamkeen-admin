@@ -33,8 +33,9 @@
       cur = { d: d.slice(0, 3).map(Number), y: d[0].length === 4, h: +d[3], mi: d[4], ap: d[5] || "", sender: s[1].replace(/^~\s*/, "").trim(), text: s[2] }; out.push(cur);
     });
     /* يوم/شهر أم شهر/يوم؟ يُستدل من رقم أكبر من 12، والأصل يوم/شهر */
-    const mdy = out.some((x) => !x.y && x.d[1] > 12) && !out.some((x) => !x.y && x.d[0] > 12);
-    const two = (n) => String(n).padStart(2, "0");
+    const two = (n) => String(n).padStart(2, "0"), now = new Date(Date.now() + 864e5), max = now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate());
+    const short = out.filter((x) => !x.y), late = (m, d) => short.some((x) => (x.d[2] < 100 ? 2000 + x.d[2] : x.d[2]) + two(x.d[m]) + two(x.d[d]) > max);
+    const mdy = !short.some((x) => x.d[0] > 12) && (short.some((x) => x.d[1] > 12) || (late(1, 0) && !late(0, 1)));   // أو كان يوم/شهر يقع في المستقبل
     return out.map((x) => {
       let [a, b, c] = x.d; const [y, mo, day] = x.y ? [a, b, c] : mdy ? [c, a, b] : [c, b, a];
       const h = /^(م|p)/i.test(x.ap) ? (x.h % 12) + 12 : x.ap ? x.h % 12 : x.h;
@@ -64,6 +65,19 @@
   }
   const make = (m) => ({ id: uid(), key: m.key || keyOf(m), title: titleOf(m.text) || (m.files && m.files.length ? "تعميم مرفق" : ""), cat: catOf(m.text), date: m.date, time: m.time || "", sender: m.sender || "", body: m.text, photos: [], files: [], url: "", createdAt: new Date().toISOString() });
 
+  /* رسائل جلبتها إضافة «وكيل تمكين» من المحادثة المفتوحة في واتساب ويب (بضغطة المستخدم هناك) */
+  function fromAgent(m) {
+    const msgs = parseChat((m.items || []).map((x) => String(x.pre || "").trim() + " " + (x.image ? "صورة في واتساب (file attached)\n" : "") + String(x.text || "")).join("\n"));
+    if (!msgs.length) return App.ui.toast("لم تُفهم تواريخ الرسائل: استعمل النسخ واللصق");
+    st.edit = null; preview(msgs); st.pre.chat = String(m.chat || ""); render(); const el = $("ta-pre"); if (el) el.scrollIntoView({ block: "start" });
+  }
+  const post = (type) => window.postMessage({ type, source: "tamkeen-app" }, location.origin);
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || !e.data || e.data.source !== "tamkeen-agent" || !/^wa/.test(e.data.type)) return;
+    if (App.profile && !App.profile.canView("circulars")) return;
+    if (e.data.type === "wa-new") { if (st.edit && !window.confirm("وصلت رسائل من واتساب. ترك التعميم المفتوح دون حفظ؟")) return; if (location.hash === "#circulars") post("wa-pull"); else location.hash = "#circulars"; }
+    else if (e.data.type === "wa") fromAgent(e.data);
+  });
   function preview(msgs, zip) {
     const seen = new Set(), rows = [];
     sorted(msgs).forEach((m) => { m.key = keyOf(m); if (seen.has(m.key)) return; seen.add(m.key); rows.push(m); });
@@ -155,7 +169,7 @@
   }
   function preCard() {
     const p = st.pre, all = preRows(), rows = all.slice(0, SHOW), n = p.rows.filter((m) => p.pick.has(m.key) && !saved(m)).length, by = new Map(); p.rows.forEach((m) => by.set(m.sender, (by.get(m.sender) || 0) + 1));
-    return '<div class="card" id="ta-pre"><h3>اختر التعميمات من رسائل المجموعة</h3><p class="cc-note">في الملف ' + p.rows.length + " رسالة. علّمتُ ما يشبه التعميم، فراجعه. لا يُحفظ إلا المعلَّم.</p>"
+    return '<div class="card" id="ta-pre"><h3>اختر التعميمات من رسائل ' + (p.chat ? "«" + esc(p.chat) + "»" : "المجموعة") + '</h3><p class="cc-note">وصلت ' + p.rows.length + " رسالة. علّمتُ ما يشبه التعميم، فراجعه. لا يُحفظ إلا المعلَّم.</p>"
       + '<div class="vs-bar"><input type="search" id="ta-pq" placeholder="ابحث في الرسائل" value="' + esc(p.q) + '"><select data-ta-p="only" aria-label="العرض">' + opts([["likely", "ما يشبه التعميم"], ["pick", "المعلَّمة فقط"], ["files", "ذات المرفقات"], ["", "كل الرسائل"]], p.only) + '</select><select data-ta-p="sender" aria-label="المرسل">' + opts([...by].sort((a, b) => b[1] - a[1]).map(([s, k]) => [s, s + " (" + k + ")"]), p.sender, "كل المرسلين") + "</select></div>"
       + '<div class="btn-row">' + btn("p-save", "احفظ " + n + " في الأرشيف", "small", n && !st.busy ? "" : " disabled") + btn("p-all", "علّم المعروض") + btn("p-none", "ألغِ تعليم المعروض") + btn("p-cancel", "إلغاء") + "</div>"
       + (rows.length ? '<div class="ta-pick">' + rows.map((m) => { const s = saved(m); return '<label class="ta-msg' + (s ? " saved" : "") + '"><input type="checkbox" data-ta-pick="' + m.key + '"' + (p.pick.has(m.key) && !s ? " checked" : "") + (s ? " disabled" : "") + "><span><small>" + dmy(m.date) + " " + esc(m.time) + " · " + esc(m.sender) + (s ? " · محفوظ من قبل" : "") + (m.files.length ? " · 📎 " + esc(m.files.map((f) => f.split("/").pop()).join("، ")) : "") + "</small>" + esc(m.text.length > 400 ? m.text.slice(0, 400) + "…" : m.text) + "</span></label>"; }).join("") + "</div>" + (all.length > SHOW ? '<p class="cc-note">يُعرض أحدث ' + SHOW + " من " + all.length + ": ضيّق البحث لترى غيرها.</p>" : "") : '<p class="cc-note">لا رسائل بهذا الاختيار.</p>') + "</div>";
@@ -170,9 +184,10 @@
   }
   function render() {
     const box = $("ta-body"); if (!box) return;
+    if (!st.pre && !st.edit) post("wa-pull");   // رسائل تنتظر في الإضافة
     if (st.edit) { box.innerHTML = form(st.edit); return; }
     const months = [...new Set(list().map((c) => String(c.date).slice(0, 7)).filter(Boolean))].sort().reverse();
-    box.innerHTML = (st.pre ? preCard() : '<details class="card" id="ta-add"' + (list().length ? "" : " open") + '><summary><b>➕ إضافة تعميمات من واتساب</b></summary><h4>لصق تعميم</h4><label class="field"><textarea rows="4" id="ta-paste" aria-label="نص التعميم" placeholder="انسخ الرسالة من المجموعة والصقها هنا">' + esc(st.paste) + '</textarea></label><div class="btn-row">' + btn("paste", "أضف الملصوق", "small") + btn("new", "تعميم فارغ أو صورة")
+    box.innerHTML = (st.pre ? preCard() : '<details class="card" id="ta-add"' + (list().length ? "" : " open") + '><summary><b>➕ إضافة تعميمات من واتساب</b></summary><h4>جلب من واتساب ويب</h4><p class="cc-note">افتح المجموعة في واتساب ويب، ثم اضغط أيقونة إضافة «وكيل تمكين» ← «اجلب التعميمات». تُقرأ الرسائل المحمّلة أمامك، فمرّر إلى الأعلى للأقدم. يلزم الإصدار 1.8.0 من الإضافة: <a href="extension/tamkeen-center-agent.zip" download>تنزيل الإضافة</a></p><h4>أو لصق تعميم</h4><label class="field"><textarea rows="4" id="ta-paste" aria-label="نص التعميم" placeholder="انسخ الرسالة من المجموعة والصقها هنا">' + esc(st.paste) + '</textarea></label><div class="btn-row">' + btn("paste", "أضف الملصوق", "small") + btn("new", "تعميم فارغ أو صورة")
       + '</div><h4>أو أرشفة القديم دفعة واحدة</h4><p class="cc-note">في واتساب افتح المجموعة، ثم القائمة ← المزيد ← تصدير الدردشة. اختر «تضمين الوسائط» إن كانت التعميمات صوراً. ثم ارفع الملف هنا (zip أو txt).</p><div class="btn-row"><label class="btn secondary small">📥 ارفع ملف الدردشة<input type="file" id="ta-file" accept=".zip,.txt" hidden></label></div><p class="cc-note">يُقرأ الملف في متصفحك ولا يُرفع، ولا تُحفظ إلا الرسائل التي تختارها. وعند رفع ملف أحدث يُستبعد المحفوظ من قبل.</p></details>')
       + '<div class="card"><div class="vs-bar"><input type="search" id="ta-q" placeholder="ابحث في العنوان والنص" value="' + esc(st.q) + '"><select data-ta-s="cat" aria-label="التصنيف">' + opts(CATS.map((x) => [x, x]), st.cat, "كل التصنيفات") + '</select><select data-ta-s="month" aria-label="الشهر">' + opts(months.map((m) => [m, m.split("-").reverse().join("/")]), st.month, "كل الأشهر") + '</select></div><div id="ta-list">' + results() + "</div></div>";
   }
@@ -225,5 +240,5 @@
     else if (t.dataset.taF && st.edit) st.edit[t.dataset.taF] = t.value;
   });
 
-  App.circulars = { render, parseChat, paste, importFile, savePicked, titleOf, catOf, likely, blocks, index, book, save, _state: st };
+  App.circulars = { render, fromAgent, parseChat, paste, importFile, savePicked, titleOf, catOf, likely, blocks, index, book, save, _state: st };
 })(window.App = window.App || {});

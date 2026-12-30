@@ -22,12 +22,14 @@
       return post({ type: "started", ok: !!(r && r.ok), error: (r && r.error) || "", how: (r && r.how) || "" });
     }
     if (m.type === "approve") { await send({ type: "approve", ok: !!m.ok }); return; }
+    if (m.type === "wa-pull") { const r = await send({ type: "wa-pull" }); if (r && r.wa) post({ type: "wa", chat: r.wa.chat, items: r.wa.items }); return; }
     if (m.type === "cancel") { await send({ type: "cancel" }); return; }
     if (m.type === "stop") { await send({ type: "stop" }); return; }
   });
 
   // من الخلفية إلى الصفحة: التقدّم والخطة والنتائج
-  chrome.runtime.onMessage.addListener((m) => {
+  chrome.runtime.onMessage.addListener((m, s, reply) => {
+    if (m && m.type === "wa-new") { post({ type: "wa-new" }); reply({ ok: true }); return; }
     if (m && (m.type === "progress" || m.type === "plan" || m.type === "results" || m.type === "partial")) post(m);
   });
 })();
