@@ -1414,6 +1414,8 @@ async function suite() {
           H.staff = "سالم تجريبي\nمنى تجريبية\nهالة تجريبية"; H.staffMeta = { "منى تجريبية": { from: "2026-09-01" } }; st.staffFiles = { "منى تجريبية": { job: "مدربة", docs: {} } };
           location.hash = "#staff"; await wait(200); S.render();
           const v = document.getElementById("view-staff"), q = (x) => v.querySelector(x), listed = () => App.staffAtt.roster().join("|");
+          const nums = [...v.querySelectorAll("#sf-list tbody .sf-num")].map((c) => c.textContent).join(",");
+          ok("جدول الموظفين: ترقيم متسلسل", nums === "1,2,3", nums);
           let asked = ""; window.confirm = (m) => { asked = m; return false; };
           q('[data-sf="del"][data-n="منى تجريبية"]').click(); await wait(100);
           ok("حذف موظف: يسأل أولاً، والإلغاء لا يحذف", /منى تجريبية/.test(asked) && App.staffAtt.roster().length === 3, asked.slice(0, 80));
