@@ -1515,6 +1515,16 @@ async function suite() {
             V.render(); const sel = q('[data-vs-f="status"]'); sel.value = "f3"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
             ok("الزيارات: تصفية المتابعة المستحقة، وتنبيهها في لوحة المنسق", /متابعة تجريبية/.test(q("#vs-list").textContent) && V.alerts().length === 1 && /بعد 3 أشهر/.test(V.alerts()[0].title), JSON.stringify(V.alerts()));
             V._state.status = ""; s0.visits = keep2; V.render(); }
+          { /* إكمال الجوالات من Excel برقم الهوية، وتنسيق خانات البطاقة */
+            const keep3 = s0.visits, kc = s0.certCache; s0.certCache = { rows: [{ id: "a", no: "1", student: "رقم تجريبي أول 900000011", track: "الحلاقة", stage: "1" }] };
+            s0.visits = [{ id: "n1", name: "رقم تجريبي أول", track: "الحلاقة", stage: "1", phone1: "", log: [] }, { id: "n2", name: "رقم تجريبي ثان", track: "الحلاقة", phone1: "599000012", log: [] }, { id: "n3", name: "رقم تجريبي ثالث", track: "الحلاقة", phone1: "0590000013", log: [] }, { id: "n4", name: "غير موجود", track: "الحلاقة", phone1: "", log: [] }];
+            const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("كل المسارات"); ws.addRow(["الاسم", "رقم الهوية", "رقم الجوال", "المسار", "المرحلة"]); ws.addRow(["اسم بصيغة أخرى", "900000011", "00970590000011", "الحلاقة", "المرحلة الأولى"]); ws.addRow(["رقم تجريبي ثالث", "900000013", "0591111111", "الحلاقة", "المرحلة الأولى"]);
+            await V.importPhones(new File([await wb.xlsx.writeBuffer()], "sms.xlsx")); await wait(100);
+            ok("الزيارات: إكمال الجوالات من Excel بالهوية دون استبدال الصحيح", s0.visits.map((p) => p.phone1).join("|") === "0590000011|0599000012|0590000013|" && s0.visits.length === 4 && !!q("#vs-phones"), JSON.stringify(s0.visits.map((p) => p.phone1)));
+            V._state.open = "n1"; V.render(); await wait(60);
+            const g = [...v.querySelectorAll("#vs-profile .xa-grid .field")].map((f) => { const c = f.querySelector("input,select"), a = c.getBoundingClientRect(), b = f.getBoundingClientRect(); return [Math.round(a.width - b.width), Math.round(a.height), getComputedStyle(c).borderTopStyle]; });
+            ok("الزيارات: خانات البطاقة بعرض واحد وتنسيق واحد", g.length === 10 && g.every((x) => Math.abs(x[0]) <= 1 && x[1] >= 38 && x[2] === "solid"), JSON.stringify(g));
+            V._state.open = ""; s0.visits = keep3; s0.certCache = kc; V.render(); }
           window.confirm = oc; V._state.open = ""; V._state.sel.clear(); V._state.date = ""; s0.visits = keep.v || []; s0.certCache = keep.c; s0.roster = keep.r; App.store.save(); location.hash = "#dashboard"; await wait(100); }
         { /* قصص النجاح: الترشيح، موافقة النشر، الاسم المستعار، المستندات، الصياغة دون اسم، ودخولها الإنجازات */
           const s0 = App.store.get(), keep = { s: s0.stories, v: s0.visits, e: s0.expos }, S = App.stories, oc = window.confirm, gen = App.ai.generate, has = App.ai.hasKey; window.confirm = () => true;

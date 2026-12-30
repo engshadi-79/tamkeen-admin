@@ -162,7 +162,7 @@
 
   /* ===== الواجهة ===== */
   const btn = (a, t, cls, extra) => '<button type="button" class="btn ' + (cls || "secondary small") + '" data-sy="' + a + '"' + (extra || "") + ">" + t + "</button>";
-  const inp = (s, k, t) => '<label class="field"><span>' + t + '</span><input data-sy-f="' + k + '" value="' + esc(s[k]) + '"></label>';
+  const inp = (s, k, t) => '<label class="field"><span>' + t + '</span><input type="text" data-sy-f="' + k + '" value="' + esc(s[k]) + '"></label>';
   const area = (s, k, t, rows) => '<label class="field xa-wide"><span>' + t + '</span><textarea rows="' + (rows || 2) + '" data-sy-f="' + k + '">' + esc(s[k]) + "</textarea></label>";
   const select = (s, k, t, map) => '<label class="field"><span>' + t + '</span><select data-sy-f="' + k + '">' + Object.keys(map).map((v) => '<option value="' + v + '"' + ((s[k] || "") === v ? " selected" : "") + ">" + map[v] + "</option>").join("") + "</select></label>";
 
