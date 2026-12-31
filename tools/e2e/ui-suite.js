@@ -1429,6 +1429,25 @@ async function suite() {
           q('[data-sf="del-marked"]').click(); await wait(100);
           ok("حذف المحددين دفعة واحدة", listed() === "منى تجريبية" && !q('[data-sf="del-marked"]'), listed());
           window.confirm = oc; H.staff = keep.staff; H.staffMeta = keep.meta; st.staffFiles = keep.files; App.store.save(); location.hash = "#dashboard"; await wait(100); }
+          { /* جودة التقارير: التعلّم والمراجعة */
+            const AR = App.admReports, C = AR._core, Lr = App.admLearn, h = C.HDR(), A = C.ARCH(), NL = String.fromCharCode(10), oc = window.confirm, keepH = JSON.stringify({ l: h.lessons || null, r: h.rules || null, n: h.rulesNo || null, c: h.closedItems || null }), keepA = Object.assign({}, A), hid = Object.keys(A); hid.forEach((k) => delete A[k]);
+            window.confirm = () => true; h.lessons = {}; h.rules = []; h.rulesNo = [];
+            const F1 = "2:المعيقات / المستجدات", put = (dt, block, work, ap) => { C.withDoc("AR-F01", dt, (d) => { d.tables.t1 = [["", work, work, "منجز", ""]]; d.fields[F1] = block; }); if (ap) A["AR-F01|" + dt].d.approved = true; };
+            const day = (dt, a, b) => { put(dt, a, "متابعة توريد حقائب مسار الخياطة"); C.withDoc("AR-F01", dt, (d) => Lr.snap(d)); const had = !!A["AR-F01|" + dt].d.gen; C.withDoc("AR-F01", dt, (d) => { d.fields[F1] = b; }); C.approveMany(["AR-F01|" + dt]); return had; };
+            const had = day("2031-03-02", "- تأخر الباصات عن الوصول إلى المركز صباحاً.", "- تأخر وسائل النقل عن الوصول إلى المركز صباحاً." + NL + "- غياب 5 متدربين."), L1 = h.lessons["AR-F01"][0], one = Lr.suggestions().length;
+            ok("التعلّم: ما عدّلته قبل الاعتماد يُحفظ درساً ثم تُحذف لقطة المولَّد", had && L1.date === "2031-03-02" && L1.ch.some((x) => x.includes("تأخر الباصات عن الوصول إلى المركز صباحاً ← تأخر وسائل النقل")) && L1.ch.some((x) => /أضاف «غياب 5/.test(x)) && !A["AR-F01|2031-03-02"].d.gen && A["AR-F01|2031-03-02"].d.approved === true && one === 0, JSON.stringify(L1));
+            const tp = AR.TPLS.find((x) => x.id === "AR-F01"), same = { fields: { [F1]: "- حضر 20 من 25." }, tables: { t1: [["", "عمل أول هنا", "", "منجز", ""]] } }, sm2 = { fields: { [F1]: "- حضر 22 من 25." }, tables: { t1: [["", "عمل أول هنا", "", "منجز", ""]] } };
+            ok("التعلّم: تغيّر الأرقام وحدها ليس درساً في الأسلوب", Lr.changes(tp, same, sm2).length === 0);
+            day("2031-03-03", "- انتظار الباصات عند المدخل الرئيسي للمركز.", "- انتظار وسائل النقل عند المدخل الرئيسي للمركز.");
+            const sg = Lr.suggestions(), host = document.createElement("div"); host.innerHTML = Lr.html(); document.body.appendChild(host); host.querySelector('[data-learn="yes"]').click();
+            const R1 = h.rules[0], g = { fixedTop: 0, fields: { [F1]: "الباصات متأخرة، وسائل النقل متوفرة، والباصات2" }, tables: { t1: [["", "حجز الباصات", "", "", ""]] } }; Lr.applyRules("AR-F01", g);
+            ok("القواعد: التصحيح المتكرر يُقترح ثم يُطبَّق بعد موافقتك فقط", sg.length === 1 && /اكتب «وسائل النقل» بدل «الباصات»/.test(sg[0].text) && R1 && R1.kind === "swap" && g.fields[F1].startsWith("وسائل النقل متأخرة") && g.tables.t1[0][1] === "حجز وسائل النقل" && !Lr.suggestions().length && /قواعد ثابتة/.test(C.lessonsText(tp)) && document.getElementById("ar-learn").textContent.includes("1 قاعدة"), JSON.stringify([sg.map((x) => x.text), g]));
+            ok("القواعد: الاستبدال لا يتكرر على ما صُحّح", Lr.swapIn("التقرير الإداري والتقرير", [{ from: "التقرير", to: "التقرير الإداري" }]) === "التقرير الإداري والتقرير" && Lr.swapIn("هذا التقرير", [{ from: "التقرير", to: "التقرير الإداري" }]) === "هذا التقرير الإداري");
+            host.querySelector('[data-learn="del"]').click(); ok("القواعد: المحذوفة لا تُقترح ثانية", !h.rules.length && !Lr.suggestions().length); host.remove();
+            put("2031-02-01", "- نقص أدوات الحلاقة.", "استلام أدوات مسار الحلاقة الرجالية وفحصها", true); put("2031-02-20", "- لا شيء.", "تجهيز معرض التراث والحرف اليدوية", true); put("2031-02-25", "- مسودة.", "استلام أدوات مسار الحلاقة الرجالية", false);
+            ok("المثال: أقرب تقرير معتمد إلى موضوع اليوم لا الأخير فقط", Lr.example("AR-F01", "2031-02-28", "اليوم استلمنا أدوات الحلاقة الرجالية").date === "2031-02-01" && Lr.example("AR-F01", "2031-02-28", "").date === "2031-02-20" && Lr.example("AR-F02", "2031-02-28", "") === null);
+            /*Q2*/
+            Object.keys(A).forEach((k) => delete A[k]); Object.assign(A, keepA); const kh = JSON.parse(keepH); [["lessons", "l"], ["rules", "r"], ["rulesNo", "n"], ["closedItems", "c"]].forEach(([k, z]) => { if (kh[z]) h[k] = kh[z]; else delete h[k]; }); window.confirm = oc; }
         { /* معارض المركز: استيراد النماذج من Word، الدرجات والترتيب، المقبولات، المستندات، ودخولها الإنجازات */
           const s0 = App.store.get(), keep = s0.expos, keepA = s0.activities, E = App.expo, oc = window.confirm; s0.expos = []; s0.activities = [];
           const t = (text) => ({ kind: "title", text }), tb = (headers, rows) => ({ kind: "table", headers, rows, widths: headers.map(() => 1 / headers.length) });

@@ -183,6 +183,7 @@
       + periodHtml()
       + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>حزم التنزيل (كل التقارير المحفوظة في فترة)</summary>'
       + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-close">📦 إقفال شهر ' + esc(closingMonth(m.date)) + '</button><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
+      + App.admLearn.html()
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
   }
   const say = (t) => { const el = $("ar-day-status"); if (el) el.textContent = t; if (App.ui.toast) App.ui.toast(t); };
@@ -252,9 +253,11 @@
     const r = App.staffAtt && App.staffAtt.get(m.date);   // المسجَّل في صفحة الدوام يغلب، وكلامك يضيف إليه
     if (r) { Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; if (r.marks[n].r) m.why[n] = r.marks[n].r; }); m.reason = [...new Set(lines(r.note).concat(lines(m.reason)))].join(NL); }
     render();
-    return buildDay();
+    return buildDay(true);
   }
-  function buildDay() {
+  /* fresh: ما في الشاشة ولّده الذكاء الآن، فهو أصل المقارنة؛ وإلا فتعديلاتك فيها تصحيح لما وُلّد قبلها */
+  const learnFrom = (id, d, fresh) => { if (fresh) App.admLearn.applyRules(id, d); if (fresh || !d.gen) App.admLearn.snap(d); };
+  function buildDay(fresh) {
     const dt = m.date; if (!dt) return say("اختر التاريخ أولاً");
     const works = m.works.filter((w) => String(w.work).trim());
     if (!works.length) return say("اكتب عملاً واحداً على الأقل");
@@ -268,6 +271,7 @@
       d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), w.status, w.follow]);
       if (staff) { const sr = App.staffAtt.row(dt); d.tables.t2 = [sr || ["", "", "", "", ""]]; d.staffAt = App.staffAtt.keyOf(staff); } else d.tables.t2 = [dutyRow()];   // يوم العطلة: لا صف دوام، فيبقى سطر فارغ لا «null»
       d.fields[F.block] = m.block; d.fields[F.ask] = m.ask; d.fields[F.next] = m.next;
+      learnFrom("AR-F01", d, fresh);
     });
     const names = new Set((settings().supplies || []).map((s) => String(s.name || "").trim()));
     core().withDoc("PR-F01", dt, (d) => {
@@ -277,6 +281,7 @@
       d.fixedTop = out.fixedTop;
       Object.assign(d.fields, out.fields);
       if (att) d.fields["2:أبرز الإنجازات"] = [att].concat(lines(d.fields["2:أبرز الإنجازات"]).filter((x) => x !== att)).join(NL);
+      learnFrom("PR-F01", d, fresh);
     });
     save();
     core().open("PR-F01|" + dt);
