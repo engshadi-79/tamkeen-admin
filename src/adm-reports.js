@@ -490,6 +490,7 @@
     const t = tpl();
     /* دوام اليوم من صفحة «دوام الموظفين» (ما لم يكن التقرير معتمداً) */
     if (t.id === "AR-F01" && App.staffAtt && d && !isApproved(d)) App.staffAtt.apply(d, dateOf(t, d.head));
+    const pz = $("ar-pair-zip"); if (pz) pz.hidden = !/^(AR|PR)-F0[123]$/.test(t.id);
     const groups = [...new Set(TPLS.map((x) => x.grp))];
     host.innerHTML = `<label class="field"><span>النموذج</span><select id="ar-tpl">${groups.map((g) => `<optgroup label="${esc(g)}">${TPLS.filter((x) => x.grp === g).map((x) => `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.t)} — ${esc(x.code)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="ar-newrow"><label class="field"><span>تقرير جديد بتاريخ آخر</span><input type="date" id="ar-new-date" value="${esc(nextDateOf(t))}"></label><button type="button" class="btn" data-ar-act="new-at">➕ ابدأ تقريراً جديداً</button></div><p class="cc-note ar-newnote">يبقى التقرير الحالي محفوظاً في الأرشيف ويبدأ تقرير فارغ بالتاريخ المختار.</p>
@@ -1512,6 +1513,26 @@ ${notes}`,
   const mergeNote = (base) => (base ? " (دُمجت بيانات " + base.out.days + " تقرير مؤرشف مع ملاحظاتك في تقرير واحد)" : "");
   /* أرقام المسارات في الأسبوعي من صفحة «المجموعات التدريبية» في المركز (بضغطة المستخدم): الفعلي = «طلاب موزعون» لكل مسار في أحدث مرحلة، والمستهدف 250 ÷ عدد المسارات */
   const tkey = (x) => nrm(x).replace(/^(تدريب )?مسار /, "").replace(/كوفير/g, "كوافير");
+  /* أرقام المركز لزوج الأسبوع أو الشهر بعد إنشائه (بضغطة المستخدم): الأسبوعي من المجموعات، والشهري من إحصائيات المسارات */
+  async function periodGather(kind, at) {
+    const cc = App.centerCmd, id = kind === "week" ? "PR-F02" : "AR-F03", e = ARCH()[id + "|" + at];
+    if (!e) return { ok: false, text: "" };
+    if (!cc || !cc.autoGather) return { ok: false, text: "جلب المركز غير متاح في هذه النسخة." };
+    if (fillBusy) return { ok: false, text: "جلب آخر جارٍ من نظام المركز، فلم تُحدَّث أرقامه هنا." };
+    fillBusy = true;
+    try {
+      if (kind === "week") {
+        const out = { tables: { t1: JSON.parse(JSON.stringify(((e.d.tables || {}).t1) || [])) } }, text = await centerAttendance(TPLS.find((x) => x.id === id), "", "", out), ok = /^الفعلي من/.test(text);
+        if (ok) withDoc(id, at, (doc) => { doc.tables.t1 = out.tables.t1; });
+        return { ok, text: text || "لم يُجلب شيء من المركز." };
+      }
+      const [y, mo] = at.split("-").map(Number), to = iso(new Date(y, mo, 0, 12));
+      await gatherWithProgress(cc, "trackstat", { from: at, to }, 1, "جلب إحصائيات المسارات من نظام المركز…", 10, 80);
+      const r = cc.trackStatRange && cc.trackStatRange(at, to); if (!r) throw new Error("لم تصل أرقام إحصائيات المسارات");
+      withDoc(id, at, () => { ensureStat(); Object.assign(d.stat, { from: at, to, tr: r.tr, health: r.health, marital: r.marital, income: r.income, region: r.region, txt: {}, fetchedAt: Date.now() }); });
+      return { ok: true, text: "جُلبت أرقام التقرير الإحصائي من المركز." };
+    } catch (x) { return { ok: false, text: "تعذّر جلب أرقام المركز (" + (x && x.message ? x.message : x) + ")." }; } finally { fillBusy = false; prog = null; paintProg(); }
+  }
   async function centerAttendance(t, from, to, out) {
     const cc = App.centerCmd; if (t.id !== "PR-F02" || !cc || !cc.autoGather || !cc.groupCounts) return "";
     try {
@@ -1776,6 +1797,7 @@ ${notes}`,
     const t = TPLS.find((x) => x.id === id), probe = defaults(t, at);
     const r = borrow(id, probe, () => rangeData(t, dgRange(t)));
     const out = r && r.out, key = id + "|" + dateOf(t, probe.head);
+    if (out && App.activities) App.activities.intoReport(id, r.from, r.to, out);   // كما في «خذ البيانات»
     if (!out || (!out.n && !Object.values(out.fields).some(Boolean))) return { ok: false, title: t.t, key, unapproved: 0 };
     withDoc(id, at, (doc) => {
       Object.keys(out.tables).forEach((k) => { if (out.tables[k].length) doc.tables[k] = JSON.parse(JSON.stringify(out.tables[k])); });
@@ -1802,7 +1824,7 @@ ${notes}`,
     renderArchive();
     return true;
   }
-  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, dailyFill,
+  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, periodGather, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 

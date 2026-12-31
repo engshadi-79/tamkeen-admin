@@ -3727,6 +3727,23 @@ async function suite() {
               AR._core.gather = og; App.ui.download = od3; App.admDay._load("2026-11-16"); }
             await wait(1800);
             ok("إدخال واحد: المسودة المفتوحة لا تكتب فوق ما أُنشئ", A["AR-F01|2026-11-16"].d.tables.t2[0][0] === "20" && A["PR-F01|2026-11-16"].d.tables.t1.some((r) => r[4] === "98"), "stale");
+            { /* الأسبوعي والشهري كاليومي: ضغطة تُنشئ الاثنين وتنزّلهما في ملف مضغوط */
+              const og = AR._core.periodGather, odl = App.ui.download, zips = [], calls = []; App.ui.download = (n, b) => { zips.push({ n, b }); };
+              AR._core.periodGather = async (k, at) => { calls.push(k + at + !!A["PR-F03|2026-11-01"]); return { ok: true, text: "وصلت أرقام المركز." }; };
+              const inside = async (i) => { for (let t = 0; t < 80 && zips.length <= i; t++) await wait(100); return zips[i] ? Object.keys((await window.JSZip.loadAsync(await zips[i].b.arrayBuffer())).files) : []; };
+              const mo = q('[data-period="month"]'); const shownM = mo.value, shownW = q('[data-period="week"]').value;
+              q('[data-day-act="week"]').click(); const w1 = await inside(0); await wait(200); const said = document.getElementById("ar-day-status").textContent;
+              ok("الأسبوعي كاليومي: ضغطة تُنشئ الإداري والإنجاز وتنزّلهما في ملف مضغوط واحد", w1.length === 2 && w1.every((n) => /\.docx$/.test(n)) && /الأسبوعيان 2026-11-14.*\.zip$/.test(zips[0].n) && calls[0] === "week2026-11-14false" && /نُزّل الملفان/.test(said) && /وصلت أرقام المركز/.test(said) && shownW === "2026-11-16", JSON.stringify([w1, zips[0] && zips[0].n, calls, said]));
+              q('[data-day-act="month"]').click(); const w2 = await inside(1); await wait(200);
+              ok("الشهري كاليومي: الملفان معاً، والإنجاز يُبنى بعد وصول أرقام الإحصاء", shownM === "2026-11" && w2.length === 2 && /الشهريان 2026-11 /.test(zips[1].n) && calls[1] === "month2026-11-01false" && !!A["AR-F03|2026-11-01"] && !!A["PR-F03|2026-11-01"], JSON.stringify([shownM, w2, zips[1] && zips[1].n, calls]));
+              q('[data-day-act="see-month"]').click(); await wait(200); const both = document.getElementById("ar-both"), cols = both.querySelectorAll("[data-pv]").length; both.querySelector('[data-both="zip"]').click(); const w3 = await inside(2); both.hidden = true;
+              ok("الشهري: معاينة التقريرين معاً ومنها تنزيلهما", cols === 2 && w3.length === 2 && /شهر 2026-11/.test(both.textContent), cols + " " + w3.length);
+              AR._core.open("AR-F02|2026-11-14"); delete A["PR-F02|2026-11-14"]; const pz = document.getElementById("ar-pair-zip"), vis = !pz.hidden; pz.click(); const w4 = await inside(3);
+              ok("تبويب التحرير: زر الإداري والإنجاز معاً يُنشئ الغائب وينزّل الاثنين", vis && w4.length === 2 && !!A["PR-F02|2026-11-14"], vis + " " + w4.length);
+              AR._core.periodGather = async () => { throw new Error("انقطاع"); }; q('[data-day="dlP"]').click(); q('[data-day-act="week"]').click(); await wait(400); const err = document.getElementById("ar-day-status").textContent;
+              AR._core.periodGather = og; const oa = App.centerCmd.autoGather; App.centerCmd.autoGather = async () => { throw new Error("لا إضافة"); }; q('[data-day-act="week"]').click(); await wait(600); const said2 = document.getElementById("ar-day-status").textContent; App.centerCmd.autoGather = oa;
+              ok("الأسبوعي: تعذّر المركز لا يمنع الإنشاء ويُذكر سببه، ولا تنزيل إن أُلغي خياره", /انقطاع/.test(err) && /أُنشئ:/.test(said2) && /لا إضافة/.test(said2) && zips.length === 4 && document.getElementById("ar-prog") !== undefined, [err, said2, zips.length].join(" / "));
+              ["AR-F02|2026-11-14", "PR-F02|2026-11-14", "AR-F03|2026-11-01", "PR-F03|2026-11-01"].forEach((k) => delete A[k]); App.ui.download = () => {}; App.admDay._load("2026-11-16"); App.admDay._model().gatherP = false; App.admDay._model().dlP = false; App.ui.download = odl; }
             q('[data-day-act="week"]').click(); await wait(500);
             ok("إدخال واحد: «أنشئ الأسبوعيين» يبني الإداري والإنجاز الأسبوعيين من المحفوظ", !!A["AR-F02|2026-11-14"] && !!A["PR-F02|2026-11-14"], Object.keys(A).join());
             let got = null; App.ui.download = (n, b) => { got = { n, b }; }; q('[data-day-act="zip-week"]').click(); for (let i = 0; i < 80 && !got; i++) await wait(250);

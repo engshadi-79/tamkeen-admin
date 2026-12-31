@@ -116,7 +116,7 @@
       { cap: "شكل (7): التوزيع الجغرافي للمستفيدين حسب المنطقة", cv: () => bar(one(reg).map((r) => r.name), one(reg).map((r) => r.n), [COL.g, COL.y, COL.t, COL.l], "التوزيع الجغرافي للمستفيدين حسب المنطقة", ...SIZES[6]) }
     ];
   }
-  const pngBytes = (cv) => new Promise((res) => cv.toBlob((b) => b.arrayBuffer().then((x) => res(new Uint8Array(x))), "image/png"));
+  const pngBytes = async (cv) => Uint8Array.from(atob(cv.toDataURL("image/png").split(",")[1]), (c) => c.charCodeAt(0));   // فوري: toBlob ينتظر خمول المتصفح فيتأخر ثواني لكل رسم
 
   App.admStat = { defaults, ensure, calc, text, periodLine, totalLine, figures, pngBytes, nz, pc, DIST };
 })();
