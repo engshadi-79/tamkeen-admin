@@ -10,7 +10,7 @@
   const NL = String.fromCharCode(10);
   const lines = (v) => String(v || "").split(NL).map((x) => x.trim()).filter(Boolean);
   const num = (v) => Number(String(v || "").replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/[^\d.]/g, "")) || 0;
-  const DONE = /منجز|مكتمل|أنجز|انجز|^تم/;
+  const DONE = { test: (v) => App.admQuality.isDone(v) };
   const F = { block: "2:المعيقات / المستجدات", ask: "2:طلبات الدعم والقرارات", next: "2:أولويات اليوم التالي" };
   const STATUSES = ["منجز", "قيد التنفيذ", "مؤجل"];
   let m = null;   // نموذج الشاشة
@@ -145,10 +145,11 @@
     });
   }
   const FIX = { "دوام الموظفين": "افتح الدوام", "التقرير الإداري": "اكتب يومك", "حضور المسارات": "اجلب الآن", "الاستبيانات والتعهدات": "اجلب الآن", "تطابق الأرقام": "صحّح", "طلبات الدعم والقرارات": "اكتبها", "جرد المسارات": "ذكّرهم" };
-  const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + (!x.ok && FIX[x.label] ? ' <button type="button" class="ar-fix" data-fix="' + esc(x.label) + '">' + FIX[x.label] + "</button>" : "") + "</li>").join("") + '</ul><button type="button" class="btn secondary small" data-both-open>👁 معاينة التقريرين واعتمادهما</button></div>'; };
+  const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + (!x.ok && FIX[x.label] ? ' <button type="button" class="ar-fix" data-fix="' + esc(x.label) + '">' + FIX[x.label] + "</button>" : "") + "</li>").join("") + '</ul><button type="button" class="btn secondary small" data-both-open>👁 معاينة التقريرين واعتمادهما</button> ' + revBtn("day", dt) + "</div>"; };
+  const revBtn = (kind, at, off) => '<button type="button" class="btn secondary small" data-q="review" data-kind="' + kind + '" data-at="' + esc(at) + '"' + (off ? " disabled" : "") + ">🔍 مراجعة أخيرة</button>";
   function pendingHtml(dt) {
-    const l = pending(dt); if (!l.length) return "";
-    return '<details class="ar-fixedbox" data-more="p"' + (m.moreP ? " open" : "") + "><summary>📌 بنود معلّقة (" + l.length + ')</summary><p class="cc-note">ما يحتاج جهة أخرى منها يدخل في «طلبات الدعم» حتى تغلقه.</p><ul class="ar-pend">' + l.map((i) => "<li><span>" + esc(i.work.split(":")[0]) + " <small>— " + (i.age ? "منذ " + i.age + " يوم" : "من اليوم") + " · " + esc(i.status) + '</small></span><button type="button" class="conv-link" data-day-act="close" data-w0="' + esc(i.work) + '">أُغلق ✕</button></li>').join("") + "</ul></details>";
+    const l = pending(dt).filter((i) => !m.works.some((w) => !w.carried && DONE.test(w.status) && String(w.work).trim() && core().similar(w.work, i.work))); if (!l.length) return "";
+    return '<details class="ar-fixedbox" data-more="p"' + (m.moreP ? " open" : "") + "><summary>📌 بنود معلّقة (" + l.length + ')</summary><p class="cc-note">«أُنجز» و«مستمر» يكتبان البند في تقرير هذا اليوم، و«أُغلق» يزيله من القائمة فقط. ما يحتاج جهة أخرى يدخل «طلبات الدعم» حتى تغلقه.</p><ul class="ar-pend">' + l.map((i) => "<li><span>" + esc(i.work.split(":")[0]) + " <small>— " + (i.age ? "منذ " + i.age + " يوم" : "من اليوم") + " · " + esc(i.status) + '</small></span><span>' + App.admQuality.actions(i.work, dt) + '<button type="button" class="conv-link" data-day-act="close" data-w0="' + esc(i.work) + '">أُغلق ✕</button></span></li>').join("") + "</ul></details>";
   }
 
   /* ===== الشاشة ===== */
@@ -158,7 +159,7 @@
     const H = settings(), names = lines(H.staff), phrases = lines(H.phrases), sup = H.supplies || [];
     const cell = (i, k, v, ph) => '<input data-w="' + i + "|" + k + '" value="' + esc(v) + '" placeholder="' + (ph || "") + '">';
     host.innerHTML = '<div class="ar-arc-head"><h3>📝 إدخال واحد للتقارير</h3><label class="field"><span>التاريخ</span><input type="date" id="ar-day-date" value="' + esc(m.date) + '"></label></div>'
-      + readyHtml(m.date) + pendingHtml(m.date)
+      + readyHtml(m.date) + pendingHtml(m.date) + App.admQuality.dayHtml(m)
       + '<label class="field ar-excused"><span>غياب المتدربين بعذر (عدد) — يظهر «(غياب …، بعذر …)»</span><input type="number" min="0" data-day="excused" value="' + esc(m.excused) + '"></label>'
       + '<fieldset class="ar-sec"><legend>✍️ اكتب يومك مرة واحدة</legend><textarea rows="9" data-day="free" placeholder="اكتب كل ما حدث اليوم بلا ترتيب: الأعمال والمعاملات، من غاب أو أجاز وسببه، المعيقات والطقس، وما تنوي فعله غداً…">' + esc(m.free || "") + '</textarea>'
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="split">✨ وزّع الكلام وأنشئ التقريرين</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div></fieldset>'
@@ -183,6 +184,7 @@
       + periodHtml()
       + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>حزم التنزيل (كل التقارير المحفوظة في فترة)</summary>'
       + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-close">📦 إقفال شهر ' + esc(closingMonth(m.date)) + '</button><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
+      + App.admLearn.html()
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
   }
   const say = (t) => { const el = $("ar-day-status"); if (el) el.textContent = t; if (App.ui.toast) App.ui.toast(t); };
@@ -252,9 +254,11 @@
     const r = App.staffAtt && App.staffAtt.get(m.date);   // المسجَّل في صفحة الدوام يغلب، وكلامك يضيف إليه
     if (r) { Object.keys(r.marks).forEach((n) => { m.leave[n] = r.marks[n].s; if (r.marks[n].r) m.why[n] = r.marks[n].r; }); m.reason = [...new Set(lines(r.note).concat(lines(m.reason)))].join(NL); }
     render();
-    return buildDay();
+    return buildDay(true);
   }
-  function buildDay() {
+  /* fresh: ما في الشاشة ولّده الذكاء الآن، فهو أصل المقارنة؛ وإلا فتعديلاتك فيها تصحيح لما وُلّد قبلها */
+  const learnFrom = (id, d, fresh) => { if (fresh) App.admLearn.applyRules(id, d); if (fresh || !d.gen) App.admLearn.snap(d); };
+  function buildDay(fresh) {
     const dt = m.date; if (!dt) return say("اختر التاريخ أولاً");
     const works = m.works.filter((w) => String(w.work).trim());
     if (!works.length) return say("اكتب عملاً واحداً على الأقل");
@@ -265,9 +269,10 @@
     const staff = toStaff(dt);
     settings().staffTotal = staff ? String(staff.names.length) : m.total;
     const sd = core().withDoc("AR-F01", dt, (d) => {
-      d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), w.status, w.follow]);
+      d.tables.t1 = works.map((w) => ["", w.work.trim(), String(w.action || "").trim() || w.work.trim(), App.admQuality.status(w.status), w.follow]);
       if (staff) { const sr = App.staffAtt.row(dt); d.tables.t2 = [sr || ["", "", "", "", ""]]; d.staffAt = App.staffAtt.keyOf(staff); } else d.tables.t2 = [dutyRow()];   // يوم العطلة: لا صف دوام، فيبقى سطر فارغ لا «null»
       d.fields[F.block] = m.block; d.fields[F.ask] = m.ask; d.fields[F.next] = m.next;
+      learnFrom("AR-F01", d, fresh);
     });
     const names = new Set((settings().supplies || []).map((s) => String(s.name || "").trim()));
     core().withDoc("PR-F01", dt, (d) => {
@@ -277,6 +282,7 @@
       d.fixedTop = out.fixedTop;
       Object.assign(d.fields, out.fields);
       if (att) d.fields["2:أبرز الإنجازات"] = [att].concat(lines(d.fields["2:أبرز الإنجازات"]).filter((x) => x !== att)).join(NL);
+      learnFrom("PR-F01", d, fresh);
     });
     save();
     core().open("PR-F01|" + dt);
@@ -301,7 +307,7 @@
   function periodHtml() {
     if (!m.date) return "";
     const row = (kind) => { const at = periodDate(kind), [a, b] = range(kind, at), have = PAIRS[kind].filter((id) => entry(id, a)).length, w = kind === "week";
-      return '<div class="ar-period"><label class="field"><span>' + (w ? "الأسبوع الذي فيه يوم" : "الشهر") + '</span><input type="' + (w ? "date" : "month") + '" data-period="' + kind + '" value="' + esc(w ? at : at.slice(0, 7)) + '"></label><span class="cc-note">من <bdi>' + dmy(a) + "</bdi> إلى <bdi>" + dmy(b) + "</bdi>" + (have ? " · محفوظ منهما: " + have : "") + '</span><div class="btn-row"><button type="button" class="btn big" data-day-act="' + kind + '">✨ أنشئ ' + (w ? "الأسبوعيين" : "الشهريين") + ' وحمّلهما</button><button type="button" class="btn secondary small" data-day-act="see-' + kind + '"' + (have ? "" : " disabled") + '>👁 معاينة واعتماد</button><button type="button" class="btn secondary small" data-day-act="pair-' + kind + '"' + (have ? "" : " disabled") + ">⬇️ حمّل المحفوظين كما هما</button></div></div>"; };
+      return '<div class="ar-period"><label class="field"><span>' + (w ? "الأسبوع الذي فيه يوم" : "الشهر") + '</span><input type="' + (w ? "date" : "month") + '" data-period="' + kind + '" value="' + esc(w ? at : at.slice(0, 7)) + '"></label><span class="cc-note">من <bdi>' + dmy(a) + "</bdi> إلى <bdi>" + dmy(b) + "</bdi>" + (have ? " · محفوظ منهما: " + have : "") + '</span><div class="btn-row"><button type="button" class="btn big" data-day-act="' + kind + '">✨ أنشئ ' + (w ? "الأسبوعيين" : "الشهريين") + ' وحمّلهما</button><button type="button" class="btn secondary small" data-day-act="see-' + kind + '"' + (have ? "" : " disabled") + '>👁 معاينة واعتماد</button>' + revBtn(kind, a, !have) + '<button type="button" class="btn secondary small" data-day-act="pair-' + kind + '"' + (have ? "" : " disabled") + ">⬇️ حمّل المحفوظين كما هما</button></div></div>"; };
     return '<fieldset class="ar-sec" id="ar-periods"><legend>📆 الأسبوعي والشهري: الإداري والإنجاز معاً في ملف مضغوط</legend><p class="cc-note">يُبنيان من تقاريرك المحفوظة في الأرشيف.</p>' + row("week") + row("month")
       + '<label class="ar-dl"><input type="checkbox" data-day="gatherP"' + (m.gatherP === false ? "" : " checked") + '> اجلب أرقام المركز (طلاب المجموعات للأسبوعي، والتقرير الإحصائي للشهري)</label> <label class="ar-dl"><input type="checkbox" data-day="dlP"' + (m.dlP === false ? "" : " checked") + "> حمّل الملفين بعد الإنشاء</label></fieldset>";
   }

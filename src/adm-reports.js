@@ -566,29 +566,19 @@
   }
   /* التعلّم من التقارير المعتمدة: قواعد اليومي الإداري، وآخر تقرير محفوظ من النموذج نفسه مثالاً على الأسلوب */
   const DAILY_RULES = "- صف واحد لكل عمل بنصّه، ولا تجعل اسم المشروع صفاً، والبنود الفرعية تبقى ضمن صف عملها.\n- ما تدل الملاحظات على أنه تم فحالته «منجز» وتُترك متابعته فارغة إن لم يبقَ ما يُتابع.\n- ملاحظات الدوام: كل اسم وبجانبه سببه بين قوسين. وكل معيق ورد (ومنه الطقس وعدد المتغيبين) يُذكر.\n- «طلبات الدعم والقرارات» تُستنبط من المعيقات ومن الأعمال التي تحتاج متابعة، ولا تُترك فارغة إن وُجد ما يُطلب: ما يحتاج توفيراً أو قراراً من المعيقات (مثل: عدم توفير بدل المواصلات ← «توفير بدل مواصلات للمتدربين والمتدربات.»)، وما لم يُنجز وينتظر جهة أخرى من شراء أو توريد أو نشر أو اعتماد أو تصميم («الإسراع في …» أو «الإيعاز لذوي الاختصاص …»). سطر لكل طلب، بلا اختراع، ولا طلب على الطقس.\n";
-  /* دروس التصحيح: كل ملف مصحَّح يُرفع تُحفظ فروقه عمّا ولّده الموقع، وتُرسل إلى الذكاء في كل توليد لاحق من النموذج نفسه */
-  function addLesson(t, dt, ch) {
-    if (!ch.length) return;
-    const H = HDR(); H.lessons = H.lessons || {};
-    const L = H.lessons[t.id] = (H.lessons[t.id] || []).filter((x) => x.date !== dt);
-    L.push({ date: dt, at: Date.now(), ch: ch.slice(0, 25) });
-    while (L.length > 12) L.shift();
-  }
-  function lessonsText(t) {
-    const L = ((HDR().lessons || {})[t.id] || []).slice(-6);
-    return L.length ? "تصحيحات سابقة أجراها المستخدم على ما ولّده الموقع لهذا النموذج (الصيغة: قبل ← بعد). تعلّم منها ولا تكرر هذه الأخطاء:\n" + L.map((x) => "• تقرير " + x.date + ":\n  " + x.ch.join("\n  ")).join("\n").slice(0, 3000) + "\n" : "";
-  }
+  /* دروس التصحيح والقواعد والمثال الأقرب في adm-learn.js */
+  const lessonsText = (t, ctx) => App.admLearn.text(t, ctx);
   /* كيف استُخرجت الطلبات من المعيقات والمتابعات في التقارير السابقة (المعتمدة أولاً) */
   function askExamples(before) {
     const all = Object.values(ARCH()).filter((e) => e.id === "AR-F01" && e.date < before && String(((e.d || {}).fields || {})["2:طلبات الدعم والقرارات"] || "").trim()).sort((a, b) => (isApproved(b.d) - isApproved(a.d)) || (a.date < b.date ? 1 : -1)).slice(0, 3);
     if (!all.length) return "";
     return "أمثلة من تقاريرك السابقة على استخراج «طلبات الدعم والقرارات» (تعلّم الصياغة وطريقة الاستنباط، ولا تنقل منها طلباً لا يخص اليوم):\n" + all.map((e) => "• " + e.date + " — المعيقات: " + flat(fldOf(e, "2:المعيقات / المستجدات")).slice(0, 400) + " | المتابعات: " + tblOf(e, "t1").map((r) => clean1(r[4])).filter(Boolean).join("؛ ").slice(0, 400) + " ← الطلبات: " + flat(fldOf(e, "2:طلبات الدعم والقرارات")).slice(0, 400)).join("\n") + "\n";
   }
-  function approvedStyle(t) {
-    if (t.id !== "AR-F01" && t.id !== "PR-F01") return lessonsText(t);
-    const day = dateOf(t, d.head), last = Object.values(ARCH()).filter((e) => e.id === t.id && e.date < day && isApproved(e.d)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-    const ex = last ? "مثال من آخر تقرير معتمد (تعلّم منه الأسلوب وترتيب الأعمدة ومستوى التفصيل، ولا تنقل منه أي واقعة أو رقم):\n" + JSON.stringify({ fields: last.d.fields, tables: last.d.tables }).slice(0, 3500) + "\n" : "";
-    return (t.id === "AR-F01" ? DAILY_RULES + askExamples(day) : "") + lessonsText(t) + ex;
+  function approvedStyle(t, ctx) {
+    const day = dateOf(t, d.head), last = App.admLearn.example(t.id, day, ctx), daily = /-F01$/.test(t.id);
+    /* الأسبوعي والشهري: النصوص وحدها مثالاً، فأرقام جداولهما تخص فترتها */
+    const ex = last ? "مثال من أقرب تقرير معتمد إلى موضوع هذا التقرير (تعلّم منه الأسلوب" + (daily ? " وترتيب الأعمدة" : "") + " ومستوى التفصيل، ولا تنقل منه أي واقعة أو رقم):\n" + JSON.stringify(daily ? { fields: last.d.fields, tables: last.d.tables } : { fields: last.d.fields }).slice(0, 3500) + "\n" : "";
+    return (t.id === "AR-F01" ? DAILY_RULES + askExamples(day) : "") + lessonsText(t, ctx) + ex;
   }
   function buildRequest(t, notes, lines, base) {
     const baseTxt = base
@@ -602,7 +592,7 @@ ${notes || "(لا ملاحظات إضافية: اعتمد على المصدر ا
 أعد JSON فقط بهذا الشكل: {"fields": {"<معرّف الحقل>": "النص"}, "tables": {"<معرّف الجدول>": [["قيمة العمود الأول", "..."], ...]}}
 الحقول والجداول المطلوبة:
 ${schemaText(t, lines)}${base && base.out && base.out.extra ? "\n" + base.out.extra : ""}
-${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
+${approvedStyle(t, notes + "\n" + lines.join("\n") + (base ? "\n" + Object.values(base.out.fields).join("\n") : ""))}${lines.length ? "المعاملات بالترتيب:\n" + lines.map((l, i) => (i + 1) + ". " + l).join("\n") + "\n" : ""}- اكتب في كل حقل جملة إلى أربع جمل أو نقاطاً مفصولة بأسطر، مما ورد في الملاحظات.
 - الجداول: صف لكل عنصر مذكور في الملاحظات، بلا عمود «م». الخلية التي لا تعرف قيمتها اتركها "".
 - الحقل الذي لا تتناوله الملاحظات اتركه "".
 - لا تذكر في أي نص أن البيانات مأخوذة من تقارير مؤرشفة أو يومية أو أسبوعية أو من الموقع أو من نظام «منجز» أو من مصدر آلي؛ اكتب الملاحظات والفقرات كأن المعدّ كتبها بنفسه عن الواقع مباشرة.${base ? "\n- ما في المصدر الأول له الأولوية: لا تحذف منه بنداً ولا رقماً، وأضف من ملاحظات المعدّ ما يكمله، وأعد جداول المصدر الأول كاملة بقيمها مع إضافة ما ورد في الملاحظات." : ""}${t.style ? "\n" + t.style : ""}`;
@@ -644,6 +634,7 @@ ${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + l
     if (t.stat && j.stat && typeof j.stat === "object") { ensureStat(); ["intro1", "intro2", "note1", "note2"].forEach((k) => { const v = String(j.stat[k] || "").trim(); if (v) { d.stat.txt[k] = v; nf++; } }); }
     scrubMeta();
     syncBeneficiaries();
+    App.admLearn.applyRules(t.id, d); App.admLearn.snap(d);
     return { nf, nt };
   }
   /* بلا مفتاح: يُنسخ الطلب كاملاً إلى محادثة Claude المجانية ويُلصق ردّه فيُطبَّق كما يطبّق «توليد التقرير» ردّ الذكاء الاصطناعي */
@@ -732,15 +723,14 @@ ${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + l
   }
   /* «اكتب يومك مرة واحدة»: يوزّع الذكاء كلام المعدّ على أعمال الإداري والمعيقات والطلبات وأولويات الغد وأسماء الغياب والإجازات (لا يخترع شيئاً) */
   /* مثال الأسلوب من تقارير سابقة: آخر معتمد قبل التاريخ، وإلا آخر محفوظ */
-  function exampleOf(id, before) {
-    const all = Object.values(ARCH()).filter((e) => e.id === id && e.date < before).sort((a, b) => (a.date < b.date ? 1 : -1));
-    const e = all.find((x) => isApproved(x.d)) || all[0];
+  function exampleOf(id, before, ctx) {
+    const e = App.admLearn.example(id, before, ctx);
     return e ? { date: e.date, approved: isApproved(e.d), txt: JSON.stringify({ fields: e.d.fields, tables: e.d.tables }).slice(0, 3000) } : null;
   }
   async function splitNotes(text, ctx) {
     if (!aiReady()) throw new Error("NO_KEY");
     const t = TPLS.find((x) => x.id === "AR-F01"), names = (ctx.names || []).join("، ") || "—";
-    const day = ctx.date || iso(new Date()), exA = exampleOf("AR-F01", day), exP = exampleOf("PR-F01", day);
+    const day = ctx.date || iso(new Date()), exA = exampleOf("AR-F01", day, text), exP = exampleOf("PR-F01", day, text);
     const exs = (exA ? "مثال من تقرير إداري يومي سابق " + (exA.approved ? "معتمد" : "محفوظ") + " (" + exA.date + ") لتتعلّم منه طريقة الكتابة ومستوى التفصيل وتقسيم الأعمال وصياغة المعيقات، دون نقل أي واقعة أو رقم منه:\n" + exA.txt + "\n" : "")
       + (exP ? "مثال من تقرير إنجاز يومي سابق (" + exP.date + ") لتتعلّم منه كيف تُكتب «أبرز الإنجازات» و«المعيقات» و«مستهدفات اليوم التالي» (يُبنى تقرير الإنجاز من نفس الحقول):\n" + exP.txt + "\n" : "");
     const waiting = (ctx.pending || []).length ? "\nبنود معلّقة منذ أيام (أدرج في ask طلب الإسراع فيما ينتظر جهة أخرى منها ما لم يذكر كلامه أنه تم):\n" + ctx.pending.map((x) => "• " + x).join("\n") : "";
@@ -749,7 +739,7 @@ ${approvedStyle(t)}${lines.length ? "المعاملات بالترتيب:\n" + l
 أعد JSON وحده بلا شرح بهذه الصيغة:
 {"works":[{"work":"نص العمل أو المعاملة","action":"الإجراء المتخذ (أو فارغ)","status":"منجز | قيد التنفيذ | مؤجل","follow":"المتابعة المطلوبة (أو فارغ)"}],"block":"المعيقات والمستجدات (ومنها الطقس وعدد المتغيبين)، سطر لكل بند","ask":"طلبات الدعم والقرارات المستنبطة من المعيقات والأعمال المحتاجة متابعة، سطر لكل طلب","next":"أولويات اليوم التالي، سطر لكل بند","leave":["اسم من قائمة العاملين خرج في إجازة"],"absent":["اسم من قائمة العاملين تغيّب"],"late":["اسم من قائمة العاملين حضر متأخراً"],"why":{"اسم من القائمة":"سبب غيابه أو إجازته أو تأخره كما ذُكر"},"reason":"ملاحظة عامة على الدوام، أو سبب لاسم ليس في القائمة (أو فارغ)"}
 قواعد: صف واحد لكل عمل بنصّه، والبنود الفرعية المرقّمة تُضم إلى صف عملها، ولا تجعل اسم المشروع صفاً. ما دلّ كلامه على أنه تم فحالته «منجز». لا تنقل أرقام الحضور ولا الاستبيانات (تُجلب من النظام).
-${DAILY_RULES}${askExamples(day)}${lessonsText(t)}${lessonsText(TPLS.find((x) => x.id === "PR-F01"))}${exs}
+${DAILY_RULES}${askExamples(day)}${lessonsText(t, text)}${lessonsText(TPLS.find((x) => x.id === "PR-F01"), text)}${exs}
 قائمة العاملين: ${names}
 بنود بقيت مفتوحة من آخر تقرير (أبقِها في works بحالتها إن لم يرد في كلامه ما يغيّرها، وغيّر حالتها إلى «منجز» إن ذكر أنها تمت):
 ${carried}${waiting}
@@ -1215,7 +1205,9 @@ ${notes}`,
   const flat = (x) => clean1(x).replace(/\s*[\r\n]+\s*/g, "؛ ");
   const tblOf = (e, id) => (((e.d || {}).tables || {})[id] || []);
   const fldOf = (e, k) => clean1((((e.d || {}).fields || {})[k]) || "");
-  const isDone = (st) => /منجز|مكتمل|تم/.test(String(st || ""));
+  const isDone = (st) => App.admQuality.isDone(st);
+  /* الحالة بصيغة واحدة عند الاعتماد */
+  const oneStatus = (id, x) => { const c = { "AR-F01": 3, "AR-F02": 4 }[id]; if (c) (((x || {}).tables || {}).t1 || []).forEach((r) => { r[c] = App.admQuality.status(r[c]); }); };
   /* تشابه الصياغة بين يومين: نزيل التواريخ وكلمات الربط ونقارن مجموعة الكلمات (الأرقام تبقى فاصلة فلا يُدمج 97 مقصاً مع 6 مقصات) */
   const sigOf = (x) => new Set(clean1(x).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/(ليوم|بتاريخ|يوم)?\s*\d{1,4}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{1,4})?\s*م?/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(من|إلى|الى|على|في|مع|عن|ال|التي|الذي|و)$/.test(w)).map((w) => w.replace(/^ال/, "").replace(/^و(?=\p{L}{3,})/u, "")));
   const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n) >= 0.7; };
@@ -1237,7 +1229,7 @@ ${notes}`,
   function adminItems(es) {
     const out = [];
     es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
-      const wk = noDate(r[1]), it = { work: wk, action: noDate(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date, sig: sigOf(wk), w: wordsOf(wk), tp: topicOf(wk), days: 1 };
+      const wk = noDate(r[1]), it = { work: wk, action: noDate(r[2]), status: App.admQuality.status(clean1(r[3])), follow: clean1(r[4]), date: e.date, sig: sigOf(wk), w: wordsOf(wk), tp: topicOf(wk), days: 1 };
       const i = out.findIndex((o) => similar(o.sig, it.sig) || (it.tp && it.tp === o.tp) || (overlap(o.w, it.w) >= 0.6 && ((o.work.match(/\d+/g) || []).join() === (wk.match(/\d+/g) || []).join())));
       if (i < 0) out.push(it); else { const o = out[i]; out[i] = Object.assign({}, o, { action: it.action || o.action, status: it.status || o.status, follow: it.follow || o.follow, date: it.date, days: o.days + 1 }); }   // الموضوع الواحد بند واحد بنصّه الأول وأحدث حالة
     }));
@@ -1562,6 +1554,7 @@ ${notes}`,
     if (tpl().id !== t.id) { aiStatus("تغيّر النموذج أثناء الجلب؛ أعد الضغط على «خذ البيانات».", true); return; }
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
+    App.admLearn.applyRules(t.id, d); App.admLearn.snap(d);
     saveNow(); renderForm(); renderPreview();
     const unap = r.es.filter((e) => !isApproved(e.d)).length;
     aiStatus((cn ? cn + " " : "") + (acts ? "أُضيف " + acts + " نشاطاً خارجياً. " : "") + (unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
@@ -1618,8 +1611,10 @@ ${notes}`,
     if (on && !hasContent(t, d)) { ui.toast("التقرير فارغ: لا يُعتمد"); return; }
     const w = on ? warnings() : [];
     if (w.length && !window.confirm("في التقرير ما يحتاج انتباهك:\n\n• " + w.slice(0, 8).join("\n• ") + "\n\nهل تعتمده كما هو؟")) return;
-    d.approved = on; saveNow(); archiveNow(); paintChecks(); renderArchive();
-    ui.toast(on ? "اعتُمد التقرير: صار مرجعاً للأسلوب في التقارير القادمة" : "أُلغي الاعتماد");
+    if (on) oneStatus(t.id, d);
+    const learnt = on ? App.admLearn.approved(t.id, dateOf(t, d.head), d) : 0;
+    d.approved = on; saveNow(); archiveNow(); if (learnt && store.save) store.save(); paintChecks(); renderArchive();
+    ui.toast(on ? "اعتُمد التقرير" + (learnt ? "، وتعلّم الموقع من " + learnt + " من تعديلاتك" : ": صار مرجعاً للأسلوب في التقارير القادمة") : "أُلغي الاعتماد");
   }
   /* رفع الإداري المصحَّح يُتبعه تقرير الإنجاز لنفس الفترة. اليومي والأسبوعي: النصوص فقط (أرقام الجدول من نظام المركز لا من الإداري).
      الشهري: يُبنى من الإداري الشهري كما هو أصلاً. المعتمد من الإنجاز لا يُمسّ إلا بموافقتك. */
@@ -1664,7 +1659,7 @@ ${notes}`,
         + (w.length ? "\n\nتنبيهات على الملف:\n• " + w.slice(0, 6).join("\n• ") : "")
         + "\n\nأحفظه كما في الملف وأعتمده؟" + (PAIR[t.id] ? "\n\nوبعدها يُعدَّل تقرير الإنجاز لنفس الفترة تلقائياً (" + PAIR[t.id][1] + ")." : "");
       if (!window.confirm(msg)) return false;
-      if (old) addLesson(t, dt, ch);
+      if (old) App.admLearn.addLesson(t, dt, App.admLearn.uploaded(t, old.d, p));
       if (curId !== t.id) load(t.id);
       curId = t.id;
       const base = old ? JSON.parse(JSON.stringify(old.d)) : defaults(t, dt);
@@ -1673,7 +1668,7 @@ ${notes}`,
       base.tables = Object.assign(base.tables || {}, p.tables);
       if (p.stat) base.stat = Object.assign(App.admStat.ensure(base.stat || {}, trackNames(), ""), p.stat);
       if (t.id === "PR-F01") { const i = base.tables.t1.findIndex((r) => /^متابعة سير التدريب/.test(String(r[1] || ""))); base.fixedTop = i >= 0 ? i + 1 : base.fixedTop; base.surveyRows = base.tables.t1.some((r) => isSv(r)); }
-      base.approved = true; base.applied = String(Date.now()); delete base._arch;
+      base.approved = true; base.applied = String(Date.now()); delete base._arch; delete base.gen;
       ARCH()[key] = { id: t.id, date: dt, savedAt: Date.now(), d: base };
       if (store.save) store.save();
       d = JSON.parse(JSON.stringify(base)); d._arch = key;   // المفتوح هو المرفوع، فلا تكتب فوقه المسودة السابقة
@@ -1802,6 +1797,7 @@ ${notes}`,
     withDoc(id, at, (doc) => {
       Object.keys(out.tables).forEach((k) => { if (out.tables[k].length) doc.tables[k] = JSON.parse(JSON.stringify(out.tables[k])); });
       Object.keys(out.fields).forEach((k) => { if (out.fields[k]) doc.fields[k] = out.fields[k]; });
+      App.admLearn.applyRules(id, doc); App.admLearn.snap(doc);
     });
     return { ok: true, title: t.t, key, unapproved: r.es.filter((x) => !isApproved(x.d)).length };
   }
@@ -1818,13 +1814,20 @@ ${notes}`,
     const w = es.reduce((s, e) => s.concat(App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), []);
     if (w.length && !window.confirm("في التقريرين ما يحتاج انتباهك:\n\n• " + w.slice(0, 8).join("\n• ") + "\n\nهل تعتمدهما كما هما؟")) return false;
     const at = Date.now();
-    es.forEach((e) => { e.d.approved = true; e.d.applied = String(at); e.savedAt = at; });
+    es.forEach((e) => { oneStatus(e.id, e.d); App.admLearn.approved(e.id, e.date, e.d); e.d.approved = true; e.d.applied = String(at); e.savedAt = at; });
     if (store.save) store.save();
     if (d && keys.includes(d._arch)) { d = docOf(ARCH()[d._arch], d._arch); try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (x) { /* */ } renderForm(); renderPreview(); }
     renderArchive();
     return true;
   }
-  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, periodGather, dailyFill,
+  /* ما تحسبه المصادر للفترة الآن دون كتابته */
+  function calc(id, at) {
+    const t = TPLS.find((x) => x.id === id), r = borrow(id, defaults(t, at), () => rangeData(t, dgRange(t)));
+    if (!r || !r.out) return null;
+    if (App.activities) App.activities.intoReport(id, r.from, r.to, r.out);
+    return r.out;
+  }
+  const coreApi = { calc, items: adminItems, repaint: () => { if (d) { renderForm(); if (!App.admTabs || App.admTabs.current() === "edit") renderPreview(); } }, preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, periodGather, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 

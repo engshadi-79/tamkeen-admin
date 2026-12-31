@@ -378,3 +378,24 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .vs-gp small { display: block; opacity: .75; }
 .vs-gp .btn { min-width: 44px; justify-content: center; text-align: center; }
 .vs-manual { margin: 10px 0; }
+
+/* جودة التقارير: المراجعة الأخيرة وأسئلة النتائج */
+.ar-q { max-width: 980px; padding-bottom: 0; }
+.ar-q-body { color: #0f172a; padding-bottom: 18px; }
+.ar-q-body h4 { margin: 18px 0 8px; }
+.ar-q-n { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.ar-q-n p { margin: 4px 0 8px; overflow-wrap: anywhere; }
+.ar-q-n textarea { width: 100%; font: inherit; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 10px; margin-bottom: 8px; }
+.ar-q-body .ar-grid-wrap, .ar-q-body details { background: #fff; border-radius: 12px; }
+.ar-q-body details { padding: 10px 14px; margin-top: 12px; }
+.ar-q-why { display: flex; gap: 6px; align-items: center; min-width: 230px; }
+.ar-q-why input { flex: 1; min-width: 0; }
+.ar-q-body .ai-status:empty { display: none; }
+.ar-q .ar-both-bar > span { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-q-big td { background: #fffbeb; }
+.ar-q-days { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; }
+.ar-pend [data-q] { margin-inline-end: 6px; }
+.ar-ask > span:last-child { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ar-ask input { font: inherit; min-width: 220px; min-height: 40px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 10px; }
+#ar-learn .btn-row input { flex: 1; min-width: 200px; font: inherit; min-height: 40px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 10px; }
+@media (max-width: 640px) { .ar-pend li { flex-direction: column; align-items: stretch; } .ar-pend .ar-q-days { justify-content: flex-start; } .ar-ask input { flex: 1 1 100%; min-width: 0; } }

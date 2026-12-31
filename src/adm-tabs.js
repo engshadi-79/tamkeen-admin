@@ -46,6 +46,7 @@
         const b = e.target.closest("[data-both]"); if (!b) return;
         if (b.dataset.both === "close") { el.hidden = true; return; }
         if (b.dataset.both === "edit") { el.hidden = true; core().open(b.dataset.k); return go("edit"); }
+        if (b.dataset.both === "review") { el.hidden = true; return App.admQuality.openReview(el.dataset.kind, el.dataset.date); }
         if (b.dataset.both === "zip") return App.admDay.zipPair(el.dataset.kind, el.dataset.date);
         if (core().approveMany(el.dataset.keys.split(","))) { el.hidden = true; App.ui.toast("اعتُمد التقريران"); if (!$("ar-day").hidden) { if (el.dataset.kind === "day") App.admDay._load(el.dataset.date); else App.admDay.refresh(); } }
       });
@@ -53,7 +54,7 @@
     el.dataset.keys = keys.join(","); el.dataset.date = dt; el.dataset.kind = kind; el.hidden = false;
     const all = keys.every((k) => core().isApproved(core().ARCH()[k].d));
     el.innerHTML = '<div class="ar-both-box"><div class="ar-both-bar"><b>معاينة تقريري ' + ({ day: "", week: "أسبوع ", month: "شهر " })[kind] + App.ui.esc(kind === "month" ? dt.slice(0, 7) : dt) + "</b><span>" + (all ? '<span class="pill ok">✔ معتمدان</span>' : '<button type="button" class="btn navy" data-both="approve">✔ اعتمد ' + (keys.length > 1 ? "الاثنين" : "التقرير") + "</button>")
-      + ' <button type="button" class="btn secondary" data-both="zip">⬇️ حمّل الملفين (ZIP)</button> <button type="button" class="btn secondary" data-both="close">إغلاق</button></span></div><div class="ar-both-cols">'
+      + ' <button type="button" class="btn secondary" data-both="zip">⬇️ حمّل الملفين (ZIP)</button> <button type="button" class="btn secondary" data-both="review">🔍 مراجعة أخيرة</button> <button type="button" class="btn secondary" data-both="close">إغلاق</button></span></div><div class="ar-both-cols">'
       + keys.map((k) => '<div><div class="ar-both-h"><span>' + (k.indexOf("AR-") === 0 ? "الإداري" : "الإنجاز") + '</span><button type="button" class="conv-link" data-both="edit" data-k="' + k + '">عدّله ✏️</button></div><div class="pages" data-pv="' + k + '"></div></div>').join("") + "</div></div>";
     el.querySelectorAll("[data-pv]").forEach((h) => core().previewInto(h.dataset.pv, h));
   }
