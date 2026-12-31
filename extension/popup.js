@@ -9,11 +9,11 @@
   $("wa-go").addEventListener("click", async () => {
     $("wa-go").disabled = true; $("wa-msg").className = ""; $("wa-msg").textContent = "أقرأ الرسائل…";
     try {
-      const [x] = await chrome.scripting.executeScript({ target: { tabId: waTab.id }, files: ["wa-reader.js"] }), r = x && x.result;
+      const target = { tabId: waTab.id }, days = Number($("wa-days").value) || 0;
+      await chrome.scripting.executeScript({ target, func: (d) => { window.__tamkeenDays = d; }, args: [days] });
+      const [x] = await chrome.scripting.executeScript({ target, files: ["wa-reader.js"] }), r = x && x.result;
       if (!r || !r.ok) throw new Error((r && r.error) || "تعذّرت القراءة: حدّث صفحة واتساب ثم أعد المحاولة");
-      const s = await chrome.runtime.sendMessage({ type: "wa", chat: r.chat, items: r.items, skipped: r.skipped });
-      if (!s || !s.ok) throw new Error((s && s.error) || "تعذّر الإرسال إلى تمكين");
-      $("wa-msg").className = "ok"; $("wa-msg").textContent = "أُرسلت " + r.items.length + " رسالة من «" + (r.chat || "المحادثة المفتوحة") + "» إلى تمكين للمراجعة.";
+      $("wa-msg").className = "ok"; $("wa-msg").textContent = "بدأ الجمع من «" + (r.chat || "المحادثة المفتوحة") + "». تابع الشريط أسفل صفحة واتساب، وستنتقل إلى تمكين عند الانتهاء.";
     } catch (e) { $("wa-msg").className = "err"; $("wa-msg").textContent = e.message; $("wa-go").disabled = false; }
   });
 

@@ -22,7 +22,7 @@
       return post({ type: "started", ok: !!(r && r.ok), error: (r && r.error) || "", how: (r && r.how) || "" });
     }
     if (m.type === "approve") { await send({ type: "approve", ok: !!m.ok }); return; }
-    if (m.type === "wa-pull") { const r = await send({ type: "wa-pull" }); if (r && r.wa) post({ type: "wa", chat: r.wa.chat, items: r.wa.items, skipped: r.wa.skipped }); return; }
+    if (m.type === "wa-pull") { const r = await send({ type: "wa-pull" }); if (r && r.wa) post({ type: "wa", chat: r.wa.chat, items: r.wa.items, skipped: r.wa.skipped, end: r.wa.end }); return; }
     if (m.type === "cancel") { await send({ type: "cancel" }); return; }
     if (m.type === "stop") { await send({ type: "stop" }); return; }
   });

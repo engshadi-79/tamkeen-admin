@@ -12,6 +12,7 @@
 const KSACH = "https://tamkeen.ksach.org/";
 const APPS = ["https://tamkeen-admin.vercel.app/"];       // الصفحات المسموح لها بإرسال أوامر
 const TTL = 10 * 60 * 1000;                                // الأوامر لا تنتظر أكثر من عشر دقائق
+const WA = "https://web.whatsapp.com/";
 const POPUP = chrome.runtime.getURL("popup.html");
 
 const fromApp = (sender) => !!(sender.tab && sender.url && APPS.some((a) => sender.url.startsWith(a)));
@@ -76,11 +77,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (!ctx || ctx.from !== sender.tab.id || ctx.ksach == null) return reply({ ok: false });
       try { await chrome.tabs.sendMessage(ctx.ksach, { type: "stop" }); return reply({ ok: true }); } catch (e) { return reply({ ok: false }); }
     }
-    // ===== تعميمات واتساب: من نافذة الإضافة إلى صفحة الأرشيف في تمكين (ذاكرة الجلسة، تُمحى عند التسليم) =====
+    // ===== تعميمات واتساب: من القارئ في صفحة واتساب إلى صفحة الأرشيف في تمكين (ذاكرة الجلسة، تُمحى عند التسليم) =====
     if (type === "wa") {
-      if (!(sender.url && sender.url.startsWith(POPUP))) return reply({ ok: false, error: "مصدر غير مسموح" });
+      if (!(sender.tab && String(sender.url || "").startsWith(WA))) return reply({ ok: false, error: "مصدر غير مسموح" });
       if (!Array.isArray(msg.items) || !msg.items.length) return reply({ ok: false, error: "لا رسائل" });
-      await chrome.storage.session.set({ wa: { chat: String(msg.chat || ""), items: msg.items, skipped: Number(msg.skipped) || 0, at: Date.now() } });
+      await chrome.storage.session.set({ wa: { chat: String(msg.chat || ""), items: msg.items, skipped: Number(msg.skipped) || 0, end: String(msg.end || ""), at: Date.now() } });
       const [t] = await chrome.tabs.query({ url: APPS.map((a) => a + "*") });
       let live = false;
       if (t) { try { const r = await chrome.tabs.sendMessage(t.id, { type: "wa-new" }); live = !!(r && r.ok); } catch (e) { /* الصفحة فُتحت قبل تحديث الإضافة */ } }
@@ -93,7 +94,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       const { wa } = await chrome.storage.session.get("wa");
       if (!wa) return reply({});
       await chrome.storage.session.remove("wa");
-      return reply(Date.now() - wa.at > TTL ? {} : { wa: { chat: wa.chat, items: wa.items, skipped: wa.skipped } });
+      return reply(Date.now() - wa.at > TTL ? {} : { wa: { chat: wa.chat, items: wa.items, skipped: wa.skipped, end: wa.end } });
     }
     if (type === "cancel") {
       if (!fromApp(sender)) return reply({});

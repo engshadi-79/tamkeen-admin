@@ -47,6 +47,9 @@ if (testIdx >= 0) {
   const pj = fs.readFileSync(path.join(out, "popup.js"), "utf8").replace('const WA = "https://web.whatsapp.com/";', 'const WA = "http://localhost:4196/wa";');
   if (!pj.includes("4196/wa")) throw new Error("لم يُستبدل عنوان واتساب في popup.js");
   fs.writeFileSync(path.join(out, "popup.js"), pj);
+  const bj = fs.readFileSync(path.join(out, "background.js"), "utf8").replace('const WA = "https://web.whatsapp.com/";', 'const WA = "http://localhost:4196/wa";');
+  if (!bj.includes("4196/wa")) throw new Error("لم يُستبدل عنوان واتساب في background.js");
+  fs.writeFileSync(path.join(out, "background.js"), bj);
   // الاختبار على localhost: يتجاوز حارس اسم النطاق في الوكيل
   fs.writeFileSync(path.join(out, "agent.js"), "window.__KX_TEST = true;\n" + agent);
   console.log("نسخة اختبار في", out);

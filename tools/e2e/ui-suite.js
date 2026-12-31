@@ -3516,7 +3516,7 @@ async function suite() {
               st.tracks = kt0; H.officePeople = kp; }
             const ou = App.cloud.user, or = App.cloud.ready; App.cloud.ready = () => true; App.cloud.user = () => ({ name: "مدرّب", admin: false, views: [] }); const no = App.profile.canView("office"); App.cloud.user = ou; App.cloud.ready = or;
             ok("مكتب المركز للمدير وحده", no === false, String(no));
-            { App.office.setView("3d"); document.querySelector('.nav button[data-view="office"]').click(); await wait(1500);
+            { App.office.setView("3d"); document.querySelector('.nav button[data-view="office"]').click(); await wait(1500); for (let i = 0; i < 60 && !(App.office3d._world() && document.querySelectorAll("#of-body .of3-tags .of3-name").length === App.office._items().length); i++) await wait(250);
               const W3 = App.office3d._world(), n3 = document.querySelectorAll("#of-body .of3-tags .of3-name").length, who = App.office._items().findIndex((x) => x.kind === "boss");
               const tg = document.querySelector('#of-body [data-of3-person="' + who + '"]'); if (tg) tg.click(); await wait(300); const cd = document.querySelector("#of-body .of3-card");
               ok("مكتب المركز ثلاثي الأبعاد: مشهد بأسماء العاملين والمسارات، وأزرار الغرف، وبطاقة عند الضغط", !!W3 && !!document.querySelector("#of-body .of3 canvas") && n3 === App.office._items().length && document.querySelectorAll("#of-body [data-of3-go]").length >= 8 && cd && !cd.hidden && /افتح تقرير اليوم/.test(cd.textContent), JSON.stringify([!!W3, n3, App.office._items().length, App.office._view()]));
