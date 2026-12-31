@@ -35,15 +35,17 @@
     t.sec.forEach((s, si) => {
       (s.f || []).forEach((lb) => { const k = si + ":" + lb; if (b.fields && k in b.fields) pairLines((a.fields || {})[k], b.fields[k]).forEach(([f, to]) => add(lb, f, to)); });
       if (!s.tbl || !(b.tables || {})[s.tbl.id] || (s.tbl.heads[0] !== "م" && !s.tbl.fixed) || (t.id === "PR-F01" && s.tbl.id === "t2")) return;
-      const key = s.tbl.num ? 1 : 0, live = (x) => ((x.tables || {})[s.tbl.id] || []).filter((r) => flat(r[key])), x = live(a), y = live(b), used = new Set();
-      y.forEach((r) => {
+      const key = s.tbl.num ? 1 : 0, live = (x) => ((x.tables || {})[s.tbl.id] || []).filter((r) => r.some((c, i) => !(key && i === 0) && flat(c))), x = live(a), y = live(b), used = new Set();
+      y.forEach((r, ri) => {
+        if (!flat(r[key])) return;
         let i = x.findIndex((o, j) => !used.has(j) && bare(o[key]) === bare(r[key]));
         if (i < 0) { let sc = 0.5; x.forEach((o, j) => { const v = used.has(j) || y.some((z) => bare(z[key]) === bare(o[key])) ? 0 : near(o[key], r[key]); if (v > sc) { sc = v; i = j; } }); }
+        if (i < 0 && x[ri] && !flat(x[ri][key]) && !used.has(ri)) i = ri;   // صف كُتب كله إلا اسم العمل
         if (i < 0) return add(s.tbl.heads[key], "", r[key]);
         used.add(i); if (CENTER.test(bare(r[key]))) return;
         s.tbl.heads.forEach((h, c) => { if (!(s.tbl.num && c === 0)) add(h, x[i][c], r[c]); });
       });
-      x.forEach((o, j) => { if (!used.has(j)) add(s.tbl.heads[key], o[key], ""); });
+      x.forEach((o, j) => { if (!used.has(j) && flat(o[key])) add(s.tbl.heads[key], o[key], ""); });
     });
     return out.slice(0, PER);
   }
