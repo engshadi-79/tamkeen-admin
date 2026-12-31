@@ -222,7 +222,7 @@
     }
   }
 
-  const cleanFileName = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, "").slice(0, 60).trim();
+  const cleanFileName = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, "").slice(0, 120).trim();
 
   App.docRender = { paginate, pageCountLabel, print, exportWord, exportPdf, cleanFileName, PAGE_PT, pdfMode: false };
 })(window.App = window.App || {});

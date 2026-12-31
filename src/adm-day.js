@@ -15,6 +15,8 @@
   const STATUSES = ["منجز", "قيد التنفيذ", "مؤجل"];
   let m = null;   // نموذج الشاشة
 
+  const PAIRS = { day: ["AR-F01", "PR-F01"], week: ["AR-F02", "PR-F02"], month: ["AR-F03", "PR-F03"] }, PNAME = { day: "اليوميان", week: "الأسبوعيان", month: "الشهريان" };
+
   const settings = () => core().HDR();
   const save = () => core().save();
   const entry = (id, dt) => core().ARCH()[id + "|" + dt];
@@ -178,7 +180,8 @@
       + '</tbody></table></div><button type="button" class="btn secondary small" data-day-act="sup-add">+ بند</button></fieldset>'
       + '<details class="ar-fixedbox"><summary>القوائم: العاملون والعبارات الجاهزة (تُحفظ مرة واحدة)</summary><label class="field"><span>أسماء العاملين (اسم في كل سطر)</span><textarea rows="5" data-set="staff">' + esc(H.staff || "") + '</textarea></label><label class="field"><span>عبارات المعيقات المتكررة (عبارة في كل سطر)</span><textarea rows="4" data-set="phrases">' + esc(H.phrases || "") + "</textarea></label></details></details>"
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="build">✅ أنشئ التقريرين وحمّلهما</button></div></details>'
-      + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>الأسبوعي والشهري وحزمة التنزيل</summary><fieldset class="ar-sec"><legend>الأسبوع والشهر (من التقارير المحفوظة، لأسبوع التاريخ أعلاه أو شهره)</legend><div class="btn-row"><button type="button" class="btn secondary" data-day-act="week">أنشئ الأسبوعيين</button><button type="button" class="btn secondary" data-day-act="month">أنشئ الشهريين</button></div></fieldset>'
+      + periodHtml()
+      + '<details class="ar-fixedbox" data-more="y"' + (m.moreY ? " open" : "") + '><summary>حزم التنزيل (كل التقارير المحفوظة في فترة)</summary>'
       + '<fieldset class="ar-sec"><legend>⬇️ حزمة تنزيل واحدة (ملفات Word في ملف مضغوط)</legend><div class="btn-row"><button type="button" class="btn secondary small" data-day-act="zip-close">📦 إقفال شهر ' + esc(closingMonth(m.date)) + '</button><button type="button" class="btn secondary small" data-day-act="zip-day">تقارير اليوم</button><button type="button" class="btn secondary small" data-day-act="zip-week">تقارير الأسبوع</button><button type="button" class="btn secondary small" data-day-act="zip-month">تقارير الشهر</button></div></fieldset></details>'
       + '<p class="ai-status" id="ar-day-status" role="status"></p>';
   }
@@ -286,17 +289,66 @@
     const [y, mo] = dt.split("-").map(Number);
     return [iso(new Date(y, mo - 1, 1, 12)), iso(new Date(y, mo, 0, 12))];
   }
-  function buildPeriod(kind) {
+  /* فترة الزوج: أسبوع التاريخ (أو السابق إن لم يُكتب في الحالي شيء)، والشهر السابق في أول عشرة أيام */
+  function periodDate(kind) {
+    if (kind === "month") return (m.monthOf || closingMonth(m.date)) + "-01";
+    if (m.weekOf) return m.weekOf;
+    const has = (dt) => { const [a, b] = range("week", dt); return Object.values(core().ARCH()).some((e) => /-F01$/.test(e.id) && e.date >= a && e.date <= b); };
+    const p = new Date(m.date + "T12:00:00"); p.setDate(p.getDate() - 7);
+    return !has(m.date) && has(iso(p)) ? iso(p) : m.date;
+  }
+  const dmy = (x) => String(x).split("-").reverse().join("/");
+  function periodHtml() {
+    if (!m.date) return "";
+    const row = (kind) => { const at = periodDate(kind), [a, b] = range(kind, at), have = PAIRS[kind].filter((id) => entry(id, a)).length, w = kind === "week";
+      return '<div class="ar-period"><label class="field"><span>' + (w ? "الأسبوع الذي فيه يوم" : "الشهر") + '</span><input type="' + (w ? "date" : "month") + '" data-period="' + kind + '" value="' + esc(w ? at : at.slice(0, 7)) + '"></label><span class="cc-note">من <bdi>' + dmy(a) + "</bdi> إلى <bdi>" + dmy(b) + "</bdi>" + (have ? " · محفوظ منهما: " + have : "") + '</span><div class="btn-row"><button type="button" class="btn big" data-day-act="' + kind + '">✨ أنشئ ' + (w ? "الأسبوعيين" : "الشهريين") + ' وحمّلهما</button><button type="button" class="btn secondary small" data-day-act="see-' + kind + '"' + (have ? "" : " disabled") + '>👁 معاينة واعتماد</button><button type="button" class="btn secondary small" data-day-act="pair-' + kind + '"' + (have ? "" : " disabled") + ">⬇️ حمّل المحفوظين كما هما</button></div></div>"; };
+    return '<fieldset class="ar-sec" id="ar-periods"><legend>📆 الأسبوعي والشهري: الإداري والإنجاز معاً في ملف مضغوط</legend><p class="cc-note">يُبنيان من تقاريرك المحفوظة في الأرشيف.</p>' + row("week") + row("month")
+      + '<label class="ar-dl"><input type="checkbox" data-day="gatherP"' + (m.gatherP === false ? "" : " checked") + '> اجلب أرقام المركز (طلاب المجموعات للأسبوعي، والتقرير الإحصائي للشهري)</label> <label class="ar-dl"><input type="checkbox" data-day="dlP"' + (m.dlP === false ? "" : " checked") + "> حمّل الملفين بعد الإنشاء</label></fieldset>";
+  }
+  /* ملفا Word للزوج في ملف مضغوط واحد */
+  async function zipPair(kind, at, quiet) {
+    if (!window.JSZip) return say("مكتبة الضغط غير محمّلة");
+    const list = PAIRS[kind].map((id) => entry(id, at)).filter(Boolean); if (!list.length) return say("لا تقرير محفوظاً لهذه الفترة: أنشئه أولاً");
+    const bad = list.reduce((s, e) => s.concat(core().warnings(e)), []);
+    if (!quiet && bad.length && !window.confirm("في التقريرين ما يحتاج انتباهك:" + NL + NL + "• " + bad.slice(0, 6).join(NL + "• ") + NL + NL + "تنزيلهما كما هما؟")) return;
+    try {
+      const z = new window.JSZip(), used = {};
+      for (const e of list) { const f = await core().fileOf(e); used[f.name] = (used[f.name] || 0) + 1; z.file(f.name + (used[f.name] > 1 ? " (2)" : "") + ".docx", await f.blob.arrayBuffer()); }
+      App.ui.download("التقريران " + PNAME[kind] + " " + (kind === "month" ? at.slice(0, 7) : at) + " - التمكين الاقتصادي.zip", await z.generateAsync({ type: "blob" }));
+      if (!quiet) say(list.length === 2 ? "نُزّل التقريران في ملف مضغوط." : "نُزّل تقرير واحد: الآخر لم يُنشأ بعد.");
+      return list.length;
+    } catch (e) { console.error(e); say("تعذّر تجهيز الملف المضغوط: " + (e.message || e)); return 0; }
+  }
+  /* زر «الإداري والإنجاز معاً» في تبويب التحرير: يحفظ المفتوح ويُنشئ الآخر من الأرشيف إن غاب */
+  async function zipOpen() {
+    core().flush(); const [id, at] = String((App.admReports._state() || {})._arch || "").split("|"), kind = Object.keys(PAIRS).find((k) => PAIRS[k].includes(id));
+    if (!kind || !at) return App.ui.toast("اكتب في التقرير أولاً ليُحفظ ثم يُنزَّل");
+    if (kind !== "day") PAIRS[kind].filter((x) => !entry(x, at)).forEach((x) => core().periodBuild(x, at));
+    save(); return zipPair(kind, at);
+  }
+  let periodBusy = false;
+  async function buildPeriod(kind) {
     if (!m.date) return say("اختر التاريخ أولاً");
-    const ids = kind === "week" ? ["AR-F02", "PR-F02"] : ["AR-F03", "PR-F03"], at = range(kind, m.date)[0];
+    if (periodBusy) return say("إنشاء التقريرين جارٍ، انتظر انتهاءه");
+    const ids = PAIRS[kind], at = range(kind, periodDate(kind))[0], dl = m.dlP !== false, wantCenter = m.gatherP !== false;
     const olds = ids.map((id) => entry(id, at)).filter(Boolean);
     if (olds.length && !window.confirm("يوجد تقرير محفوظ لهذه الفترة. تُحدَّث جداوله وحقوله من التقارير المحفوظة ويُلغى اعتماده. متابعة؟")) return;
-    const done = [], missing = [];
-    ids.forEach((id) => { const r = core().periodBuild(id, at); (r.ok ? done : missing).push(r); });
-    save();
-    if (done.length) core().open(done[0].key);
-    const unap = done.reduce((p, r) => p + r.unapproved, 0);
-    say((done.length ? "أُنشئ: " + done.map((r) => r.title).join("، ") + "." : "لم يُنشأ شيء.") + (missing.length ? " لا مصدر محفوظاً لـ: " + missing.map((r) => r.title).join("، ") + "." : "") + (unap ? " ⚠️ من المصادر " + unap + " غير معتمد." : "") + (kind === "month" && done.length ? " أرقام التقرير الإحصائي تُجلب بزرها داخل التقرير." : ""));
+    const done = [], missing = [], make = (id) => { const r = core().periodBuild(id, at); (r.ok ? done : missing).push(r); };
+    periodBusy = true;
+    try {
+      make(ids[0]); if (kind === "week") make(ids[1]);
+      save();
+      let center = { ok: true, text: "" };
+      if (wantCenter && entry(kind === "week" ? ids[1] : ids[0], at) && done.length) { say("أُنشئ من الأرشيف، ويجري جلب أرقام المركز…"); center = await core().periodGather(kind, at); }
+      if (kind === "month") make(ids[1]);   // الإنجاز الشهري يُبنى من الإداري الشهري بعد وصول أرقامه الإحصائية
+      save();
+      if (done.length) core().open(done[0].key);
+      const unap = done.reduce((p, r) => p + r.unapproved, 0), warns = done.reduce((s, r) => s.concat(core().warnings(core().ARCH()[r.key])), []);
+      const n = done.length && dl ? await zipPair(kind, at, true) : 0;
+      if ($("ar-day")) render();
+      say((done.length ? "أُنشئ: " + done.map((r) => r.title).join("، ") + "." : "لم يُنشأ شيء: لا تقارير محفوظة لهذه الفترة.") + (n ? " ونُزّل" + (n === 2 ? " الملفان في ملف مضغوط." : " ملف واحد.") : "")
+        + (done.length && missing.length ? " لا مصدر محفوظاً لـ: " + missing.map((r) => r.title).join("، ") + "." : "") + (center.text ? " " + (center.ok ? "" : "⚠️ ") + center.text : "") + (unap ? " ⚠️ من المصادر " + unap + " غير معتمد." : "") + (warns.length ? " ⚠️ راجع: " + warns[0] + (warns.length > 1 ? " (و" + (warns.length - 1) + " غيرها)" : "") : ""));
+    } catch (e) { console.error(e); say("تعذّر إنشاء التقريرين: " + (e.message || e)); } finally { periodBusy = false; }
   }
   async function zip(kind, quiet) {
     if (!window.JSZip) return say("مكتبة الضغط غير محمّلة");
@@ -346,7 +398,7 @@
   /* ===== الأحداث ===== */
   function onInput(e) {
     const x = e.target;
-    if (x.id === "ar-day-date") return;
+    if (x.id === "ar-day-date" || x.dataset.period) return;
     if (x.dataset.day) { m[x.dataset.day] = x.type === "checkbox" ? x.checked : x.value; if (x.dataset.day === "total") m.totalTyped = true; }
     else if (x.dataset.w) { const [i, k] = x.dataset.w.split("|"); m.works[+i][k] = x.value; }
     else if (x.dataset.why) m.why[x.dataset.why] = x.value;
@@ -357,6 +409,7 @@
   function onChange(e) {
     const x = e.target;
     if (x.id === "ar-day-date") { loadDay(x.value); return render(); }
+    if (x.dataset.period) { m[x.dataset.period === "week" ? "weekOf" : "monthOf"] = x.value; return render(); }
     onInput(e);
     if (x.dataset.day === "excused") { const p = entry("PR-F01", m.date); if (p && !core().isApproved(p.d)) { applyExcused(m.date); render(); } else if (p) say("تقرير الإنجاز معتمد: يُطبَّق العدد عند إعادة إنشائه."); return; }
     if (x.dataset.set || x.dataset.staff) {
@@ -377,6 +430,8 @@
     else if (a === "build") return buildDay();
     else if (a === "split") return splitDay();
     else if (a === "week" || a === "month") return buildPeriod(a);
+    else if (a.indexOf("see-") === 0) { const k = a.slice(4); return App.admTabs.compare(range(k, periodDate(k))[0], k); }
+    else if (a.indexOf("pair-") === 0) { const k = a.slice(5); return zipPair(k, range(k, periodDate(k))[0]); }
     else if (a === "zip-close") return zipClose();
     else if (a.indexOf("zip-") === 0) return zip(a.slice(4));
     render();
@@ -392,7 +447,7 @@
     host.hidden = App.admTabs ? false : !host.hidden;   // مع التبويبات: ظهور اللوحة بالتبويب لا بالزر
     if (!host.hidden) { loadDay((m && m.date) || iso(new Date())); render(); host.scrollIntoView({ block: "start" }); }
   }
-  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#ar-day-open")) toggle(); });
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#ar-day-open")) toggle(); if (e.target.closest && e.target.closest("#ar-pair-zip")) zipOpen(); });
 
-  App.admDay = { toggle, ready, pending, closingMonth, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
+  App.admDay = { PAIRS, zipPair, refresh: () => render(), toggle, ready, pending, closingMonth, _model: () => m, _range: range, _load: (dt) => { loadDay(dt); render(); } };
 })();
