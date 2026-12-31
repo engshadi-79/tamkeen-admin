@@ -47,6 +47,11 @@
     });
     return out.slice(0, PER);
   }
+  /* الملف المرفوع يصحّح المحفوظ، ومعه ما تغيّر قبل الرفع عمّا وُلّد */
+  function uploaded(t, old, p) {
+    const a = changes(t, old, p), b = old.gen ? changes(t, old.gen, p) : [];
+    return a.concat(b.filter((x) => !a.some((y) => y.at === x.at && y.t === x.t && y.f === x.f))).slice(0, PER);
+  }
   const say = (c) => c.at + ": " + (!c.f ? "أضاف «" + c.t + "»" : !c.t ? "حذف «" + c.f + "»" : c.f + " ← " + c.t);
 
   /* ===== الدروس ===== */
@@ -148,5 +153,5 @@
   });
   document.addEventListener("change", (e) => { const d = e.target.dataset; if (d && d.learnOn !== undefined) { rules()[+d.learnOn].on = e.target.checked; core().save(); } });
 
-  App.admLearn = { snap, changes, approved, addLesson, text, applyRules, example, suggestions, swaps, swapIn, near, html };
+  App.admLearn = { snap, changes, uploaded, approved, addLesson, text, applyRules, example, suggestions, swaps, swapIn, near, html };
 })();

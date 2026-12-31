@@ -1205,7 +1205,9 @@ ${notes}`,
   const flat = (x) => clean1(x).replace(/\s*[\r\n]+\s*/g, "؛ ");
   const tblOf = (e, id) => (((e.d || {}).tables || {})[id] || []);
   const fldOf = (e, k) => clean1((((e.d || {}).fields || {})[k]) || "");
-  const isDone = (st) => /منجز|مكتمل|تم/.test(String(st || ""));
+  const isDone = (st) => App.admQuality.isDone(st);
+  /* الحالة بصيغة واحدة عند الاعتماد */
+  const oneStatus = (id, x) => { const c = { "AR-F01": 3, "AR-F02": 4 }[id]; if (c) (((x || {}).tables || {}).t1 || []).forEach((r) => { r[c] = App.admQuality.status(r[c]); }); };
   /* تشابه الصياغة بين يومين: نزيل التواريخ وكلمات الربط ونقارن مجموعة الكلمات (الأرقام تبقى فاصلة فلا يُدمج 97 مقصاً مع 6 مقصات) */
   const sigOf = (x) => new Set(clean1(x).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/(ليوم|بتاريخ|يوم)?\s*\d{1,4}\s*[\/\-]\s*\d{1,2}(\s*[\/\-]\s*\d{1,4})?\s*م?/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !/^(من|إلى|الى|على|في|مع|عن|ال|التي|الذي|و)$/.test(w)).map((w) => w.replace(/^ال/, "").replace(/^و(?=\p{L}{3,})/u, "")));
   const similar = (a, b) => { if (!a.size || !b.size) return false; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n) >= 0.7; };
@@ -1227,7 +1229,7 @@ ${notes}`,
   function adminItems(es) {
     const out = [];
     es.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => tblOf(e, "t1").filter((r) => clean1(r[1])).forEach((r) => {
-      const wk = noDate(r[1]), it = { work: wk, action: noDate(r[2]), status: clean1(r[3]), follow: clean1(r[4]), date: e.date, sig: sigOf(wk), w: wordsOf(wk), tp: topicOf(wk), days: 1 };
+      const wk = noDate(r[1]), it = { work: wk, action: noDate(r[2]), status: App.admQuality.status(clean1(r[3])), follow: clean1(r[4]), date: e.date, sig: sigOf(wk), w: wordsOf(wk), tp: topicOf(wk), days: 1 };
       const i = out.findIndex((o) => similar(o.sig, it.sig) || (it.tp && it.tp === o.tp) || (overlap(o.w, it.w) >= 0.6 && ((o.work.match(/\d+/g) || []).join() === (wk.match(/\d+/g) || []).join())));
       if (i < 0) out.push(it); else { const o = out[i]; out[i] = Object.assign({}, o, { action: it.action || o.action, status: it.status || o.status, follow: it.follow || o.follow, date: it.date, days: o.days + 1 }); }   // الموضوع الواحد بند واحد بنصّه الأول وأحدث حالة
     }));
@@ -1609,6 +1611,7 @@ ${notes}`,
     if (on && !hasContent(t, d)) { ui.toast("التقرير فارغ: لا يُعتمد"); return; }
     const w = on ? warnings() : [];
     if (w.length && !window.confirm("في التقرير ما يحتاج انتباهك:\n\n• " + w.slice(0, 8).join("\n• ") + "\n\nهل تعتمده كما هو؟")) return;
+    if (on) oneStatus(t.id, d);
     const learnt = on ? App.admLearn.approved(t.id, dateOf(t, d.head), d) : 0;
     d.approved = on; saveNow(); archiveNow(); if (learnt && store.save) store.save(); paintChecks(); renderArchive();
     ui.toast(on ? "اعتُمد التقرير" + (learnt ? "، وتعلّم الموقع من " + learnt + " من تعديلاتك" : ": صار مرجعاً للأسلوب في التقارير القادمة") : "أُلغي الاعتماد");
@@ -1656,7 +1659,7 @@ ${notes}`,
         + (w.length ? "\n\nتنبيهات على الملف:\n• " + w.slice(0, 6).join("\n• ") : "")
         + "\n\nأحفظه كما في الملف وأعتمده؟" + (PAIR[t.id] ? "\n\nوبعدها يُعدَّل تقرير الإنجاز لنفس الفترة تلقائياً (" + PAIR[t.id][1] + ")." : "");
       if (!window.confirm(msg)) return false;
-      if (old) App.admLearn.addLesson(t, dt, App.admLearn.changes(t, old.d.gen || old.d, p));
+      if (old) App.admLearn.addLesson(t, dt, App.admLearn.uploaded(t, old.d, p));
       if (curId !== t.id) load(t.id);
       curId = t.id;
       const base = old ? JSON.parse(JSON.stringify(old.d)) : defaults(t, dt);
@@ -1811,13 +1814,20 @@ ${notes}`,
     const w = es.reduce((s, e) => s.concat(App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), []);
     if (w.length && !window.confirm("في التقريرين ما يحتاج انتباهك:\n\n• " + w.slice(0, 8).join("\n• ") + "\n\nهل تعتمدهما كما هما؟")) return false;
     const at = Date.now();
-    es.forEach((e) => { App.admLearn.approved(e.id, e.date, e.d); e.d.approved = true; e.d.applied = String(at); e.savedAt = at; });
+    es.forEach((e) => { oneStatus(e.id, e.d); App.admLearn.approved(e.id, e.date, e.d); e.d.approved = true; e.d.applied = String(at); e.savedAt = at; });
     if (store.save) store.save();
     if (d && keys.includes(d._arch)) { d = docOf(ARCH()[d._arch], d._arch); try { localStorage.setItem(KEY + curId, JSON.stringify(d)); } catch (x) { /* */ } renderForm(); renderPreview(); }
     renderArchive();
     return true;
   }
-  const coreApi = { preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, periodGather, dailyFill,
+  /* ما تحسبه المصادر للفترة الآن دون كتابته */
+  function calc(id, at) {
+    const t = TPLS.find((x) => x.id === id), r = borrow(id, defaults(t, at), () => rangeData(t, dgRange(t)));
+    if (!r || !r.out) return null;
+    if (App.activities) App.activities.intoReport(id, r.from, r.to, r.out);
+    return r.out;
+  }
+  const coreApi = { calc, items: adminItems, repaint: () => { if (d) { renderForm(); if (!App.admTabs || App.admTabs.current() === "edit") renderPreview(); } }, preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, periodGather, dailyFill,
     open: (key) => { clearTimeout(timer); const e = ARCH()[key]; if (!e) return false; if (d && d._arch === key) d = docOf(e, key); return openArchived(key); },
     warnings: (e) => (App.admCheck ? App.admCheck.check(TPLS.find((x) => x.id === e.id), e.d) : []), fileOf };
 
