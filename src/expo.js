@@ -31,28 +31,31 @@
     c.people.forEach((p, i) => { out[p.id] = t[i] === null ? "" : 1 + t.filter((x) => x !== null && x > t[i]).length; });
     return out;
   }
-  const accepted = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter((p) => p.accepted).map((p) => ({ corner: c.name, p }))), []);
+  /* المشاركات فعلاً: المقبولات إلا من اعتذرت عن الحضور */
+  const joins = (p) => !!p.accepted && p.reply !== "no";
+  const accepted = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter(joins).map((p) => ({ corner: c.name, p }))), []);
 
   /* القبول التلقائي: أعلى «العدد المطلوب» مجموعاً في الزاوية. ما علّمته أو ألغيته بيدك (pin) يبقى،
-     والمتعادلات عند الحد يُقبلن جميعاً. لا يعمل قبل إدخال أي درجة، فيبقى كشف الملف المستورد كما هو. */
+     والمتعادلات عند الحد يُقبلن جميعاً. المعتذرة تبقى في مكانها، والبديلة (sub) تُقبل فوق العدد فلا تُخرج غيرها. لا يعمل قبل إدخال أي درجة، فيبقى كشف الملف المستورد كما هو. */
   function applyQuota(e, c) {
     const n = num(c.quota); if (n === null || n < 1) return { on: false };
     const t = new Map(c.people.map((p) => [p.id, total(e, p)]));
     const unscored = c.people.filter((p) => t.get(p.id) === null).length;
     if (unscored === c.people.length) return { on: true, waiting: true };
-    const slots = Math.max(0, n - c.people.filter((p) => p.pin === true).length);
-    const order = c.people.filter((p) => p.pin === undefined && t.get(p.id) !== null).map((p) => t.get(p.id)).sort((a, b) => b - a);
+    const slots = Math.max(0, n - c.people.filter((p) => p.pin === true && !p.sub).length);
+    const order = c.people.filter((p) => p.pin === undefined && !p.sub && t.get(p.id) !== null).map((p) => t.get(p.id)).sort((a, b) => b - a);
     const cut = !slots || !order.length ? null : order[Math.min(slots, order.length) - 1];
-    c.people.forEach((p) => { p.accepted = p.pin !== undefined ? p.pin : cut !== null && t.get(p.id) !== null && t.get(p.id) >= cut; });
-    return { on: true, unscored, count: c.people.filter((p) => p.accepted).length, n };
+    c.people.forEach((p) => { p.accepted = p.sub ? true : p.pin !== undefined ? p.pin : cut !== null && t.get(p.id) !== null && t.get(p.id) >= cut; });
+    return { on: true, unscored, count: c.people.filter(joins).length, n };
   }
   const applyAll = (e) => e.corners.forEach((c) => applyQuota(e, c));
   function quotaNote(e, c) {
     const r = applyQuota(e, c), pins = c.people.filter((p) => p.pin !== undefined).length;
     if (!r.on) return "اكتب العدد ليُعلَّم المقبولات تلقائياً حسب الترتيب، أو علّمهن بيدك.";
     const out = [r.waiting ? "يُعلَّم المقبولات تلقائياً عند إدخال الدرجات." : "مقبولة " + r.count + " من " + c.people.length + " حسب الترتيب."];
-    if (r.count > r.n) out.push("تعادل عند الحد: المقبولات أكثر من " + r.n + ".");
+    if (r.count > r.n) out.push((c.people.some((p) => p.sub) ? "" : "تعادل عند الحد: ") + "المقبولات أكثر من " + r.n + ".");
     if (!r.waiting && r.unscored) out.push("بلا درجات بعد: " + r.unscored + ".");
+    const no = c.people.filter((p) => p.accepted && p.reply === "no").length; if (no) out.push("اعتذرت عن الحضور: " + no + ".");
     if (pins) out.push("عدّلتَ بيدك: " + pins + ".");
     return out.join(" ");
   }
@@ -121,7 +124,7 @@
     rows.forEach((p) => SALES.forEach(([k]) => { out[k] = round(out[k] + (num((p.sales || {})[k]) || 0)); }));
     return out;
   }
-  const sellers = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter((p) => p.accepted || sold(p)).map((p) => ({ corner: c.name, p }))), []);
+  const sellers = (e) => e.corners.reduce((a, c) => a.concat(c.people.filter((p) => joins(p) || sold(p)).map((p) => ({ corner: c.name, p }))), []);
   function salesBlocks(e) {
     const all = sellers(e); if (!all.some((x) => sold(x.p))) return [];
     const by = e.corners.map((c) => [c.name, all.filter((x) => x.corner === c.name).map((x) => x.p)]).filter(([, l]) => l.length);
@@ -155,16 +158,52 @@
   const msgText = (k) => ((App.store.get().expoMsgs || {})[k]) || MSGS[k];
   function replies(e) {   // حسب ترتيب الزوايا، والمقبولات أولاً في كل زاوية
     applyAll(e); const pos = new Map(e.corners.map((c, i) => [c.name, i]));
-    return e.corners.reduce((a, c) => a.concat(c.people.map((p) => ({ p, corner: c.name, kind: p.accepted ? "ok" : total(e, p) !== null ? "no" : "" }))), []).filter((x) => x.kind).sort((a, b) => pos.get(a.corner) - pos.get(b.corner) || (a.kind === "ok" ? 0 : 1) - (b.kind === "ok" ? 0 : 1)).map((x) => Object.assign(x, { phone: App.visits.phone(x.p.phone), text: [["{الاسم}", x.p.name], ["{المعرض}", e.name], ["{الزاوية}", x.corner], ["{التاريخ}", dmy(e.date)], ["{المكان}", e.place]].reduce((t, [k, v]) => t.split(k).join(v || ""), msgText(x.kind)) }));
+    return e.corners.reduce((a, c) => a.concat(c.people.map((p) => ({ p, corner: c.name, kind: p.accepted ? "ok" : total(e, p) !== null ? "no" : "" }))), []).filter((x) => x.kind).sort((a, b) => pos.get(a.corner) - pos.get(b.corner) || (a.kind === "ok" ? 0 : 1) - (b.kind === "ok" ? 0 : 1)).map((x) => Object.assign(x, { sent: (x.p.sent || {})[x.kind] || "", phone: App.visits.phone(x.p.phone), text: [["{الاسم}", x.p.name], ["{المعرض}", e.name], ["{الزاوية}", x.corner], ["{التاريخ}", dmy(e.date)], ["{المكان}", e.place]].reduce((t, [k, v]) => t.split(k).join(v || ""), msgText(x.kind)) }));
+  }
+  /* متابعة الإرسال والرد: p.sent = {ok|no: تاريخ}، وp.reply = yes|no|none (فارغ: بانتظار الرد)، وp.sub = المعتذرة التي حلّت محلها */
+  const REPLY = [["", "بانتظار الرد"], ["yes", "أكدت"], ["no", "اعتذرت"], ["none", "لم ترد"]], replyName = (p) => (REPLY.find(([k]) => k === (p.reply || "")) || REPLY[0])[1];
+  const VIEWS = { "": ["كل الرسائل", () => true], unsent: ["لم تُرسل بعد", (x) => !x.sent && !(x.kind === "ok" && x.p.reply === "no")], wait: ["بانتظار الرد أو لم ترد", (x) => x.kind === "ok" && (!x.p.reply || x.p.reply === "none")], yes: ["أكدت الحضور", (x) => x.kind === "ok" && x.p.reply === "yes"], no: ["اعتذرت عن الحضور", (x) => x.kind === "ok" && x.p.reply === "no"] };
+  const today = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); };
+  const shown = (e) => replies(e).filter((VIEWS[st.view] || VIEWS[""])[1]);
+  const vacancies = (c) => c.people.filter((p) => p.accepted && p.reply === "no" && !c.people.some((s) => s.sub === p.id));
+  /* الاحتياط: غير المقبولات ذوات الدرجات من الأعلى، دون من ألغيتَ قبولها بيدك */
+  const reserve = (e, c) => c.people.filter((p) => !p.accepted && p.pin !== false && p.reply !== "no" && total(e, p) !== null).sort((a, b) => total(e, b) - total(e, a));
+  function substitute(e, id) {
+    const c = e.corners.find((k) => k.people.some((p) => p.id === id)), v = c && vacancies(c)[0], p = c && reserve(e, c).find((x) => x.id === id);
+    if (!v || !p) return null;
+    p.sub = v.id; p.accepted = true; delete p.reply; applyQuota(e, c); return { p, v };
+  }
+  function confirmRows(e) {
+    return e.corners.filter((c) => c.people.some((p) => p.accepted)).map((c) => { const a = c.people.filter((p) => p.accepted), n = (f) => a.filter(f).length;
+      return { corner: c.name, all: a.length, sent: n((p) => (p.sent || {}).ok), yes: n((p) => p.reply === "yes"), no: n((p) => p.reply === "no"), none: n((p) => p.reply === "none"), wait: n((p) => !p.reply), open: vacancies(c).length }; });
+  }
+  const CONF = [["corner", "الزاوية"], ["all", "المقبولات"], ["sent", "أُرسلت لهن"], ["yes", "أكدن"], ["no", "اعتذرن"], ["none", "لم يردن"], ["wait", "بانتظار الرد"], ["open", "مكان شاغر"]];
+  const confTotal = (rows) => CONF.reduce((o, [k]) => { o[k] = k === "corner" ? "الإجمالي" : rows.reduce((a, r) => a + r[k], 0); return o; }, {});
+  function confirmBlocks(e) {
+    const rows = confirmRows(e); if (!rows.length) return [];
+    const nameOf = (c, id) => (c.people.find((p) => p.id === id) || {}).name || "", list2 = e.corners.reduce((a, c) => a.concat(c.people.filter((p) => p.accepted).map((p) => ({ c, p }))), []);
+    return head(e, null, "كشف تأكيد الحضور").concat([
+      { kind: "table", headers: CONF.map(([, t]) => t), widths: [0.26, 0.11, 0.11, 0.1, 0.1, 0.1, 0.11, 0.11], widthPt: 540, sizePt: 10, align: ["left"].concat(CONF.slice(1).map(() => "center")), rows: rows.concat([confTotal(rows)]).map((r) => CONF.map(([k]) => String(r[k]))) },
+      { kind: "title", text: "المقبولات وردودهن", sizePt: 13 },
+      { kind: "table", headers: ["م", "الزاوية", "الاسم", "رقم الجوال", "أُرسلت", "الرد"], widths: [0.05, 0.2, 0.31, 0.15, 0.13, 0.16], widthPt: 540, sizePt: 10, align: ["center", "left", "left", "center", "center", "center"],
+        rows: list2.map(({ c, p }, i) => [String(i + 1), c.name, p.name + (p.sub ? " (بديلة عن " + nameOf(c, p.sub) + ")" : ""), p.phone, dmy((p.sent || {}).ok), replyName(p)]) },
+    ]);
+  }
+  function confirmCard(e) {
+    const rows = confirmRows(e); if (!rows.length) return "";
+    const line = (r, tag) => "<tr>" + CONF.map(([k]) => "<" + tag + ">" + (k === "open" && r[k] ? '<span class="vs-st late">' + r[k] + "</span>" : esc(r[k])) + "</" + tag + ">").join("") + "</tr>";
+    const need = e.corners.filter((c) => vacancies(c).length).map((c) => { const r = reserve(e, c);
+      return '<div class="xp-note"><b>' + esc(c.name) + ":</b> اعتذرت " + vacancies(c).map((p) => "«" + esc(p.name) + "»").join(" و") + ". " + (r.length ? "الاحتياط حسب الدرجة:" + r.slice(0, 3).map((p) => '<div class="xp-res"><span>' + esc(p.name) + " <small>(" + show(total(e, p)) + ((p.sent || {}).no ? "، أُرسل لها اعتذار من المركز في " + dmy(p.sent.no) : "") + ")</small></span> " + btn("sub", "اقبلها بديلة", "", ' data-p="' + p.id + '"') + "</div>").join("") : "لا متقدمة أخرى بدرجة في هذه الزاوية.") + "</div>"; }).join("");
+    return '<details class="card" id="xp-conf"' + (st.conf === false ? "" : " open") + "><summary><b>✅ تأكيد الحضور وقائمة الاحتياط</b></summary>" + need + '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr>' + CONF.map(([, t]) => "<th>" + t + "</th>").join("") + "</tr></thead><tbody>" + rows.map((r) => line(r, "td")).join("") + (rows.length > 1 ? line(confTotal(rows), "th") : "") + '</tbody></table></div><p class="cc-note">سجّل رد كل مقبولة في جدول الرسائل أعلاه. من تعتذر تخرج من كشف المقبولات، ولا تدخل بديلتها إلا بضغطتك.</p></details>';
   }
   function repliesCard(e) {
-    const all = replies(e), good = (x) => App.visits.goodPhone(x.phone); if (!e.corners.some((c) => c.people.length)) return "";
+    const every = replies(e), all = shown(e), good = (x) => App.visits.goodPhone(x.phone); if (!e.corners.some((c) => c.people.length)) return "";
     const ta = (k, t) => '<label class="field xa-wide"><span>' + t + '</span><textarea rows="4" data-xp-msg="' + k + '">' + esc(msgText(k)) + "</textarea></label>";
-    return '<details class="card" id="xp-msgs"' + (st.msgs ? " open" : "") + "><summary><b>✉️ رسائل القبول والاعتذار</b></summary>" + (e.date && e.place ? "" : '<p class="xp-note">اكتب تاريخ المعرض ومكانه أولاً: يظهران في رسالة القبول.</p>') + '<div class="xa-grid">' + ta("ok", "رسالة القبول") + ta("no", "رسالة الاعتذار") + '</div><p class="cc-note">يُستبدل {الاسم} و{المعرض} و{الزاوية} و{التاريخ} و{المكان} تلقائياً. الإرسال بيدك، ومن لم تُدخل درجتها لا رسالة لها.</p><div class="btn-row">' + btn("msg-xl", "⬇️ Excel: الجوال ونص الرسالة", "small", all.length ? "" : " disabled") + "</div>"
-      + (all.length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>م</th><th>الزاوية</th><th>الاسم</th><th>الرسالة</th><th></th></tr></thead><tbody>' + all.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.corner) + "</td><td>" + esc(x.p.name) + '</td><td><span class="vs-st ' + (x.kind === "ok" ? "done" : "late") + '">' + (x.kind === "ok" ? "قبول" : "اعتذار") + "</span></td><td>" + btn("msg-copy", "نسخ", "", ' data-p="' + x.p.id + '"') + (good(x) ? ' <a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/' + App.ccUtil.waIntl(x.phone, "970") + "?text=" + encodeURIComponent(x.text) + '">واتساب</a>' : ' <small class="cc-note">بلا جوال صالح</small>') + "</td></tr>").join("") + "</tbody></table></div>" : "") + "</details>";
+    return '<details class="card" id="xp-msgs"' + (st.msgs ? " open" : "") + "><summary><b>✉️ رسائل القبول والاعتذار ومتابعتها</b></summary>" + (e.date && e.place ? "" : '<p class="xp-note">اكتب تاريخ المعرض ومكانه أولاً: يظهران في رسالة القبول.</p>') + '<div class="xa-grid">' + ta("ok", "رسالة القبول") + ta("no", "رسالة الاعتذار") + '</div><p class="cc-note">يُستبدل {الاسم} و{المعرض} و{الزاوية} و{التاريخ} و{المكان} تلقائياً. الإرسال بيدك، ومن لم تُدخل درجتها لا رسالة لها.</p><div class="btn-row"><label class="xp-view">اعرض: <select id="xp-view">' + Object.keys(VIEWS).map((k) => '<option value="' + k + '"' + (k === (st.view || "") ? " selected" : "") + ">" + VIEWS[k][0] + " (" + every.filter(VIEWS[k][1]).length + ")</option>").join("") + "</select></label>" + btn("msg-xl", "⬇️ Excel للمعروض: الجوال ونص الرسالة", "small", all.length ? "" : " disabled") + btn("sent-all", "علّم المعروض «أُرسلت»", "", all.some((x) => !x.sent && good(x)) ? "" : " disabled") + "</div>"
+      + (all.length ? '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>م</th><th>الزاوية</th><th>الاسم</th><th>الرسالة</th><th></th><th>أُرسلت</th><th>رد المقبولة</th></tr></thead><tbody>' + all.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.corner) + "</td><td>" + esc(x.p.name) + '</td><td><span class="vs-st ' + (x.kind === "ok" ? "done" : "late") + '">' + (x.kind === "ok" ? "قبول" : "اعتذار") + "</span></td><td>" + btn("msg-copy", "نسخ", "", ' data-p="' + x.p.id + '"') + (good(x) ? ' <a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/' + App.ccUtil.waIntl(x.phone, "970") + "?text=" + encodeURIComponent(x.text) + '">واتساب</a>' : ' <small class="cc-note">بلا جوال صالح</small>') + '</td><td><label class="xp-sent"><input type="checkbox" data-xp-sent="' + x.kind + '" data-p="' + x.p.id + '" aria-label="أُرسلت"' + (x.sent ? " checked" : "") + "> <small>" + dmy(x.sent) + "</small></label></td><td>" + (x.kind === "ok" ? '<select class="xp-reply" data-xp-reply="' + x.p.id + '" aria-label="رد المقبولة">' + REPLY.map(([k, t]) => '<option value="' + k + '"' + (k === (x.p.reply || "") ? " selected" : "") + ">" + t + "</option>").join("") + "</select>" : "—") + "</td></tr>").join("") + "</tbody></table></div>" : every.length ? '<p class="cc-note">لا رسائل بهذا الاختيار.</p>' : "") + "</details>";
   }
-  async function repliesExcel(e) {
-    const all = replies(e), ok = all.filter((x) => App.visits.goodPhone(x.phone)), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("الرسائل", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+  async function repliesExcel(e, rows) {   // لا رسالة قبول لمن اعتذرت عن الحضور
+    const all = (rows || replies(e)).filter((x) => !(x.kind === "ok" && x.p.reply === "no")), ok = all.filter((x) => App.visits.goodPhone(x.phone)), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("الرسائل", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
     ws.addRow(["م", "اسم الزاوية", "الاسم", "رقم الجوال", "نوع الرسالة", "نص الرسالة"]); ok.forEach((x, i) => ws.addRow([i + 1, x.corner, x.p.name, x.phone, x.kind === "ok" ? "قبول" : "اعتذار", x.text])); ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = [6, 34, 32, 14, 12, 90][i]; }); ws.autoFilter = "A1:F1";
     App.ui.download(App.docRender.cleanFileName("رسائل معرض " + e.name) + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     if (ok.length < all.length) App.ui.toast("بلا رسالة لعدم صلاحية الجوال: " + (all.length - ok.length));
@@ -179,12 +218,12 @@
     if (a) a.results = resultsText(e);
   }
 
-  const DOCS = { forms: ["استمارات المقيّمين", formBlocks], attend: ["كشف حضور المقابلة", attendBlocks], result: ["النتيجة النهائية", resultBlocks], accepted: ["كشف المقبولات", acceptedBlocks], sales: ["تقرير المبيعات", salesBlocks] };
+  const DOCS = { forms: ["استمارات المقيّمين", formBlocks], attend: ["كشف حضور المقابلة", attendBlocks], result: ["النتيجة النهائية", resultBlocks], accepted: ["كشف المقبولات", acceptedBlocks], confirm: ["كشف تأكيد الحضور", confirmBlocks], sales: ["تقرير المبيعات", salesBlocks] };
   async function output(kind, how) {
     const e = expo(); if (!e || !DOCS[kind]) return;
     applyAll(e);
     const blocks = DOCS[kind][1](e);
-    if (!blocks.length) return App.ui.toast(kind === "accepted" ? "علّم المقبولات أولاً" : kind === "sales" ? "أدخل المبيعات أولاً" : "لا متقدمات بعد");
+    if (!blocks.length) return App.ui.toast(kind === "accepted" || kind === "confirm" ? "علّم المقبولات أولاً" : kind === "sales" ? "أدخل المبيعات أولاً" : "لا متقدمات بعد");
     const name = App.docRender.cleanFileName(DOCS[kind][0] + " - معرض " + e.name);
     if (how === "pdf") return App.docRender.exportPdf(blocks, name);
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (x) { /* يُحمَّل عند الحاجة */ }
@@ -308,7 +347,7 @@
     const inp = (p, k, v, cls) => '<input class="' + cls + '" data-xp-p="' + k + '" data-p="' + p.id + '" value="' + esc(v) + '">';
     return '<div class="ar-grid-wrap"><table class="ar-grid xp-grid"><thead><tr><th>م</th><th>الاسم</th><th>الجوال</th>' + cols.map((h) => "<th>" + h + "</th>").join("") + "<th>المجموع</th><th>الترتيب</th><th>مقبولة</th><th>طاولات</th><th>ستاندات</th><th></th></tr></thead><tbody>"
       + c.people.map((p, n) => "<tr><td>" + (n + 1) + "</td><td>" + inp(p, "name", p.name, "xp-name") + "</td><td>" + inp(p, "phone", p.phone, "xp-phone") + "</td>" + cols.map((x, i) => "<td>" + cell(p, i) + "</td>").join("")
-        + '<td class="xp-total" data-t="' + p.id + '">' + show(total(e, p)) + '</td><td data-r="' + p.id + '">' + rk[p.id] + '</td><td><input type="checkbox" data-xp-ok="' + p.id + '" aria-label="مقبولة"' + (p.accepted ? " checked" : "") + "></td><td>" + inp(p, "tables", p.tables, "xp-in") + "</td><td>" + inp(p, "stands", p.stands, "xp-in") + '</td><td><button type="button" class="conv-link" data-xp="rm-person" data-p="' + p.id + '" aria-label="حذف ' + esc(p.name) + '">✕</button></td></tr>').join("")
+        + '<td class="xp-total" data-t="' + p.id + '">' + show(total(e, p)) + '</td><td data-r="' + p.id + '">' + rk[p.id] + '</td><td><input type="checkbox" data-xp-ok="' + p.id + '" aria-label="مقبولة"' + (p.accepted ? " checked" : "") + ">" + (p.accepted && p.reply === "no" ? "<br><small>اعتذرت</small>" : p.sub ? "<br><small>بديلة</small>" : "") + "</td><td>" + inp(p, "tables", p.tables, "xp-in") + "</td><td>" + inp(p, "stands", p.stands, "xp-in") + '</td><td><button type="button" class="conv-link" data-xp="rm-person" data-p="' + p.id + '" aria-label="حذف ' + esc(p.name) + '">✕</button></td></tr>').join("")
       + "</tbody></table></div>";
   }
 
@@ -327,7 +366,7 @@
         + (c.people.length ? scoreTable(e, c) : '<p class="cc-note">لا متقدمات في هذه الزاوية بعد.</p>')
         + '<label class="field"><span>إضافة متقدمات (اسم في كل سطر)</span><textarea rows="2" id="xp-new"></textarea></label>' + btn("add-people", "أضف") : "")
       + "</div>"
-      + repliesCard(e) + salesCard(e)
+      + repliesCard(e) + confirmCard(e) + salesCard(e)
       + '<div class="card"><h3>المستندات على الترويسة</h3>' + Object.keys(DOCS).map((k) => '<div class="xp-doc"><span>' + DOCS[k][0] + "</span>" + btn("doc", "Word", "", ' data-k="' + k + '" data-h="word"') + btn("doc", "PDF", "", ' data-k="' + k + '" data-h="pdf"') + (k === "forms" && c ? " " + btn("crit", "✏️ تعديل المعايير") : "") + "</div>").join("")
       + '<p class="cc-note">تشمل كل الزوايا، كل زاوية في صفحة. اختيار عضو في «إدخال الدرجات» يضع اسمه ودرجاته على استمارته.</p></div>';
   }
@@ -357,8 +396,13 @@
     if (!e) return;
     if (a === "back") { st.open = ""; st.note = ""; return render(); }
     if (a === "note-x") { st.note = ""; return render(); }
-    if (a === "msg-xl") return e.date && e.place ? repliesExcel(e) : App.ui.toast("اكتب تاريخ المعرض ومكانه أولاً");
+    if (a === "msg-xl") return e.date && e.place ? repliesExcel(e, shown(e)) : App.ui.toast("اكتب تاريخ المعرض ومكانه أولاً");
     if (a === "msg-copy") { const x = replies(e).find((y) => y.p.id === b.dataset.p); return x && navigator.clipboard.writeText(x.text).then(() => App.ui.toast("نُسخت الرسالة"), () => App.ui.toast("تعذّر النسخ")); }
+    if (a === "sent-all") {
+      const l = shown(e).filter((x) => !x.sent && App.visits.goodPhone(x.phone)); if (!l.length || !window.confirm("تعليم " + l.length + " رسالة «أُرسلت» بتاريخ اليوم؟")) return;
+      l.forEach((x) => { x.p.sent = Object.assign({}, x.p.sent, { [x.kind]: today() }); }); App.store.save(); return render();
+    }
+    if (a === "sub") { const r = substitute(e, b.dataset.p); if (!r) return; syncActivity(e); App.store.save(); render(); return App.ui.toast("قُبلت «" + r.p.name + "» بديلة: أرسل لها رسالة القبول"); }
     if (a === "activity") { applyAll(e); return toActivity(e); }
     if (a === "doc") return output(b.dataset.k, b.dataset.h);
     if (a === "corner") { st.corner = b.dataset.id; return render(); }
@@ -390,6 +434,19 @@
       const sum = $("xp-sales-sum"); if (sum) sum.textContent = salesLine(e);
       return;
     }
+    if (t.id === "xp-view") { st.view = t.value; return render(); }
+    if (d.xpSent || d.xpReply) {
+      const id = d.p || d.xpReply, k = e.corners.find((y) => y.people.some((z) => z.id === id)), p = k && k.people.find((z) => z.id === id); if (!p) return;
+      if (d.xpSent) { p.sent = Object.assign({}, p.sent); if (t.checked) p.sent[d.xpSent] = today(); else delete p.sent[d.xpSent]; }
+      else {
+        const s = p.reply === "no" && t.value !== "no" && k.people.find((z) => z.sub === p.id);
+        if (t.value) p.reply = t.value; else delete p.reply;
+        syncActivity(e); if (s) App.ui.toast("«" + s.name + "» مقبولة بديلة عنها: ألغِ قبولها إن لم يبقَ لها مكان");
+      }
+      App.store.save(); render();
+      const f = document.querySelector(d.xpSent ? '#xp-msgs [data-xp-sent][data-p="' + id + '"]' : '#xp-msgs [data-xp-reply="' + id + '"]'); if (f) f.focus({ preventScroll: true });
+      return;
+    }
     if (d.xpMsg) { const s = App.store.get(); s.expoMsgs = Object.assign({}, s.expoMsgs, { [d.xpMsg]: t.value.trim() }); App.store.save(); return render(); }
     if (t.id === "xp-member") { st.member = t.value; return render(); }
     if (d.xpE) {
@@ -408,7 +465,7 @@
       applyQuota(e, c); App.store.save(); return render();
     }
     const p = c.people.find((x) => x.id === (d.p || d.xpOk)); if (!p) return;
-    if (d.xpOk) { p.accepted = t.checked; if (num(c.quota)) { p.pin = t.checked; applyQuota(e, c); App.store.save(); return render(); } return App.store.save(); }
+    if (d.xpOk) { p.accepted = t.checked; const was = p.sub; if (!t.checked) delete p.sub; if (num(c.quota)) { p.pin = t.checked; applyQuota(e, c); App.store.save(); return render(); } App.store.save(); return was || p.reply === "no" || p.sent ? render() : undefined; }
     if (d.xpP) { p[d.xpP] = t.value.trim(); return App.store.save(); }
     if (d.xpC === undefined && d.xpM === undefined) return;
     const v = num(t.value), who = d.xpC !== undefined ? st.member : e.members[+d.xpM];
@@ -421,7 +478,7 @@
     applyQuota(e, c); App.store.save(); refreshTotals(e, c);
   });
 
-  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; if (ev.target.id === "xp-sales") st.sales = ev.target.open; if (ev.target.id === "xp-msgs") st.msgs = ev.target.open; }, true);
+  document.addEventListener("toggle", (ev) => { if (ev.target.id === "xp-crit") st.crit = ev.target.open; if (ev.target.id === "xp-sales") st.sales = ev.target.open; if (ev.target.id === "xp-msgs") st.msgs = ev.target.open; if (ev.target.id === "xp-conf") st.conf = ev.target.open; }, true);
 
-  App.expo = { render, clone, replies, repliesExcel, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
+  App.expo = { render, clone, replies, repliesExcel, substitute, reserve, vacancies, confirmRows, shown, salesOf, sellers, applyQuota, parse, readDocx, add, total, memberTotal, ranks, accepted, toActivity, blocks: (k) => DOCS[k][1](expo()), importFile, _state: st };
 })(window.App = window.App || {});
