@@ -368,3 +368,13 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .ar-period .field { margin: 0; min-width: 190px; }
 .ar-period .cc-note { margin: 0 0 10px; }
 .ar-period input[type="month"] { font: inherit; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: transparent; color: inherit; box-sizing: border-box; }
+.vs-draft { border: 2px dashed #6d28d9; border-radius: 14px; padding: 12px 14px; margin: 12px 0; scroll-margin-top: 90px; }
+.vs-draft h4 { margin: 0 0 4px; }
+.vs-draft ul { margin: 6px 18px; }
+.vs-g { border-top: 1px solid #cbd5e1; padding: 6px 0 10px; }
+.vs-g > .vs-bar > span { align-self: center; }
+.vs-g summary, .vs-manual > summary { cursor: pointer; padding: 6px 0; }
+.vs-gp { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; }
+.vs-gp small { display: block; opacity: .75; }
+.vs-gp .btn { min-width: 44px; justify-content: center; text-align: center; }
+.vs-manual { margin: 10px 0; }

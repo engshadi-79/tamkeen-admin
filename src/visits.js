@@ -24,7 +24,7 @@
   const CALLS = ["تم الاتصال", "لم يرد", "الرقم خاطئ", "اعتذر"];
   const isCall = (v) => v.kind === "call";
   const isDone = (v) => v.result === (isCall(v) ? CALLS[0] : RESULTS[0]);
-  const st = { q: "", track: "", stage: "", status: "", open: "", sel: new Set(), shown: 100, date: "", team: "", from: "", to: "", gov: "", keep: false, n: 60, onlyAddr: true, start: "", per: 8, off: "5", tourTeam: "", tourOpen: false, day: "", tab: "", calls: null };
+  const st = { q: "", track: "", stage: "", status: "", open: "", sel: new Set(), shown: 100, date: "", team: "", from: "", to: "", gov: "", keep: false, n: 60, onlyAddr: true, start: "", per: 8, off: "5", tourTeam: "", tourOpen: false, gStart: "", gDays: 5, gPer: 8, gOff: "56", gTeams: "", gGov: "", gTrack: "", gLate: true, gDue: true, gNone: true, gCalled: false, gSel: false, draft: null, day: "", dayTeam: "", tab: "", calls: null };
   const today = () => App.ui.todayISO();
 
   const log = (p) => (p.log || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -187,7 +187,7 @@
   function planTours(rows, o) {
     const per = Math.max(1, Math.floor(o.per) || 8), off = String(o.off || "").split("").map(Number), days = [];
     let d = o.start, cur = null, gov = null;
-    const next = () => { while (off.includes(new Date(d + "T12:00:00").getDay())) d = shift(d, 0, -1); cur = { date: d, people: [] }; days.push(cur); d = shift(d, 0, -1); };
+    const next = () => { while (off.includes(new Date(d + "T12:00:00").getDay()) || holidayOf(d)) d = shift(d, 0, -1); cur = { date: d, people: [] }; days.push(cur); d = shift(d, 0, -1); };
     byPlace(rows).forEach((p) => {
       if (!cur || cur.people.length >= per || (gov !== (p.gov || "") && cur.people.length * 2 >= per)) next();
       gov = p.gov || ""; cur.people.push(p); p.plan = cur.date; if (o.team) p.team = o.team;
@@ -195,8 +195,60 @@
     return days;
   }
   function tours() {
-    const m = new Map(); list().forEach((p) => { if (p.plan) { if (!m.has(p.plan)) m.set(p.plan, []); m.get(p.plan).push(p); } });
-    return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([date, people]) => ({ date, people: byPlace(people), team: [...new Set(people.map((p) => p.team).filter(Boolean))].join("، "), places: [...new Set(people.map((p) => p.area || p.gov || "بلا عنوان"))] }));
+    const m = new Map(); list().forEach((p) => { if (p.plan) { const k = p.plan + "|" + (p.team || ""); if (!m.has(k)) m.set(k, []); m.get(k).push(p); } });
+    return [...m].sort((a, b) => a[0].localeCompare(b[0], "ar")).map(([k, people]) => tourOf(k.slice(0, 10), k.slice(11), people));
+  }
+  const uniq = (a) => [...new Set(a)];
+  const tourOf = (date, team, people) => ({ date, team, people: byPlace(people), places: uniq(people.map((p) => p.area || p.gov || "بلا عنوان")), govs: uniq(people.map((p) => p.gov || "بلا محافظة")) });
+
+  /* ===== مولّد خطة الجولات =====
+     يختار المستحقين بالأولوية (فات موعدها، ثم المتابعة المستحقة، ثم من لم يُزَر، ثم من اتُّصل به فقط)، ويوزّع المتجاورين على الفرق والأيام.
+     النتيجة مسودة يراجعها المستخدم؛ لا يُحفظ موعد قبل الاعتماد، ولا يُمسّ موعد قادم محفوظ. */
+  const holidayOf = (d) => !!((App.staffAtt && App.staffAtt.get(d)) || {}).holiday;
+  const refused = (p) => (log(p).pop() || {}).result === "اعتذر";
+  const teamsOf = (t) => { const a = uniq(String(t || "").split(/[،,\n]/).map(clean).filter(Boolean)); return a.length ? a : ["الفريق الأول"]; };
+  const rankOf = (p, o) => { const s = statusOf(p); return s === "late" ? (o.late ? 0 : -1) : s === "planned" ? -1 : dueNow(p) ? (o.due ? 1 : -1) : s === "none" ? (o.none ? 2 : -1) : s === "called" ? (o.called ? 3 : -1) : -1; };
+  function makePlan(rows, o) {
+    const per = Math.max(1, Math.floor(o.per) || 8), nDays = Math.min(120, Math.max(1, Math.floor(o.days) || 5)), teams = teamsOf(o.teams), off = String(o.off || "").split("").filter(Boolean).map(Number);
+    const wanted = rows.filter((p) => rankOf(p, o) >= 0), out = { groups: [], refused: wanted.filter(refused).length, noAddr: wanted.filter((p) => !refused(p) && !hasAddr(p)).length, holidays: [], per, teams: teams.length };
+    const pool = wanted.filter((p) => !refused(p) && hasAddr(p)), busy = new Set(tours().map((t) => t.date + "|" + t.team)), slots = [];
+    for (let d = o.start, n = 0, guard = 0; n < nDays && guard < 400; d = shift(d, 0, -1), guard++) {
+      if (off.includes(new Date(d + "T12:00:00").getDay())) continue;
+      if (holidayOf(d)) { out.holidays.push(d); continue; }
+      n++; teams.forEach((team) => { if (!busy.has(d + "|" + team)) slots.push({ date: d, team }); });
+    }
+    /* كل جولة محافظة واحدة: تبدأ بالمستعجلين فيها، ثم جيرانهم في المناطق نفسها، ثم المنطقة الأكثر عدداً */
+    const key = (p) => (p.gov || "") + "|" + (p.area || p.address), size = new Map(), govs = new Map(), parts = [];
+    pool.map((p) => ({ p, k: key(p), r: rankOf(p, o) })).forEach((x) => { size.set(x.k, (size.get(x.k) || 0) + 1); const g = x.p.gov || ""; if (!govs.has(g)) govs.set(g, []); govs.get(g).push(x); });
+    govs.forEach((rest) => {
+      rest.sort((x, y) => Math.min(x.r, 2) - Math.min(y.r, 2) || size.get(y.k) - size.get(x.k) || x.k.localeCompare(y.k, "ar") || x.r - y.r || x.p.name.localeCompare(y.p.name, "ar"));
+      while (rest.length) {
+        const g = [], near = new Set();
+        while (g.length < per && rest.length) { let i = 0; if (rest[0].r > 1) i = Math.max(0, rest.findIndex((x) => near.has(x.k))); const x = rest.splice(i, 1)[0]; near.add(x.k); g.push(x); }
+        parts.push(g);
+      }
+    });
+    /* عند ضيق الأيام تُقدَّم الجولات الأكثر استعجالاً ثم الأكثر عدداً */
+    const urgent = (g) => g.filter((x) => x.r < 2).length;
+    parts.sort((x, y) => urgent(y) - urgent(x) || y.length - x.length);
+    parts.slice(0, slots.length).forEach((g, i) => out.groups.push({ date: slots[i].date, team: slots[i].team, ids: g.map((x) => x.p.id) }));
+    out.total = out.groups.reduce((n, g) => n + g.ids.length, 0); out.left = pool.length - out.total; out.more = Math.ceil(Math.max(0, parts.length - slots.length) / teams.length);
+    return out;
+  }
+  const draftTours = () => { const by = new Map(list().map((p) => [p.id, p])); return ((st.draft || {}).groups || []).map((g) => tourOf(g.date, g.team, g.ids.map((id) => by.get(id)).filter(Boolean))); };
+  /* يحفظ المسودة: من صار له موعد قادم منذ التوليد لا يتغيّر موعده */
+  function approvePlan() {
+    let n = 0, skip = 0; const td = today();
+    draftTours().forEach((t) => t.people.forEach((p) => { if (p.plan && p.plan >= td) { skip++; return; } p.plan = t.date; p.team = t.team; n++; }));
+    st.draft = null; App.store.save(); return { n, skip };
+  }
+  /* جدول الخطة للإدارة: أعداد ومناطق بلا أسماء */
+  function planBlocks(days) {
+    const teams = uniq(days.map((t) => t.team).filter(Boolean)), dates = uniq(days.map((t) => t.date)), n = days.reduce((a, t) => a + t.people.length, 0);
+    return [{ kind: "title", text: "خطة الجولات الميدانية لزيارة الخريجين" }, { kind: "bold", text: "الفترة: من " + dmy(dates[0]) + " إلى " + dmy(dates[dates.length - 1]) + "     أيام العمل: " + dates.length + "     الفرق: " + (teams.length || 1) + "     الزيارات: " + n },
+      { kind: "table", headers: ["م", "اليوم", "التاريخ", "الفريق", "المحافظة", "المناطق", "الزيارات"], widths: [0.05, 0.11, 0.13, 0.17, 0.15, 0.29, 0.1], align: ["center", "center", "center", "left", "left", "left", "center"],
+        rows: days.map((t, i) => [String(i + 1), dayName(t.date), dmy(t.date), t.team || "—", t.govs.join("، "), t.places.join("، "), String(t.people.length)]).concat([["", "الإجمالي", "", "", "", "", String(n)]]) },
+      { kind: "signature", lines: ["منسق المشروع", ""] }];
   }
   const tourBlocks = (days) => days.reduce((out, t, i) => out.concat(i ? [{ kind: "pagebreak" }] : [], sheetBlocks(t.people, t.date, t.team, true)), []);
 
@@ -207,7 +259,7 @@
     const ok = t.people.filter((p) => goodPhone(p.phone1)), wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("الرسائل", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
     ws.addRow(["الاسم", "رقم الجوال", "نص الرسالة"]); ok.forEach((p) => ws.addRow([p.name, p.phone1, message(p, t.date)]));
     ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => { c.width = [32, 14, 90][i]; });
-    App.ui.download("رسائل الزيارات " + t.date + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    App.ui.download(App.docRender.cleanFileName("رسائل الزيارات " + t.date + (t.team ? " " + t.team : "")) + ".xlsx", new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     if (ok.length < t.people.length) App.ui.toast("بلا رسالة لعدم صلاحية الجوال: " + (t.people.length - ok.length));
   }
   function record(p, v) {
@@ -316,23 +368,38 @@
       + '<div class="btn-row">' + btn("remove", "إزالة من المتابعة", "danger small") + "</div></div>";
   }
 
+  function genCard() {
+    const inp = (k, t, type, extra) => lbl(t, '<input type="' + type + '" data-vs-s="' + k + '" value="' + esc(st[k]) + '"' + (extra || "") + ">"), chk = (k, t) => '<label class="cc-chk"><input type="checkbox" data-vs-s="' + k + '"' + (st[k] ? " checked" : "") + "> " + t + "</label>";
+    const vals = (k) => uniq(list().map((p) => p[k]).filter(Boolean)).sort((a, b) => a.localeCompare(b, "ar")).map((x) => [x, x]), D = st.draft, T = draftTours();
+    const total = T.reduce((a, t) => a + t.people.length, 0), notes = D ? [D.left ? "بقي " + D.left + " خارج الخطة لضيق الأيام: يلزمهم نحو " + D.more + " يوم عمل إضافي" : "", D.noAddr ? "بلا عنوان فلم يدخلوا: " + D.noAddr : "", D.refused ? "اعتذروا سابقاً فلم يدخلوا: " + D.refused : "", D.holidays.length ? "عطل مسجَّلة تُخطّيت: " + D.holidays.map(dmy).join("، ") : ""].filter(Boolean) : [];
+    return '<div id="vs-gen"><h4>⚡ مولّد الخطة</h4><div class="vs-bar">' + inp("gStart", "أول يوم", "date", ' min="' + today() + '"') + inp("gDays", "عدد أيام العمل", "number", ' min="1" max="120"') + inp("gPer", "زيارات الفريق في اليوم", "number", ' min="1"') + lbl("العطلة", '<select data-vs-s="gOff">' + opts([["56", "الجمعة والسبت"], ["5", "الجمعة"], ["", "بلا عطلة"]], st.gOff) + "</select>") + "</div>"
+      + '<div class="vs-bar">' + inp("gTeams", "أسماء الفرق (بينها فاصلة)", "text", ' placeholder="فريق أ، فريق ب"') + lbl("المحافظة", '<select data-vs-s="gGov">' + opts(vals("gov"), st.gGov, "كل المحافظات") + "</select>") + lbl("المسار", '<select data-vs-s="gTrack">' + opts(vals("track"), st.gTrack, "كل المسارات") + "</select>") + "</div>"
+      + '<div class="vs-needs"><span>من يدخل الخطة:</span>' + chk("gLate", "فات موعد زيارتهم") + chk("gDue", "متابعة مستحقة (3 أو 6 أشهر)") + chk("gNone", "لم يُزاروا") + chk("gCalled", "اتصال فقط") + (st.sel.size ? chk("gSel", "من المعلَّمين فقط (" + st.sel.size + ")") : "") + "</div>"
+      + '<div class="btn-row">' + btn("gen", D ? "🔄 أعد التوليد" : "⚡ ولّد خطة مقترحة", "small") + "</div>"
+      + (D ? '<div class="vs-draft" id="vs-draft"><h4>الخطة المقترحة: ' + total + " زيارة</h4><p class=\"cc-note\">لم تُحفظ بعد. عدّل التاريخ أو الفريق أو أزل من تريد، ثم اعتمد.</p>" + (notes.length ? "<ul>" + notes.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "")
+        + T.map((t, i) => { const c = [["late", "فات موعدهم"], ["due", "متابعة مستحقة"]].map(([k, w]) => [t.people.filter((p) => (k === "late" ? statusOf(p) === "late" : statusOf(p) !== "late" && dueNow(p))).length, w]).filter((x) => x[0]);
+          return '<div class="vs-g"><div class="vs-bar">' + lbl(dayName(t.date), '<input type="date" data-vs-g="date" data-i="' + i + '" min="' + today() + '" value="' + t.date + '">') + lbl("الفريق", '<input type="text" data-vs-g="team" data-i="' + i + '" value="' + esc(t.team) + '">') + "<span><b>" + t.people.length + "</b> زيارة · " + esc(t.govs.join("، ")) + "</span>" + btn("g-rm", "أزل الجولة", "", ' data-i="' + i + '"') + "</div>"
+            + "<details><summary>" + esc(t.places.slice(0, 5).join("، ") + (t.places.length > 5 ? " +" + (t.places.length - 5) : "")) + (c.length ? " · " + c.map((x) => x[1] + ": " + x[0]).join(" · ") : "") + "</summary>" + t.people.map((p) => '<div class="vs-gp"><span>' + esc(p.name) + "<small>" + esc(place(p)) + "</small></span>" + btn("g-out", "✕", "", ' data-i="' + i + '" data-id="' + p.id + '" aria-label="إزالة ' + esc(p.name) + ' من الخطة"') + "</div>").join("") + "</details></div>"; }).join("")
+        + '<div class="btn-row">' + btn("g-ok", "✅ اعتمد الخطة واحفظ المواعيد", "", total ? "" : " disabled") + btn("g-no", "تجاهلها") + "</div></div>" : "") + "</div>";
+  }
   function tourCard() {
     const days = tours(), inp = (k, t, type, extra) => lbl(t, '<input type="' + type + '" data-vs-s="' + k + '" value="' + esc(st[k]) + '"' + (extra || "") + ">");
-    return '<details class="card" id="vs-tours"' + (st.tourOpen ? " open" : "") + "><summary><b>🗺️ العيّنة وخطة الجولات" + (days.length ? " (" + days.length + " أيام)" : "") + "</b></summary>"
-      + '<h4>1. اختيار العيّنة</h4><div class="vs-bar">' + inp("n", "عدد الخريجين", "number", ' min="1"') + '<label class="cc-chk"><input type="checkbox" data-vs-s="onlyAddr"' + (st.onlyAddr ? " checked" : "") + "> من لهم عنوان فقط</label>" + btn("sample", "اختر عيّنة", "small") + "</div>"
+    return '<details class="card" id="vs-tours"' + (st.tourOpen || st.draft ? " open" : "") + "><summary><b>🗺️ العيّنة وخطة الجولات" + (days.length ? " (" + days.length + ")" : "") + "</b></summary>" + genCard()
+      + '<details class="vs-manual"><summary>أو تقسيم يدوي: عيّنة عشوائية أو أسماء تعلّمها أنت</summary><h4>1. اختيار العيّنة</h4><div class="vs-bar">' + inp("n", "عدد الخريجين", "number", ' min="1"') + '<label class="cc-chk"><input type="checkbox" data-vs-s="onlyAddr"' + (st.onlyAddr ? " checked" : "") + "> من لهم عنوان فقط</label>" + btn("sample", "اختر عيّنة", "small") + "</div>"
       + '<p class="cc-note">عشوائية بنسبة كل مسار ومرحلة، من المعروضين في الجدول الذين لم يُزاروا ولا موعد لهم. تظهر معلَّمة في الجدول لتعدّلها.</p>'
-      + '<h4>2. تقسيم المعلَّمين على الأيام</h4><div class="vs-bar">' + inp("start", "أول يوم", "date") + inp("per", "زيارات اليوم", "number", ' min="1"') + lbl("العطلة", '<select data-vs-s="off">' + opts([["5", "الجمعة"], ["56", "الجمعة والسبت"], ["", "بلا عطلة"]], st.off) + "</select>") + inp("tourTeam", "الفريق", "text") + btn("tour", "وزّع المعلَّمين (" + st.sel.size + ")", "small", st.sel.size ? "" : " disabled") + "</div>"
-      + (days.length ? '<h4>3. الجولات</h4><div class="vs-bar"><span>كل الجولات:</span>' + btn("tours-doc", "Word", "", ' data-h="word"') + btn("tours-doc", "PDF", "", ' data-h="pdf"') + '</div><div class="ar-grid-wrap"><table class="ar-grid" id="vs-days"><thead><tr><th>اليوم</th><th>العدد</th><th>المناطق</th><th>الفريق</th><th></th></tr></thead><tbody>'
-        + days.map((t) => { const x = ' data-d="' + t.date + '"'; return "<tr><td>" + dayName(t.date) + " " + dmy(t.date) + (t.date < today() ? ' <span class="vs-st late">فات</span>' : "") + "</td><td>" + t.people.length + "</td><td>" + esc(t.places.slice(0, 4).join("، ") + (t.places.length > 4 ? " +" + (t.places.length - 4) : "")) + "</td><td>" + esc(t.team) + '</td><td><div class="vs-bar">' + btn("tours-doc", "Word", "", ' data-h="word"' + x) + btn("tours-doc", "PDF", "", ' data-h="pdf"' + x) + btn("sms", "رسائل Excel", "", x) + btn("day", "📱 شاشة الزيارة", "", x) + btn("untour", "إلغاء", "", x) + "</div></td></tr>"; }).join("") + "</tbody></table></div>" : "")
+      + '<h4>2. تقسيم المعلَّمين على الأيام</h4><div class="vs-bar">' + inp("start", "أول يوم", "date") + inp("per", "زيارات اليوم", "number", ' min="1"') + lbl("العطلة", '<select data-vs-s="off">' + opts([["5", "الجمعة"], ["56", "الجمعة والسبت"], ["", "بلا عطلة"]], st.off) + "</select>") + inp("tourTeam", "الفريق", "text") + btn("tour", "وزّع المعلَّمين (" + st.sel.size + ")", "small", st.sel.size ? "" : " disabled") + "</div></details>"
+      + (days.length ? '<h4>الجولات المحفوظة</h4><div class="vs-bar"><span>جدول الخطة للإدارة:</span>' + btn("plan-doc", "Word", "", ' data-h="word"') + btn("plan-doc", "PDF", "", ' data-h="pdf"') + '<span>كشوف كل الجولات:</span>' + btn("tours-doc", "Word", "", ' data-h="word"') + btn("tours-doc", "PDF", "", ' data-h="pdf"') + '</div><div class="ar-grid-wrap"><table class="ar-grid" id="vs-days"><thead><tr><th>اليوم</th><th>العدد</th><th>المناطق</th><th>الفريق</th><th></th></tr></thead><tbody>'
+        + days.map((t) => { const x = ' data-d="' + t.date + '" data-t="' + esc(t.team) + '"'; return "<tr><td>" + dayName(t.date) + " " + dmy(t.date) + (t.date < today() ? ' <span class="vs-st late">فات</span>' : "") + "</td><td>" + t.people.length + "</td><td>" + esc(t.places.slice(0, 4).join("، ") + (t.places.length > 4 ? " +" + (t.places.length - 4) : "")) + "</td><td>" + esc(t.team) + '</td><td><div class="vs-bar">' + btn("tours-doc", "Word", "", ' data-h="word"' + x) + btn("tours-doc", "PDF", "", ' data-h="pdf"' + x) + btn("sms", "رسائل Excel", "", x) + btn("day", "📱 شاشة الزيارة", "", x) + btn("untour", "إلغاء", "", x) + "</div></td></tr>"; }).join("") + "</tbody></table></div>" : "")
       + '<h4>نص رسالة الموعد</h4><label class="field"><textarea rows="4" id="vs-msg" aria-label="نص رسالة الموعد">' + esc(App.store.get().visitMsg || MSG) + '</textarea></label><p class="cc-note">يُستبدل {الاسم} و{اليوم} و{التاريخ} تلقائياً. الموقع لا يرسل شيئاً: تنسخ أو تفتح واتساب وترسل بنفسك.</p></details>';
   }
   /* شاشة اليوم: مختصرة للجوال، زيارة واحدة مفتوحة في كل مرة */
   function dayView() {
     const call = !!st.calls, day = call ? today() : st.day, kinds = call ? CALLS : RESULTS;
-    const seen = (p) => log(p).filter((v) => v.date === day && isCall(v) === call).pop(), rows = call ? sortRows(list().filter((p) => st.calls.includes(p.id))) : byPlace(list().filter((p) => p.plan === day || seen(p))), left = rows.filter((p) => !seen(p)).length;
+    const seen = (p) => log(p).filter((v) => v.date === day && isCall(v) === call).pop(), rows = call ? sortRows(list().filter((p) => st.calls.includes(p.id))) : byPlace(list().filter((p) => (p.plan === day || seen(p)) && (!st.dayTeam || p.team === st.dayTeam))), left = rows.filter((p) => !seen(p)).length;
+    const teams = call ? [] : uniq(list().filter((p) => p.plan === day || seen(p)).map((p) => p.team).filter(Boolean)).sort();
     const links = (p) => [p.phone1, p.phone2].filter(goodPhone).map((n) => '<a class="btn secondary small" href="tel:' + n + '" dir="ltr">📞 ' + n + "</a>").join("")
       + (call ? "" : (goodPhone(p.phone1) ? '<a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/' + App.ccUtil.waIntl(p.phone1, "970") + "?text=" + encodeURIComponent(message(p, st.day)) + '">واتساب</a>' : "") + btn("msg", "نسخ الرسالة", "", ' data-id="' + p.id + '"'));
-    return '<div class="card vs-day"><div class="vs-bar">' + btn("day-close", "→ رجوع") + (call ? "" : lbl("اليوم", '<input type="date" data-vs-s="day" value="' + esc(st.day) + '">')) + "</div><h3>" + (call ? "المتابعة الهاتفية " : "زيارات ") + dayName(day) + " " + dmy(day) + '</h3><p class="cc-note">' + rows.length + (call ? " اتصالاً" : " زيارة") + " · بقي " + left + "</p>"
+    return '<div class="card vs-day"><div class="vs-bar">' + btn("day-close", "→ رجوع") + (call ? "" : lbl("اليوم", '<input type="date" data-vs-s="day" value="' + esc(st.day) + '">') + (teams.length > 1 || st.dayTeam ? lbl("الفريق", '<select data-vs-s="dayTeam">' + opts(teams.map((x) => [x, x]), st.dayTeam, "كل الفرق") + "</select>") : "")) + "</div><h3>" + (call ? "المتابعة الهاتفية " : "زيارات ") + dayName(day) + " " + dmy(day) + '</h3><p class="cc-note">' + rows.length + (call ? " اتصالاً" : " زيارة") + " · بقي " + left + "</p>"
       + (rows.length ? rows.map((p) => { const v = seen(p); return '<details class="vs-visit" name="vs-visit" data-id="' + p.id + '"><summary><b>' + esc(p.name) + "</b> " + (v ? '<span class="vs-st done">' + esc(v.result) + "</span>" : "") + "<small>" + esc([p.track, place(p)].filter(Boolean).join(" · ")) + '</small></summary><div class="vs-bar">' + links(p) + "</div>"
         + (v ? '<p class="cc-note">سُجّلت' + (v.work ? " · " + esc(v.work) : "") + ". للتعديل افتح بطاقة الخريج.</p>" : '<div class="xa-grid">' + lbl("النتيجة", '<select data-vs-d="result">' + opts(kinds.map((r) => [r, r]), kinds[0]) + "</select>") + lbl("حالة العمل", '<select data-vs-d="work">' + opts(WORK.map((r) => [r, r]), "", "لم تُحدَّد") + "</select>") + lbl("الدخل الشهري التقريبي", '<input type="text" inputmode="numeric" data-vs-d="income">') + "</div>" + App.visitsMore.surveyFields()
           + '<div class="vs-needs"><span>الاحتياجات:</span>' + NEEDS.map((n) => '<label class="cc-chk"><input type="checkbox" value="' + n + '"> ' + n + "</label>").join("") + "</div>" + lbl("ملاحظات", '<textarea rows="2" data-vs-d="note"></textarea>') + btn("day-save", "حفظ", "", ' data-id="' + p.id + '"')) + "</details>"; }).join("") : '<p class="cc-note">لا أحد في هذه القائمة.</p>') + "</div>";
@@ -367,7 +434,7 @@
   const val = (id) => (($(id) || {}).value || "").trim();
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("#view-visits [data-vs]"); if (!b) return;
-    const a = b.dataset.vs, p = list().find((x) => x.id === st.open);
+    const a = b.dataset.vs, p = list().find((x) => x.id === st.open), same = (t) => t.date === b.dataset.d && t.team === (b.dataset.t || "");
     if (a === "add-grads") { const r = addGraduates(val("vs-add-track"), val("vs-add-stage")); render(); return App.ui.toast(r.found ? "أُضيف " + r.added + " من " + r.found : "لا خريجين بهذا الاختيار"); }
     if (a === "add-one") { if (!val("vs-one-name")) return; const r = merge([{ name: val("vs-one-name"), track: val("vs-one-track") }]); App.store.save(); render(); return App.ui.toast(r.added ? "أُضيف" : "الاسم موجود في المسار نفسه"); }
     if (a === "blank") { const blocks = sheetBlocks([], "", ""); blocks[blocks.length - 1].rows = Array.from({ length: 30 }, (x, i) => [String(i + 1), "", "", "", "", "", "", ""]); return output(blocks, "كشف الزيارات الميدانية - فارغ", "word"); }
@@ -386,10 +453,25 @@
       const days = planTours(people, { start: st.start, per: st.per, off: st.off, team: st.tourTeam.trim() });
       App.store.save(); st.sel.clear(); st.keep = false; if (st.status === "sel") st.status = ""; render(); return App.ui.toast("وُزّع " + people.length + " خريجاً على " + days.length + " أيام");
     }
-    if (a === "tours-doc") { const d = tours().filter((t) => !b.dataset.d || t.date === b.dataset.d); return d.length ? output(tourBlocks(d), "كشف الجولات " + (b.dataset.d || d[0].date), b.dataset.h) : undefined; }
-    if (a === "sms") { const t = tours().find((x) => x.date === b.dataset.d); return t && smsExcel(t); }
-    if (a === "untour") { const t = tours().find((x) => x.date === b.dataset.d); if (t && window.confirm("إلغاء موعد " + t.people.length + " زيارة يوم " + dmy(t.date) + "؟ تبقى الأسماء في المتابعة.")) { t.people.forEach((x) => { x.plan = ""; }); App.store.save(); render(); } return; }
-    if (a === "day") { st.day = b.dataset.d; render(); const el = $("vs-body"); if (el) el.scrollIntoView({ block: "start" }); return; }
+    if (a === "tours-doc") { const d = tours().filter((t) => !b.dataset.d || same(t)); return d.length ? output(tourBlocks(d), "كشف الجولات " + (b.dataset.d ? [b.dataset.d, b.dataset.t].filter(Boolean).join(" ") : d[0].date), b.dataset.h) : undefined; }
+    if (a === "plan-doc") { const all = tours(), d = all.filter((t) => t.date >= today()); return d.length ? output(planBlocks(d), "خطة الجولات الميدانية " + d[0].date, b.dataset.h) : App.ui.toast("لا جولات قادمة"); }
+    if (a === "gen") {
+      if (!st.gStart || st.gStart < today()) return App.ui.toast("اختر أول يوم للجولات، اليوم أو بعده");
+      const rows = list().filter((x) => (!st.gGov || x.gov === st.gGov) && (!st.gTrack || x.track === st.gTrack) && (!st.gSel || !st.sel.size || st.sel.has(x.id)));
+      st.draft = makePlan(rows, { start: st.gStart, days: st.gDays, per: st.gPer, off: st.gOff, teams: st.gTeams, late: st.gLate, due: st.gDue, none: st.gNone, called: st.gCalled });
+      const D = st.draft; if (!D.total) { st.draft = null; render(); return App.ui.toast(D.left ? "كل الأيام المختارة محجوزة لهذه الفرق: غيّر أول يوم أو زد الأيام" : "لا أحد يستحق الزيارة بهذا الاختيار" + (D.noAddr ? " (بلا عنوان: " + D.noAddr + ")" : "")); }
+      render(); const el = $("vs-draft"); if (el) el.scrollIntoView({ block: "start" }); return;
+    }
+    if (a === "g-rm") { st.draft.groups.splice(+b.dataset.i, 1); return render(); }
+    if (a === "g-out") { const g = st.draft.groups[+b.dataset.i]; g.ids = g.ids.filter((x) => x !== b.dataset.id); if (!g.ids.length) st.draft.groups.splice(+b.dataset.i, 1); render(); const d = document.querySelectorAll("#vs-draft .vs-g details")[+b.dataset.i]; if (d && g.ids.length) d.open = true; return; }
+    if (a === "g-no") { st.draft = null; return render(); }
+    if (a === "g-ok") {
+      const T = draftTours(); if (T.some((t) => !t.date || t.date < today())) return App.ui.toast("في الخطة جولة تاريخها فارغ أو فات");
+      const r = approvePlan(); st.tourOpen = true; render(); return App.ui.toast("حُفظ موعد " + r.n + " زيارة" + (r.skip ? " · تُرك " + r.skip + " لهم موعد قادم" : ""));
+    }
+    if (a === "sms") { const t = tours().find(same); return t && smsExcel(t); }
+    if (a === "untour") { const t = tours().find(same); if (t && window.confirm("إلغاء موعد " + t.people.length + " زيارة يوم " + dmy(t.date) + (t.team ? " (" + t.team + ")" : "") + "؟ تبقى الأسماء في المتابعة.")) { t.people.forEach((x) => { x.plan = ""; }); App.store.save(); render(); } return; }
+    if (a === "day") { st.day = b.dataset.d; st.dayTeam = b.dataset.t || ""; render(); const el = $("vs-body"); if (el) el.scrollIntoView({ block: "start" }); return; }
     if (a === "day-close") { st.day = ""; st.calls = null; return render(); }
     if (a === "calls") { const l = st.sel.size ? list().filter((x) => st.sel.has(x.id)) : sortRows(filtered()); st.calls = l.slice(0, 100).map((x) => x.id); render(); const el = $("vs-body"); if (el) el.scrollIntoView({ block: "start" }); return l.length > 100 ? App.ui.toast("عُرض أول 100: ضيّق التصفية أو علّم من تريد") : undefined; }
     if (a === "msg") { const x = list().find((y) => y.id === b.dataset.id); return x && navigator.clipboard.writeText(message(x, st.day)).then(() => App.ui.toast("نُسخت الرسالة"), () => App.ui.toast("تعذّر النسخ")); }
@@ -424,7 +506,8 @@
     if (t.id === "vs-phones") { const f = [...t.files]; t.value = ""; if (f.length) importPhones(f); return; }
     if (t.id === "vs-v-kind") { $("vs-v-result").innerHTML = opts((t.value ? CALLS : RESULTS).map((r) => [r, r]), ""); return; }
     if (t.id === "vs-msg") { App.store.get().visitMsg = t.value.trim() || MSG; App.store.save(); return; }
-    if (d.vsS) { if (d.vsS === "day" && !t.value) return render(); st[d.vsS] = t.type === "checkbox" ? t.checked : t.value; if (d.vsS === "day") render(); return; }
+    if (d.vsS) { if (d.vsS === "day" && !t.value) return render(); st[d.vsS] = t.type === "checkbox" ? t.checked : t.value; if (d.vsS === "day") st.dayTeam = ""; if (/^day/.test(d.vsS)) render(); return; }
+    if (d.vsG) { const g = st.draft && st.draft.groups[+d.i]; if (g && t.value.trim()) g[d.vsG] = clean(t.value); return render(); }
     if (d.vsF) { st[d.vsF] = t.value; if (t.value === "sel") st.keep = true; if (!st.keep) st.sel.clear(); st.shown = 100; return render(); }
     if (d.vsPick) { if (t.checked) st.sel.add(d.vsPick); else st.sel.delete(d.vsPick); return render(); }
     if (t.hasAttribute("data-vs-all")) { filtered().forEach((p) => { if (t.checked) st.sel.add(p.id); else st.sel.delete(p.id); }); return render(); }
@@ -437,5 +520,5 @@
     st.q = e.target.value; if (!st.keep) st.sel.clear(); const pos = e.target.selectionStart; render(); const s = $("vs-q"); if (s) { s.focus(); s.setSelectionRange(pos, pos); }
   });
 
-  App.visits = { render, followUps, followStats, dueNow, alerts, merge, addGraduates, fillPhones, importPhones, readTables, importFile, sample, planTours, tours, tourBlocks, message, place, phone, goodPhone, _x: { list, log, isDone, isCall, norm, person, dmy, opts, place, byTrack, workOf, output, record, render, NEEDS, RESULTS, WORK, WORKING, STAGE }, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
+  App.visits = { render, followUps, followStats, dueNow, alerts, merge, addGraduates, fillPhones, importPhones, readTables, importFile, sample, planTours, makePlan, planBlocks, approvePlan, tours, tourBlocks, message, place, phone, goodPhone, _x: { list, log, isDone, isCall, norm, person, dmy, opts, place, byTrack, workOf, output, record, render, NEEDS, RESULTS, WORK, WORKING, STAGE }, summary, statusOf, intoReport, sheetBlocks, reportBlocks, inRange, _state: st };
 })(window.App = window.App || {});
