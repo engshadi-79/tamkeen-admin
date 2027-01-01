@@ -99,6 +99,20 @@ http.createServer((req, res) => {
     const suiteSrc = fs.readFileSync(path.join(__dirname, "ui-suite.js"), "utf8");
     const results = await app.eval("(" + suiteSrc + ")()");
     results.forEach((r) => { steps.push(r); log(r); });
+    /* كتابة التاريخ بضغطات حقيقية (لا تصنعها الصفحة لنفسها): يصل مرة واحدة بعد اكتماله، والسنة الناقصة تعود لما كانت */
+    await app.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    const press = async (k) => { const o = { key: k, code: k.length > 1 ? k : "Digit" + k, windowsVirtualKeyCode: k === "Enter" ? 13 : k.charCodeAt(0) }; await app.send("Input.dispatchKeyEvent", Object.assign({ type: "keyDown", text: k === "Enter" ? "\r" : k }, o)); await app.send("Input.dispatchKeyEvent", Object.assign({ type: "keyUp" }, o)); };
+    const at = await app.eval(`(()=>{document.querySelectorAll('.view').forEach(v=>{const on=v.id==='view-admreports';v.hidden=!on;v.classList.toggle('active',on);v.style.display=on?'block':'none'});
+      App.admReports.render(); App.admTabs.go('today'); App.admDay._load('2031-02-02'); App.admDay.refresh(); window.__dt=[];
+      document.addEventListener('change',e=>{if(e.target.id==='ar-day-date')__dt.push(e.target.value)},true); const f=document.getElementById('ar-day-date'); f.focus(); return document.activeElement===f})()`);
+    for (const k of "05052032") await press(k);
+    const mid = await app.eval("__dt.length"); await press("Enter");
+    const typed = await app.eval("({ n: __dt.slice(), date: App.admDay._model().date, on: document.activeElement.id })");
+    step("كتابة التاريخ بلوحة المفاتيح: يصل مرة واحدة بعد اكتماله ويبقى المؤشر في الحقل", at && mid === 0 && typed.n.join() === "2032-05-05" && typed.date === "2032-05-05" && typed.on === "ar-day-date", JSON.stringify([at, mid, typed]));
+    for (const k of "060620") await press(k);
+    await app.eval("document.activeElement.blur()"); await sleep(200);
+    const part = await app.eval("({ n: __dt.length, v: document.getElementById('ar-day-date').value, date: App.admDay._model().date })");
+    step("كتابة التاريخ: السنة الناقصة لا تُعتمد ويعود التاريخ السابق", part.n === 1 && part.v === "2032-05-05" && part.date === "2032-05-05", JSON.stringify(part));
   } catch (e) {
     step("خطأ في الاختبار", false, e.message);
   } finally {
