@@ -33,9 +33,10 @@
     if (r) return r.booked ? Object.assign({}, r, { names: uniq(r.names.concat(activeOn(dt))) }) : r;
     return isAuto(dt) ? { id: dt, names: activeOn(dt), marks: {}, note: "", stamp: "auto-" + activeOn(dt).join("|") } : null;
   };
-  function put(dt, marks, note, holiday, booked) {
+  function put(dt, marks, note, holiday, booked, why) {
     const old = get(dt), on = activeOn(dt), names = uniq((old ? old.names : []).concat(on)).filter((n) => on.includes(n) || (marks || {})[n]);
     const rec = { id: dt, names, marks: marks || {}, note: String(note || ""), holiday: !!holiday, stamp: Date.now(), createdAt: (old && old.createdAt) || new Date().toISOString() };
+    const w = String(why != null ? why : (old && old.why) || "").trim(); if (holiday && w) rec.why = w;   // سبب العطلة
     /* «محجوز»: سُجّل ضمن فترة قبل موعده، فلا يُحتسب قبل أن يأتي */
     if (booked || (old && old.booked)) rec.booked = true;
     const list = recs(), i = list.findIndex((r) => r.id === dt);
@@ -126,7 +127,7 @@
     const all = allDates(month + "-01", monthEnd(month)), lead = (new Date(all[0] + "T12:00:00").getDay() + 1) % 7, today = iso(new Date());
     const cells = Array(lead).fill("<td></td>").concat(all.map((dt) => {
       const r = isWeekend(dt) ? null : get(dt), marked = r && !r.holiday ? r.names.filter((n) => (r.marks[n] || {}).s) : [];
-      const body = r && r.holiday ? '<span class="sa-chip hol">عطلة</span>'
+      const body = r && r.holiday ? '<span class="sa-chip hol">عطلة' + (r.why ? "<small>" + esc(r.why) + "</small>" : "") + "</span>"
         : marked.length ? marked.map((n) => '<span class="sa-chip ' + CHIP[r.marks[n].s] + '" title="' + esc(n + " — " + r.marks[n].s + (r.marks[n].r ? ": " + r.marks[n].r : "")) + '">' + esc(n) + (r.marks[n].s === "تأخير" ? " (تأخير)" : "") + (r.marks[n].r ? "<small>" + esc(r.marks[n].r) + "</small>" : "") + "</span>").join("")
         : (r || isAuto(dt)) ? '<span class="sa-ok">✓ الكل حاضر</span>' : isWeekend(dt) ? '<span class="sa-fri">' + (isFriday(dt) ? "الجمعة" : "السبت") + " · إجازة</span>" : "";
       return '<td><button type="button" class="sa-day' + (dt === date ? " sel" : "") + (dt === today ? " today" : "") + (isWeekend(dt) ? " fri" : "") + '" data-sa-day="' + dt + '"><b>' + +dt.slice(8) + "</b>" + body + "</button></td>";
@@ -144,7 +145,7 @@
     $("sa-body").dataset.names = JSON.stringify(names);
     return '<div class="card" id="sa-daycard"><div class="ar-arc-head"><h3>دوام ' + wd + " " + esc(date) + '</h3><label class="sa-hol"><input type="checkbox" id="sa-holiday"' + (hol ? " checked" : "") + (isWeekend(date) ? " disabled" : "") + "> يوم عطلة</label></div>"
       + (e && core().isApproved(e.d) ? '<p class="sa-state no">⚠️ تقرير هذا اليوم معتمد فلا يتغيّر تلقائياً.</p>' : "")
-      + (hol ? '<p class="cc-note">يوم عطلة: لا يُحتسب في أيام العمل.</p>' : '<div class="ar-grid-wrap"><table class="ar-grid sa-grid"><thead><tr><th>#</th><th>الموظف</th><th>الحالة</th><th>السبب</th></tr></thead><tbody>'
+      + (hol ? '<p class="cc-note">يوم عطلة: لا يُحتسب في أيام العمل.</p>' + (isWeekend(date) ? "" : '<label class="field"><span>سبب العطلة</span><input id="sa-why" maxlength="120" value="' + esc((r && r.why) || "") + '" placeholder="مثال: إجازة رسمية"></label>') : '<div class="ar-grid-wrap"><table class="ar-grid sa-grid"><thead><tr><th>#</th><th>الموظف</th><th>الحالة</th><th>السبب</th></tr></thead><tbody>'
         + names.map((n, i) => { const s = (mk[n] || {}).s || ""; return "<tr><td>" + (i + 1) + "</td><td>" + esc(n) + '</td><td><span class="sa-seg" role="group" aria-label="حالة ' + esc(n) + '">' + stateBtns(n, i, mk[n] || {}) + "</span></td><td>" + (s === "تأخير" ? '<input type="time" data-sa-t="' + i + '" aria-label="ساعة الحضور" value="' + esc((mk[n] || {}).t || "") + '">' : "") + (s ? '<input data-sa-r="' + i + '" placeholder="تفصيل أو سبب (اختياري)" value="' + esc((mk[n] || {}).r || "") + '">' : "") + "</td></tr>"; }).join("")
         + "</tbody></table></div>"
         + '<p class="sa-sum">الإجمالي <b>' + names.length + "</b> · الحضور <b>" + (names.length - abs - off) + "</b> · الغياب <b>" + abs + "</b> · الإجازات <b>" + off + "</b> · التأخير <b>" + late + "</b> (محسوب من الحضور)</p>"
@@ -221,6 +222,7 @@
     Object.keys(parsed.days).forEach((dt) => {
       const x = parsed.days[dt], i = list.findIndex((r) => r.id === dt);
       const rec = { id: dt, names: x.names, marks: x.marks, note: i < 0 ? "" : list[i].note, holiday: x.holiday && !x.names.length, stamp: Date.now(), createdAt: (i < 0 ? null : list[i].createdAt) || new Date().toISOString() };
+      if (rec.holiday && i >= 0 && list[i].why) rec.why = list[i].why;
       if (i < 0) list.push(rec); else list[i] = rec;
     });
     App.store.save();
@@ -367,6 +369,7 @@
     else if (x.id === "sa-abs-limit" || x.id === "sa-late-limit") { core().HDR()[x.id === "sa-abs-limit" ? "absLimit" : "lateLimit"] = String(Math.max(1, +x.value || 3)); App.store.save(); }
     else if (x.id === "sa-names") { core().HDR().staff = x.value; App.store.save(); }
     else if (x.id === "sa-note" || x.id === "sa-holiday") save();
+    else if (x.id === "sa-why") { const r = get(date); if (r) put(date, r.marks, r.note, true, false, x.value); }
     else if (x.dataset.saR != null) { const n = names[+x.dataset.saR]; save(n, ((get(date) || {}).marks || {})[n].s, x.value.trim()); }
     else return;
     render();

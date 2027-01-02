@@ -1709,12 +1709,25 @@ ${notes}`,
   function waive(id, date) { waived()[id + "|" + date] = new Date().toISOString().slice(0, 10); if (store.save) store.save(); }
   /* «يوم إجازة»: علامة العطلة نفسها في «دوام الموظفين»، فلا يُطلب تقرير ذلك اليوم ولا يُحتسب دوامه؛ والمسودة إن وُجدت تبقى */
   const markedOff = (dt) => !!(((App.staffAtt && App.staffAtt.get(dt)) || {}).holiday);
-  function setOff(dt, on) {
+  const offWhy = (dt) => ((App.staffAtt && App.staffAtt.get(dt)) || {}).why || "";
+  const OFF_WHY = ["إجازة رسمية", "إجازة عيد", "أحوال جوية", "قرار إدارة المركز", "ظرف طارئ"];
+  /* نافذة السبب: للتسجيل أو لتعديل سبب إجازة مسجَّلة */
+  function askOff(dt) {
+    const old = $("ar-offdlg"); if (old) old.remove();
+    const g = document.createElement("dialog"), had = markedOff(dt), r = App.staffAtt.get(dt), busy = r && !had && Object.keys(r.marks || {}).length; g.id = "ar-offdlg"; g.className = "ar-offdlg"; g.dir = "rtl";
+    g.innerHTML = '<form method="dialog"><h3>🏖️ ' + (had ? "سبب إجازة " : "تسجيل إجازة يوم ") + esc(dt) + '</h3><label class="field"><span>سبب الإجازة (اختياري)</span><input id="ar-off-why" maxlength="120" autocomplete="off" value="' + esc(offWhy(dt)) + '" placeholder="اكتب السبب أو اختر"></label><div class="ar-chips">' + OFF_WHY.map((w) => '<button type="button" class="ar-st" data-why="' + w + '">' + w + "</button>").join("") + "</div>"
+      + (busy ? '<p class="cc-note">سُجّل لموظفين غياب أو إجازة أو تأخير في هذا اليوم، ولن يُحتسب ما دام إجازة.</p>' : "") + '<div class="btn-row"><button type="submit" class="btn" value="ok">' + (had ? "احفظ السبب" : "سجّل الإجازة") + '</button><button type="button" class="btn secondary" data-x>رجوع</button></div></form>';
+    document.body.appendChild(g); const inp = g.querySelector("input");
+    g.addEventListener("click", (e) => { const w = e.target.closest("[data-why]"); if (w) { inp.value = w.dataset.why; return inp.focus(); } if (e.target.closest("[data-x]")) g.close("no"); });
+    g.addEventListener("close", () => { const v = inp.value.trim(), yes = g.returnValue === "ok"; g.remove(); if (yes) setOff(dt, true, v); });
+    g.showModal(); inp.focus();
+  }
+  function setOff(dt, on, why) {
     const SA = App.staffAtt, r = SA.get(dt), marks = (r && r.marks) || {}, note = (r && r.note) || "";
-    if (!on && r && !Object.keys(marks).length && !note) SA.remove(dt); else if (on || r) SA.put(dt, marks, note, on);
+    if (!on && r && !Object.keys(marks).length && !note) SA.remove(dt); else if (on || r) SA.put(dt, marks, note, on, false, why);
     ["ar-late", "dash-late"].forEach((x) => { if ($(x)) lateCard(x === "ar-late" ? "view-admreports" : ""); });
     renderBoard(); if (App.admDay && $("ar-day")) App.admDay.refresh();
-    App.ui.toast(on ? "سُجّل " + dt + " يوم إجازة ولا يحتاج تقريراً. للتراجع: «ألغِ الإجازة» في «حالة التقارير» بتبويب الأرشيف" : "أُلغيت إجازة " + dt);
+    App.ui.toast(on ? "سُجّل " + dt + " يوم إجازة" + (offWhy(dt) ? " (" + offWhy(dt) + ")" : "") + " ولا يحتاج تقريراً. للتراجع: «ألغِ الإجازة» في «حالة التقارير» بتبويب الأرشيف" : "أُلغيت إجازة " + dt);
   }
   function lateList(now) {
     const A = Object.keys(ARCH()).map((k) => ARCH()[k]), today = now || iso(new Date());
@@ -1746,7 +1759,7 @@ ${notes}`,
       el = document.createElement("div"); el.id = elId; el.className = "card dash-late";
       const grid = where && view.querySelector(".letters-layout"), head = view.querySelector(".page-header");
       view.insertBefore(el, grid || (head ? head.nextSibling : view.firstChild));   // في صفحة التقارير: تحت لوحة اليوم
-      el.addEventListener("click", (e) => { const o = e.target.closest("[data-off]"); if (o) return setOff(o.dataset.off, true); const b = e.target.closest("[data-late]"); if (!b) return; const [id, dt] = b.dataset.late.split("|"); const nav = document.querySelector('.nav button[data-view="admreports"]'); if (nav) nav.click(); startAt(id, dt); });
+      el.addEventListener("click", (e) => { const o = e.target.closest("[data-off]"); if (o) return askOff(o.dataset.off); const b = e.target.closest("[data-late]"); if (!b) return; const [id, dt] = b.dataset.late.split("|"); const nav = document.querySelector('.nav button[data-view="admreports"]'); if (nav) nav.click(); startAt(id, dt); });
     }
     const list = !App.profile || App.profile.canView("admreports") ? lateList() : [];
     el.hidden = !list.length;
@@ -1765,14 +1778,14 @@ ${notes}`,
     const cell = (id, from, to) => {
       const e = A.filter((x) => x.id === id && x.date >= from && x.date <= to).sort((a, b) => b.date.localeCompare(a.date))[0];
       if (e) return '<button type="button" class="ar-st ' + (isApproved(e.d) ? "ok" : "draft") + '" data-ar-act="arc-open" data-k="' + esc(e.key) + '">' + (isApproved(e.d) ? "✔ معتمد" : "✎ مسودة") + "</button>";
-      if (from === to && markedOff(from)) return '<span class="cc-note">إجازة</span>';
+      if (from === to && markedOff(from)) return '<span class="cc-note">إجازة' + (offWhy(from) ? ": " + esc(offWhy(from)) : "") + "</span>";
       return from > today ? '<span class="cc-note">—</span>' : '<button type="button" class="ar-st none" data-ar-act="board-new" data-id="' + id + '" data-d="' + from + '">لم يُعمل</button>';
     };
     const table = (title, ids, rows) => '<table class="ar-grid ar-board"><thead><tr><th>' + title + "</th><th>الإداري</th><th>الإنجاز</th></tr></thead><tbody>" + rows.map(([lb, a, b]) => '<tr><td class="ar-n">' + lb + "</td><td>" + cell(ids[0], a, b) + "</td><td>" + cell(ids[1], a, b) + "</td></tr>").join("") + "</tbody></table>";
     const days = [], weeks = [], DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"], last = new Date(y, m, 0).getDate();
     for (let i = 1; i <= last; i++) {
       const x = new Date(y, m - 1, i, 12), s = iso(x);
-      if (x.getDay() !== 5 && x.getDay() !== 6 && s <= today) days.unshift([DAYS[x.getDay()] + " " + i + (!App.staffAtt ? "" : markedOff(s) ? ' <button type="button" class="ar-off on" data-ar-act="day-off" data-d="' + s + '">ألغِ الإجازة</button>' : ["AR-F01", "PR-F01"].every((id) => A.some((e) => e.id === id && e.date === s && isApproved(e.d))) ? "" : ' <button type="button" class="ar-off" data-ar-act="day-off" data-on="1" data-d="' + s + '">إجازة؟</button>'), s, s]);   // الجمعة والسبت إجازة
+      if (x.getDay() !== 5 && x.getDay() !== 6 && s <= today) days.unshift([DAYS[x.getDay()] + " " + i + (!App.staffAtt ? "" : markedOff(s) ? ' <button type="button" class="ar-off on" data-ar-act="day-off" data-d="' + s + '">ألغِ الإجازة</button><button type="button" class="ar-off" data-ar-act="day-why" data-d="' + s + '">' + (offWhy(s) ? "عدّل السبب" : "أضف السبب") + "</button>" : ["AR-F01", "PR-F01"].every((id) => A.some((e) => e.id === id && e.date === s && isApproved(e.d))) ? "" : ' <button type="button" class="ar-off" data-ar-act="day-off" data-on="1" data-d="' + s + '">إجازة؟</button>'), s, s]);   // الجمعة والسبت إجازة
       if (x.getDay() === 6 && s <= today) { const end = new Date(x); end.setDate(end.getDate() + 6); weeks.push(["من " + i, s, iso(end)]); }
     }
     const mr = [[MONTHS[m - 1], mon + "-01", mon + "-31"]];
@@ -1788,7 +1801,8 @@ ${notes}`,
   function onBoardClick(e) {
     const b = e.target.closest("button[data-ar-act]"); if (!b) return;
     e.stopPropagation();
-    if (b.dataset.arAct === "day-off") return setOff(b.dataset.d, !!b.dataset.on);
+    if (b.dataset.arAct === "day-why") return askOff(b.dataset.d);
+    if (b.dataset.arAct === "day-off") return b.dataset.on ? askOff(b.dataset.d) : setOff(b.dataset.d, false);
     if (b.dataset.arAct === "arc-open") openArchived(b.dataset.k); else startAt(b.dataset.id, b.dataset.d);
     const f = $("ar-form"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "start" });
   }
@@ -1964,5 +1978,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
-  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, setOff, markedOff, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, setOff, askOff, markedOff, offWhy, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});
