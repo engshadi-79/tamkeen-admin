@@ -1568,7 +1568,7 @@ ${notes}`,
     if (tpl().id !== t.id) { aiStatus("تغيّر النموذج أثناء الجلب؛ أعد الضغط على «خذ البيانات».", true); return; }
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
-    App.admLearn.applyRules(t.id, d); App.admLearn.snap(d);
+    App.admLearn.applyRules(t.id, d); App.admLearn.snap(d); { const c0 = calc(t.id, dateOf(t, d.head)); if (c0) App.admDesk.keepBase(d, c0); }
     saveNow(); renderForm(); renderPreview();
     const unap = r.es.filter((e) => !isApproved(e.d)).length;
     aiStatus((cn ? cn + " " : "") + (acts ? "أُضيف " + acts + " نشاطاً خارجياً. " : "") + (unap ? "⚠️ منها " + unap + " غير معتمد. " : "") + "أُخذت بيانات " + out.days + " تقرير مؤرشف (" + SRC_NAME[srcId] + ") بين " + from + " و" + to + ": " + out.n + " بنداً. راجعها، وأكمل ما ليس فيها (المستهدفات الكلية والمسؤولين والمواعيد والقيم غير المنقولة)، أو اكتب ملاحظاتك واضغط «توليد التقرير» فتُدمج معها في تقرير واحد.");
@@ -1713,23 +1713,29 @@ ${notes}`,
   const offWhy = (dt) => ((App.staffAtt && App.staffAtt.get(dt)) || {}).why || "";
   const OFF_WHY = ["إجازة رسمية", "إجازة عيد", "أحوال جوية", "قرار إدارة المركز", "ظرف طارئ"];
   /* نافذة السبب: للتسجيل أو لتعديل سبب إجازة مسجَّلة */
-  function askOff(dt) {
+  function askOff(dt, span) {
     const old = $("ar-offdlg"); if (old) old.remove();
-    const g = document.createElement("dialog"), had = markedOff(dt), r = App.staffAtt.get(dt), busy = r && !had && Object.keys(r.marks || {}).length; g.id = "ar-offdlg"; g.className = "ar-offdlg"; g.dir = "rtl";
-    g.innerHTML = '<form method="dialog"><h3>🏖️ ' + (had ? "سبب إجازة " : "تسجيل إجازة يوم ") + esc(dt) + '</h3><label class="field"><span>سبب الإجازة (اختياري، ويظهر في التقرير الأسبوعي والشهري)</span><input id="ar-off-why" maxlength="120" autocomplete="off" value="' + esc(offWhy(dt)) + '" placeholder="اكتب السبب أو اختر"></label><div class="ar-chips">' + OFF_WHY.map((w) => '<button type="button" class="ar-st" data-why="' + w + '">' + w + "</button>").join("") + "</div>"
-      + (busy ? '<p class="cc-note">سُجّل لموظفين غياب أو إجازة أو تأخير في هذا اليوم، ولن يُحتسب ما دام إجازة.</p>' : "") + '<div class="btn-row"><button type="submit" class="btn" value="ok">' + (had ? "احفظ السبب" : "سجّل الإجازة") + '</button><button type="button" class="btn secondary" data-x>رجوع</button></div></form>';
-    document.body.appendChild(g); const inp = g.querySelector("input");
-    g.addEventListener("click", (e) => { const w = e.target.closest("[data-why]"); if (w) { inp.value = w.dataset.why; return inp.focus(); } if (e.target.closest("[data-x]")) g.remove(); });
-    g.addEventListener("submit", (e) => { e.preventDefault(); const v = inp.value.trim(); g.remove(); setOff(dt, true, v); });   // فور الضغط، لا بعد حدث الإغلاق
+    const g = document.createElement("dialog"), had = !span && markedOff(dt), day = (id, t) => '<label class="field"><span>' + t + '</span><input type="date" id="' + id + '" value="' + esc(dt) + '"></label>'; g.id = "ar-offdlg"; g.className = "ar-offdlg"; g.dir = "rtl";
+    g.innerHTML = '<form method="dialog"><h3>🏖️ ' + (span ? "إجازة لفترة" : had ? "سبب إجازة " + esc(dt) : "تسجيل إجازة") + '</h3><div class="ar-off-span">' + day("ar-off-from", "من") + day("ar-off-to", "إلى") + '</div><label class="field"><span>سبب الإجازة (اختياري، ويظهر في التقرير الأسبوعي والشهري)</span><input id="ar-off-why" maxlength="120" autocomplete="off" value="' + esc(offWhy(dt)) + '" placeholder="اكتب السبب أو اختر"></label><div class="ar-chips">' + OFF_WHY.map((w) => '<button type="button" class="ar-st" data-why="' + w + '">' + w + "</button>").join("") + "</div>"
+      + '<p class="cc-note" id="ar-off-n" role="status"></p><div class="btn-row"><button type="submit" class="btn" value="ok">' + (had ? "احفظ السبب" : "سجّل الإجازة") + "</button>" + (span ? '<button type="button" class="btn secondary" data-undo>ألغِ إجازات الفترة</button>' : "") + '<button type="button" class="btn secondary" data-x>رجوع</button></div></form>';
+    document.body.appendChild(g); const inp = g.querySelector("#ar-off-why"), A = g.querySelector("#ar-off-from"), B = g.querySelector("#ar-off-to"), list = () => offDays(A.value, B.value);
+    const say = () => { const l = list(), busy = l.filter((x) => { const r = App.staffAtt.get(x); return r && !r.holiday && Object.keys(r.marks || {}).length; }).length; g.querySelector("#ar-off-n").textContent = !l.length ? (A.value && B.value && A.value > B.value ? "تاريخ النهاية قبل البداية." : "لا أيام عمل في هذه الفترة (الجمعة والسبت إجازة أصلاً).") : (l.length > 1 ? "أيام العمل في الفترة: " + l.length + ". " : "") + (busy ? "سُجّل لموظفين غياب أو إجازة أو تأخير في " + (l.length > 1 ? "بعضها" : "هذا اليوم") + "، ولن يُحتسب ما دام إجازة." : ""); };
+    g.addEventListener("click", (e) => { const w = e.target.closest("[data-why]"); if (w) { inp.value = w.dataset.why; return inp.focus(); } if (e.target.closest("[data-undo]")) { const l = list().filter(markedOff); if (!l.length) return App.ui.toast("لا إجازات مسجَّلة في هذه الفترة"); g.remove(); return setOff(l, false); } if (e.target.closest("[data-x]")) g.remove(); });
+    g.addEventListener("change", (e) => { if (e.target === A && B.value < A.value) B.value = A.value; say(); });
+    g.addEventListener("submit", (e) => { e.preventDefault(); const v = inp.value.trim(), l = list(); if (!l.length) return say(); g.remove(); setOff(l, true, v); });   // فور الضغط، لا بعد حدث الإغلاق
     g.addEventListener("close", () => g.remove());   // زر Esc
-    g.showModal(); inp.focus();
+    say(); g.showModal(); inp.focus();
   }
-  function setOff(dt, on, why) {
-    const SA = App.staffAtt, r = SA.get(dt), marks = (r && r.marks) || {}, note = (r && r.note) || "";
-    if (!on && r && !Object.keys(marks).length && !note) SA.remove(dt); else if (on || r) SA.put(dt, marks, note, on, false, why);
+  /* أيام العمل بين تاريخين (حتى شهرين) */
+  function offDays(a, b) { const out = []; if (!a || !b) return out; const x = new Date(a + "T12:00:00"); for (let i = 0; i < 62 && iso(x) <= b; i++, x.setDate(x.getDate() + 1)) if (x.getDay() !== 5 && x.getDay() !== 6) out.push(iso(x)); return out; }
+  function setOff(dts, on, why) {
+    const SA = App.staffAtt, l = [].concat(dts), dt = l[0], now = iso(new Date());
+    l.forEach((x) => { const r = SA.get(x), marks = (r && r.marks) || {}, note = (r && r.note) || ""; if (!on && r && !Object.keys(marks).length && !note) SA.remove(x); else if (on || r) SA.put(x, marks, note, on, x > now, why); });
     ["ar-late", "dash-late"].forEach((x) => { if ($(x)) lateCard(x === "ar-late" ? "view-admreports" : ""); });
     renderBoard(); if (App.admDay && $("ar-day")) App.admDay.refresh();
-    App.ui.toast(on ? "سُجّل " + dt + " يوم إجازة" + (offWhy(dt) ? " (" + offWhy(dt) + ")" : "") + " ولا يحتاج تقريراً. للتراجع: «ألغِ الإجازة» في «حالة التقارير» بتبويب الأرشيف" : "أُلغيت إجازة " + dt);
+    const sv = $("view-staffatt"); if (sv && sv.classList.contains("active")) SA.render(); App.admDesk.refreshMonth();
+    const y = offWhy(dt) ? " (" + offWhy(dt) + ")" : "";
+    App.ui.toast(l.length > 1 ? (on ? "سُجّلت إجازة " + l.length + " من أيام العمل" + y : "أُلغيت إجازة " + l.length + " من أيام العمل") : on ? "سُجّل " + dt + " يوم إجازة" + y + " ولا يحتاج تقريراً. للتراجع: «ألغِ الإجازة» في «حالة التقارير» بتبويب الأرشيف" : "أُلغيت إجازة " + dt);
   }
   function lateList(now) {
     const A = Object.keys(ARCH()).map((k) => ARCH()[k]), today = now || iso(new Date());
@@ -1791,18 +1797,19 @@ ${notes}`,
       if (x.getDay() === 6 && s <= today) { const end = new Date(x); end.setDate(end.getDate() + 6); weeks.push(["من " + i, s, iso(end)]); }
     }
     const mr = [[MONTHS[m - 1], mon + "-01", mon + "-31"]];
-    return '<div class="ar-arc-head"><h3>📋 حالة التقارير</h3><input type="month" id="ar-board-month" value="' + mon + '"></div><div class="ar-board-wrap">'
+    return '<div class="ar-arc-head"><h3>📋 حالة التقارير</h3><span class="late-acts"><button type="button" class="btn secondary small" data-ar-act="off-range">🏖️ إجازة لفترة</button><input type="month" id="ar-board-month" value="' + mon + '"></span></div><div class="ar-board-wrap">'
       + table("اليوم", ["AR-F01", "PR-F01"], days) + "<div>" + table("الأسبوع", ["AR-F02", "PR-F02"], weeks) + table("الشهر", ["AR-F03", "PR-F03"], mr) + "</div></div>";
   }
   function renderBoard() {
     const arc = $("ar-archive"); if (!arc) return;
     let el = $("ar-board");
     if (!el) { el = document.createElement("div"); el.id = "ar-board"; el.className = "card ar-arc-card no-print"; arc.parentNode.insertBefore(el, arc); el.addEventListener("click", onBoardClick); el.addEventListener("change", (e) => { if (e.target.id === "ar-board-month") { boardMonth = e.target.value; renderBoard(); } }); }
-    el.innerHTML = boardHtml();
+    el.innerHTML = boardHtml(); App.admDesk.marks();
   }
   function onBoardClick(e) {
     const b = e.target.closest("button[data-ar-act]"); if (!b) return;
     e.stopPropagation();
+    if (b.dataset.arAct === "off-range") return askOff(iso(new Date()), true);
     if (b.dataset.arAct === "day-why") return askOff(b.dataset.d);
     if (b.dataset.arAct === "day-off") return b.dataset.on ? askOff(b.dataset.d) : setOff(b.dataset.d, false);
     if (b.dataset.arAct === "arc-open") openArchived(b.dataset.k); else startAt(b.dataset.id, b.dataset.d);
@@ -1840,7 +1847,7 @@ ${notes}`,
     withDoc(id, at, (doc) => {
       Object.keys(out.tables).forEach((k) => { if (out.tables[k].length) doc.tables[k] = JSON.parse(JSON.stringify(out.tables[k])); });
       Object.keys(out.fields).forEach((k) => { if (out.fields[k]) doc.fields[k] = out.fields[k]; });
-      App.admLearn.applyRules(id, doc); App.admLearn.snap(doc);
+      App.admDesk.keepBase(doc, out); App.admLearn.applyRules(id, doc); App.admLearn.snap(doc);
     });
     return { ok: true, title: t.t, key, unapproved: r.es.filter((x) => !isApproved(x.d)).length };
   }
@@ -1980,5 +1987,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
-  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, setOff, askOff, markedOff, offWhy, skipOff, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, setOff, askOff, markedOff, offWhy, skipOff, _board: renderBoard, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});

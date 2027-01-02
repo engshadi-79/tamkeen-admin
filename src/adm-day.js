@@ -161,7 +161,7 @@
     const H = settings(), names = lines(H.staff), phrases = lines(H.phrases), sup = H.supplies || [];
     const cell = (i, k, v, ph) => '<input data-w="' + i + "|" + k + '" value="' + esc(v) + '" placeholder="' + (ph || "") + '">';
     host.innerHTML = '<div class="ar-arc-head"><h3>📝 إدخال واحد للتقارير</h3><label class="field"><span>التاريخ</span><input type="date" id="ar-day-date" value="' + esc(m.date) + '"></label></div>'
-      + readyHtml(m.date) + (App.admInsight ? App.admInsight.watchHtml(m) : "") + pendingHtml(m.date) + App.admQuality.dayHtml(m) + App.admPlus.issuesHtml(m)
+      + readyHtml(m.date) + (App.admInsight ? App.admInsight.watchHtml(m) : "") + pendingHtml(m.date) + App.admQuality.dayHtml(m) + App.admPlus.issuesHtml(m) + App.admDesk.reqHtml(m)
       + '<label class="field ar-excused"><span>غياب المتدربين بعذر (عدد) — يظهر «(غياب …، بعذر …)»</span><input type="number" min="0" data-day="excused" value="' + esc(m.excused) + '"></label>'
       + '<fieldset class="ar-sec"><legend>✍️ اكتب يومك مرة واحدة</legend><textarea rows="9" data-day="free" placeholder="اكتب كل ما حدث اليوم بلا ترتيب: الأعمال والمعاملات، من غاب أو أجاز وسببه، المعيقات والطقس، وما تنوي فعله غداً…">' + esc(m.free || "") + '</textarea><div class="btn-row" id="ar-mic">' + App.admPlus.micHtml() + "</div>"
       + '<div class="btn-row"><button type="button" class="btn big" data-day-act="split">✨ وزّع الكلام وأنشئ التقريرين</button><label class="ar-dl"><input type="checkbox" data-day="gather"' + (m.gather === false ? "" : " checked") + '> اجلب الحضور والاستبيانات من نظام المركز</label><label class="ar-dl"><input type="checkbox" data-day="dl"' + (m.dl === false ? "" : " checked") + '> حمّل ملفي Word بعد الإنشاء</label></div></fieldset>'
