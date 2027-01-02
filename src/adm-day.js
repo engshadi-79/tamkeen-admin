@@ -145,7 +145,9 @@
     });
   }
   const FIX = { "دوام الموظفين": "افتح الدوام", "التقرير الإداري": "اكتب يومك", "حضور المسارات": "اجلب الآن", "الاستبيانات والتعهدات": "اجلب الآن", "تطابق الأرقام": "صحّح", "طلبات الدعم والقرارات": "اكتبها", "جرد المسارات": "ذكّرهم" };
-  const readyHtml = (dt) => { const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + (!x.ok && FIX[x.label] ? ' <button type="button" class="ar-fix" data-fix="' + esc(x.label) + '">' + FIX[x.label] + "</button>" : "") + "</li>").join("") + '</ul><button type="button" class="btn secondary small" data-both-open>👁 معاينة التقريرين واعتمادهما</button> ' + revBtn("day", dt) + "</div>"; };
+  const readyHtml = (dt) => {
+    const off = App.staffAtt && App.admReports.markedOff(dt); if (off) return '<div class="ar-ready ok" id="ar-ready"><b>🏖️ ' + esc(dt) + ' يوم إجازة ولا يحتاج تقريراً</b>' + (App.admReports.offWhy(dt) ? " — السبب: " + esc(App.admReports.offWhy(dt)) : "") + ' <button type="button" class="btn secondary small" data-day-act="off" data-i="1">' + (App.admReports.offWhy(dt) ? "عدّل السبب" : "أضف السبب") + '</button> <button type="button" class="btn secondary small" data-day-act="off" data-i="0">ألغِ الإجازة</button></div>';
+    const l = ready(dt), bad = l.filter((x) => !x.ok).length; return '<div class="ar-ready ' + (bad ? "no" : "ok") + '" id="ar-ready"><b>' + (bad ? "جاهزية تقرير " + esc(dt) + ": ينقصه " + bad : "✓ تقرير " + esc(dt) + " جاهز للتنزيل") + "</b><ul>" + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '">' + (x.ok ? "✓ " : "✗ ") + esc(x.label) + (x.why ? " — " + esc(x.why) : "") + (!x.ok && FIX[x.label] ? ' <button type="button" class="ar-fix" data-fix="' + esc(x.label) + '">' + FIX[x.label] + "</button>" : "") + "</li>").join("") + '</ul><button type="button" class="btn secondary small" data-both-open>👁 معاينة التقريرين واعتمادهما</button> ' + revBtn("day", dt) + (bad && App.staffAtt && !App.staffAtt.holiday(dt) ? ' <button type="button" class="btn secondary small" data-day-act="off" data-i="1">🏖️ هذا اليوم إجازة</button>' : "") + "</div>"; };
   const revBtn = (kind, at, off) => '<button type="button" class="btn secondary small" data-q="review" data-kind="' + kind + '" data-at="' + esc(at) + '"' + (off ? " disabled" : "") + ">🔍 مراجعة أخيرة</button>";
   function pendingHtml(dt) {
     const l = pending(dt).filter((i) => !m.works.some((w) => !w.carried && DONE.test(w.status) && String(w.work).trim() && core().similar(w.work, i.work))); if (!l.length) return "";
@@ -426,6 +428,7 @@
   function onClick(e) {
     const b = e.target.closest("button[data-day-act]"); if (!b) return;
     const a = b.dataset.dayAct, i = +b.dataset.i, H = settings();
+    if (a === "off") return i ? App.admReports.askOff(m.date) : App.admReports.setOff(m.date, false);
     if (a === "add") m.works.push({ work: "", action: "", status: "منجز", follow: "" });
     else if (a === "del") m.works.splice(i, 1);
     else if (a === "rep") return addRecurring(i);
