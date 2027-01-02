@@ -245,7 +245,7 @@
   const field = (label, html) => '<label class="field"><span>' + label + "</span>" + html + "</label>";
   function rangeCard() {
     const now = iso(new Date());
-    return '<div class="card"><h3>إجازة أو غياب لعدة أيام</h3><div class="sa-form">'
+    return '<div class="card"><div class="ar-arc-head"><h3>إجازة أو غياب لعدة أيام</h3><button type="button" class="btn secondary small" data-sa-act="offrange">🏖️ إجازة عامة لفترة</button></div><div class="sa-form">'
       + field("الموظف", '<select id="sa-r-name">' + activeOn(now).map((n) => "<option>" + esc(n) + "</option>").join("") + "</select>")
       + field("الحالة", '<select id="sa-r-state">' + presets().map((p, k) => (p.s === "تأخير" ? "" : '<option value="' + k + '">' + esc(p.t || p.r) + "</option>")).join("") + '<option value="-1">حاضر (إلغاء ما سُجّل)</option></select>')
       + field("من", '<input type="date" id="sa-r-from" value="' + now + '">') + field("إلى", '<input type="date" id="sa-r-to" value="' + now + '">')
@@ -342,6 +342,7 @@
     if (b.dataset.saDay) { date = b.dataset.saDay; render(); const c = $("sa-daycard"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" }); return; }
     if (b.dataset.saAct === "xlsx") return excel();
     if (b.dataset.saAct === "pxlsx") return periodExcel();
+    if (b.dataset.saAct === "offrange") return App.admReports.askOff(date, true);
     if (b.dataset.saAct === "range") {
       const n = $("sa-r-name").value, from = $("sa-r-from").value, to = $("sa-r-to").value;
       if (!n || !from || !to || from > to) return App.ui.toast("اختر الموظف والفترة");

@@ -55,9 +55,13 @@
   }
   const PUSH = /^(?:(?:الإسراع|الاسراع|الإيعاز|الايعاز|ضرورة|سرعة|العمل|استكمال|إنجاز|لذوي الاختصاص|بضرورة|على|في|ب)\s+)+/;
   const sameAsk = (a, b) => { const x = a.replace(PUSH, ""), y = b.replace(PUSH, ""); return x === y || P().sameIssue(x, y); };
-  function asks(dt) {
+  function askGroups(dt) {
     const l = entries(["AR-F01"], shift(dt, -90), dt).flatMap((e) => lines((e.d.fields || {})[ASKS]).filter((t) => t.length > 9 && !NONE.test(t) && !/[:：]$/.test(t)).map((t) => ({ date: e.date, t })));
-    return groups(l, sameAsk).filter((g) => g.days.length > 2 && gap(g.days[g.days.length - 1], dt) <= 7 && gap(g.days[0], dt) > LONG);
+    return groups(l, sameAsk);
+  }
+  /* ما لم يُسجَّل بعد في سجل الطلبات */
+  function asks(dt) {
+    return askGroups(dt).filter((g) => !App.admDesk.reqOf(g.t) && g.days.length > 2 && gap(g.days[g.days.length - 1], dt) <= 7 && gap(g.days[0], dt) > LONG);
   }
   /* المتوقع لمؤشرات الشهري التراكمية حتى نهاية آخر خطة محفوظة. الملتحقون والخريجون يزيدون دفعة في كل مرحلة، فتُحسب المراحل الباقية لا المعدل الشهري */
   function forecast(dt) {
@@ -88,6 +92,7 @@
     }));
     safe(() => P().candidates(dt).filter((c) => gap(c.days[0], dt) > LONG && c.days.length > 2).forEach((c) => { blocks.push(c.t); const k = asked(c.t); add({ key: "cand|" + bare(c.t).slice(0, 60), tone: "warn", t: "معيق يتكرر منذ " + days(gap(c.days[0], dt)) + " وليس في السجل: " + c.t, s: "ذُكر في " + days(c.days.length) + ". سجّله لتتابع جهته وإجراءه." + also(k), ask: k, reg: { t: c.t, from: c.days[0] } }); }));
     safe(() => A0.filter((g) => !g.used && !blocks.some((b) => App.admLearn.near(b, g.t) >= 0.6)).slice(0, 5).forEach((g) => add({ key: "ask|" + g.all[0].slice(0, 60), tone: "warn", t: "طلب مكرر منذ " + days(gap(g.days[0], dt)) + ": " + g.t, s: "ورد في تقارير " + days(g.days.length) + "، أولها " + dmy(g.days[0]), ask: { t: g.t, from: g.days[0], n: g.days.length } })));
+    safe(() => App.admDesk.reqAlerts(dt).forEach(add)); safe(() => App.admDesk.trackAlerts(dt).forEach(add));
     safe(() => forecast(dt).forEach((f) => add({ key: "goal|" + f.name + "|" + f.cum, tone: "info", t: "قد لا يبلغ هدفه: " + f.name, s: "المتحقق " + f.cum + " من " + f.goal + "، والمتوقع " + f.see + " حتى " + dmy(f.end) + (f.step ? " بعد المراحل الباقية" : f.rate ? ". يحتاج " + f.need + " شهرياً، وتقدّم " + Math.round(f.rate * 10) / 10 + " في الشهر الأخير" : ". لم يتقدم بين آخر تقريرين شهريين") + " (تقدير)" })));
     const rank = { bad: 0, warn: 1, info: 2 }; return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
   }
@@ -95,7 +100,7 @@
   const LBL = { bad: "عاجل", warn: "انتبه", info: "للعلم" };
   function watchHtml(m) {
     const l = (warnList = alerts((warnDay = m.date))); if (!l.length) return "";
-    return '<details class="ar-fixedbox" data-more="w" id="ar-watch"' + (m.moreW || (m.moreW === undefined && l.some((x) => x.tone === "bad")) ? " open" : "") + "><summary>⚠️ إنذار مبكر (" + l.length + ')</summary><ul class="ar-pend">' + l.map((x, i) => '<li class="ar-w"><span><i class="ar-w-t" data-t="' + x.tone + '">' + LBL[x.tone] + "</i> <b>" + esc(x.t) + "</b>" + (x.s ? "<br><small>" + esc(x.s) + "</small>" : "") + '</span><span class="ar-two">' + (x.day ? btn("w-day", "افتح التقرير", ' data-i="' + i + '"') : "") + (x.reg ? btn("w-reg", "+ سجّله", ' data-i="' + i + '"') : "") + (x.issue ? btn("w-iss", "افتح السجل", ' data-i="' + i + '"') : "") + (x.ask ? btn("w-copy", "انسخ تذكيراً للإدارة", ' data-i="' + i + '"') : "") + btn("w-off", "أخفه أسبوعاً", ' data-i="' + i + '"') + "</span></li>").join("") + "</ul></details>";
+    return '<details class="ar-fixedbox" data-more="w" id="ar-watch"' + (m.moreW || (m.moreW === undefined && l.some((x) => x.tone === "bad")) ? " open" : "") + "><summary>⚠️ إنذار مبكر (" + l.length + ')</summary><ul class="ar-pend">' + l.map((x, i) => '<li class="ar-w"><span><i class="ar-w-t" data-t="' + x.tone + '">' + LBL[x.tone] + "</i> <b>" + esc(x.t) + "</b>" + (x.s ? "<br><small>" + esc(x.s) + "</small>" : "") + '</span><span class="ar-two">' + (x.day ? btn("w-day", "افتح التقرير", ' data-i="' + i + '"') : "") + (x.reg ? btn("w-reg", "+ سجّله", ' data-i="' + i + '"') : "") + (x.trk ? '<button type="button" class="btn secondary small" data-dk="tk-open">📊 حضور المسارات</button>' : "") + (x.note ? btn("w-copy", "انسخ تذكيراً", ' data-i="' + i + '"') : "") + (x.issue ? btn("w-iss", "افتح السجل", ' data-i="' + i + '"') : "") + (x.ask ? btn("w-copy", "انسخ تذكيراً للإدارة", ' data-i="' + i + '"') : "") + btn("w-off", "أخفه أسبوعاً", ' data-i="' + i + '"') + "</span></li>").join("") + "</ul></details>";
   }
   const remind = (a) => "السلام عليكم ورحمة الله وبركاته" + NL + "نذكّر بطلب ورد في تقاريرنا اليومية منذ " + dmy(a.from) + " وتكرر في " + days(a.n) + ":" + NL + "• " + bare(a.t) + "." + NL + "نرجو إفادتنا بما تم بشأنه." + NL + "مشروع التمكين الاقتصادي";
 
@@ -290,7 +295,7 @@
     if (a === "w-day" && w) return openKey("PR-F01|" + w.day);
     if (a === "w-reg" && w) { App.coord.addIssue(w.reg.t, "", "", w.reg.from); App.ui.toast("سُجّل المعيق: اكتب جهته وإجراءه في «سجل المعيقات»"); return again("moreI"); }
     if (a === "w-iss" && w) { again("moreI"); const d = document.querySelector('#ar-day [data-more="i"]'); if (d) d.scrollIntoView({ block: "center" }); return; }
-    if (a === "w-copy" && w) return App.ui.copyText(remind(w.ask)).then(() => App.ui.toast("نُسخ التذكير: راجعه ثم أرسله"));
+    if (a === "w-copy" && w) return App.ui.copyText(w.note || remind(w.ask)).then(() => App.ui.toast("نُسخ التذكير: راجعه ثم أرسله"));
     if (a === "w-off" && w) { const o = (H().warnOff = H().warnOff || {}); Object.keys(o).forEach((k) => { if (o[k] < shift(warnDay, -60)) delete o[k]; }); o[w.key] = shift(warnDay, 7); core().save(); return again(); }
     if (!V) return; if (a === "v-close") { V = null; return drawV(); }
     if (a === "v-pdf" || a === "v-word") { b.disabled = true; Promise.resolve(saveV(a.slice(2))).finally(() => { b.disabled = false; }); }
@@ -304,5 +309,5 @@
   });
   document.addEventListener("input", (e) => { if (e.target.id !== "ar-vs-note" || !V) return; const r = recOf(V.c.y.p, true); (r.cmpNote = r.cmpNote || {})[V.c.x.p.id] = V.c.note = e.target.value; clearTimeout(timer); timer = setTimeout(paintV, 400); });
 
-  App.admInsight = { alerts, watchHtml, asks, forecast, remind, find, facts, periodOf, termsOf, think, masker, material, ask, mount, stages, versus, bars, cmpBlocks, openV, vsBtn, _a: () => A };
+  App.admInsight = { alerts, watchHtml, asks, askGroups, sameAsk, falling, forecast, remind, find, facts, periodOf, termsOf, think, masker, material, ask, mount, stages, versus, bars, cmpBlocks, openV, vsBtn, _a: () => A };
 })();

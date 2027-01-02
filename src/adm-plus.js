@@ -162,7 +162,7 @@
     ids.forEach((id) => core().withDoc(id, r.at, (d) => { putOff(id, a, b, d.fields, true); if (d.gen && d.gen.fields) putOff(id, a, b, d.gen.fields, true); }));
     core().save(); core().repaint(); App.ui.toast("حُدّثت إجازات الفترة في التقرير"); Q().redraw();
   }
-  function intoReport(id, from, to, out) { const n = issuesInto(id, from, to, out); return n + (out ? putOff(id, from, to, (out.fields = out.fields || {})) : 0); }
+  function intoReport(id, from, to, out) { const n = issuesInto(id, from, to, out); if (out) App.admDesk.reqInto(id, from, to, (out.fields = out.fields || {})); return n + (out ? putOff(id, from, to, (out.fields = out.fields || {})) : 0); }
   function issuesInto(id, from, to, out) {
     const k = ISSUE_F[id], today = App.ui.todayISO(), end = to < today || from > today ? to : today, l = k ? inSpan(from, end) : []; if (!l.length || !out) return 0;
     const f = (out.fields = out.fields || {}); let have = String(f[k] || "").split(NL).filter((x) => flat(x));
@@ -449,7 +449,7 @@
     try { if (App.docx && App.docx.load) await App.docx.load(); } catch (e) { /* يُحمَّل عند الحاجة */ } return App.docRender.exportWord(b, n);
   }
   function setSec(i, v) { const s = D.x.sec[i]; s.v = v === undefined ? s.auto : v; if (D.type === "final") setTxt(D.x.p, s.k, v); else { const e = (edited[D.x.kind + D.x.a] = edited[D.x.kind + D.x.a] || {}); if (v === undefined) delete e[s.k]; else e[s.k] = v; } return s; }
-  const buttons = (kind, at, off) => btn("brief", "📄 ملخص صفحة واحدة", ' data-kind="' + kind + '" data-at="' + esc(at) + '"' + (off ? " disabled" : "")) + btn("photos", "📷 صور الإنجاز", ' data-k="' + PLAN_F[kind][0] + "|" + esc(at) + '" title="صور مختارة في صفحة بعد تقرير الإنجاز"' + (off ? " disabled" : ""));
+  const buttons = (kind, at, off) => btn("brief", "📄 ملخص صفحة واحدة", ' data-kind="' + kind + '" data-at="' + esc(at) + '"' + (off ? " disabled" : "")) + btn("photos", "📷 صور الإنجاز", ' data-k="' + PLAN_F[kind][0] + "|" + esc(at) + '" title="صور مختارة في صفحة بعد تقرير الإنجاز"' + (off ? " disabled" : "")) + (kind === "month" ? App.admDesk.monthBtns(at, off) : "");
   const stageRow = () => (plans().length ? '<div class="ar-period"><span class="cc-note">تقرير ختامي يجمع المرحلة كلها: الأرقام والتطور الشهري والإنجازات والخطة والمعيقات.</span><div class="btn-row">' + btn("final", "📘 التقرير الختامي للمرحلة") + (App.admInsight ? App.admInsight.vsBtn() : "") + "</div></div>" : "");
 
   /* ===== الأحداث ===== */
