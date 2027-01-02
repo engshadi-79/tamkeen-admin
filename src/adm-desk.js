@@ -237,91 +237,7 @@
   }
   function openRep(k) { const [id, d] = k.split("|"); shut("ar-mon"); M = ""; if (ARCH()[k]) core().open(k); else AR()._startAt(id, d); App.admTabs.go("edit"); }
 
-  /* ===== 5) عرض PowerPoint للشهر =====
-     نموذج واحد للشرائح يُرسم في المعاينة وPDF، ويُكتب في الملف نصاً وجداول قابلة للتعديل (1280×720 نقطة) */
-  const INK = "1E293B", TEAL = "0F766E", GOLD = "B5893C", FONT = "Sakkal Majalla";
-  let S = null;
-  function deck(at) {
-    const b = P().brief("month", at), t = today(), end = monthEnd(at), T = trackWeeks(at, end > t ? t : end);
-    return { at, title: "عرض " + monthName(at), rows: b.rows, sec: b.sec, T };
-  }
-  const size = (l, big) => { const n = l.reduce((s, x) => s + Math.ceil((x.length + 1) / 78), 0); return n <= 7 ? big : n <= 9 ? big - 3 : n <= 12 ? big - 6 : big - 9; };
-  function slides(D) {
-    const out = [], head = (t) => [{ t: "rect", x: 0, y: 0, w: 1280, h: 14, fill: TEAL }, { t: "rect", x: 1080, y: 104, w: 140, h: 5, fill: GOLD }, { t: "text", x: 60, y: 34, w: 1160, h: 66, text: [t], size: 36, bold: true, color: TEAL }, { t: "text", x: 60, y: 672, w: 1160, h: 34, text: ["مشروع " + PROJ + " — " + monthName(D.at)], size: 14, color: "64748B" }];
-    const logo = S && S.logo ? [{ t: "img", x: 500, y: 90, w: 280, h: Math.round((280 * S.logo.h) / S.logo.w), src: S.logo.src, alt: "شعار مركز تمكين" }] : [];
-    out.push([{ t: "rect", x: 0, y: 0, w: 1280, h: 24, fill: TEAL }, { t: "rect", x: 0, y: 696, w: 1280, h: 24, fill: TEAL }].concat(logo, [{ t: "text", x: 90, y: 350, w: 1100, h: 90, text: ["التقرير الشهري لمشروع " + PROJ], size: 44, bold: true, color: TEAL, center: true }, { t: "text", x: 90, y: 450, w: 1100, h: 60, text: [monthName(D.at)], size: 32, color: INK, center: true }, { t: "text", x: 90, y: 530, w: 1100, h: 50, text: ["مركز مسارات التمكين للتدريب والتطوير"], size: 22, color: "475569", center: true }]));
-    if (D.rows.length) out.push(head("أرقام الشهر").concat({ t: "table", x: 60, y: 150, w: 1160, cols: [0.43, 0.19, 0.17, 0.21], rows: [["المؤشر", "هذا الشهر", "السابق", "التغيّر"]].concat(D.rows), size: 24, rh: 66 }));
-    if (D.T.list.length) { const im = trackChart(D.T), ih = im ? Math.round((700 * im.h) / im.w) : 0; out.push(head("حضور المسارات").concat({ t: "table", x: 800, y: 150, w: 420, cols: [0.72, 0.28], rows: [["المسار", "الحضور"]].concat(D.T.list.slice(0, 8).map((x) => [x.name, pc(x.t) + "%"]), [["كل المسارات", pc(D.T.all.t) + "%"]]), size: 20, rh: 50 }, im ? { t: "img", x: 60, y: 150, w: 700, h: Math.min(500, ih), src: im.src, alt: "رسم حضور المسارات أسبوعياً" } : [])); }
-    D.sec.forEach((s) => { const l = String(s.v || "").split(/\n+/).map(bare).filter(Boolean); if (l.length) out.push(head(s.t).concat({ t: "text", x: 60, y: 140, w: 1160, h: 510, text: l, size: size(l, 28), color: INK, bullet: true })); });
-    return out;
-  }
-  const PT = 96 / 72;
-  const elHtml = (e) => {
-    const box = "position:absolute;left:" + e.x + "px;top:" + e.y + "px;width:" + e.w + "px;" + (e.h ? "height:" + e.h + "px;" : "");
-    if (e.t === "rect") return '<div style="' + box + "background:#" + e.fill + '"></div>';
-    if (e.t === "img") return '<img alt="' + esc(e.alt) + '" src="' + e.src + '" style="' + box + '">';
-    if (e.t === "table") return '<table style="' + box + "border-collapse:collapse;table-layout:fixed;font-size:" + e.size * PT + 'px"><tbody>' + e.rows.map((r, i) => '<tr style="height:' + e.rh + 'px">' + r.map((c, j) => '<td style="width:' + e.cols[j] * 100 + "%;padding:4px 12px;border:1px solid #CBD5E1;text-align:" + (j ? "center" : "right") + ";background:#" + (i ? (i % 2 ? "FFFFFF" : "F1F5F9") : TEAL) + ";color:#" + (i ? INK : "FFFFFF") + ";font-weight:" + (i ? 400 : 700) + '">' + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
-    return '<div style="' + box + "font-size:" + e.size * PT + "px;line-height:1.25;color:#" + e.color + ";font-weight:" + (e.bold ? 700 : 400) + ";text-align:" + (e.center ? "center" : "right") + '">' + e.text.map((x) => '<p style="margin:0 0 ' + (e.bullet ? 14 : 0) + "px;" + (e.bullet ? "padding-right:30px;text-indent:-24px" : "") + '">' + (e.bullet ? "• " : "") + esc(x) + "</p>").join("") + "</div>";
-  };
-  const slideHtml = (l) => '<div class="dk-slide" dir="rtl" style="position:relative;width:1280px;height:720px;background:#fff;overflow:hidden;font-family:\'' + FONT + "', 'Tajawal', Arial\">" + l.map(elHtml).join("") + "</div>";
-  /* ملف PowerPoint */
-  const X = (v) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), E = (px) => Math.round(px * 9525);
-  const run = (t, z, col, b) => '<a:r><a:rPr lang="ar-SA" sz="' + Math.round(z * 100) + '"' + (b ? ' b="1"' : "") + ' dirty="0"><a:solidFill><a:srgbClr val="' + col + '"/></a:solidFill><a:latin typeface="' + FONT + '"/><a:cs typeface="' + FONT + '"/></a:rPr><a:t>' + X(t) + "</a:t></a:r>";
-  const para = (t, e) => '<a:p><a:pPr ' + (e.bullet ? 'marL="342900" indent="-342900" ' : "") + 'algn="' + (e.center ? "ctr" : "r") + '" rtl="1">' + (e.bullet ? '<a:spcAft><a:spcPts val="1000"/></a:spcAft><a:buFont typeface="Arial"/><a:buChar char="•"/>' : "<a:buNone/>") + "</a:pPr>" + run(t, e.size, e.color, e.bold) + "</a:p>";
-  const xfrm = (e, p) => "<" + p + ':xfrm><a:off x="' + E(e.x) + '" y="' + E(e.y) + '"/><a:ext cx="' + E(e.w) + '" cy="' + E(e.h) + '"/></' + p + ":xfrm>";
-  function elXml(e, i, rid) {
-    const nv = (n, d) => '<p:cNvPr id="' + (i + 2) + '" name="' + n + " " + (i + 1) + '"' + (d ? ' descr="' + X(d) + '"' : "") + "/>";
-    if (e.t === "img") return "<p:pic><p:nvPicPr>" + nv("صورة", e.alt) + '<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>' + xfrm(e, "a") + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
-    if (e.t === "table") {
-      const ln = ["L", "R", "T", "B"].map((s) => "<a:ln" + s + ' w="9525"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:ln' + s + ">").join("");
-      return "<p:graphicFrame><p:nvGraphicFramePr>" + nv("جدول") + '<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>' + xfrm(Object.assign({}, e, { h: e.rh * e.rows.length }), "p") + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr rtl="1" firstRow="1" bandRow="1"/><a:tblGrid>' + e.cols.map((c) => '<a:gridCol w="' + E(e.w * c) + '"/>').join("") + "</a:tblGrid>"
-        + e.rows.map((r, n) => '<a:tr h="' + E(e.rh) + '">' + r.map((c, j) => "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>" + para(c, { center: j > 0, size: e.size, color: n ? INK : "FFFFFF", bold: !n }) + '</a:txBody><a:tcPr anchor="ctr">' + ln + '<a:solidFill><a:srgbClr val="' + (n ? (n % 2 ? "FFFFFF" : "F1F5F9") : TEAL) + '"/></a:solidFill></a:tcPr></a:tc>').join("") + "</a:tr>").join("") + "</a:tbl></a:graphicData></a:graphic></p:graphicFrame>";
-    }
-    const rect = e.t === "rect";
-    return "<p:sp><p:nvSpPr>" + nv(rect ? "شكل" : "نص") + "<p:cNvSpPr" + (rect ? "" : ' txBox="1"') + "/><p:nvPr/></p:nvSpPr><p:spPr>" + xfrm(e, "a") + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' + (rect ? '<a:solidFill><a:srgbClr val="' + e.fill + '"/></a:solidFill><a:ln><a:noFill/></a:ln>' : "<a:noFill/>") + '</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="1"><a:normAutofit/></a:bodyPr><a:lstStyle/>' + (rect ? '<a:p><a:endParaRPr lang="ar-SA"/></a:p>' : e.text.map((t) => para(t, e)).join("")) + "</p:txBody></p:sp>";
-  }
-  const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"', XH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
-  const rels = (l) => XH + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + l.map(([id, t, to]) => '<Relationship Id="' + id + '" Type="' + RT + t + '" Target="' + to + '"/>').join("") + "</Relationships>";
-  const TREE = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
-  async function pptx(list, title) {
-    const z = new window.JSZip(), n = list.length, CT = "application/vnd.openxmlformats-officedocument.presentationml."; let media = 0;
-    const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>', line = '<a:ln w="6350">' + fill + "</a:ln>", clr = (k, v) => "<a:" + k + '><a:srgbClr val="' + v + '"/></a:' + k + ">", fnt = (k) => "<a:" + k + '><a:latin typeface="' + FONT + '"/><a:ea typeface=""/><a:cs typeface="' + FONT + '"/></a:' + k + ">";
-    z.file("[Content_Types].xml", XH + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="' + CT + 'presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="' + CT + 'slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="' + CT + 'slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' + list.map((_, i) => '<Override PartName="/ppt/slides/slide' + (i + 1) + '.xml" ContentType="' + CT + 'slide+xml"/>').join("") + "</Types>");
-    z.file("_rels/.rels", XH + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + RT + 'officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
-    z.file("docProps/core.xml", XH + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>' + X(title) + "</dc:title></cp:coreProperties>");
-    z.file("ppt/presentation.xml", XH + "<p:presentation " + NS + ' rtl="1" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>' + list.map((_, i) => '<p:sldId id="' + (256 + i) + '" r:id="rId' + (i + 3) + '"/>').join("") + '</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
-    z.file("ppt/_rels/presentation.xml.rels", rels([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "theme", "theme/theme1.xml"]].concat(list.map((_, i) => ["rId" + (i + 3), "slide", "slides/slide" + (i + 1) + ".xml"]))));
-    z.file("ppt/theme/theme1.xml", XH + '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Tamkeen"><a:themeElements><a:clrScheme name="Tamkeen">' + [["dk1", "000000"], ["lt1", "FFFFFF"], ["dk2", INK], ["lt2", "F1F5F9"], ["accent1", TEAL], ["accent2", GOLD], ["accent3", "4338CA"], ["accent4", "BE123C"], ["accent5", "475569"], ["accent6", "15803D"], ["hlink", "0369A1"], ["folHlink", "6B21A8"]].map(([k, v]) => clr(k, v)).join("") + '</a:clrScheme><a:fontScheme name="Tamkeen">' + fnt("majorFont") + fnt("minorFont") + '</a:fontScheme><a:fmtScheme name="Tamkeen"><a:fillStyleLst>' + fill.repeat(3) + "</a:fillStyleLst><a:lnStyleLst>" + line.repeat(3) + "</a:lnStyleLst><a:effectStyleLst>" + "<a:effectStyle><a:effectLst/></a:effectStyle>".repeat(3) + "</a:effectStyleLst><a:bgFillStyleLst>" + fill.repeat(3) + "</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>");
-    z.file("ppt/slideMasters/slideMaster1.xml", XH + "<p:sldMaster " + NS + '><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>' + TREE + '</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>');
-    z.file("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "theme", "../theme/theme1.xml"]]));
-    z.file("ppt/slideLayouts/slideLayout1.xml", XH + "<p:sldLayout " + NS + ' type="blank" preserve="1"><p:cSld name="فارغ"><p:spTree>' + TREE + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
-    z.file("ppt/slideLayouts/_rels/slideLayout1.xml.rels", rels([["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]]));
-    list.forEach((l, i) => {
-      const r = [["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"]], body = l.map((e, j) => { let id = ""; if (e.t === "img") { media++; id = "rId" + (r.length + 1); r.push([id, "image", "../media/image" + media + ".png"]); z.file("ppt/media/image" + media + ".png", e.src.slice(e.src.indexOf(",") + 1), { base64: true }); } return elXml(e, j, id); }).join("");
-      z.file("ppt/slides/slide" + (i + 1) + ".xml", XH + "<p:sld " + NS + "><p:cSld><p:spTree>" + TREE + body + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"); z.file("ppt/slides/_rels/slide" + (i + 1) + ".xml.rels", rels(r));
-    });
-    return z.generateAsync({ type: "blob", mimeType: CT.replace(/\.$/, "") + ".presentation", compression: "DEFLATE" });
-  }
-  let logoP = null;
-  const logo = () => (logoP = logoP || new Promise((ok) => { const i = new Image(); i.onload = () => { const c = document.createElement("canvas"), k = Math.min(1, 700 / i.naturalWidth); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ok({ src: c.toDataURL("image/png"), w: c.width, h: c.height }); }; i.onerror = () => { logoP = null; ok(null); }; i.src = "assets/logo.png"; }));
-  async function openDeck(at) {
-    core().flush(); const D = deck(at); if (!D.rows.length && !D.T.list.length && !D.sec.some((s) => flat(s.v))) return App.ui.toast("لا تقارير محفوظة في " + monthName(at)); S = { D, logo: await logo() }; drawDeck();
-  }
-  function drawDeck() {
-    const el = layer("ar-ppt"), no = ["AR-F03", "PR-F03"].filter((id) => !ARCH()[id + "|" + S.D.at]); el.hidden = false;
-    el.innerHTML = bar("📽️ " + esc(S.D.title), btn("pp-file", "⬇️ PowerPoint", ' data-perm="export"', "navy small") + btn("pp-pdf", "⬇️ PDF", ' data-perm="export"') + btn("pp-close", "إغلاق")) + '<div class="ar-both-cols ar-doc-cols"><div>' + (no.length ? '<p class="cc-note">' + (no.length > 1 ? "التقريران الشهريان غير محفوظين" : "أحد التقريرين الشهريين غير محفوظ") + "، فبعض النصوص من اليوميات أو فارغة.</p>" : "") + '<p class="cc-note">كل سطر نقطة في الشريحة. امسح النص لحذف شريحته. ما تعدّله هنا يدخل العرض وحده ولا يغيّر التقرير.</p>'
-      + S.D.sec.map((s, i) => '<label class="field"><span>' + s.t + '</span><textarea rows="5" data-dk-s="' + i + '">' + esc(s.v) + "</textarea></label>").join("") + '</div><div><p class="cc-note" id="pp-n"></p><div id="pp-pages"></div></div></div></div>'; paintDeck();
-  }
-  function paintDeck() { S.list = slides(S.D); $("pp-n").textContent = cnt(S.list.length, "شريحة واحدة", "شريحتان", "شرائح", "شريحة"); $("pp-pages").innerHTML = S.list.map((l) => '<div class="dk-fit">' + slideHtml(l) + "</div>").join(""); fit(); }
-  const fit = () => document.querySelectorAll("#pp-pages .dk-fit").forEach((f) => { const k = f.clientWidth / 1280; f.style.height = 720 * k + "px"; f.firstElementChild.style.transform = "scale(" + k + ")"; });
-  const deckName = () => App.docRender.cleanFileName("عرض " + monthName(S.D.at) + " - " + PROJ);
-  async function saveDeck(how) {
-    const name = deckName(), list = S.list; if (how === "ppt") return App.ui.download(name + ".pptx", await pptx(list, name));
-    const h = document.createElement("div"); h.style.cssText = "position:fixed;left:-5000px;top:0"; h.innerHTML = list.map(slideHtml).join(""); document.body.appendChild(h);
-    try { await Promise.all([...h.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))); return await App.pdfDirect.fromPages(h.children, name, { pxW: 1280, pxH: 720, ptW: 960, ptH: 540 }); } finally { h.remove(); }
-  }
-
-  const monthBtns = (at, off) => btn("mo-open", "🗓️ جاهزية الشهر", ' data-a="' + esc(at) + '"') + btn("tk-open", "📊 حضور المسارات", ' data-a="' + esc(at) + '"') + btn("pp-open", "📽️ عرض PowerPoint", ' data-a="' + esc(at) + '"' + (off ? " disabled" : ""));
+  const monthBtns = (at) => btn("mo-open", "🗓️ جاهزية الشهر", ' data-a="' + esc(at) + '"') + btn("tk-open", "📊 حضور المسارات", ' data-a="' + esc(at) + '"') + App.admDeck.openBtn(at);
 
   /* ===== الأحداث ===== */
   const redo = () => { const m = App.admDay._model(); if (m) { m.moreQ = true; App.admDay.refresh(); } };
@@ -344,17 +260,12 @@
     if (a === "mo-go") return openRep(b.dataset.k);
     if (a === "mo-off") return AR().askOff(b.dataset.d);
     if (a === "mo-make") { const m = App.admDay._model(); if (m) m.monthOf = M; shut("ar-mon"); M = ""; App.admTabs.go("today"); App.admDay.refresh(); const p = $("ar-periods"); if (p) p.scrollIntoView({ block: "center" }); return; }
-    if (a === "pp-open") return run1(openDeck(at));
-    if (a === "pp-close") { S = null; return shut("ar-ppt"); }
-    if (a === "pp-file" || a === "pp-pdf") return run1(saveDeck(a === "pp-pdf" ? "pdf" : "ppt"));
   });
   document.addEventListener("change", (e) => {
     const t = e.target, d = t.dataset || {}; if (d.dkQ) { if ((d.dkQ === "date" || d.dkQ === "at") && !t.value) return redo(); reqSet(d.id, d.dkQ, d.dkQ === "to" || d.dkQ === "reply" ? flat(t.value) : t.value); return redo(); }
     if (t.id === "tk-a" || t.id === "tk-b") { const a = $("tk-a").value, b = $("tk-b").value; if (a && b && a <= b) openTrk(a, b); return; }
     if (t.id === "mo-m" && t.value) return openMonth(t.value);
   });
-  let tp = 0; document.addEventListener("input", (e) => { const i = (e.target.dataset || {}).dkS; if (i == null || !S) return; S.D.sec[+i].v = e.target.value; clearTimeout(tp); tp = setTimeout(() => { if (S) paintDeck(); }, 300); });
-  window.addEventListener("resize", () => { if (S) fit(); });
 
-  App.admDesk = { reqs, reqAdd, reqSet, reqOf, reqCand, reqLine, reqInto, reqAlerts, reqHtml, trackWeeks, trackAlerts, trackChart, trkLine, openTrk, keepBase, diff, merge, marks, openDr, monthCheck, openMonth, monthBtns, deck, slides, pptx, openDeck, refreshMonth: () => { if (M) openMonth(M); }, _S: () => S };
+  App.admDesk = { reqs, reqAdd, reqSet, reqOf, reqCand, reqLine, reqInto, reqAlerts, reqHtml, trackWeeks, trackAlerts, trackChart, trkLine, openTrk, keepBase, diff, merge, marks, openDr, monthCheck, openMonth, monthBtns, refreshMonth: () => { if (M) openMonth(M); } };
 })();

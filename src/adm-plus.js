@@ -450,7 +450,7 @@
   }
   function setSec(i, v) { const s = D.x.sec[i]; s.v = v === undefined ? s.auto : v; if (D.type === "final") setTxt(D.x.p, s.k, v); else { const e = (edited[D.x.kind + D.x.a] = edited[D.x.kind + D.x.a] || {}); if (v === undefined) delete e[s.k]; else e[s.k] = v; } return s; }
   const buttons = (kind, at, off) => btn("brief", "📄 ملخص صفحة واحدة", ' data-kind="' + kind + '" data-at="' + esc(at) + '"' + (off ? " disabled" : "")) + btn("photos", "📷 صور الإنجاز", ' data-k="' + PLAN_F[kind][0] + "|" + esc(at) + '" title="صور مختارة في صفحة بعد تقرير الإنجاز"' + (off ? " disabled" : "")) + (kind === "month" ? App.admDesk.monthBtns(at, off) : "");
-  const stageRow = () => (plans().length ? '<div class="ar-period"><span class="cc-note">تقرير ختامي يجمع المرحلة كلها: الأرقام والتطور الشهري والإنجازات والخطة والمعيقات.</span><div class="btn-row">' + btn("final", "📘 التقرير الختامي للمرحلة") + (App.admInsight ? App.admInsight.vsBtn() : "") + "</div></div>" : "");
+  const stageRow = () => '<div class="ar-period"><span class="cc-note">عرض PowerPoint للإدارة بإنجازات أي فترة تحددها، بتصميم المركز.</span><div class="btn-row">' + App.admDeck.openBtn() + "</div></div>" + (plans().length ? '<div class="ar-period"><span class="cc-note">تقرير ختامي يجمع المرحلة كلها: الأرقام والتطور الشهري والإنجازات والخطة والمعيقات.</span><div class="btn-row">' + btn("final", "📘 التقرير الختامي للمرحلة") + (App.admInsight ? App.admInsight.vsBtn() : "") + "</div></div>" : "");
 
   /* ===== الأحداث ===== */
   let timer = null;
@@ -495,5 +495,5 @@
     clearTimeout(timer); timer = setTimeout(paintDoc, 400);
   });
 
-  App.admPlus = { fromSite, siteHtml, micHtml, candidates, sameIssue, lasted, issueLine, intoReport, offLines, isOffLine, offHtml, issuesHtml, planOf, planLines, planHtml, photos, setPhotos, photoNodes, photosReady, photoWord, brief, briefBlocks, briefText, openBrief, finalOf, finalBlocks, finalWord, openFinal, buttons, stageRow, u: { cnt, days, spanOf }, trend, chart, _addFiles: addFiles, _openPhotos: openPhotos, _sendAll: sendAll };
+  App.admPlus = { fromSite, siteHtml, micHtml, candidates, sameIssue, lasted, issueLine, intoReport, offLines, isOffLine, offHtml, issuesHtml, planOf, planLines, planHtml, photos, setPhotos, loadPhoto, photoNodes, photosReady, photoWord, brief, briefBlocks, briefText, openBrief, finalOf, finalBlocks, finalWord, openFinal, buttons, stageRow, u: { cnt, days, spanOf }, trend, chart, _addFiles: addFiles, _openPhotos: openPhotos, _sendAll: sendAll };
 })();
