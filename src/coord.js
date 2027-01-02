@@ -93,6 +93,7 @@
     });
     openIssues().forEach((x) => add("المشكلات", x.status === "raised" ? "info" : "warn", x.text, ISSUE[x.status] + " منذ " + dmy(x.date) + (x.owner ? " — " + x.owner : ""), "#coord", { kind: "issue", id: x.id }));
     safe(() => (App.admReports.lateList(day) || []).slice(0, 6).forEach((x) => add("التقارير", "warn", x.text, "", "#admreports", { kind: "waive", id: x.id, name: x.from })));
+    safe(() => App.admInsight.alerts(day).filter((a) => a.tone !== "info" && !a.issue).slice(0, 5).forEach((a) => add("إنذار مبكر", a.tone, a.t, a.s, "#admreports")));
     safe(() => { const n = App.reportGuide.nextDue(); if (n && n.left <= 3) add("التقارير", n.left < 0 ? "bad" : "warn", n.title, n.text + " (" + n.done + " من " + n.total + ")", "#reportsguide"); });
     safe(() => {
       const r = App.staffAtt.get(day);

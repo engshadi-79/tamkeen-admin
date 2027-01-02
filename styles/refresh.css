@@ -435,3 +435,21 @@ html:root:root:root .lh-body table.lb-tight th { background: #e3f1ea; font-weigh
 
 /* لوحة حالة التقارير: الجدولان يضيقان مع الشاشة بدل أن يتراكبا */
 .ar-board.ar-grid { min-width: 0; }
+
+/* ذكاء التقارير: السؤال في تبويب الأرشيف وحده، والإنذار المبكر، ومقارنة المراحل */
+#view-admreports.has-artabs:not([data-artab="archive"]) #ar-ask { display: none; }
+#ar-askf { display: flex; gap: 8px; margin: 8px 0; }
+#ar-askf input { flex: 1 1 auto; min-width: 0; font: inherit; min-height: 44px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: inherit; }
+.ar-ask-t { font-weight: 700; line-height: 1.9; }
+.ar-ask-src li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#ar-ask .ar-ask-src { max-height: 420px; overflow: auto; }
+.ar-w > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ar-w .ar-two { flex: none; align-items: flex-start; }
+.ar-w-t { font-style: normal; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #e0f2fe; color: #075985; }
+.ar-w-t[data-t="warn"] { background: #fef3c7; color: #854d0e; }
+.ar-w-t[data-t="bad"] { background: #fee2e2; color: #991b1b; }
+#ar-vs .ar-grid { min-width: 0; width: 100%; table-layout: fixed; }
+#ar-vs .ar-grid :is(th, td) { padding: 6px; overflow-wrap: anywhere; white-space: normal; }
+#ar-vs .ar-grid :is(th, td):not(:first-child) { text-align: center; }
+#ar-vs .ar-grid th:first-child { width: 34%; }
+#ar-vs .ar-grid input { width: 100%; min-width: 0; min-height: 40px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }

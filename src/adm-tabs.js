@@ -31,6 +31,7 @@
       const day = $("ar-day"); if (!day || day.hidden) App.admDay.toggle();
       App.admReports.lateCard("view-admreports");
     }
+    if (tab === "archive" && App.admInsight) App.admInsight.mount();
     if (tab === "edit") core().preview();   // المعاينة تُقاس وهي ظاهرة
   }
 
