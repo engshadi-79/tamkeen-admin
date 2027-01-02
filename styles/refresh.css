@@ -399,3 +399,39 @@ html.ui2:root:root:root:root .co-grid .co-card .co-acts .btn { font-size: 11.5px
 .ar-ask input { font: inherit; min-width: 220px; min-height: 40px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 10px; }
 #ar-learn .btn-row input { flex: 1; min-width: 200px; font: inherit; min-height: 40px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 10px; }
 @media (max-width: 640px) { .ar-pend li { flex-direction: column; align-items: stretch; } .ar-pend .ar-q-days { justify-content: flex-start; } .ar-ask input { flex: 1 1 100%; min-width: 0; } }
+
+/* إضافات التقارير: المعيقات والصور والملخص والختامي */
+.ar-iss { flex-wrap: wrap; }
+.ar-iss > span:first-child { flex: 1 1 260px; }
+.ar-iss-f { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 4 1 480px; }
+.ar-iss-f label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ar-iss-f input, .ar-two input, .ar-ph input { font: inherit; min-height: 40px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 10px; min-width: 0; background: #fff; color: inherit; }
+.ar-iss-f input[type="text"] { flex: 1 1 150px; }
+.ar-two input { flex: 1 1 190px; width: 190px; }
+.ar-two { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+#ar-mic { align-items: center; margin-top: 8px; }
+#ar-mic:empty { display: none; }
+.ar-ph { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 10px 0; }
+.ar-ph figure { margin: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; display: grid; gap: 6px; }
+.ar-ph figure span { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-ph img { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; display: block; background: #f1f5f9; }
+.ar-ph-b { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; font: inherit; color: inherit; cursor: pointer; display: grid; gap: 6px; text-align: start; }
+.arf-photo { margin: 1cqw auto; text-align: center; }
+.arf-photo img { display: block; margin: 0 auto; background: #f1f5f9; }
+.arf-photo figcaption { margin-top: .5cqw; }
+.arf-photo.miss::after { content: "تعذّر تحميل الصورة الآن"; display: block; color: #b91c1c; }
+.arf-photos { display: flex; justify-content: center; align-items: flex-start; gap: 1.6cqw; }
+.arf-photos .arf-photo { margin: .8cqw 0; flex: 0 1 37cqw; }
+/* جداول المستندات المدمجة: حدود كاملة وصفوف قصيرة كما في ملف Word */
+html:root:root:root .lh-body table.lb-tight :is(th, td) { padding: .45cqw .9cqw; border: 1px solid #7f8c9d; color: #111; font-size: inherit; }
+html:root:root:root .lh-body table.lb-tight th { background: #e3f1ea; font-weight: 700; text-align: center; }
+.ar-doc-cols { grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); }
+.ar-doc-cols .field { margin-bottom: 12px; }
+.ar-doc-cols textarea { width: 100%; font: inherit; }
+.ar-spark { display: inline-flex; align-items: flex-end; gap: 3px; height: 34px; flex: none; }
+.ar-spark i { width: 8px; background: #0f766e; border-radius: 3px 3px 0 0; }
+@media (max-width: 900px) { .ar-doc-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .ar-iss > span:first-child, .ar-iss-f { flex: none; } .ar-two { justify-content: flex-start; } }
+
+/* لوحة حالة التقارير: الجدولان يضيقان مع الشاشة بدل أن يتراكبا */
+.ar-board.ar-grid { min-width: 0; }

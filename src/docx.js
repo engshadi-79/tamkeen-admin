@@ -174,7 +174,8 @@
       ? `<w:r><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:eastAsia="${FONT}" w:cs="${FONT}"/>${bold ? "<w:b/><w:bCs/>" : ""}` +
         `<w:sz w:val="${size}"/><w:szCs w:val="${size}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${xmlEsc(block.text)}</w:t></w:r>`
       : "";
-    return `<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="264" w:lineRule="auto"/>` +
+    // العنوان يبقى مع ما بعده، فلا يُترك وحده آخر الصفحة
+    return `<w:p><w:pPr>${block.kind === "title" ? "<w:keepNext/>" : ""}<w:bidi/><w:spacing w:before="${Math.round((block.beforePt || 0) * 20)}" w:after="0" w:line="264" w:lineRule="auto"/>` +
       `<w:jc w:val="${ALIGN[block.kind] || "both"}"/><w:rPr><w:rtl/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr></w:pPr>${textRun}</w:p>`;
   }
 

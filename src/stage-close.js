@@ -49,7 +49,7 @@
     return tiles + '<div class="card cd-day" id="sc-card"><div class="cd-head"><h3>إقفال المرحلة</h3><b>' + done + " من " + all + '</b></div><label class="field"><span>المرحلة</span><select id="sc-plan">' + plans().map((x) => '<option value="' + esc(x.id) + '"' + (x === p ? " selected" : "") + ">" + esc(x.stage || x.start) + "</option>").join("") + '</select></label><p class="cc-note">من ' + dmy(sp.from) + " إلى " + dmy(sp.to) + '</p><div class="cd-bar"><i style="width:' + Math.round((done / all) * 100) + '%"></i></div><ul>'
       + l.map((x) => '<li class="' + (x.ok ? "ok" : "no") + '"><span class="cd-mark">' + (x.ok == null ? "؟" : x.ok ? "✓" : "○") + "</span><span><b>" + esc(x.label) + "</b>" + (x.why.trim() ? "<small>" + esc(x.why) + "</small>" : "") + "</span>" + (!x.ok && x.href ? '<a class="btn secondary small" href="' + x.href + '">افتح</a>' : "") + "</li>").join("")
       + MANUAL.map(([k, t]) => '<li class="' + (m[k] ? "ok" : "no") + '"><label class="cd-chk"><input type="checkbox" data-sc-m="' + k + '"' + (m[k] ? " checked" : "") + "><b>" + t + "</b></label></li>").join("") + "</ul>"
-      + '<div class="btn-row"><button type="button" class="btn" data-sc="zip"' + (busy ? " disabled" : "") + '>📦 نزّل حزمة المرحلة</button><button type="button" class="btn secondary" data-sc="word">قائمة الإقفال Word</button></div><p class="cc-note" id="sc-say">الحزمة: كل التقارير الإدارية المحفوظة في فترة المرحلة (Word) مرتبة بمجلدات، وتقرير المنسق، وقائمة الإقفال. كشوف الحفلة تُنزَّل من «كشوف حفلة التخرج».</p></div>';
+      + '<div class="btn-row"><button type="button" class="btn" data-sc="zip"' + (busy ? " disabled" : "") + '>📦 نزّل حزمة المرحلة</button><button type="button" class="btn secondary" data-sc="word">قائمة الإقفال Word</button>' + (App.admPlus ? '<button type="button" class="btn secondary" data-px="final" data-id="' + esc(p.id) + '">📘 التقرير الختامي</button>' : "") + '</div><p class="cc-note" id="sc-say">الحزمة: كل التقارير الإدارية المحفوظة في فترة المرحلة (Word) مرتبة بمجلدات، والتقرير الختامي، وتقرير المنسق، وقائمة الإقفال. كشوف الحفلة تُنزَّل من «كشوف حفلة التخرج».</p></div>';
   }
   async function bundle() {
     const p = cur(); if (!p || busy) return;
@@ -72,6 +72,7 @@
       say("يجهّز تقرير المنسق وقائمة الإقفال…");
       const to = sp.to < iso(new Date()) ? sp.to : iso(new Date());
       z.file("تقرير المنسق للمرحلة.docx", await App.coord.report(sp.from, to, ""));
+      if (App.admPlus) try { z.file("التقرير الختامي للمرحلة.docx", await App.admPlus.finalWord(p)); } catch (e) { console.error(e); failed.push("التقرير الختامي"); }
       const K = App.plans.kit, [h, per, tb] = blocks(p);
       z.file("قائمة الإقفال.docx", await K.file(K.para(h.text, { center: true, bold: true, size: 36 }) + K.para(per.text) + K.table([tb.headers].concat(tb.rows), [600, 3600, 1400, 4000]) + (failed.length ? K.para("تقارير تعذّر تجهيزها: " + failed.join("، "), { bold: true }) : "")));
       App.ui.download("حزمة " + String(p.stage || "المرحلة").replace(/[\\/:*?"<>|]+/g, "-") + ".zip", await z.generateAsync({ type: "blob", compression: "DEFLATE" }));

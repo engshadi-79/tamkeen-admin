@@ -10,7 +10,7 @@
   /* ===== عناصر المعاينة ===== */
   function tableEl(b) {
     const table = document.createElement("table");
-    table.className = "lb lb-table";
+    table.className = "lb lb-table" + (b.tight ? " lb-tight" : "");
     if (b.sizePt) table.style.fontSize = cqw(b.sizePt);
     // جدول أعرض من منطقة النص (widthPt > 468): في وسط الورقة، يمتد بالتساوي في الهامشين
     if (b.widthPt && b.widthPt > TEXT_PT) { const half = cqw(-(b.widthPt - TEXT_PT) / 2); table.style.width = cqw(b.widthPt); table.style.maxWidth = "none"; table.style.marginInlineStart = half; table.style.marginInlineEnd = half; }
@@ -53,6 +53,7 @@
       img.src = b.src;
       img.alt = b.alt || "";
       img.style.width = cqw(b.widthPt);
+      if (b.heightPt) { img.style.height = cqw(b.heightPt); img.style.objectFit = "contain"; }   // مكانها محجوز قبل تحميلها، فلا يُقص ما بعدها أسفل الصفحة
       wrap.append(img);
       return wrap;
     }
@@ -98,6 +99,7 @@
     el.className = "lb lb-" + b.kind;
     el.textContent = b.text || " ";
     if (b.sizePt) el.style.fontSize = cqw(b.sizePt);
+    if (b.beforePt) el.style.marginTop = cqw(b.beforePt);
     return el;
   }
 
@@ -115,24 +117,31 @@
   // صفحة فيها جدول ممتد إلى الهامش: لا قصّ أفقياً (القصّ العمودي باقٍ لكشف الفيض)
   const allowWide = (body, b) => { if (b.widthPt && b.widthPt > TEXT_PT) { body.style.overflowX = "visible"; body.style.overflowY = "clip"; } };
 
+  /* ما لا تسعه الصفحة ينتقل إلى التالية، ومعه عنوانه فلا يبقى وحده آخر الصفحة */
+  function turn(container, body, el) {
+    const up = [];
+    for (let p = el.previousElementSibling; p && p !== body.firstElementChild && p.classList.contains("lb-title"); p = p.previousElementSibling) up.unshift(p);
+    el.remove();
+    const next = newPage(container);
+    next.append(...up, el);
+    return next;
+  }
+
   /* تقسيم الكتل على صفحات؛ الجدول الطويل يُقسَّم بين الصفحات مع تكرار صف عناوينه */
   function paginate(container, list) {
     container.innerHTML = "";
     let body = newPage(container);
-    list.forEach((b, li) => {
+    list.forEach((b) => {
       if (b.kind === "pagebreak") { if (body.children.length) body = newPage(container); return; }
       if (b.kind === "pagenum") {   // رقم الصفحة: أسفل الصفحة في الوسط فوق شريط التذييل، لا يدخل في تدفّق النص
         if (b.text) { const el = document.createElement("div"); el.className = "lh-pagenum"; el.textContent = b.text; body.parentElement.appendChild(el); }
         return;
       }
       if (b.kind === "table") {
-        const titled = li > 0 && list[li - 1].kind === "title";
         let table = tableEl(b);
         body.appendChild(table); allowWide(body, b);
         if (overflows(body) && body.children.length > 1) {
-          table.remove();
-          body = newPage(container);
-          body.appendChild(table); allowWide(body, b);
+          body = turn(container, body, table); allowWide(body, b);
         }
         b.rows.forEach((cells, ri) => {
           const tr = rowEl(cells, b, ri);
@@ -144,11 +153,7 @@
             body.appendChild(table); allowWide(body, b);
             table.tBodies[0].appendChild(tr);
           } else if (overflows(body) && body.children.length > 1) {   // اتسعت الصفحة للرأس وحده: ينتقل الجدول بعنوانه وإلا قُصّ صفه الأول
-            const head = titled && table.previousElementSibling !== body.firstElementChild ? table.previousElementSibling : null;
-            table.remove(); if (head) head.remove();
-            body = newPage(container);
-            if (head) body.appendChild(head);
-            body.appendChild(table); allowWide(body, b);
+            body = turn(container, body, table); allowWide(body, b);
           }
         });
         return;
@@ -156,9 +161,7 @@
       const el = blockEl(b);
       body.appendChild(el);
       if (overflows(body) && body.children.length > 1) {
-        el.remove();
-        body = newPage(container);
-        body.appendChild(el);
+        body = turn(container, body, el);
       }
     });
     return container.children.length;

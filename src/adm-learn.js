@@ -64,10 +64,15 @@
     L.push({ date, at: Date.now(), ch: ch.map(say), e: ch }); while (L.length > MAX) L.shift();
     return ch.length;
   }
+  /* عدد تعديلاتك على كل تقرير: يبيّن هل يقترب الموقع من أسلوبك */
+  function note(id, date, n) { const h = H(), g = (h.learnLog = h.learnLog || {}), l = (g[id] = (g[id] || []).filter((x) => x.d !== date)); l.push({ d: date, n }); l.sort((a, b) => a.d.localeCompare(b.d)); while (l.length > 40) l.shift(); }
+  function progress() {
+    return Object.entries(H().learnLog || {}).filter((x) => x[1].length).map(([id, l]) => { const avg = (a) => Math.round((a.reduce((p, x) => p + x.n, 0) / a.length) * 10) / 10, now = l.slice(-5), old = l.slice(-10, -5); return { id, l: l.slice(-12), n: l.length, now: avg(now), old: old.length >= 3 ? avg(old) : null }; });
+  }
   /* عند الاعتماد: الفرق بين ما وُلّد وما اعتُمد درس، ثم تُحذف اللقطة */
   function approved(id, date, d) {
     if (!d || !d.gen) return 0;
-    const n = addLesson(tplOf(id), date, changes(tplOf(id), d.gen, d)); delete d.gen; return n;
+    const n = addLesson(tplOf(id), date, changes(tplOf(id), d.gen, d)); note(id, date, n); delete d.gen; return n;
   }
   /* ما يُرسل إلى الذكاء: القواعد كلها، وآخر ثلاثة دروس، ثم الأقرب إلى موضوع اليوم */
   function text(t, ctx) {
@@ -134,10 +139,16 @@
     const S = suggestions(), R = rules(), L = Object.entries(H().lessons || {}).filter((x) => x[1].length), n = names(), total = L.reduce((a, x) => a + x[1].length, 0), b = (a, t, x) => '<button type="button" class="btn secondary small" data-learn="' + a + '"' + (x || "") + ">" + t + "</button>";
     return '<details class="ar-fixedbox" id="ar-learn"' + (open ? " open" : "") + "><summary>🧠 ما تعلّمه الموقع من تصحيحاتك (" + total + " تقريراً مصحَّحاً، " + R.length + " قاعدة" + (S.length ? "، " + S.length + " اقتراح ينتظرك" : "") + ")</summary>"
       + '<p class="cc-note">عند اعتماد تقرير أنشأه الموقع يقارنه بما ولّده، ويحفظ تعديلاتك ليكتب التالي بأسلوبك.</p>'
+      + progressHtml(n)
       + (S.length ? "<h4>تصحيحات تكررت: أجعلها قاعدة؟</h4><ul class=\"ar-pend\">" + S.map((s, i) => "<li><span>" + esc(s.text) + " <small>— تكرر في " + s.dates.size + " تقارير</small></span><span>" + b("yes", "✓ اعتمدها", ' data-i="' + i + '"') + " " + b("no", "✕ لا", ' data-i="' + i + '"') + "</span></li>").join("") + "</ul>" : "")
       + "<h4>القواعد</h4>" + (R.length ? '<ul class="ar-pend">' + R.map((r, i) => '<li><label><input type="checkbox" data-learn-on="' + i + '"' + (r.on !== false ? " checked" : "") + "> " + esc(r.text) + (r.scope ? " <small>— " + esc(n[r.scope] || r.scope) + "</small>" : "") + "</label>" + b("del", "حذف", ' data-i="' + i + '"') + "</li>").join("") + "</ul>" : '<p class="cc-note">لا قواعد بعد.</p>')
       + '<div class="btn-row"><input type="text" id="ar-rule-new" aria-label="قاعدة جديدة" placeholder="اكتب قاعدة، مثل: لا تذكر أسماء الموردين">' + b("new", "+ أضف قاعدة") + "</div>"
       + (L.length ? "<details><summary>آخر التصحيحات</summary>" + L.map(([id, l]) => "<h4>" + esc(n[id] || id) + '</h4><ul class="ar-pend">' + l.slice(-5).reverse().map((x) => "<li><span><b>" + esc(x.date) + "</b><br>" + x.ch.slice(0, 6).map(esc).join("<br>") + (x.ch.length > 6 ? "<br>… و" + (x.ch.length - 6) + " غيرها" : "") + "</span>" + b("forget", "انسَه", ' data-id="' + id + '" data-d="' + esc(x.date) + '"') + "</li>").join("") + "</ul>").join("") + "</details>" : "") + "</details>";
+  }
+  function progressHtml(n) {
+    const P = progress(); if (!P.length) return '<p class="cc-note">📉 عدد تعديلاتك على كل تقرير يظهر هنا بعد أول اعتماد.</p>';
+    return "<h4>كم تعدّل على ما يكتبه الموقع؟ (الأقل أفضل، والأحدث يساراً)</h4><ul class=\"ar-pend\">" + P.map((p) => { const mx = Math.max(1, ...p.l.map((x) => x.n)), dif = p.old == null ? null : Math.round((p.now - p.old) * 10) / 10;
+      return "<li><span>" + esc(n[p.id] || p.id) + " <small>— متوسط آخر " + Math.min(5, p.n) + ": " + p.now + " تعديلاً" + (dif == null ? (p.n < 8 ? " · الحكم على التحسّن بعد 8 تقارير" : "") : dif < 0 ? " · تحسّن: كان " + p.old : dif > 0 ? " · زاد: كان " + p.old : " · كما كان") + '</small></span><span class="ar-spark" role="img" aria-label="' + esc("التعديلات من الأقدم إلى الأحدث: " + p.l.map((x) => x.n).join("، ")) + '">' + p.l.map((x) => '<i style="height:' + Math.max(8, Math.round((x.n / mx) * 100)) + '%" title="' + esc(x.d) + ": " + x.n + '"></i>').join("") + "</span></li>"; }).join("") + "</ul>";
   }
   const redraw = () => { const el = document.getElementById("ar-learn"); if (el) el.outerHTML = html(); };
   document.addEventListener("click", (e) => {
@@ -155,5 +166,5 @@
   });
   document.addEventListener("change", (e) => { const d = e.target.dataset; if (d && d.learnOn !== undefined) { rules()[+d.learnOn].on = e.target.checked; core().save(); } });
 
-  App.admLearn = { snap, changes, uploaded, approved, addLesson, text, applyRules, example, suggestions, swaps, swapIn, near, html };
+  App.admLearn = { snap, changes, uploaded, note, progress, approved, addLesson, text, applyRules, example, suggestions, swaps, swapIn, near, words, html };
 })();
