@@ -453,3 +453,8 @@ html:root:root:root .lh-body table.lb-tight th { background: #e3f1ea; font-weigh
 #ar-vs .ar-grid :is(th, td):not(:first-child) { text-align: center; }
 #ar-vs .ar-grid th:first-child { width: 34%; }
 #ar-vs .ar-grid input { width: 100%; min-width: 0; min-height: 40px; text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+/* يوم إجازة بلا تقرير */
+.late-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
+.ar-off { border: 0; background: none; color: #0f766e; font: inherit; font-size: .82rem; text-decoration: underline; cursor: pointer; padding: 4px 6px; }
+.ar-off.on { color: #8c1d18; }
+@media (max-width: 560px) { .dash-late li { flex-wrap: wrap; } .late-acts { margin-inline-start: auto; } }
