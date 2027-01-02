@@ -221,7 +221,8 @@
   const wOpen = (W, cls) => { const s = sumW(W), over = Math.max(0, (s - 9360) / 2);
     return `<table class="arf-t ${cls}" style="width:${(s / 122.4).toFixed(2)}cqw;margin-inline:${(-over / 122.4).toFixed(2)}cqw"><colgroup>${W.map((w) => `<col style="width:${(w * 100 / s).toFixed(2)}%">`).join("")}</colgroup>`; };
 
-  function formNodes() {
+  /* final: للطباعة والتنزيل بعد تحميل صور الملحق */
+  function formNodes(final) {
     const t = tpl(), h = d.head, N = [], el = (html) => { const w = document.createElement("div"); w.innerHTML = html.trim(); return w.firstElementChild; };
     N.push(el(`<div class="arf-title">${esc(t.t)}</div>`), el(`<div class="arf-code">${esc(t.code)}</div>`), el(`<div class="arf-per">الدورية: ${esc(t.per.split(" — ")[0])} | ${esc(t.purpose)}</div>`));
     const hv = t.head.map(([lb, k]) => [lb, h[k] || ""]);
@@ -244,7 +245,7 @@
     N.push(el(`<div class="arf-sec">الإعداد والمراجعة والاعتماد</div>`));
     const sr = signRows();
     N.push(el(`${wOpen(SIGN_W, "arf-data arf-ctr arf-sign")}<thead><tr><th>معدّ التقرير</th><th>المسؤول المباشر</th><th>جهة الاعتماد</th></tr></thead><tbody>${sr.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`));
-    return N;
+    return N.concat(App.admPlus.photoNodes(d.photos, final));
   }
   /* توزيع العناصر على صفحات الترويسة؛ الجدول الطويل يُقسَم بين الصفحات مع تكرار رأسه */
   function paginateForm(container, nodes) {
@@ -253,6 +254,7 @@
     const over = (b) => b.scrollHeight > b.clientHeight + 1;
     let body = newPage(), pages = 1;
     nodes.forEach((n) => {
+      if (n.classList.contains("arf-newpage") && body.children.length) { body = newPage(); pages++; }   // ملحق الصور يبدأ في صفحة بعد النموذج
       body.appendChild(n);
       if (!over(body)) return;
       if (n.classList.contains("arf-sign") && body.children.length > 2) {   // جدول الاعتماد لا ينقسم: ينتقل كله مع عنوانه
@@ -282,10 +284,18 @@
     const n = paginateForm(host, formNodes());
     const pc = $("ar-pages"); if (pc) pc.textContent = App.docRender ? App.docRender.pageCountLabel(n) : n + " صفحات";
   }
-  function printForm(asPdf) {
+  /* صور الملحق تُحمَّل قبل بناء الصفحات؛ وإن فُتح تقرير آخر أثناء ذلك توقف التصدير */
+  async function photosIn() {
+    const key = d._arch; if (!(d.photos || []).length) return true;
+    await App.admPlus.photosReady(d.photos); if (d._arch === key) return true;
+    ui.toast("فُتح تقرير آخر أثناء التجهيز: أعد التصدير"); return false;
+  }
+  const decoded = (root) => Promise.all([...root.querySelectorAll(".arf-photo img")].map((i) => i.decode().catch(() => { /* تظهر بلا انتظار */ })));
+  async function printForm(asPdf) {
     const root = $("print-root"); if (!root) return;
+    const ph = (d.photos || []).length; if (ph && !(await photosIn())) return;
     document.body.classList.add("printing");
-    paginateForm(root, formNodes());
+    paginateForm(root, formNodes(true)); if (ph) await decoded(root);
     const title = document.title; document.title = fileName();
     const cleanup = () => { document.body.classList.remove("printing"); root.innerHTML = ""; document.title = title; window.removeEventListener("afterprint", cleanup); };
     window.addEventListener("afterprint", cleanup);
@@ -297,9 +307,10 @@
   async function downloadPdf() {
     const root = $("print-root"); if (!root || !App.pdfDirect) return printForm(true);
     if (document.body.classList.contains("printing")) return;
-    document.body.classList.add("printing"); const name = fileName();
+    document.body.classList.add("printing"); const name = fileName(), ph = (d.photos || []).length;
     try {
-      paginateForm(root, formNodes());
+      if (ph && !(await photosIn())) return;
+      paginateForm(root, formNodes(true)); if (ph) await decoded(root);
       ui.toast("يجري إعداد ملف PDF…");
       await App.pdfDirect.fromPages(root.querySelectorAll(".lh-page"), name);
       ui.toast("نُزّل ملف PDF");
@@ -372,6 +383,7 @@
 
   async function fillDocx() {
     if (!window.JSZip) throw new Error("مكتبة الضغط غير محمّلة");
+    const ph = (d.photos || []).slice();   // قبل أول انتظار: قد يُفتح تقرير آخر أثناء التجهيز
     const t = tpl(), res = await fetch("assets/admforms/" + t.id + ".docx?v=" + (t.stat ? 2 : 1));
     if (!res.ok) throw new Error("تعذّر تحميل ملف النموذج");
     const zip = await window.JSZip.loadAsync(await res.arrayBuffer());
@@ -478,6 +490,7 @@
             setJc(p, isWork && i === 4 ? "center" : cols.length === 2 || (num && !isPR(t)) ? "both" : "right"); });
         }); });
       }); }
+    await App.admPlus.photoWord(zip, xml, ph);
     unifyFont(xml);
     zip.file("word/document.xml", new XMLSerializer().serializeToString(xml));
     return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
@@ -1551,6 +1564,7 @@ ${notes}`,
     if (has && !window.confirm("ستُستبدل نصوص الجداول والحقول المملوءة بما في التقارير المؤرشفة. متابعة؟")) return;
     const cn = await centerAttendance(t, from, to, out);
     const acts = App.activities ? App.activities.intoReport(t.id, from, to, out) : 0;   // الأنشطة والفعاليات الخارجية في الفترة
+    App.admPlus.intoReport(t.id, from, to, out);   // المعيقات المسجّلة بمددها
     if (tpl().id !== t.id) { aiStatus("تغيّر النموذج أثناء الجلب؛ أعد الضغط على «خذ البيانات».", true); return; }
     Object.keys(out.tables).forEach((id) => { if (out.tables[id].length) d.tables[id] = out.tables[id]; });
     Object.keys(out.fields).forEach((k) => { if (out.fields[k]) d.fields[k] = out.fields[k]; });
@@ -1660,6 +1674,7 @@ ${notes}`,
         + "\n\nأحفظه كما في الملف وأعتمده؟" + (PAIR[t.id] ? "\n\nوبعدها يُعدَّل تقرير الإنجاز لنفس الفترة تلقائياً (" + PAIR[t.id][1] + ")." : "");
       if (!window.confirm(msg)) return false;
       if (old) App.admLearn.addLesson(t, dt, App.admLearn.uploaded(t, old.d, p));
+      if (old) App.admLearn.note(t.id, dt, App.admLearn.changes(t, old.d.gen || old.d, p).length);
       if (curId !== t.id) load(t.id);
       curId = t.id;
       const base = old ? JSON.parse(JSON.stringify(old.d)) : defaults(t, dt);
@@ -1793,6 +1808,7 @@ ${notes}`,
     const r = borrow(id, probe, () => rangeData(t, dgRange(t)));
     const out = r && r.out, key = id + "|" + dateOf(t, probe.head);
     if (out && App.activities) App.activities.intoReport(id, r.from, r.to, out);   // كما في «خذ البيانات»
+    if (out) App.admPlus.intoReport(id, r.from, r.to, out);   // المعيقات المسجّلة بمددها
     if (!out || (!out.n && !Object.values(out.fields).some(Boolean))) return { ok: false, title: t.t, key, unapproved: 0 };
     withDoc(id, at, (doc) => {
       Object.keys(out.tables).forEach((k) => { if (out.tables[k].length) doc.tables[k] = JSON.parse(JSON.stringify(out.tables[k])); });
@@ -1825,6 +1841,7 @@ ${notes}`,
     const t = TPLS.find((x) => x.id === id), r = borrow(id, defaults(t, at), () => rangeData(t, dgRange(t)));
     if (!r || !r.out) return null;
     if (App.activities) App.activities.intoReport(id, r.from, r.to, r.out);
+    App.admPlus.intoReport(id, r.from, r.to, r.out);
     return r.out;
   }
   const coreApi = { calc, items: adminItems, repaint: () => { if (d) { renderForm(); if (!App.admTabs || App.admTabs.current() === "edit") renderPreview(); } }, preview: () => { if (d) renderPreview(); }, previewInto, approveMany, setExcused, lateList, similar: (a, b) => similar(sigOf(a), sigOf(b)), sameTopic: (a, b) => { const x = wordsOf(a), y = wordsOf(b); return x.size > 2 && y.size > 2 && overlap(x, y) >= 0.6; }, prevPriorities, rosterTargets, flush: () => { saveNow(); archiveNow(); }, rangeOf: (id, r) => rangeData(TPLS.find((x) => x.id === id), r), splitNotes, lessonsText, gather: () => { lastEnd = null; return fillFromArchive({ quiet: true }); }, gatherEnd: () => lastEnd, HDR: () => HDR(), ARCH: () => ARCH(), save: () => { if (store.save) store.save(); renderArchive(); }, isApproved, withDoc, periodBuild, periodGather, dailyFill,
