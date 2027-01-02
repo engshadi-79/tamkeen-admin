@@ -95,7 +95,7 @@
 
   /* ===== الفترة: أرقامها من اليوميات، ومقارنتها بالسابقة ===== */
   const PAIRS = () => App.admDay.PAIRS;
-  const daily = (id, a, b) => Object.values(ARCH()).filter((e) => e.id === id && e.date >= a && e.date <= b).sort((x, y) => x.date.localeCompare(y.date));
+  const daily = (id, a, b) => Object.values(ARCH()).filter((e) => e.id === id && e.date >= a && e.date <= b && !App.admReports.skipOff(e)).sort((x, y) => x.date.localeCompare(y.date));
   function before(kind, at) { const x = new Date(at + "T12:00:00"); if (kind === "week") x.setDate(x.getDate() - 7); else x.setMonth(x.getMonth() - 1, 1); return App.admDay._range(kind, iso(x)); }
   function metrics(a, b) {
     const A = daily("AR-F01", a, b), P = daily("PR-F01", a, b), items = A.length ? core().items(A) : [], sum = (l) => l.reduce((x, y) => x + y, 0), r1 = (x) => Math.round(x * 10) / 10;
@@ -118,7 +118,7 @@
       const t = tplOf(id), T = (x) => ((x.tables || {}).t1 || []), add = (s) => out.push({ id, issue: t.t + ": " + s }), src = kind === "week" ? "اليوميات" : "مصادره";
       if (id === "AR-F02") {
         T(c).forEach((r) => { const m = T(e.d).find((x) => flat(x[1]) === flat(r[1])) || T(e.d).find((x) => core().similar(x[1], r[1])); if (m && isDone(r[4]) && !isDone(m[4])) add("«" + flat(r[1]).slice(0, 60) + "» منجز في اليوميات، وحالته هنا «" + (flat(m[4]) || "فارغة") + "»"); });
-        const k = "0:الموارد البشرية والدوام", x = nums(c.fields[k]), y = nums(e.d.fields[k]); if (x.length && y.length && x.some((n) => !y.includes(n))) add("أرقام الدوام تختلف عن اليوميات الآن: " + flat(c.fields[k]));
+        const k = "0:الموارد البشرية والدوام", no = (v) => String(v || "").split(NL).filter((l) => !App.admPlus.isOffLine(l)).join(NL), x = nums(no(c.fields[k])), y = nums(no(e.d.fields[k])); if (x.length && y.length && x.some((n) => !y.includes(n))) add("أرقام الدوام تختلف عن اليوميات الآن: " + flat(no(c.fields[k])));
         return;
       }
       const cols = id === "PR-F02" ? [[3, "المستهدف"], [4, "الفعلي"]] : id === "AR-F03" ? [[2, "الفعلي"]] : [[3, "فعلي الشهر"], [4, "الفعلي التراكمي"]], key = id === "AR-F03" ? 0 : 1;
@@ -226,7 +226,7 @@
     el.innerHTML = '<div class="ar-both-box ar-q"><div class="ar-both-bar"><b>🔍 مراجعة تقريري ' + KN[R.kind] + " " + esc(R.kind === "month" ? R.at.slice(0, 7) : dmy(R.at)) + "</b><span>" + btn("ai", "✨ راجع الصياغة بالذكاء", R.busy ? " disabled" : "") + (per ? btn("sum", "✨ اقترح تلخيصاً", R.busy ? " disabled" : "") : "") + btn("see", "👁 معاينة واعتماد", "", "navy small") + btn("close", "إغلاق") + '</span></div><div class="ar-q-body"><p class="ai-status" role="status">' + esc(R.msg) + "</p>"
       + "<h4>ملاحظات (" + N.length + ")</h4>" + (N.length ? N.map((n, i) => '<div class="ar-q-n"><b>' + name(n.id) + (n.lb ? " — " + esc(n.lb) : "") + "</b><p>" + esc(n.issue) + "</p>" + (n.k ? (n.q && n.fix !== n.q ? '<p class="cc-note">الحالي: ' + esc(n.q) + "</p>" : "") + '<textarea rows="' + (n.whole ? Math.min(12, lines(n.fix).length + 2) : 2) + '" aria-label="النص بعد الإصلاح" placeholder="' + (n.q ? "اتركه فارغاً لحذف السطر" : "اكتب محتوى الخانة") + '">' + esc(n.fix) + '</textarea><div class="btn-row">' + btn("fix", n.q && !n.fix ? "احذف المكرر" : "طبّق", ' data-i="' + i + '"') + btn("off", "تجاهل", ' data-i="' + i + '"') + "</div>" : '<div class="btn-row">' + btn("edit", "افتح التقرير", ' data-i="' + i + '"') + btn("off", "تجاهل", ' data-i="' + i + '"') + "</div>") + "</div>").join("") : '<p class="cc-note">✓ لا ملاحظات من الفحص التلقائي.</p>')
       + (per ? "<h4>مقارنة ب" + (R.kind === "week" ? "الأسبوع" : "الشهر") + " السابق</h4>" + (c && c.rows.length ? '<p class="cc-note">من ' + c.days[1] + " يوميات في هذه الفترة، و" + c.days[0] + " في السابقة.</p>" + '<div class="ar-grid-wrap"><table class="ar-grid"><thead><tr><th>المؤشر</th><th>السابق</th><th>الحالي</th><th>الفرق</th><th>السبب (يدخل تقرير الإنجاز)</th></tr></thead><tbody>' + c.rows.map((r, i) => "<tr" + (r.big ? ' class="ar-q-big"' : "") + "><td>" + r.label + "</td><td>" + r.old + r.u + "</td><td>" + r.cur + r.u + '</td><td dir="ltr">' + (r.diff > 0 ? "+" : "") + r.diff + "</td><td>" + (r.diff ? (r.big ? "<small>فرق كبير، ما السبب؟</small> " : "") + '<span class="ar-q-why"><input type="text" aria-label="سبب التغيّر">' + btn("why", "أضف", ' data-i="' + i + '"') + "</span>" : "") + "</td></tr>").join("") + "</tbody></table></div>" : '<p class="cc-note">لا يوميات كافية في الفترتين للمقارنة.</p>')
-        + App.admPlus.planHtml(R.kind, R.at)
+        + App.admPlus.offHtml(R.kind, R.at) + App.admPlus.planHtml(R.kind, R.at)
         + "<details><summary>من أين جاءت كل جملة (" + tr.length + ")</summary>" + (tr.length ? '<ul class="ar-pend">' + tr.map((x) => "<li><span>" + esc(x.s) + " <small>— " + name(x.id) + "، " + esc(x.lb) + '</small></span><span class="ar-q-days">' + (x.days.length ? (x.days.length > 1 ? "<b>تكررت " + (x.days.length === 2 ? "في يومين" : x.days.length + " أيام") + "</b> " : "") + x.days.map((d) => btn("day", d.slice(8) + "/" + d.slice(5, 7), ' data-d="' + d + '"')).join("") : '<span class="pill">لا يوم يذكرها</span>') + "</span></li>").join("") + "</ul>" : '<p class="cc-note">لا يوميات في هذه الفترة.</p>') + "</details>" : "") + "</div></div>";
     el.querySelector(".ar-q-body").scrollTop = top;
   }
