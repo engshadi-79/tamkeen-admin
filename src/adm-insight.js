@@ -31,7 +31,7 @@
   const BLOCK = "2:المعيقات / المستجدات", ASKS = "2:طلبات الدعم والقرارات";
 
   /* حضور المتدربين يوماً بيوم كما كُتب في تقرير الإنجاز اليومي */
-  const attDays = (a, b) => entries(["PR-F01"], a, b).map((e) => { const r = ((e.d.tables || {}).t2 || [])[0] || []; return { date: e.date, need: num(r[1]), got: num(r[2]) }; }).filter((x) => x.need && x.got != null);
+  const attDays = (a, b) => entries(["PR-F01"], a, b).filter((e) => !App.admReports.skipOff(e)).map((e) => { const r = ((e.d.tables || {}).t2 || [])[0] || []; return { date: e.date, need: num(r[1]), got: num(r[2]) }; }).filter((x) => x.need && x.got != null);
   const pctOf = (l) => Math.round((l.reduce((s, x) => s + x.got, 0) / l.reduce((s, x) => s + x.need, 0)) * 100);
 
   /* سطور متقاربة المعنى في مجموعة واحدة بأيامها. النص المكرر حرفياً يُقارن مرة واحدة */

@@ -1447,7 +1447,7 @@ ${notes}`,
         const tables = { t1: [...acts.values()].map((a) => ["", a.name + (a.unit ? " / " + a.unit : ""), s(a.tg), s(a.ac), s(a.cum), "", ""]) };
         const wlD = (key) => weeks.flatMap((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => (/^-\s*\[/.test(l) ? l : "- [" + w.date + "] " + l.replace(/^[-–•*]\s*/, ""))));
         /* بقية الحقول ملخّصة: الموضوع المتكرر عبر الأسابيع بند واحد بلا تواريخ، والطلبات/القرارات تُلخَّص على حدة */
-        const wl = (key) => { const raw = weeks.map((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.replace(/^\s*-?\s*\[[^\]]*\]\s*/, "")).join("\n")), isReq = (l) => /^\s*[-–•*]?\s*طلب\s*\/\s*قرار/.test(l), pick = (f) => raw.map((v) => v.split(/\n+/).filter(f).join("\n")); return digest(pick((l) => !isReq(l))).concat(digest(pick(isReq))).map((x) => "- " + x); };
+        const wl = (key) => { const raw = weeks.map((w) => String((((w.d || {}).fields || {})[key]) || "").split(/\n+/).map((l) => l.replace(/^\s*-?\s*\[[^\]]*\]\s*/, "")).filter((l) => !App.admPlus.isOffLine(l)).join("\n")), isReq = (l) => /^\s*[-–•*]?\s*طلب\s*\/\s*قرار/.test(l), pick = (f) => raw.map((v) => v.split(/\n+/).filter(f).join("\n")); return digest(pick((l) => !isReq(l))).concat(digest(pick(isReq))).map((x) => "- " + x); };
         const fields = {};
         const sumRe = (re) => weeks.map((w) => { const m = String((((w.d || {}).fields || {})["1:النتائج والمستفيدون والمناطق"]) || "").match(re); return m ? Number(m[1]) : null; }).filter((x) => x != null);
         const ind = sumRe(/أفراد: الفعلي (\d+)/), fam = sumRe(/أسر: الفعلي (\d+)/), add = (a) => a.reduce((p, c) => p + c, 0);
@@ -1508,7 +1508,7 @@ ${notes}`,
   function rangeData(t, force) {
     const m = FROM_RANGE[t.id]; if (!m) return null;
     const [from, to] = force || [($("ar-rg-from") || {}).value || dgRange(t)[0], ($("ar-rg-to") || {}).value || dgRange(t)[1]];
-    const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+    const all = Object.values(ARCH()), pick = (id) => all.filter((e) => e.id === id && e.date >= from && e.date <= to && !skipOff(e)).sort((a, b) => a.date.localeCompare(b.date));
     const byId = {}; m.srcs.forEach((id) => { byId[id] = pick(id); });
     const srcId = m.srcs.find((id) => byId[id].length) || "", es = srcId ? byId[srcId] : [];
     return { m, from, to, es, srcId, out: es.length ? m.fill(es, srcId, byId, from, to) : null };
@@ -1709,13 +1709,14 @@ ${notes}`,
   function waive(id, date) { waived()[id + "|" + date] = new Date().toISOString().slice(0, 10); if (store.save) store.save(); }
   /* «يوم إجازة»: علامة العطلة نفسها في «دوام الموظفين»، فلا يُطلب تقرير ذلك اليوم ولا يُحتسب دوامه؛ والمسودة إن وُجدت تبقى */
   const markedOff = (dt) => !!(((App.staffAtt && App.staffAtt.get(dt)) || {}).holiday);
+  const skipOff = (e) => /01$/.test(e.id) && markedOff(e.date) && !isApproved(e.d);   // مسودة يوم إجازة: لا تظهر في الحالة ولا تدخل الأسبوعي والشهري
   const offWhy = (dt) => ((App.staffAtt && App.staffAtt.get(dt)) || {}).why || "";
   const OFF_WHY = ["إجازة رسمية", "إجازة عيد", "أحوال جوية", "قرار إدارة المركز", "ظرف طارئ"];
   /* نافذة السبب: للتسجيل أو لتعديل سبب إجازة مسجَّلة */
   function askOff(dt) {
     const old = $("ar-offdlg"); if (old) old.remove();
     const g = document.createElement("dialog"), had = markedOff(dt), r = App.staffAtt.get(dt), busy = r && !had && Object.keys(r.marks || {}).length; g.id = "ar-offdlg"; g.className = "ar-offdlg"; g.dir = "rtl";
-    g.innerHTML = '<form method="dialog"><h3>🏖️ ' + (had ? "سبب إجازة " : "تسجيل إجازة يوم ") + esc(dt) + '</h3><label class="field"><span>سبب الإجازة (اختياري)</span><input id="ar-off-why" maxlength="120" autocomplete="off" value="' + esc(offWhy(dt)) + '" placeholder="اكتب السبب أو اختر"></label><div class="ar-chips">' + OFF_WHY.map((w) => '<button type="button" class="ar-st" data-why="' + w + '">' + w + "</button>").join("") + "</div>"
+    g.innerHTML = '<form method="dialog"><h3>🏖️ ' + (had ? "سبب إجازة " : "تسجيل إجازة يوم ") + esc(dt) + '</h3><label class="field"><span>سبب الإجازة (اختياري، ويظهر في التقرير الأسبوعي والشهري)</span><input id="ar-off-why" maxlength="120" autocomplete="off" value="' + esc(offWhy(dt)) + '" placeholder="اكتب السبب أو اختر"></label><div class="ar-chips">' + OFF_WHY.map((w) => '<button type="button" class="ar-st" data-why="' + w + '">' + w + "</button>").join("") + "</div>"
       + (busy ? '<p class="cc-note">سُجّل لموظفين غياب أو إجازة أو تأخير في هذا اليوم، ولن يُحتسب ما دام إجازة.</p>' : "") + '<div class="btn-row"><button type="submit" class="btn" value="ok">' + (had ? "احفظ السبب" : "سجّل الإجازة") + '</button><button type="button" class="btn secondary" data-x>رجوع</button></div></form>';
     document.body.appendChild(g); const inp = g.querySelector("input");
     g.addEventListener("click", (e) => { const w = e.target.closest("[data-why]"); if (w) { inp.value = w.dataset.why; return inp.focus(); } if (e.target.closest("[data-x]")) g.remove(); });
@@ -1777,7 +1778,7 @@ ${notes}`,
   function boardHtml() {
     const today = iso(new Date()), mon = boardMonth || today.slice(0, 7), [y, m] = mon.split("-").map(Number), A = Object.keys(ARCH()).map((k) => Object.assign({ key: k }, ARCH()[k]));
     const cell = (id, from, to) => {
-      const e = A.filter((x) => x.id === id && x.date >= from && x.date <= to).sort((a, b) => b.date.localeCompare(a.date))[0];
+      const e = A.filter((x) => x.id === id && x.date >= from && x.date <= to && !(from === to && skipOff(x))).sort((a, b) => b.date.localeCompare(a.date))[0];
       if (e) return '<button type="button" class="ar-st ' + (isApproved(e.d) ? "ok" : "draft") + '" data-ar-act="arc-open" data-k="' + esc(e.key) + '">' + (isApproved(e.d) ? "✔ معتمد" : "✎ مسودة") + "</button>";
       if (from === to && markedOff(from)) return '<span class="cc-note">إجازة' + (offWhy(from) ? ": " + esc(offWhy(from)) : "") + "</span>";
       return from > today ? '<span class="cc-note">—</span>' : '<button type="button" class="ar-st none" data-ar-act="board-new" data-id="' + id + '" data-d="' + from + '">لم يُعمل</button>';
@@ -1979,5 +1980,5 @@ ${notes}`,
     });
   }
   function render() { init(); renderForm(); renderPreview(); renderArchive(); bridgePing(); if (App.admTabs) App.admTabs.show(); }
-  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, setOff, askOff, markedOff, offWhy, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
+  App.admReports = { _groupOn: groupOn, _showSv: showSv, _trackCount: trackCount, lateList, waive, setOff, askOff, markedOff, offWhy, skipOff, lateCard, init, render, _core: coreApi, _upload: (file) => uploadCorrect(file), _startAt: startAt, TPLS, blocks: () => blocks(), fillDocx: () => fillDocx(), _state: () => d, _load: load, _pct: pctOf, _fmt: fmtLines, _itemLines: itemLines, _workLine: workLine, _rankNo: (id, dt) => rankNo(TPLS.find((x) => x.id === id), dt), _fileName: () => fileName(), _fixedSkeleton: (sv) => fixedSkeleton(sv), _archiveNow: archiveNow, _archive: ARCH };
 })(window.App = window.App || {});

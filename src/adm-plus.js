@@ -135,7 +135,35 @@
   const inSpan = (from, to) => issues().filter((x) => x && flat(x.text) && String(x.date).slice(0, 10) <= to && (x.status !== "solved" || !x.solvedAt || x.solvedAt >= from));
   const ISSUE_F = { "AR-F02": "2:المعيقات والقرارات المطلوبة", "PR-F02": "1:الانحرافات وأسباب التأخير", "PR-F03": "2:الانحرافات والمخاطر" };
   /* المعيق المسجَّل يأخذ مكان أسطره في التقرير سطراً واحداً بمدته، أو يُضاف قبل القرارات المطلوبة إن لم يُذكر */
-  function intoReport(id, from, to, out) {
+  /* ===== إجازات الفترة وأسبابها (من «دوام الموظفين») =====
+     في الإداري مع الدوام، وفي الإنجاز مع أسباب الانحراف */
+  const OFF_F = { "AR-F02": "0:الموارد البشرية والدوام", "AR-F03": "1:شؤون الموظفين والالتزام", "PR-F02": ISSUE_F["PR-F02"], "PR-F03": ISSUE_F["PR-F03"] };
+  const WDAY = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"], OFF_LINE = new RegExp("^[-–•*\\s]*(?:\\[[^\\]]*\\]\\s*)?إجازة (?:يوم|يومي|أيام) (?:" + WDAY.join("|") + ") \\d{1,2}/\\d{1,2}/\\d{4}");
+  const isOffLine = (l) => OFF_LINE.test(String(l || ""));
+  function offLines(from, to) {
+    const SA = App.staffAtt, by = new Map(); if (!SA || !from || !to) return [];
+    for (let x = from, i = 0; x <= to && i < 400; x = shift(x, 1), i++) { const r = SA.get(x), w = new Date(x + "T12:00:00").getDay(); if (!r || !r.holiday || w === 5 || w === 6) continue; const k = noDot(flat(r.why)); if (!by.has(k)) by.set(k, []); by.get(k).push(WDAY[w] + " " + dmy(x)); }
+    return [...by].map(([why, l]) => "إجازة " + (l.length === 1 ? "يوم " : l.length === 2 ? "يومي " : "أيام ") + l.join(" و") + (why ? "، والسبب: " + why : "") + ".");
+  }
+  /* تحلّ أسطر الإجازات محل ما سبق كتابته منها، وقبل القرارات المطلوبة */
+  function putOff(id, from, to, f, force) {
+    const k = OFF_F[id], add = k ? offLines(from, to).map((l) => "- " + l) : []; if (!k || (!add.length && !force && !/F03$/.test(id))) return 0;
+    const had = String(f[k] || ""), have = had.split(NL).filter((l) => flat(l) && !isOffLine(l)), q = have.findIndex((h) => ASK.test(h)); have.splice(q < 0 ? have.length : q, 0, ...add);
+    if (had || have.length) f[k] = have.join(NL); return add.length;
+  }
+  const offIn = (e, id) => String((((e || {}).d || {}).fields || {})[OFF_F[id]] || "").split(NL).filter(isOffLine).map((l) => flat(l.replace(/^[-–•*\s]*(?:\[[^\]]*\]\s*)?/, "")));
+  const offStale = (kind, at) => { const want = offLines(...spanR(kind, at)).join("|"); return App.admDay.PAIRS[kind].filter((id) => ARCH()[id + "|" + at] && offIn(ARCH()[id + "|" + at], id).join("|") !== want); };
+  function offHtml(kind, at) {
+    if (kind === "day") return ""; const l = offLines(...spanR(kind, at)), old = offStale(kind, at); if (!l.length && !old.length) return "";
+    return "<h4>🏖️ إجازات الفترة</h4>" + (l.length ? '<ul class="ar-pend">' + l.map((x) => "<li><span>" + esc(x) + "</span></li>").join("") + "</ul>" : '<p class="cc-note">لا إجازة مسجَّلة الآن، وفي التقرير سطر إجازة سابق.</p>') + (old.length ? btn("off-add", l.length ? "أضف الإجازات إلى " + (old.length > 1 ? "التقريرين" : "التقرير") : "احذف السطر السابق") : '<p class="cc-note">' + (App.admDay.PAIRS[kind].some((id) => ARCH()[id + "|" + at]) ? "✓ مذكورة في التقرير" : "تدخل التقرير عند إنشائه.") + "</p>");
+  }
+  function offAdd() {
+    const r = Q().current(); if (!r) return; const [a, b] = spanR(r.kind, r.at), ids = offStale(r.kind, r.at).filter((id) => okEdit(id + "|" + r.at)); if (!ids.length) return;
+    ids.forEach((id) => core().withDoc(id, r.at, (d) => { putOff(id, a, b, d.fields, true); if (d.gen && d.gen.fields) putOff(id, a, b, d.gen.fields, true); }));
+    core().save(); core().repaint(); App.ui.toast("حُدّثت إجازات الفترة في التقرير"); Q().redraw();
+  }
+  function intoReport(id, from, to, out) { const n = issuesInto(id, from, to, out); return n + (out ? putOff(id, from, to, (out.fields = out.fields || {})) : 0); }
+  function issuesInto(id, from, to, out) {
     const k = ISSUE_F[id], today = App.ui.todayISO(), end = to < today || from > today ? to : today, l = k ? inSpan(from, end) : []; if (!l.length || !out) return 0;
     const f = (out.fields = out.fields || {}); let have = String(f[k] || "").split(NL).filter((x) => flat(x));
     l.forEach((x) => {
@@ -439,6 +467,7 @@
     if (a === "reg-no") { const h = core().HDR(), x = candCache[i]; if (x) { (h.issueNo = h.issueNo || []).push(x.t); if (h.issueNo.length > 60) h.issueNo.shift(); core().save(); } return again("moreI"); }
     if (a === "plan-done" || a === "plan-late") { const x = planCache[i]; if (x) { App.planTrack.setInfo(x.plan, x.name, "s", a === "plan-done" ? "done" : "late"); App.store.save(); } return Q().redraw(); }
     if (a === "plan-add") return planAdd();
+    if (a === "off-add") return offAdd();
     if (a === "photos") return openPhotos(b.dataset.k);
     if (a === "ph-close") { PH = null; return drawPhotos(); }
     if (a === "ph-add" && PH) { const p = PH.pool[i], key = PH.key, l = photos(key); if (!p || l.length >= MAXP || l.some((x) => x.o === p.o)) return; b.disabled = true; return shrink(p.src).then((x) => addPhoto(key, x, p.cap, p.o)).then(() => photosChanged(key), (x) => App.ui.toast(x.message)); }
@@ -466,5 +495,5 @@
     clearTimeout(timer); timer = setTimeout(paintDoc, 400);
   });
 
-  App.admPlus = { fromSite, siteHtml, micHtml, candidates, sameIssue, lasted, issueLine, intoReport, issuesHtml, planOf, planLines, planHtml, photos, setPhotos, photoNodes, photosReady, photoWord, brief, briefBlocks, briefText, openBrief, finalOf, finalBlocks, finalWord, openFinal, buttons, stageRow, u: { cnt, days, spanOf }, trend, chart, _addFiles: addFiles, _openPhotos: openPhotos, _sendAll: sendAll };
+  App.admPlus = { fromSite, siteHtml, micHtml, candidates, sameIssue, lasted, issueLine, intoReport, offLines, isOffLine, offHtml, issuesHtml, planOf, planLines, planHtml, photos, setPhotos, photoNodes, photosReady, photoWord, brief, briefBlocks, briefText, openBrief, finalOf, finalBlocks, finalWord, openFinal, buttons, stageRow, u: { cnt, days, spanOf }, trend, chart, _addFiles: addFiles, _openPhotos: openPhotos, _sendAll: sendAll };
 })();
