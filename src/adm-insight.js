@@ -309,5 +309,5 @@
   });
   document.addEventListener("input", (e) => { if (e.target.id !== "ar-vs-note" || !V) return; const r = recOf(V.c.y.p, true); (r.cmpNote = r.cmpNote || {})[V.c.x.p.id] = V.c.note = e.target.value; clearTimeout(timer); timer = setTimeout(paintV, 400); });
 
-  App.admInsight = { alerts, watchHtml, asks, askGroups, sameAsk, falling, forecast, remind, find, facts, periodOf, termsOf, think, masker, material, ask, mount, stages, versus, bars, cmpBlocks, openV, vsBtn, _a: () => A };
+  App.admInsight = { alerts, watchHtml, asks, askGroups, sameAsk, falling, forecast, remind, find, facts, periodOf, termsOf, think, masker, material, ask, mount, stages, ordinal, enrolled, versus, bars, cmpBlocks, openV, vsBtn, _a: () => A };
 })();
