@@ -1718,8 +1718,9 @@ ${notes}`,
     g.innerHTML = '<form method="dialog"><h3>🏖️ ' + (had ? "سبب إجازة " : "تسجيل إجازة يوم ") + esc(dt) + '</h3><label class="field"><span>سبب الإجازة (اختياري)</span><input id="ar-off-why" maxlength="120" autocomplete="off" value="' + esc(offWhy(dt)) + '" placeholder="اكتب السبب أو اختر"></label><div class="ar-chips">' + OFF_WHY.map((w) => '<button type="button" class="ar-st" data-why="' + w + '">' + w + "</button>").join("") + "</div>"
       + (busy ? '<p class="cc-note">سُجّل لموظفين غياب أو إجازة أو تأخير في هذا اليوم، ولن يُحتسب ما دام إجازة.</p>' : "") + '<div class="btn-row"><button type="submit" class="btn" value="ok">' + (had ? "احفظ السبب" : "سجّل الإجازة") + '</button><button type="button" class="btn secondary" data-x>رجوع</button></div></form>';
     document.body.appendChild(g); const inp = g.querySelector("input");
-    g.addEventListener("click", (e) => { const w = e.target.closest("[data-why]"); if (w) { inp.value = w.dataset.why; return inp.focus(); } if (e.target.closest("[data-x]")) g.close("no"); });
-    g.addEventListener("close", () => { const v = inp.value.trim(), yes = g.returnValue === "ok"; g.remove(); if (yes) setOff(dt, true, v); });
+    g.addEventListener("click", (e) => { const w = e.target.closest("[data-why]"); if (w) { inp.value = w.dataset.why; return inp.focus(); } if (e.target.closest("[data-x]")) g.remove(); });
+    g.addEventListener("submit", (e) => { e.preventDefault(); const v = inp.value.trim(); g.remove(); setOff(dt, true, v); });   // فور الضغط، لا بعد حدث الإغلاق
+    g.addEventListener("close", () => g.remove());   // زر Esc
     g.showModal(); inp.focus();
   }
   function setOff(dt, on, why) {
